@@ -37,7 +37,8 @@ export class Room {
     if (kind !== 'table') { this.sit(1, 'easy'); if (kind === 'tutorial') this.seats[1].name = 'Mistrz kaptura'; }
   }
   private empty(i: number, kind: 'open' | 'closed'): Seat { return { kind, lord: LORDS[i], name: '', look: plain(i), ready: false, level: 'even', team: i, token: '', send: null, goneAt: 0 }; }
-  private sit(i: number, kind: Skill) { const s = this.seats[i]; Object.assign(s, { kind, name: NAMES[i], look: { skin: (i * 2 + 1) % 8, trim: 0, hair: i, extra: 0, queen: i === 3 }, ready: true, token: '', send: null }); }
+  /** A bot has its own strength, and the page shows no handicap for it, so none may linger from whoever sat here before. */
+  private sit(i: number, kind: Skill) { const s = this.seats[i]; Object.assign(s, { kind, name: NAMES[i], look: { skin: (i * 2 + 1) % 8, trim: 0, hair: i, extra: 0, queen: i === 3 }, level: 'even', ready: true, token: '', send: null }); }
   /** The first person at the table. */
   private get host() { return this.seats.findIndex((s) => s.kind === 'human'); }
   get used() { return this.seats.some((s) => s.send); }
