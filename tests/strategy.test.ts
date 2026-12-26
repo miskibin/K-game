@@ -252,3 +252,16 @@ test('a truce with the last rival also closes all pending operations',()=>{
   assert.equal(bot.checkpoint().raid,null);
   assert.deepEqual(bot.checkpoint().reports,[]);
 });
+
+test('a small raid cannot force the siege column to abandon its rams',()=>{
+  const {s,bot}=setup('hrabina','pass',0);
+  const post=at(CASTLES[1],-90);
+  const column=Array.from({length:12},()=>s.add(0,'knight',post).id);
+  s.add(0,'ram',post);
+  const v=s.view(0);
+  v.time=907;
+  v.foes=Array.from({length:c.invasion-1},(_,i)=>rider(at(CASTLES[0],20+i),String(i)));
+  bot.restore({...bot.checkpoint(),foe:1,war:{since:842,on:900,force:13,walls:0}});
+  const orders=bot.think(v);
+  assert.ok(!orders.some(o=>o.t==='move' && dist(o,CASTLES[1])<10 && o.ids.some(id=>column.includes(id))));
+});

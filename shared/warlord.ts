@@ -472,13 +472,15 @@ export class Warlord {
     if (s.time > this.siege.till) this.siege.most = 0; if (close.length && close.length >= this.siege.most) this.siege = { most: close.length, till: s.time + 60 };
     if (way.riposte && !this.war && this.siege.most >= way.riposte && close.length <= this.siege.most * 0.3) { this.siege.most = 0; const fit = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.5).length; if (rams.length && fit >= way.riposte + (easy ? 3 : 0)) this.war = { since: s.time, force: fit, on: 0, walls: 0 }; }
     if(this.war || close.length) this.scout=this.raid=null;
-    // A crossed column cannot get home before the king falls. Keep the
-    // reserve in defence and give the far column a direct final push.
-    const enemy=CASTLES[this.foe];
-    const crossed=(u:MyUnit)=>dist(u,enemy)<dist(u,home) && dist(u,enemy)<CFG.bots.strategy.commit;
-    const racing=!easy && !!this.war && close.length>=CFG.bots.strategy.detachment &&
-      men.filter(crossed).length>=CFG.bots.strategy.guard;
-    const relief=close.length ? army.filter(u=>dist(u,home)<150 && (!racing || !crossed(u))) : [];
+    // Finish a breach that is already within reach, even during a raid.
+    // Only skip assembly for a full invasion when a column is too far to
+    // relieve the king. A handful of riders must not trigger a panic rush.
+    const enemy=CASTLES[this.foe], c=CFG.bots.strategy;
+    const crossed=(u:MyUnit)=>dist(u,enemy)<c.commit && dist(u,home)>c.relief;
+    const pressed=!easy && !!this.war && close.length>=c.invasion &&
+      close.filter(f=>f.role && FALLS.has(f.role) && !f.high).length>=c.invasion &&
+      men.filter(crossed).length>=c.invasion;
+    const racing=pressed || (!easy && this.war && men.some(u=>dist(u,enemy)<way.meet));
     // A scout circling at the edge must not pin the whole field army at home.
     if (!easy && close.length && close.length <= policy.bait && close.every(f => dist(f, yard) > policy.outer && f.role !== 'ram')) {
       const t = close[0], detail = army.filter(u => dist(u, yard) < way.meet).sort((a,b) => dist(a,t) - dist(b,t)).slice(0, close.length + 1);
@@ -486,11 +488,12 @@ export class Warlord {
     } else if (close.length && (!this.war || close.length > 3)) {
       const t = close.sort((a,b) => dist(a,yard)-dist(b,yard))[0];
       if (dist(t,yard) > way.meet) {
-        this.send(s, relief.filter(u => dist(u,this.to(14,16))>12), out, { t:'move', ids:[], ...this.to(14,16) }, 5);
+        this.send(s, army.filter(u => dist(u,yard)<c.relief && dist(u,this.to(14,16))>12), out, { t:'move', ids:[], ...this.to(14,16) }, 5);
         // On Crown keep the reserve inside. Armies that have crossed must
         // still be able to finish their assaults outside the opposing gates.
-        if (!racing && (!this.war || this.duo)) return out;
+        if (!pressed && (!this.war || this.duo)) return out;
       } else {
+        const relief=army.filter(u=>dist(u,home)<c.relief && (!racing || dist(u,home)<dist(u,enemy)));
         this.send(s, relief, out, { t:'attack', ids:[], target:t.id }, 3);
         if(!racing) return out;
       }
@@ -522,8 +525,8 @@ export class Warlord {
           .slice(0,CFG.bots.strategy.style[this.lord].bodyguards).filter(u=>!u.guard);
         if(detail.length) out.push({t:'guard',ids:detail.map(u=>u.id)});
       }
-      const field=(u:MyUnit)=>!stay.includes(u) && (!racing || !relief.includes(u));
-      this.attack(s,men.filter(field),army.filter(field),rams,out,racing);
+      const field=(u:MyUnit)=>!stay.includes(u) && (!pressed || dist(u,home)>c.relief);
+      this.attack(s,men.filter(field),army.filter(field),rams,out,pressed);
       return out;
     }
     const guns = s.units.filter(u => u.role === 'catapult' && dist(u,yard) > policy.regroup);
@@ -678,7 +681,7 @@ export class Warlord {
   private free(u: MyUnit, s: Snapshot, hold: number) { if ((this.busy.get(u.id) ?? 0) > s.time) return false; this.busy.set(u.id, s.time + hold); return true; }
   private send(s: Snapshot, us: MyUnit[], out: Order[], o: Extract<Order, { t: 'move' | 'attack' }>, hold: number) { const ids = us.filter((u) => hold === 0 || this.free(u, s, hold)).map((u) => u.id).slice(0, 80); if (ids.length) out.push({ ...o, ids }); }
 
-  private attack(s: Snapshot, men: MyUnit[], army: MyUnit[], rams: MyUnit[], out: Order[], racing:boolean) {
+  private attack(s: Snapshot, men: MyUnit[], army: MyUnit[], rams: MyUnit[], out: Order[], pressed:boolean) {
     const there = HOMES[this.foe], keep = CASTLES[this.foe];
     const foe = s.foes.find(f => f.role === 'king' && f.side === this.foe && dist(f,keep) < CFG.bots.campaign.outer);
     const walls = s.towers.filter(t => t.side === this.foe && t.kind !== 'trap');
@@ -705,8 +708,8 @@ export class Warlord {
         ? CFG.bots.campaign.flank * (this.failed % 2 ? 1 : -1) : 0;
       const meet = w.meet ??= approach(this.side,this.foe,turn,this.reports,s.time,this.lord);
       const bearing = Math.atan2(meet.z-keep.z,meet.x-keep.x);
-      if (!w.on && (racing || !rams.length || s.time - w.since > 190 || (rams.some((r) => dist(r, meet) < 20) && army.filter((u) => dist(u, meet) < 34).length > army.length * 0.6))) { w.on = s.time; w.walls = near; }
-      const open = racing || !rams.length || near < w.walls || (w.on > 0 && s.time - w.on > 110);
+      if (!w.on && (pressed || !rams.length || s.time - w.since > 190 || (rams.some((r) => dist(r, meet) < 20) && army.filter((u) => dist(u, meet) < 34).length > army.length * 0.6))) { w.on = s.time; w.walls = near; }
+      const open = pressed || !rams.length || near < w.walls || (w.on > 0 && s.time - w.on > 110);
       if (!w.on) {
         // Rams that are close to the soldiers go in one column with them; the others catch up alone.
         const go = (us: MyUnit[]) => this.send(s, us, out, { t: 'move', ids: [], ...meet }, 6), men = army.filter((u) => dist(u, meet) > 14), carts = rams.filter((u) => dist(u, meet) > 12), by = carts.filter((r) => men.filter((u) => dist(u, r) < 30).length >= 4), group = by.length ? men.filter((u) => by.some((r) => dist(u, r) < 40)) : [];
@@ -716,7 +719,7 @@ export class Warlord {
       }
       // A rival who leaves the valley undefended can still mass an army behind the gate.
       // Give the guns a bounded firing window before committing the column.
-      if (!racing && guns.length && this.prepareBattery(s) && s.time-w.on < plan.barrage) {
+      if (!pressed && guns.length && this.prepareBattery(s) && s.time-w.on < plan.barrage) {
         const point = nearestFree({x:keep.x + Math.cos(bearing)*plan.stand, z:keep.z + Math.sin(bearing)*plan.stand});
         this.send(s, [...army, ...rams].filter(u=>dist(u,point)>CFG.siege.catapult.min),out,{t:'move',ids:[],...point},5);
         for (const gun of guns) if (gun.mode!=='fight') {

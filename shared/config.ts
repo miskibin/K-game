@@ -234,7 +234,7 @@ export const CFG = {
     strategy: {
       memory: 210, patrolMemory: 40, radius: 32, reports: 36, losses: 3, danger: 68, tower: 85,
       guard: 3, climb: 2, bridge: 14, margin: 8, scoutTime: 50, scoutRange: 54, interval: 120,
-      commit: 110, detachment: 4, minimum: 7, safe: 0.65, observe: 26, watch: 40,
+      commit: 110, relief: 150, invasion: 8, detachment: 4, minimum: 7, safe: 0.65, observe: 26, watch: 40,
       food: 30, reserve: 100, surplus: 230, opening: 100, hold: 6,
       style: {
         gromislaw: { bodyguards: 1, scout: 140, raid: 175, risk: 0.65, blockade: 0, prize: 42, window: 50 },
