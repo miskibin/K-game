@@ -223,9 +223,13 @@ Niski, tępy, głodny; gotowy głos „Dante”. Głos `wXvR48IpOq9HACltTmt7`.
 | `troll-spot-3` | Mój most! [confused] Gdzie most? |
 | `troll-spot-4` | Obiad sam przyszedł! Mniam! |
 
+## Portrety rywali
+
+Podczas wypowiedzi widać portret i imię. Przy wyciszeniu lub braku nagrania gra pokazuje też tekst z `LORDS` w `client/src/text.ts`. Każde nagranie, także angielskie, ma osobną sekwencję ruchów ust. Po zmianie plików OGG uruchom `python3 scripts/levels.py` oraz `python3 scripts/lips.py` z katalogu gry. Do generowania animacji potrzebne są FFmpeg, NumPy i SciPy. Powitanie Gromisława ma ręcznie ustawione ruchy ust przypisane do konkretnego nagrania.
+
 ## Baron Lichwa
 
-Władca bota w Twierdzy. Lichwiarz, dla którego wojna to windykacja: spokojny, zimny, lekko znudzony; gotowy głos „Silas”. Głos `WzVKtqQpTUUQ2JNx8YxI`. Te same słowa pokazuje ekran (`LORDS` w `client/src/text.ts`).
+Władca bota w Twierdzy. Lichwiarz, dla którego wojna to windykacja: spokojny, zimny, lekko znudzony; gotowy głos „Silas”. Głos `WzVKtqQpTUUQ2JNx8YxI`.
 
 | Plik | Kwestia |
 | --- | --- |
@@ -246,7 +250,7 @@ Władca bota w Twierdzy. Lichwiarz, dla którego wojna to windykacja: spokojny, 
 
 ## Gromisław Niezwyciężony
 
-Drugi władca bota w Twierdzy. Huczy, sapie i nigdy nie przyznał się do porażki; śmieszny, bo mówi to całkiem poważnie. Głos `JwRLuHdInkTb3YWJzixt`. Przed kwestią trąbi fałszujący herold (`sfx/herald`). Te same słowa pokazuje ekran (`LORDS` w `client/src/text.ts`). Po angielsku są tylko napisy.
+Drugi władca bota w Twierdzy. Huczy, sapie i nigdy nie przyznał się do porażki; śmieszny, bo mówi to całkiem poważnie. Głos `JwRLuHdInkTb3YWJzixt`. Przed kwestią trąbi fałszujący herold (`sfx/herald`). Po angielsku są tylko napisy.
 
 | Plik | Kwestia |
 | --- | --- |

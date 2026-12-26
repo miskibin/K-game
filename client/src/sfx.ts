@@ -140,8 +140,8 @@ export class Sfx {
   build(vol: number) { this.play('beam', vol * 0.28); }
   found() { this.play('bell', 0.4, 1, 0); }
   flag(mine: boolean) { if (mine) this.play('flourish', 0.28, 1, 0.01); else this.play('horn', 0.3, 1.1, 0); }
-  /** What sounds before a lord speaks, and how long it takes: a trumpeter with more pride than practice, or a spoon against a cup. */
-  herald(who: Lord) { if (who === 'gromislaw') { this.play('herald', 0.24, 1, 0); return 1.9; } if (who === 'hrabina') { this.play('spoon', 0.2, 1, 0.01); return 1; } return 0; }
+  /** Announce the rival and leave a beat for the portrait before the line starts. */
+  herald(who: Lord) { if (who === 'gromislaw') { this.play('herald', 0.24, 1, 0); return 3; } if (who === 'hrabina') { this.play('spoon', 0.2, 1, 0.01); return 1.45; } return .95; }
   horn() { this.play('horn', 0.36, 0.85, 0); this.play('roll', 0.28, 1, 0, 0.7); }
   unhood() { this.play('hood', 0.4, 0.85, 0); this.play('roll', 0.34, 1, 0, 0.3); }
   end(won: boolean, king: boolean) { if (king) this.play('crit', 0.36, 1, 0); if (won) this.play('fanfare', 0.45, 1, 0, 0.45); else { this.play('hum', 0.4, 0.8, 0, 0.35); this.play('roll', 0.3, 0.9, 0, 0.5); } }

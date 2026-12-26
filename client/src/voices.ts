@@ -15,6 +15,13 @@ const LINES = [
   'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel', 'beast-frog', 'beast-hen', 'beast-cat', 'beast-goose', 'beast-crow',
   'beast-rabbit',
 ] as const;
+export interface Speech {
+  take: string;
+  duration: number;
+  /** Audio clock in seconds, or -1 if a higher-priority announcement cut in. */
+  position(): number;
+}
+
 export type Line = typeof LINES[number];
 const known = (l: string): l is Line => (LINES as readonly string[]).includes(l);
 /** Cries and beasts are the same in every language. */
@@ -54,12 +61,18 @@ export class Voices {
   }
   /** News cut in on small talk. */
   news(line: Line, vol = 0.85) {
-    if (!this.on) return; const t = this.ctx.currentTime; if (this.now && t < this.busy) { this.now.g.gain.setTargetAtTime(0, t, 0.05); this.now.s.stop(t + 0.3); }
+    if (!this.on) return; const t = this.ctx.currentTime; if (this.now && t < this.busy) { this.now.g.gain.setTargetAtTime(0, t, 0.05); this.now.s.stop(t + 0.3); this.now = null; }
     const p = this.start(line, vol); if (!p) return; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
   }
   get talking() { return this.ctx.currentTime < this.busy; }
-  /** One given take, for a speaker whose words are also on the screen. Returns its length, or 0 when it is silent. */
-  exact(line: Line, n: number, vol = 0.85) { const t = this.ctx.currentTime, p = this.on ? this.start(line, vol, 1, file(line, n)) : null; if (!p) return 0; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1; return p.time; }
+  /** Play the selected rival take, keeping its animation on the same clock. */
+  exact(line: Line, n: number, vol = 0.85): Speech | null {
+    const path = file(line, n), t = this.ctx.currentTime;
+    const p = this.on ? this.start(line, vol, 1, path) : null;
+    if (!p) return null;
+    this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
+    return { take: path.slice('voice/'.length), duration: p.time, position: () => this.now === p ? this.ctx.currentTime - t : -1 };
+  }
   /** Cries, beasts and talk in the villages: part of the world, heard from afar and never in the way. */
   private quiet = new Map<Line, number>();
   world(line: string, vol: number, gap = 0.5, rate = 1) { const t = this.ctx.currentTime; if (!this.on || !known(line) || t < (this.quiet.get(line) ?? 0)) return; const p = this.start(line, vol, rate); if (p) this.quiet.set(line, t + p.time + gap); }
