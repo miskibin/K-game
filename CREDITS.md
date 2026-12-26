@@ -13,3 +13,5 @@
 Barks of the dachshunds (`voice/dachshund-*.ogg`): made with ElevenLabs sound effects.
 
 Workshop ambience (`ambient/hut`, `farm`, `quarry`, `mill`, `bakery`): original sound effects generated with OpenAI Sound, layered and edited for seamless playback.
+
+Weather and landscape ambience (wind, forest, rain, meadow, desert, night and dawn) generated with OpenAI Sound and edited for looping.

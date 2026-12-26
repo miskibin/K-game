@@ -76,7 +76,7 @@ export class Siege extends Sim {
   /** Houses and lairs, in the order of `standing()`. */
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private ladders = new Map<Unit, { side: Side; push: number }>(); private raising = new Map<Unit, number>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
   constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[]) {
-    super(seed, start, levels, teams); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
+    super(seed, start, levels, teams); this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
     for (const s of this.sides) { const extra = CFG.handicap[levels[s]].stock; this.stock[s] = { food: S.stock.food + extra, wood: S.stock.wood + extra, stone: S.stock.stone, flour: 0, bread: S.stock.bread + extra }; }
     for (const s of this.sides) { const k = this.king(s); if (k) { k.tough = this.sides.length > 2 ? S.kingToughCrowd : S.kingTough; k.hp = maxHp(k); } }
     for (const q of standing()) { const u = this.add(WILD, q.kind as Role, q); u.x = q.x; u.z = q.z; u.rot = q.rot; this.stands.push(u); }
@@ -253,6 +253,11 @@ export class Siege extends Sim {
     this.refence(); const i = this.stands.indexOf(t); if (i < 0) return;
     if (t.role === 'house') { const p = this.posts[i]; if (p.unit?.alive) this.leave(p.unit); p.back = Infinity; return; }
     this.dens.forEach((d) => { if (dist(d.at, t) < 1) d.back = Infinity; }); if (by && by.side !== WILD) for (const g of ['food', 'wood'] as const) this.pay(by.side, g, S.lairGift, { x: t.x + (g === 'wood' ? 2 : 0), z: t.z }, true);
+  }
+
+  protected override weatherDuration() {
+    const [min, max] = this.weather === 'sun' ? S.clearSeconds : S.badWeatherSeconds;
+    return min + this.rnd() * (max - min);
   }
 
   // ---------- goods ----------

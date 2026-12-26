@@ -155,7 +155,7 @@ export class Effects {
     const fires = this.hearths.length ? [...this.chimneys, ...this.hearths.slice(0, this.spare)] : this.chimneys; this.smoke.count = fires.length * 6;
     fires.forEach((p, i) => { for (let k = 0; k < 6; k++) { const a = (t * 0.13 + k / 6 + i * 0.17) % 1, s = Math.sin(Math.PI * Math.min(1, a * 1.15)) * (0.55 + a * 1.5); d.position.set(p.x + a * a * 2.4 + Math.sin(t * 0.6 + k * 2 + i) * 0.25 * a, p.y + a * 5.2, p.z + Math.cos(k * 3 + i) * 0.3 * a); d.rotation.set(k, t * 0.2 + k, 0); d.scale.setScalar(Math.max(0.001, s)); d.updateMatrix(); this.smoke.setMatrixAt(i * 6 + k, d.matrix); } });
     this.smoke.instanceMatrix.needsUpdate = true;
-    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * 0.62 * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
+    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
     this.glow.instanceColor!.needsUpdate = true;
     this.built.wheels.forEach((w) => { if (w.userData.wind) w.rotation.z -= dt * 0.7; else w.rotation.x += dt * 0.5; });
     this.built.banners.forEach((b, i) => { b.position.y = 0; b.rotation.z = Math.sin(t * 1.4 + i) * 0.006; });

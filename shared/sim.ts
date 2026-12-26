@@ -331,10 +331,14 @@ export class Sim {
     if (this.n % CFG.tick === 0) this.traces = this.traces.filter((t) => this.time - t.born < CFG.printLife);
   }
   /** Weather is the same for everyone and depends on nothing but chance. */
+  protected weatherDuration() {
+    const [a, b] = CFG.weatherEvery;
+    return (a + this.rnd() * (b - a)) * (this.weather === 'sun' ? 1 : CFG.weatherShare);
+  }
   protected sky() {
-    if (this.time < this.skyAt) return; const [a, b] = CFG.weatherEvery, was = this.weather;
+    if (this.time < this.skyAt) return; const was = this.weather;
     this.weather = was === 'sun' ? (['fog', 'rain', 'fog', 'storm'] as const)[Math.floor(this.rnd() * 4)] : 'sun';
-    this.skyAt = this.time + (a + this.rnd() * (b - a)) * (this.weather === 'sun' ? 1 : CFG.weatherShare); this.emit('both', { e: 'weather', kind: this.weather });
+    this.skyAt = this.time + this.weatherDuration(); this.emit('both', { e: 'weather', kind: this.weather });
   }
   /** A tower grows, and shoots at the nearest rival once it stands. */
   protected stand(t: Unit, dt: number) {
