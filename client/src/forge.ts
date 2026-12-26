@@ -11,14 +11,14 @@ const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'work' | 'gu
 const KEY: Record<Place, string> = { hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U' };
 /** What stands on each page of the bar. A kind of goods between two buildings shows how the first one feeds the second. */
 const PAGES: Record<'work' | 'guard', (Place | Goods | '|')[]> = { work: ['hut', 'quarry', '|', 'farm', 'food', 'mill', 'flour', 'bakery', '|', 'shaft', 'iron', 'smithy', '|', 'cottage'], guard: ['wall', 'gate', 'tower', 'trap'] };
-const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'ladder'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['guard', tr('Obrona')], ['army', tr('Wojsko')]];
+const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'catapult', 'ladder'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['guard', tr('Obrona')], ['army', tr('Wojsko')]];
 const TAB_ICON: Record<Tab, string> = { work: ICON.farm, guard: ICON.wall, army: ICON.fight };
 export const nameOf = (k: Place) => (k === 'tower' ? tr('Baszta') : T.ROLE[k]);
 /** Everything that something may cost, in the order of the price. */
 const COINS = ['bread', 'arms', 'food', 'wood', 'stone'] as const;
 export const good = (k: Goods, n: number | string) => el('span', { class: 'good' }, el('i', { html: ICON[k] }), el('b', {}, String(n)));
 export const price = (c: Partial<Stock>) => el('em', {}, ...COINS.flatMap((k) => (c[k] ? [el('u', { html: ICON[k] }), String(c[k])] : [])));
-const wage = (r: Buyable, siege: boolean): Partial<Stock> => (r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || (siege && r !== 'peasant' && r !== 'witch') ? S.hire[r] : CFG.cost[r]);
+const wage = (r: Buyable, siege: boolean): Partial<Stock> => (r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || (siege && r !== 'peasant' && r !== 'witch') ? S.hire[r] : CFG.cost[r]);
 /** Twelve wheat in, six flour out, in pictures. */
 export function recipe(k: string) { if (!isShop(k)) return null; const j = S.jobs[k]; return el('div', { class: 'recipe' }, ...(j.from ? [good(j.from, j.take), ...Object.entries(j.also ?? {}).map(([q, n]) => good(q as Goods, n)), el('span', {}, '→')] : []), good(j.makes, j.load)); }
 type Tip = () => (Node | string | null)[];
@@ -46,7 +46,7 @@ export class Forge {
   show(k: string) { this.open(k === 'barracks' ? 'army' : (PAGES.guard as string[]).includes(k) ? 'guard' : 'work'); }
   bind(g: Game | null) {
     this.game = g; if (!g) return; this.head.hidden = !g.siege; this.open(g.siege ? 'work' : 'army'); this.hint = ''; const army = this.pages.get('army')!; (army.children[0] as HTMLElement).hidden = (army.children[1] as HTMLElement).hidden = !g.siege;
-    for (const r of BUY) { const c = this.cards.get(r)!, em = price(wage(r, g.siege)); c.em.replaceWith(em); c.em = em; c.b.hidden = g.siege ? r === 'peasant' || r === 'witch' : r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || r === 'archer' || r === 'ram' || r === 'ladder'; }
+    for (const r of BUY) { const c = this.cards.get(r)!, em = price(wage(r, g.siege)); c.em.replaceWith(em); c.em = em; c.b.hidden = g.siege ? r === 'peasant' || r === 'witch' : r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || r === 'archer' || r === 'ram' || r === 'ladder'; }
   }
   /** Goods under the pointer light up everything that makes or needs them. */
   glow(k: string | null) { for (const [q, c] of this.cards) { const j = isShop(q) ? S.jobs[q] : null; c.b.classList.toggle('glow', !!k && (!!j && (j.makes === k || j.from === k || k in (j.also ?? {})) || (k === 'people' && q === 'cottage'))); } }
@@ -59,7 +59,7 @@ export class Forge {
       set(c, n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : lack(p)); c.b.classList.toggle('on', g.placing === k);
     }
     const ready = !g.siege || own.some((t) => t.kind === 'barracks' && t.built === 1), full = g.siege ? !s.free : s.units.length + s.queue.length >= s.limit;
-    for (const r of BUY) { const c = this.cards.get(r)!, q = s.queue.filter((v) => v.role === r); set(c, !ready ? T.DENIED.barracks : lack(wage(r, g.siege)) ?? (full ? (g.siege ? T.DENIED.hands : T.DENIED.limit) : null)); const num = q.length ? `+${q.length}` : ''; if (c.n.textContent !== num) c.n.textContent = num; c.bar.style.width = q.length ? `${(1 - Math.max(0, q[0].left) / (CFG.spawnTime - s.castle)) * 100}%` : '0'; }
+    for (const r of BUY) { const c = this.cards.get(r)!, q = s.queue.filter((v) => v.role === r); set(c, r === 'catapult' && s.units.filter(u => u.role === r).length + q.length >= S.catapult.limit ? T.DENIED.many : !ready ? T.DENIED.barracks : lack(wage(r, g.siege)) ?? (full ? (g.siege ? T.DENIED.hands : T.DENIED.limit) : null)); const num = q.length ? `+${q.length}` : ''; if (c.n.textContent !== num) c.n.textContent = num; c.bar.style.width = q.length ? `${(1 - Math.max(0, q[0].left) / (CFG.spawnTime - s.castle)) * 100}%` : '0'; }
     // The advisor's next step is marked here too, on its card and on the page that holds it.
     const next: string = g.siege ? g.advice().icon : ''; if (next !== this.hint) { this.cards.get(this.hint)?.b.classList.remove('next'); this.cards.get(next)?.b.classList.add('next'); this.hint = next; const at = next === 'barracks' || BUY.includes(next as Buyable) ? 'army' : (PAGES.guard as string[]).includes(next) ? 'guard' : next in S.cost ? 'work' : ''; for (const [k, b] of this.tabs) b.classList.toggle('next', k === at); }
   }

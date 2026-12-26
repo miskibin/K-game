@@ -137,6 +137,12 @@ export class Effects {
   }
   /** How high somebody stands above the ground here; the match knows. */
   lift: (x: number, z: number) => number = () => 0;
+  stone(fx: number, fz: number, x: number, z: number, sec: number) {
+    const m = this.take('stone', () => new THREE.Mesh(new THREE.DodecahedronGeometry(0.51,0), new THREE.MeshStandardMaterial({ color: '#77716b', flatShading:true })));
+    const a = new THREE.Vector3(fx, standY(fx,fz)+3.9, fz), b = new THREE.Vector3(x,standY(x,z)+2.4,z);
+    m.position.copy(a); m.visible = false;
+    this.shots.push({m,a,b,t:-0.46,life:sec-0.46,arc:Math.max(4,a.distanceTo(b)*0.26)});
+  }
   shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0, shot?: Shot) {
     const m = this.take(magic ? 'fire' : 'arrow', () => new THREE.Mesh(magic ? fireball() : new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: magic ? '#ffffff' : '#3a2a20', vertexColors: magic, toneMapped: false, side: THREE.DoubleSide }))), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
     m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2, target: shot?.target, land: shot?.land });

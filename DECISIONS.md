@@ -158,3 +158,11 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **What the host's computer says is not trusted.** The server passes on only views and the end of the match, never with `<` or a backslash in them, since other people's pages show them. The host can still cheat in his own match.
 - **A match dies with the computer that runs it.** A short break of the line is waited out; otherwise everybody returns to the table and the server is chosen for the next match.
 - **Page, application and server compare a hash of `shared/`**, because an installed game may be older than the server.
+
+
+## Stronghold commands, diplomacy and sieges
+
+- A move with Shift appends ground coordinates. A patrol repeats a leg in each direction and engages according to stance. Only the owner sees the route and the rally point. Watchmen on walls and ladder crews already climbing cannot start a route. Pings are separate from visibility. They neither scout nor target units.
+- Trade and pact decisions use only the ruler's view. A substantial completed deal, a gift or an honoured debt can help. Unpaid bills and theft temporarily outweigh goodwill. A betrayal still prevents a pact. The refusal timer is per ruler, so sending the same request over and over does not roll dice.
+- After the opening a bot aims for its team's share of villages. A shortage can justify another raid. After a failed assault in a duel the small raiding party can also cut the rival's supplies while the main force regroups. After a loss the bot waits before retaking that flag. A late failed march calls for a larger group, with exceptions for a counterattack and a full castle. On large duel maps the next column approaches from another flank. Human players keep the same capture times and victory condition.
+- Catapults can hit spotted rival buildings, cannot shoot people or climb a wall and need an escort. A stone can be interrupted during wind-up. Its impact hides the firing position from anyone who cannot see the launcher. Only a damaged, completed civilian building or barracks may burn. Fire has a fixed duration, never stacks and ends in rain or on an alliance. Debris comes from observed losses and never blocks paths.

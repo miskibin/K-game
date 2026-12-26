@@ -1,5 +1,5 @@
 import { CFG } from './config.ts';
-import { HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ORES, OUTCROPS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
+import { W, H, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ORES, OUTCROPS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
 import { lift } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
@@ -146,7 +146,63 @@ export class Siege extends Sim {
     for (const t of course(a, b).slice(0, 60)) { if (mine.some((q) => dist(q, t) < 0.5)) continue; const bar = this.bar(side, t, foes); if (bar) { bad ??= bar; continue; } if (this.full(side, 'wall') || !this.pay1(side, S.cost.wall)) break; const u = this.raised(side, t); first ??= u; }
     if (!first && bad) this.emit(side, { e: 'denied', why: bad }); this.refence(); return first;
   }
+  private routes = new Map<Unit, { points: P[]; patrol: boolean }>();
+  private rallies = new Map<Side, P>();
+  private nextPing = new Map<Side, number>();
+  private inside(p: P) { return Math.abs(p.x) < W / 2 && Math.abs(p.z) < H / 2; }
+
+  private route(side: Side, o: Extract<Order, { t: 'move' | 'patrol' }>) {
+    if (!this.inside(o)) return;
+    const dest = { x: o.x, z: o.z }, launch: number[] = [];
+    for (const u of this.mine(side, o.ids)) {
+      if (this.climbs.has(u) || this.raising.has(u)) continue;
+      if (o.t === 'patrol') {
+        if (!isFighter(u.role) || dist(u, dest) < S.commands.minPatrol) continue;
+        this.routes.set(u, { points: [{ x: u.x, z: u.z }, dest], patrol: true });
+        launch.push(u.id);
+      } else if (u.goal || u.target || u.path.length || this.routes.has(u)) {
+        const route = this.routes.get(u) ?? { points: [], patrol: false };
+        if (route.patrol) { route.patrol = false; route.points = []; }
+        if (route.points.length < S.commands.waypoints) route.points.push(dest);
+        this.routes.set(u, route);
+      } else launch.push(u.id);
+    }
+    if (launch.length) this.marchTo(side, launch, dest);
+  }
+  private marchTo(side: Side, ids: number[], p: P) {
+    super.order(side, { t: 'move', ids, x: p.x, z: p.z });
+    this.muster(side, ids, p);
+  }
+  private followRoutes() {
+    // Points from one order are shared. March together when several soldiers arrive together.
+    const groups = new Map<P, { side: Side; ids: number[] }>();
+    for (const [u, route] of this.routes) {
+      if (!u.alive || this.out[u.side]) { this.routes.delete(u); continue; }
+      if (u.target || u.goal || u.path.length) continue;
+      const next = route.points.shift()!;
+      if (route.patrol) route.points.push(next);
+      if (!route.points.length) this.routes.delete(u);
+      const group = groups.get(next) ?? { side: u.side, ids: [] };
+      group.ids.push(u.id); groups.set(next, group);
+    }
+    for (const [to, g] of groups) this.marchTo(g.side, g.ids, to);
+  }
+
   override order(side: Side, o: Order) {
+    if (this.over || this.out[side]) return;
+    useMap(this.map);
+    if (o.t === 'ping') {
+      if (!this.inside(o) || (this.nextPing.get(side) ?? 0) > this.time) return;
+      this.nextPing.set(side, this.time + S.commands.pingEvery);
+      for (const q of this.sides) if (!this.out[q] && this.friend(q, side)) this.emit(q, { e: 'ping', side, x:o.x, z:o.z });
+      return;
+    }
+    if (o.t === 'rally') {
+      if (!o.point) this.rallies.delete(side);
+      else if (this.barracks(side) && this.inside(o.point)) this.rallies.set(side, { ...o.point });
+      return;
+    }
+    if (o.t === 'patrol' || (o.t === 'move' && o.append)) return this.route(side, o);
     if (o.t === 'raze') {
       const id = o.id, t = this.works(side).find((q) => q.id === id); if (!t || this.over || this.out[side]) return; const n = Math.floor(S.cost[t.role as Work].wood * (t.built === 0 ? 1 : S.back * (t.built < 1 ? 1 : share(t))));
       this.kill(t); this.refence(); if (n) this.pay(side, 'wood', n, t, false); return;
@@ -159,13 +215,23 @@ export class Siege extends Sim {
       if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target && BUILT.has(u.target.role)) this.calm(u);
       u.stance = o.stance ?? undefined;
     } return; }
+    if (o.t === 'man' || o.t === 'move' || o.t === 'attack' || o.t === 'stop' || o.t === 'guard') {
+      for (const u of this.mine(side, o.ids)) { this.routes.delete(u); this.raising.delete(u); }
+    }
     if (o.t === 'man') return this.man(side, o.ids, o.id);
-    if ('ids' in o) for (const id of o.ids) this.raising.delete(this.units.find((u) => u.id === id)!);
     if (o.t === 'crown' || o.t === 'fort' || o.t === 'gather' || o.t === 'help') return;
     // Whoever stands on a wall comes down first, unless he can do it from where he is.
     if ('ids' in o) { const up = this.units.filter((u) => u.side === side && this.climbs.has(u) && (o as { ids: number[] }).ids.includes(u.id)); if (up.length) { const rest = (o as { ids: number[] }).ids.filter((id) => !up.some((u) => u.id === id)); up.forEach((u, i) => this.descend(u, o, i)); if (!rest.length) return; o = { ...o, ids: rest } as Order; } }
     // A ladder leans on rival walls and does nothing else.
     if (o.t === 'attack') { const t = this.aimed(side, o.target), ids = o.ids; const lads = this.units.filter((u) => u.alive && u.side === side && u.role === 'ladder' && ids.includes(u.id)); if (lads.length) { o = { ...o, ids: ids.filter((id) => !lads.some((u) => u.id === id)) }; if (t && isWall(t.role) && t.side !== WILD && !this.friend(t.side, side)) for (const u of lads) { this.drop(u); u.goal = null; u.build = null; this.raising.set(u, t.id); this.go(u, this.by(u, t)); } if (!o.ids.length) return; } }
+    // Only a visible hostile structure can be targeted. Do not follow a guessed id into fog.
+    if (o.t === 'attack') {
+      const t = this.aimed(side, o.target);
+      if (!t?.alive || this.friend(side,t.side) || !this.visibleTo(side,t)) return;
+      if (!BUILT.has(t.role) || t.side === WILD || t.role === 'trap') {
+        o = { ...o, ids:this.mine(side,o.ids).filter(u => u.role !== 'catapult').map(u => u.id) };
+      }
+    }
     // A ram cannot chase people, so it keeps doing what it did.
     if (o.t === 'attack') { const t = this.aimed(side, o.target); if (t && !BUILT.has(t.role)) o = { ...o, ids: o.ids.filter((id) => this.units.find((u) => u.id === id)?.role !== 'ram') }; }
     super.order(side, o); if (o.t === 'move') this.muster(side, o.ids, o);
@@ -189,7 +255,8 @@ export class Siege extends Sim {
   private homeward(side: Side, p: P) { return dist(p, HOMES[side]) < S.march.home; }
   protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
   protected override drill(dt: number) {
-    this.burn(); if (this.n % 5 === 0) this.line();
+    if (this.routes.size && this.n % 5 === 0) this.followRoutes();
+    this.burn(); this.smother(); if (this.n % 5 === 0) this.line();
     if (!this.columns.length) return; const look = this.n % 3 === 0, bit = (u: unknown) => this.bit(u as Unit);
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
@@ -215,7 +282,11 @@ export class Siege extends Sim {
     return best;
   }
   /** The furious go at everybody they meet on their way, unless they were called home. */
-  protected override eager(u: Unit) { return !!u.goal && this.mood(u) === 'fury' && !this.climbs.has(u) && !this.homeward(u.side, u.goal); }
+  protected override eager(u: Unit) {
+    if (!u.goal || this.climbs.has(u)) return false;
+    if (this.routes.get(u)?.patrol && !this.mood(u)) return true;
+    return this.mood(u) === 'fury' && !this.homeward(u.side, u.goal);
+  }
   protected override minds(u: Unit, by: Unit) { return this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by); }
   /** What part of his pace somebody walks at so that the line holds, and where those who shoot step back to. */
   private tempo = new Map<Unit, number>(); private shelter = new Map<Unit, P>();
@@ -224,7 +295,7 @@ export class Siege extends Sim {
     this.tempo.clear(); this.shelter.clear(); const L = S.line, pace = (u: Unit) => S.pace[u.role] ?? 1, foes: Unit[] = [], blades: Unit[] = [], bows: Unit[] = [], sent = new Map<Unit, Unit[]>();
     for (const u of this.units) {
       if (!u.alive || BUILT.has(u.role) || !isPerson(u.role) || u.folk >= 0) { if (u.alive && u.side === WILD) foes.push(u); continue; } if (this.above(u)) continue;
-      const far = SHOOTS.has(u.role); if (!far && u.role !== 'peasant' && u.role !== 'ram' && u.role !== 'ladder') { foes.push(u); if (u.role !== 'king') blades.push(u); } else if (far && u.mode === 'fight' && !u.guard && !this.mood(u)) bows.push(u);
+      const far = SHOOTS.has(u.role); if (!far && u.role !== 'peasant' && u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'ladder') { foes.push(u); if (u.role !== 'king') blades.push(u); } else if (far && u.mode === 'fight' && !u.guard && !this.mood(u)) bows.push(u);
       if (u.target && !u.auto && u.mode === 'walk' && this.mood(u) !== 'fury') { const all = sent.get(u.target); if (all) all.push(u); else sent.set(u.target, [u]); }
     }
     for (const [t, all] of sent) if (all.length > 1) {
@@ -266,13 +337,40 @@ export class Siege extends Sim {
   }
   /** Bombs of those who fell with one in their hands. */
   private fuses: { at: number; p: P; side: Side }[] = [];
-  protected override kill(u: Unit) { if (u.role === 'bomber' && u.alive) this.fuses.push({ at: this.time + S.bomb.fuse, p: { x: u.x, z: u.z }, side: u.side }); super.kill(u); }
+  protected override kill(u: Unit) {
+    this.routes.delete(u); this.fires.delete(u);
+    if (u.role === 'barracks' && !this.works(u.side).some(q => q !== u && q.role === 'barracks' && q.built >= 1)) this.rallies.delete(u.side);
+    if (u.role === 'bomber' && u.alive) this.fuses.push({ at: this.time + S.bomb.fuse, p: { x: u.x, z: u.z }, side: u.side }); super.kill(u); }
+  // One short burn per ignition. Further hits never stack or refresh its duration.
+  private fires = new Map<Unit, { side: Side; next: number; left: number }>();
+  private wet() { return this.weather === 'rain' || this.weather === 'storm'; }
+  protected override damaged(h: Hit) {
+    const t = h.to, side = h.by?.side ?? h.side;
+    if ((h.kind !== 'bomb' && h.kind !== 'stone') || side === undefined || t.side === WILD || this.friend(side,t.side)) return;
+    if (this.wet() || this.fires.has(t) || isWall(t.role) || t.role === 'tower' || t.role === 'trap') return;
+    if (t.built >= 1 && t.hp > 0 && share(t) <= S.fire.threshold)
+      this.fires.set(t, { side, next:this.time + 1, left:S.fire.seconds });
+  }
+  private smother() {
+    for (const [t,f] of this.fires) {
+      if (this.wet() || !t.alive || this.friend(t.side,f.side) || this.out[f.side]) { this.fires.delete(t); continue; }
+      if (this.time < f.next) continue;
+      this.hits.push({ by:null, side:f.side, from:t, to:t, kind:'fire', dmg:S.fire.damage });
+      f.next++;
+      if (--f.left <= 0) this.fires.delete(t);
+    }
+  }
   private burn() {
     if (!this.fuses.length) return; const now = this.fuses.filter((f) => f.at <= this.time); if (!now.length) return; this.fuses = this.fuses.filter((f) => f.at > this.time);
-    for (const { p, side } of now) { this.show(p, { e: 'blast', x: round(p.x), z: round(p.z), small: true }); for (const q of this.units) if (q.alive && !this.friend(q.side, side) && q.role !== 'trap' && dist(q, p) < S.bomb.last + Math.max(0, this.bulk(q) - 0.2)) this.hits.push({ by: null, from: p, to: q, dmg: CFG.dmg.bomber, kind: 'bomb' }); }
+    for (const { p, side } of now) { this.show(p, { e: 'blast', x: round(p.x), z: round(p.z), small: true }); for (const q of this.units) if (q.alive && !this.friend(q.side, side) && q.role !== 'trap' && dist(q, p) < S.bomb.last + Math.max(0, this.bulk(q) - 0.2)) this.hits.push({ by: null, side, from: p, to: q, dmg: CFG.dmg.bomber, kind: 'bomb' }); }
   }
   /** Houses and lairs stand where the map shows them, so people march there from anywhere. */
   protected override visibleTo(side: Side, u: Unit) { return u.role === 'house' || u.role === 'lair' || (BUILT.has(u.role) && u.role !== 'trap' ? u.built > 0 && this.sees(side, u, S.sightHouse) : super.visibleTo(side, u)); }
+  // A siege engine can see a building beyond normal unit sight. Remove its model on
+  // a witnessed collapse, but never broadcast distant village houses, lairs or traps.
+  protected override observesLoss(side: Side, u: Unit) {
+    return u.side !== WILD && BUILT.has(u.role) && u.role !== 'trap' ? this.visibleTo(side, u) : super.observesLoss(side, u);
+  }
   protected override aimed(side: Side, key: string) { const n = /^s(\d+)$/.exec(key); return n ? this.stands[Number(n[1])] ?? null : super.aimed(side, key); }
   // ---------- on the walls ----------
   protected override above(u: Unit) { const c = this.climbs.get(u); return !!c && c.stage !== 'to'; }
@@ -281,7 +379,7 @@ export class Siege extends Sim {
   private spread2(from: Unit): Map<Unit, Unit | null> { const all = this.tops(from.side), seen = new Map<Unit, Unit | null>([[from, null]]), todo = [from]; for (let i = 0; i < todo.length; i++) for (const w of all) if (!seen.has(w) && dist(w, todo[i]) < G * 1.1) { seen.set(w, todo[i]); todo.push(w); } return seen; }
   private place2(c: Climb): P { const w = c.on, o = w.role === 'tower' ? 0.6 : 1; return { x: w.x + Math.sin(w.rot) * o * (c.slot ? 1 : -1), z: w.z + Math.cos(w.rot) * o * (c.slot ? 1 : -1) }; }
   private man(side: Side, ids: number[], id: number) {
-    const all = this.tops(side), goal = all.find((w) => w.id === id), us = this.mine(side, ids).filter((u) => u.role !== 'ram' && u.role !== 'ladder' && u.role !== 'rider'); if (!goal || !us.length) return; const seen = this.spread2(goal), taken = new Set<string>(); for (const [u, c] of this.climbs) if (!us.includes(u)) taken.add(`${c.goal.id}/${c.slot}`);
+    const all = this.tops(side), goal = all.find((w) => w.id === id), us = this.mine(side, ids).filter((u) => u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'ladder' && u.role !== 'rider'); if (!goal || !us.length) return; const seen = this.spread2(goal), taken = new Set<string>(); for (const [u, c] of this.climbs) if (!us.includes(u)) taken.add(`${c.goal.id}/${c.slot}`);
     // The piece that was pointed at first, then its neighbours, then any other wall close by.
     const order = [...seen.keys(), ...all.filter((w) => !seen.has(w)).sort((p, q) => dist(p, goal) - dist(q, goal))];
     for (const u of us) {
@@ -306,6 +404,7 @@ export class Siege extends Sim {
   }
   private fallOff(u: Unit) { this.climbs.delete(u); u.target = null; u.path = []; u.mode = 'idle'; this.hits.push({ by: null, from: { x: u.x + 0.1, z: u.z }, to: u, dmg: S.drop, kind: 'blade' }); }
   protected override advance(u: Unit, dt: number) {
+    if (u.role === 'catapult' && u.target && (dist(u,u.target) < S.catapult.min || this.friend(u.side,u.target.side))) this.drop(u);
     const id = this.raising.get(u); if (id !== undefined) this.lean(u, id, dt);
     const c = this.climbs.get(u); if (!c) { if (u.role === 'ladder' && u.target) u.target = null; super.advance(u, dt); this.followThrough(u, dt); if (this.shelter.size) this.yieldBack(u, dt); return; }
     if (!c.on.alive || !c.goal.alive) { if (c.stage === 'to') { this.climbs.delete(u); return; } if (!c.on.alive) { this.fallOff(u); return; } c.goal = c.on; c.route = []; }
@@ -407,10 +506,12 @@ export class Siege extends Sim {
 
   // ---------- fighting ----------
   protected override manner(u: Unit, t: Unit) {
+    if (u.role === 'catapult') return 'stone';
     if (u.role === 'spear') return 'thrust'; if (u.role !== 'rider') return super.manner(u, t);
     const run = u.run ?? 0; u.run = 0; return run >= S.charge.run && !BUILT.has(t.role) ? 'charge' : 'blade';
   }
   protected override scale(h: Hit) {
+    if (h.kind === 'stone' || h.kind === 'fire') return BUILT.has(h.to.role) ? (h.to.built < 1 ? S.frail : 1) : 0;
     return this.felt(h) * ((h.by && S.versus[h.by.role]?.[h.to.role]) ?? 1) * (h.kind === 'charge' && h.to.role !== 'spear' ? S.charge.dmg : 1);
   }
   private felt(h: Hit) {
@@ -452,7 +553,10 @@ export class Siege extends Sim {
       else if ((this.hungry[s] += dt) >= S.starve) { this.hungry[s] = 0; const u = this.idle(s)[0] ?? this.town(s)[0]; if (u) this.leave(u); }
       // Soldiers step out of the barracks one after another.
       const q = this.queue[s]; if (!q.length) continue; q[0].left -= dt; if (q[0].left > 0) continue;
-      const { role } = q.shift()!, b = this.barracks(s), at = b ? { x: b.x, z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 }), u = this.add(s, role, at); this.evade(u); this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) }); this.emit(s, { e: 'spawn', role });
+      const { role } = q.shift()!, b = this.barracks(s), at = b ? { x: b.x, z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 }), u = this.add(s, role, at); this.evade(u);
+      const rally = b && this.rallies.get(s);
+      if (rally) this.marchTo(s, [u.id], rally);
+      else this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) }); this.emit(s, { e: 'spawn', role });
     }
     if (this.n % 5 === 0) { this.villages(); if (this.n % CFG.tick === 0) this.fates(); this.pushOff(); for (const u of this.climbs.keys()) if (!u.alive) this.climbs.delete(u); for (const u of this.raising.keys()) if (!u.alive) this.raising.delete(u); } if (this.n % 10 === 0) this.hire(); for (const [u, j] of this.jobs) this.toil(u, j, dt);
   }
@@ -541,6 +645,8 @@ export class Siege extends Sim {
   private barracks(side: Side) { return this.works(side).find((u) => u.role === 'barracks' && u.built >= 1); }
   protected override buy(side: Side, role: Buyable) {
     if (role === 'peasant' || role === 'witch') return; if (!this.barracks(side)) return this.emit(side, { e: 'denied', why: 'barracks' });
+    if (role === 'catapult' && this.alive(side).filter(u => u.role === role).length + this.queue[side].filter(q => q.role === role).length >= S.catapult.limit)
+      return this.emit(side, { e:'denied', why:'many' });
     // A soldier is somebody who had no work.
     const b = this.barracks(side)!, u = this.idle(side).sort((p, q) => dist(p, b) - dist(q, b))[0]; if (!u) return this.emit(side, { e: 'denied', why: 'hands' }); if (!this.pay1(side, S.hire[role])) return;
     this.leave(u); this.queue[side].push({ role, left: CFG.spawnTime });
@@ -602,8 +708,8 @@ export class Siege extends Sim {
   private betray(side: Side) {
     const was = this.sides.filter((q) => q !== side && !this.out[q] && this.friend(q, side)); if (!was.length) return; if (this.truce()) return this.part(side); const heir = was.slice().sort((p, q) => dist(CASTLES[p], CASTLES[side]) - dist(CASTLES[q], CASTLES[side]))[0], men = this.alive(side).filter((u) => u.role !== 'king'), king = this.king(side);
     this.teams[side] = this.sworn[side] = Math.max(...this.teams, ...this.sworn) + 1; if (!this.traitors.includes(side)) this.traitors.push(side); this.queue[side] = []; this.offers = this.offers.filter((q) => q.from !== side && q.to !== side);
-    for (const u of men) { this.climbs.delete(u); this.raising.delete(u); this.drop(u); u.guard = false; u.load = null; u.site = null; u.side = heir; u.mode = 'idle'; u.path = []; u.swing = S.shock; }
-    this.realign(); this.refence(); for (const u of men) { this.evade(u); if (king && u.role !== 'ram' && u.role !== 'ladder') { u.target = king; u.repath = 0; u.mode = 'walk'; } }
+    for (const u of men) { this.routes.delete(u); this.climbs.delete(u); this.raising.delete(u); this.drop(u); u.guard = false; u.load = null; u.site = null; u.side = heir; u.mode = 'idle'; u.path = []; u.swing = S.shock; }
+    this.realign(); this.refence(); for (const u of men) { this.evade(u); if (king && u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'ladder') { u.target = king; u.repath = 0; u.mode = 'walk'; } }
     this.emit('both', { e: 'betrayed', by: side, heir, n: men.length, was });
   }
 
@@ -678,7 +784,22 @@ export class Siege extends Sim {
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
-    const v = super.view(side), n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } const leaned = [...this.ladders.keys()]; for (const t of v.towers) if (isWall(t.kind) && leaned.some((w) => dist(w, t) < 0.1)) t.ladder = true; else if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
+    const v = super.view(side), rally = this.rallies.get(side);
+    if (rally && this.barracks(side)) v.rally = { ...rally };
+    if (this.routes.size) {
+      const owned = new Map(v.units.map(u => [u.id, u]));
+      for (const [u, route] of this.routes) {
+        const shown = owned.get(u.id);
+        if (!shown) continue;
+        shown.route = route.points.map(p => ({ ...p }));
+        if (route.patrol) shown.patrol = true;
+      }
+    }
+    // Annotate only buildings already in this player's snapshot.
+    if (this.fires.size) for (const t of v.towers) {
+      for (const u of this.fires.keys()) if (u.side === t.side && u.role === t.kind && dist(t,u) < 0.1) t.burning = true;
+    }
+    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } const leaned = [...this.ladders.keys()]; for (const t of v.towers) if (isWall(t.kind) && leaned.some((w) => dist(w, t) < 0.1)) t.ladder = true; else if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
   }
   /** For tests and bots. */
   static price(kind: Work): Partial<Stock> { return S.cost[kind]; }

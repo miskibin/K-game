@@ -14,13 +14,16 @@ function bag(v: any): Bag | null { if (!v || typeof v !== 'object') return null;
 function order(o: any): Order | null {
   if (!o || typeof o !== 'object') return null;
   switch (o.t) {
-    case 'move': return ids(o.ids) && num(o.x) && num(o.z) ? { t: 'move', ids: o.ids, x: o.x, z: o.z } : null;
+    case 'move': return ids(o.ids) && num(o.x) && num(o.z) && (o.append === undefined || typeof o.append === 'boolean') ? { t: 'move', ids: o.ids, x: o.x, z: o.z, ...(o.append ? { append:true } : {}) } : null;
+    case 'patrol': return ids(o.ids) && num(o.x) && num(o.z) ? { t: 'patrol', ids: o.ids, x: o.x, z: o.z } : null;
+    case 'rally': return o.point === null ? { t:'rally', point:null } : num(o.point?.x) && num(o.point?.z) ? { t:'rally', point:{ x:o.point.x, z:o.point.z } } : null;
+    case 'ping': return num(o.x) && num(o.z) ? { t:'ping', x:o.x, z:o.z } : null;
     case 'attack': return ids(o.ids) && typeof o.target === 'string' && o.target.length < 20 ? { t: 'attack', ids: o.ids, target: o.target } : null;
     case 'gather': return ids(o.ids) && Number.isInteger(o.site) && o.site >= 0 && o.site < 100 ? { t: 'gather', ids: o.ids, site: o.site } : null;
     case 'guard': return ids(o.ids) ? { t: 'guard', ids: o.ids } : null;
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
-    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'archer', 'ladder', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
+    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'catapult', 'archer', 'ladder', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
     case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) ? { t: 'wall', ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz } : null;
     case 'fort': return { t: 'fort' };

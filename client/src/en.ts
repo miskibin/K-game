@@ -5,6 +5,12 @@ export const EN: Record<string, string> = {
   'Miejsca: {n}': 'Capacity: {n}', 'Błąd autozapisu': 'Autosave failed', 'Pauza (Pause)': 'Pause (Pause)', 'Zapisz grę': 'Save game', 'Zapisano grę': 'Game saved', 'Błąd zapisu. Spróbuj ponownie': 'Save failed. Try again',
   'Wczytaj grę': 'Load game', 'Wczytywanie…': 'Loading…', 'Zapis ręczny': 'Manual save', 'Autozapis': 'Autosave',
   'Brak zapisów w tej przeglądarce.': 'No saved games in this browser.', 'Nie udało się odczytać zapisu.': 'Could not load the saved game.',
+  'PPM ustawia punkt zbiórki rekrutów. X go usuwa.': 'Right-click to set the rally point for recruits. X clears it.',
+  'Trasa jest pełna': 'Route is full', '{name} wskazuje miejsce na mapie': '{name} marked the map',
+  'dodaj punkt trasy': 'queue a waypoint', 'patroluj odcinek': 'patrol this route', 'wskaż miejsce sojusznikom': 'ping allies',
+  'zatrzymaj oddział lub usuń zbiórkę w koszarach': 'stop units or clear the barracks rally point',
+  'Katapulta': 'Catapult', 'Katapulty': 'Catapults', 'Za blisko dla katapulty': 'Too close for the catapult',
+  'Ostrzeliwuje budynki z dystansu. Z bliska nie strzela. Potrzebuje osłony.': 'Bombards buildings from afar. Cannot fire at close range. Needs an escort.',
   // people, buildings, beasts
   'Król': 'King', 'Rycerz': 'Knight', 'Szpieg': 'Spy', 'Wiedźma': 'Witch', 'Bombiarz': 'Bomber', 'Chłop': 'Peasant', 'Strażnica': 'Watchtower', 'Mur': 'Wall', 'Wilczy dół': 'Wolf pit', 'Dziki zwierz': 'Wild beast', 'Troll': 'Troll', 'Brama': 'Gate', 'Koszary': 'Barracks', 'Chata': 'Cottage', 'Dom': 'House', 'Jaskinia bestii': 'Beast cave', 'Taran': 'Ram', 'Chata drwala': "Woodcutter's hut", 'Farma': 'Farm', 'Kamieniołom': 'Quarry', 'Młyn': 'Mill', 'Piekarnia': 'Bakery', 'Łucznik': 'Archer', 'Drabina': 'Ladder', 'Baszta': 'Tower',
   'Rycerze': 'Knights', 'Szpiedzy': 'Spies', 'Wiedźmy': 'Witches', 'Bombiarze': 'Bombers', 'Chłopi': 'Peasants', 'Strażnice': 'Watchtowers', 'Mury': 'Walls', 'Wilcze doły': 'Wolf pits', 'Wilki': 'Wolves', 'Trolle': 'Trolls', 'Bramy': 'Gates', 'Chaty': 'Cottages', 'Domy': 'Houses', 'Jaskinie': 'Caves', 'Tarany': 'Rams', 'Chaty drwali': "Woodcutters' huts", 'Farmy': 'Farms', 'Kamieniołomy': 'Quarries', 'Młyny': 'Mills', 'Piekarnie': 'Bakeries', 'Łucznicy': 'Archers', 'Drabiny': 'Ladders',
