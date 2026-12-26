@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, GRANARIES, ROCKS, BRIDGES, CASTLES, FIELDS, H, HAMLETS, HOMES, HOUSES, ROADS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
+import { OPEN, WONDERS, GRANARIES, ROCKS, BRIDGES, CASTLES, FIELDS, H, HAMLETS, HOMES, HOUSES, ROADS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { groundTexture, ponds } from './ground.ts';
 import { shore, steepness } from './coast.ts';
@@ -17,7 +17,9 @@ const LV = 2; let LW = 0, LH = 0, LEVEL = new Float32Array(0);
 function settle() {
   LW = Math.ceil((2 * GROUND.x) / LV) + 1; LH = Math.ceil((GROUND.n + GROUND.s) / LV) + 1; LEVEL = new Float32Array(LW * LH).fill(1);
   const press = (x: number, z: number, r0: number, r1: number) => { for (let j = Math.max(0, Math.floor((z - r1 + GROUND.n) / LV)); j <= Math.min(LH - 1, (z + r1 + GROUND.n) / LV); j++) for (let i = Math.max(0, Math.floor((x - r1 + GROUND.x) / LV)); i <= Math.min(LW - 1, (x + r1 + GROUND.x) / LV); i++) { const v = smooth(r0, r1, Math.hypot(i * LV - GROUND.x - x, j * LV - GROUND.n - z)); if (v < LEVEL[j * LW + i]) LEVEL[j * LW + i] = v; } };
-  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 1, VILLAGE_R[i] + 12)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
+  // Include the terrain mesh jitter and interpolation margin around doorsteps.
+  for (const p of WONDERS) press(p.x, p.z, 10, 18);
+  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
 }
 function level(x: number, z: number) {
   const u = Math.max(0, Math.min(LW - 1.001, (x + GROUND.x) / LV)), v = Math.max(0, Math.min(LH - 1.001, (z + GROUND.n) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * LW + i;

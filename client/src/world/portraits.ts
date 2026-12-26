@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OPEN } from '../../../shared/map.ts';
 import type { Side } from '../../../shared/types.ts';
 import { PLAIN, type Skin } from '../skins.ts';
 import { cloak, costume, arm, hood, ladderGeo, logs, off } from './figure.ts';
@@ -29,7 +30,14 @@ function things(side: Side): Record<string, Shot> {
   const s = WORN[side], out: Record<string, Shot> = {};
   { const g = new Geo(5); for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.17, z = (i % 3 - 1) * 0.16, L = 1.25 + (i % 2) * 0.16, x = Math.sin(a), y = Math.cos(a); g.box(0.06, 2, 0.06, '#c9a24a', x * 0.35, y * 0.35 - 0.35, z, [0, 0, -a]); for (let k = 0; k < 5; k++) for (const s of [-1, 1]) g.ball(0.12, k % 2 ? '#ffd45a' : '#f2b431', x * (L - 0.45 + k * 0.17) + y * s * 0.09, y * (L - 0.45 + k * 0.17) - x * s * 0.09 - 0.25, z, 0, 1.45); } g.cyl(0.36, 0.36, 0.2, 9, '#8a5a34', 0, -0.52, 0); out.food = one(g, 0, 1.36, 0.15, 0.05); }
   out.wood = { parts: [{ g: logs() }], y: 0.12, r: 0.86, yaw: 0.75, pitch: 0.42 };
-  { const t = shape(side, 1); out.tower = { parts: [{ g: t.body }], y: 4.5, r: 4.9, yaw: 0.6, pitch: 0.3 }; const k = shape(side, 2); out.up = { parts: [{ g: k.body }], y: 6, r: 6.4, yaw: 0.6, pitch: 0.3 }; }
+  const towerIcon = (level: number): Shot => {
+    const { body, light } = shape(side, level);
+    body.computeBoundingBox();
+    const y = body.boundingBox!.max.y / 2;
+    return { parts: [{ g: body }, { g: light }], y, r: y + 1.1, yaw: 0.6, pitch: 0.3 };
+  };
+  out.tower = towerIcon(1);
+  out.up = towerIcon(2);
   { out.wall = { parts: [{ g: wallGeo(side, 1).build() }], y: 1.7, r: 2.75, yaw: 0.95, pitch: 0.28 }; out.trap = { parts: [{ g: trapGeo(side).build() }], y: 0.3, r: 2, yaw: 0.4, pitch: 0.75 }; out.chest = { parts: [{ g: chestGeo(false).build() }, { g: chestGeo(true).build().rotateX(-1.1), at: [0, 0.95, -0.55] }], y: 0.95, r: 1.3, yaw: 0.45, pitch: 0.35 }; }
   { const g = new Geo(2); g.box(3.4, 2.6, 2.4, '#a0a3b0', 0, 1.3, 0); g.box(3.6, 0.4, 2.6, '#7f8393', 0, 0.2, 0); for (const x of [-1, 0, 1]) g.box(0.6, 0.6, 0.5, '#c0c3ce', x * 1.35, 2.9, 1); for (const k of [-1, 1]) { g.cyl(0.85, 0.95, 4, 9, '#8f93a4', k * 2, 2, 0.4); g.cyl(1.05, 0.9, 0.5, 9, '#c0c3ce', k * 2, 4.1, 0.4); g.cone(1.2, 1.7, 9, s.main, k * 2, 5.2, 0.4); g.ball(0.2, '#ffd23f', k * 2, 6.15, 0.4, 1); } g.box(1.5, 2, 0.2, '#4b352e', 0, 1, 1.25); g.box(1.6, 2.4, 1.6, '#8f93a4', 0, 4, -0.4); g.cone(1.5, 2, 4, s.main, 0, 6.2, -0.4, [0, 0.785, 0]); g.ball(0.26, '#ffd23f', 0, 7.3, -0.4, 1); out.fort = one(g, 3.6, 4, 0.35, 0.18); }
   { const g = new Geo(3); g.lump(0.5, '#e8b48c', 0, 0.25, 0.1, 0.05, 1, 0.95); for (let i = 0; i < 4; i++) g.lump(0.17, '#f0c29c', -0.33 + i * 0.22, 0.48, 0.42, 0.04, 1, 1.2); g.lump(0.16, '#f0c29c', 0.42, 0.12, 0.4, 0.04, 1); g.cyl(0.36, 0.4, 0.7, 8, s.main, 0, -0.5, 0); g.cyl(0.46, 0.46, 0.2, 8, s.trim, 0, -0.22, 0); for (let i = 0; i < 7; i++) { const a = -1.3 + i * 0.433; g.cone(0.1, 0.45, 4, i % 2 ? '#ffd23f' : '#ff8a3a', Math.sin(a) * 1, 0.25 + Math.cos(a) * 0.95, 0, [0, 0, -a]); } out.might = one(g, 0.2, 1.22, 0.1, 0.05); }
@@ -77,6 +85,6 @@ const made = new Map<string, string>(); let sheet: HTMLStyleElement | null = nul
 export function drawIcons(r: THREE.WebGLRenderer, mine: Side) {
   const css: string[] = [], rule = (sel: string, k: string, url: string) => css.push(`${sel}.ic.${k}{background-image:url(${url})}`), get = (key: string, q: () => Shot) => { let u = made.get(key); if (!u) made.set(key, (u = shoot(r, q()))); return u; };
   for (const side of WORN.keys()) { if (WORN[side] === PLAIN) continue; const s = WORN[side], all = people(s); for (const k of Object.keys(all)) { const u = get(`${s.name}${k}`, () => all[k]); if (side === mine) rule('', k, u); if (side === mine) rule('.ours ', k, u); rule(`.${CORNER[side]} `, k, u); } }
-  const s = WORN[mine], t = things(mine); for (const k of Object.keys(t)) rule('', k, get(['tower', 'up', 'shield', 'wall', 'trap', 'fort', 'might', 'gate', 'barracks', 'cottage', 'ram', 'hut', 'farm', 'quarry', 'mill', 'bakery'].includes(k) ? `${s.name}${k}` : k, () => t[k])); for (const side of WORN.keys()) if (side !== mine && WORN[side] !== PLAIN) rule(`.${CORNER[side]} `, 'tower', get(`${WORN[side].name}tower`, () => things(side as Side).tower));
+  const s = WORN[mine], t = things(mine); for (const k of Object.keys(t)) rule('', k, get(['tower', 'up', 'shield', 'wall', 'trap', 'fort', 'might', 'gate', 'barracks', 'cottage', 'ram', 'hut', 'farm', 'quarry', 'mill', 'bakery'].includes(k) ? `${OPEN}/${mine}/${s.name}${k}` : k, () => t[k])); for (const side of WORN.keys()) if (side !== mine && WORN[side] !== PLAIN) rule(`.${CORNER[side]} `, 'tower', get(`${OPEN}/${side}/${WORN[side].name}tower`, () => things(side as Side).tower));
   if (!sheet) document.head.append((sheet = document.createElement('style'))); sheet.textContent = css.join('\n');
 }
