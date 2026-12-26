@@ -152,7 +152,7 @@ test('a queued engine counts against the number the field army can escort', () =
   assert.equal(hire(),'ram');
   v.queue=[{role:'catapult',left:3}];
   const next=hire();
-  assert.ok(next && !['ram','ladder','catapult'].includes(next));
+  assert.ok(next && !['ram','catapult'].includes(next));
 });
 
 test('after a failed push only the raiding party can cut supplies beyond a fair share of villages', () => {

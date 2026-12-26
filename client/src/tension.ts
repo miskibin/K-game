@@ -1,7 +1,7 @@
 import { CASTLES, dist } from '../../shared/map.ts';
 import type { P, Role, Snapshot } from '../../shared/types.ts';
 
-const soldier = (r?: Role) => r !== 'peasant' && r !== 'ladder' && r !== 'wolf' && r !== 'troll';
+const soldier = (r?: Role) => r !== 'peasant' && r !== 'wolf' && r !== 'troll';
 export type Front = P & { size: number };
 
 /** A keep fires once a second without putting its archers in the snapshot.
