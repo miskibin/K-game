@@ -8,7 +8,7 @@ Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://k
 
 **Kaptury.** Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
 
-**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo.
+**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i styl: cierpliwy Baron Lichwa albo porywczy Gromisław.
 
 **Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Przy spadku wydajności najpierw wyłącza najdroższe dodatki, zamiast od razu obniżać rozdzielczość.
 
@@ -44,7 +44,8 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 | --- | --- |
 | `npm run dev` | serwer (3000) i klient z odświeżaniem na żywo (5173) |
 | `npm test` | zasady, tajność i połączenia |
-| `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; ostatni argument to drużyny, np. `0011` albo `0123` |
+| `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
+| `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
 | `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |
 | `npm run build` | kontrola typów i wersja produkcyjna w `dist/` |
 

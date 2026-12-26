@@ -4,13 +4,15 @@ import { HOMES } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
 import { Warlord } from './warlord.ts';
-import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, Side } from './types.ts';
+import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, Side, Skill } from './types.ts';
 
 /** `table`: people over the network. `solo`: one person and bots, inside the page. */
 export type RoomKind = 'table' | 'solo' | 'tutorial';
 interface Seat extends Omit<Chair, 'online'> { token: string; send: ((m: ServerMsg) => void) | null; goneAt: number }
 export const plain = (skin: number): Look => ({ skin, trim: 0, hair: 0, extra: 0, queen: false });
-const isBot = (s: Seat): s is Seat & { kind: 'easy' | 'normal' } => s.kind === 'easy' || s.kind === 'normal';
+const isSkill = (k: string): k is Skill => k === 'easy' || k === 'normal' || k === 'hard', isBot = (s: Seat): s is Seat & { kind: Skill } => isSkill(s.kind);
+/** Bots at one table have different manners unless somebody wants it otherwise. */
+const LORDS: Lord[] = ['gromislaw', 'baron', 'gromislaw', 'baron'];
 const NAMES = ['Bot', 'Bot Bolko', 'Bot Mieszko', 'Bot Dobrawa'];
 
 /** One table with four chairs. Runs on the server, and in the browser for solo play. */
@@ -23,8 +25,6 @@ export class Room {
   private bots: { mind: Bot | Warlord; side: Side }[] = [];
   /** Which game is played here. The host may change it between matches. */
   game: GameMode = 'hoods';
-  /** Who commands the bot of the stronghold mode when there are just two kingdoms. */
-  lord: Lord = 'baron';
   private pausedLeft: number | null = null; private realms: Realm[] = [];
   emptySince = 0;
   readonly code: string;
@@ -36,8 +36,8 @@ export class Room {
     this.code = code; this.kind = kind; this.now = now; this.emptySince = now();
     if (kind !== 'table') { this.sit(1, 'easy'); if (kind === 'tutorial') this.seats[1].name = 'Mistrz kaptura'; }
   }
-  private empty(i: number, kind: 'open' | 'closed'): Seat { return { kind, name: '', look: plain(i), ready: false, level: 'even', team: i, token: '', send: null, goneAt: 0 }; }
-  private sit(i: number, kind: 'easy' | 'normal') { const s = this.seats[i]; Object.assign(s, { kind, name: NAMES[i], look: { skin: (i * 2 + 1) % 8, trim: 0, hair: i, extra: 0, queen: i === 3 }, ready: true, token: '', send: null }); }
+  private empty(i: number, kind: 'open' | 'closed'): Seat { return { kind, lord: LORDS[i], name: '', look: plain(i), ready: false, level: 'even', team: i, token: '', send: null, goneAt: 0 }; }
+  private sit(i: number, kind: Skill) { const s = this.seats[i]; Object.assign(s, { kind, name: NAMES[i], look: { skin: (i * 2 + 1) % 8, trim: 0, hair: i, extra: 0, queen: i === 3 }, ready: true, token: '', send: null }); }
   /** The first person at the table. */
   private get host() { return this.seats.findIndex((s) => s.kind === 'human'); }
   get used() { return this.seats.some((s) => s.send); }
@@ -47,8 +47,8 @@ export class Room {
     let i = known ? this.seats.findIndex((s) => s.token && s.token === known) : -1;
     if (i < 0) {
       i = this.seats.findIndex((s) => s.kind === 'open');
-      if (i < 0) return null; const { level, team, look } = this.seats[i];
-      this.seats[i] = { kind: 'human', name: name || (i ? 'Gość' : 'Gospodarz'), look, level, team, token, ready: this.kind === 'tutorial', send, goneAt: 0 }; this.sideOf[i] = -1;
+      if (i < 0) return null; const { level, team, look, lord } = this.seats[i];
+      this.seats[i] = { kind: 'human', name: name || (i ? 'Gość' : 'Gospodarz'), look, lord, level, team, token, ready: this.kind === 'tutorial', send, goneAt: 0 }; this.sideOf[i] = -1;
     } else { const s = this.seats[i]; s.send = send; s.goneAt = 0; if (name) s.name = name; }
     this.tellRoom(); const side = this.sideOf[i] as Side;
     if (this.phase === 'play' && side >= 0) { send({ m: 'start', game: this.game, side, realms: this.realms }); if (this.pausedLeft !== null && !this.missing()) this.unpause(); }
@@ -80,7 +80,8 @@ export class Room {
     if (msg.m === 'look') { if (idle) { s.look = msg.look; this.tellRoom(); } }
     else if (msg.m === 'level') { if (idle && (host || msg.seat === i) && this.seats[msg.seat].level !== msg.level) this.deal(() => { this.seats[msg.seat].level = msg.level; }); }
     else if (msg.m === 'team') { if (idle && (host || msg.seat === i) && this.seats[msg.seat].team !== msg.team) this.deal(() => { this.seats[msg.seat].team = msg.team; }); }
-    else if (msg.m === 'chair') { const q = this.seats[msg.seat]; if (idle && host && q.kind !== 'human' && q.kind !== msg.kind) this.deal(() => { if (msg.kind === 'easy' || msg.kind === 'normal') this.sit(msg.seat, msg.kind); else this.seats[msg.seat] = { ...this.empty(msg.seat, msg.kind), team: q.team, level: q.level }; }); }
+    else if (msg.m === 'chair') { const q = this.seats[msg.seat]; if (idle && host && q.kind !== 'human' && q.kind !== msg.kind) this.deal(() => { if (isSkill(msg.kind)) this.sit(msg.seat, msg.kind); else this.seats[msg.seat] = { ...this.empty(msg.seat, msg.kind), team: q.team, level: q.level, lord: q.lord }; }); }
+    else if (msg.m === 'lord') { const q = this.seats[msg.seat]; if (idle && host && isBot(q) && q.lord !== msg.lord) this.deal(() => { q.lord = msg.lord; }); }
     else if (msg.m === 'game') { if (idle && host && this.kind !== 'tutorial' && this.game !== msg.game) this.deal(() => { this.game = msg.game; }); }
     else if (msg.m === 'ready' && idle) { s.ready = msg.on; this.tellRoom(); this.maybeStart(); }
     else if (msg.m === 'order' && !idle && this.pausedLeft === null) this.sim!.order(this.sideOf[i] as Side, msg.o);
@@ -124,7 +125,7 @@ export class Room {
     this.sideOf = [0, 1, 2, 3].map((i) => order.indexOf(i)); const taken = new Set<number>();
     // Two players never look alike: the later one at the table gets another colour.
     const skins = new Map(at.slice().sort((a, b) => Number(isBot(this.seats[a])) - Number(isBot(this.seats[b])) || a - b).map((i) => { let k = this.seats[i].look.skin; while (taken.has(k)) k = (k + 1) % 8; taken.add(k); return [i, k] as const; }));
-    this.realms = order.map((i) => { const s = this.seats[i]; return { name: s.name, look: { ...s.look, skin: skins.get(i)! }, level: s.level, team: s.team, bot: isBot(s) }; });
+    this.realms = order.map((i) => { const s = this.seats[i]; return { name: s.name, look: { ...s.look, skin: skins.get(i)! }, level: s.level, team: s.team, bot: isBot(s), lord: s.lord }; });
     const seed = Math.floor(Math.random() * 2 ** 31), levels: Level[] = this.realms.map((r) => r.level), teams = this.realms.map((r) => r.team);
     if (this.kind === 'tutorial') {
       this.game = 'hoods'; this.sim = new Sim(seed, []);
@@ -134,7 +135,7 @@ export class Room {
       // The rival king passed the first village on his way to the island.
       for (let k = 0; k < 16; k++) { const t = k / 15; this.sim.traces.push({ x: -41.5 + 13 * t, z: -56 + 18.5 * t, a: 0.6, king: true, born: 260, side: 1, known: 0 }); }
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams) : new Sim(seed, CFG.start, levels, teams);
-    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const k = this.seats[i].kind; return k === 'easy' || k === 'normal' ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, Math.random, teams, n === 2 ? this.lord : 'baron') : new Bot(side as Side, k, Math.random, teams), side: side as Side }] : []; });
+    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, Math.random, teams, lord) : new Bot(side as Side, k, Math.random, teams, lord), side: side as Side }] : []; });
     for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
     this.phase = 'play'; this.pausedLeft = null;
     for (const s of this.seats) if (s.kind === 'human') s.ready = false;
@@ -147,7 +148,7 @@ export class Room {
     this.tellRoom();
   }
   private tellRoom() {
-    const chairs = this.seats.map(({ kind, name, look, ready, level, team, send }): Chair => ({ kind, name, look, ready, level, team, online: kind !== 'human' || !!send }));
+    const chairs = this.seats.map(({ kind, lord, name, look, ready, level, team, send }): Chair => ({ kind, lord, name, look, ready, level, team, online: kind !== 'human' || !!send }));
     this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game }));
   }
 }
