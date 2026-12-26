@@ -14,8 +14,22 @@ import { CORNER, uiOf } from './world/geo.ts';
 /** The preview without a server offers solo play only. */
 const SOLO = import.meta.env.VITE_SOLO === '1';
 
-export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: boolean; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang }
-export const loadPrefs = (): Prefs => { const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, voices: true, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl' }; try { const p = { ...d, ...JSON.parse(localStorage.getItem('kaptury') ?? '{}') }; p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 }; return p; } catch { return d; } };
+export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang }
+export const loadPrefs = (): Prefs => {
+  const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, world: 0.85, voices: 0.7, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl' };
+  try {
+    const saved = JSON.parse(localStorage.getItem('kaptury') ?? '{}');
+    const p = { ...d, ...saved };
+    // These used to share the effects slider. Preserve custom levels and explicit silence.
+    const volume = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
+    p.music = volume(p.music, d.music);
+    p.sfx = volume(p.sfx, d.sfx);
+    p.world = volume(saved.world, p.sfx === d.sfx ? d.world : p.sfx);
+    p.voices = volume(saved.voices, saved.voices === false ? 0 : p.sfx);
+    p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 };
+    return p;
+  } catch { return d; }
+};
 export const savePrefs = (p: Prefs) => { try { localStorage.setItem('kaptury', JSON.stringify(p)); } catch { /* private mode */ } };
 
 /** Names the server gives to people who have not typed one. */
@@ -106,10 +120,10 @@ export class Screens {
   }
 
   settings(back: () => void) {
-    const slide = (label: string, key: 'music' | 'sfx') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
-    const check = (label: string, key: 'mute' | 'edge' | 'voices') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
+    const slide = (label: string, key: 'music' | 'sfx' | 'world' | 'voices') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
+    const check = (label: string, key: 'mute' | 'edge') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
     const q = el('select'); for (const [v, t] of [['low', tr('Niska')], ['medium', tr('Średnia')], ['high', tr('Wysoka')], ['ultra', tr('Ultra')]]) q.append(el('option', { value: v }, t)); q.value = this.p.quality; q.addEventListener('change', () => { this.p.quality = q.value as Prefs['quality']; this.a.prefs(this.p); });
-    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), check(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
+    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), slide(tr('Dźwięki otoczenia'), 'world'), slide(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
   }
   private async saves(invite: string | null) {
     const list = el('nav', {}, tr('Wczytywanie…'));

@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CFG } from '../shared/config.ts';
+import { Siege } from '../shared/siege.ts';
+import { Sim } from '../shared/sim.ts';
+
+const start = { x: -100, z: -80 }, end = { x: -48, z: -80 };
+
+test('a knight can finish a swing in pursuit, but the victim still moves and the attacker is not slowed', () => {
+  const s = new Siege(1, ['king']);
+  const target = s.add(1, 'knight', start), knight = s.add(0, 'knight', { ...start, x: -103 });
+  knight.target = target; knight.swing = 0;
+  s.order(1, { t: 'move', ids: [target.id], ...end });
+  for (let i = 0; i < 25; i++) s.step();
+  assert.ok(target.hp <= CFG.hp.knight - 2 * CFG.dmg.knight);
+  assert.ok(target.x > start.x + 10);
+  assert.equal(knight.struckAt, undefined);
+});
+
+test('simultaneous hits do not stack, reordering does not clear the slow and speed recovers', () => {
+  class Battle extends Siege {
+    volley() {
+      const t = this.units.find(u => u.role === 'knight')!;
+      for (let i = 0; i < 4; i++) this.hits.push({ by: null, side: 0, from: start, to: t, dmg: 8, kind: 'arrow' });
+      this.resolve();
+    }
+  }
+  const s = new Battle(1, ['king']), target = s.add(1, 'knight', start);
+  const normal = CFG.speed * CFG.siege.pace.knight! / CFG.tick;
+  s.volley();
+  for (let i = 0; i < 11; i++) {
+    if (i === 3) s.volley();
+    if (i === 0 || i === 4) s.order(1, { t: 'move', ids: [target.id], ...end });
+    const x = target.x;
+    s.step();
+    assert.ok(Math.abs(target.x - x - normal * (i < 9 ? 0.8 : 1)) < 1e-6);
+  }
+});
+
+test('fire towers lead a moving target, but a change of direction dodges the marked area', () => {
+  for (const turn of [false, true]) {
+    const s = new Siege(1, ['king']), runner = s.add(1, 'knight', start);
+    s.add(0, 'tower', { x: -85, z: -90 }).level = 3;
+    s.order(1, { t: 'move', ids: [runner.id], ...end });
+    let aim = 0, landed = false;
+    for (let i = 0; i < 35 && !landed; i++) {
+      s.step();
+      for (const e of s.view(0).events) {
+        if (e.e === 'wind' && e.kind === 'magic') {
+          aim = e.x;
+          assert.ok(aim > runner.x);
+          if (turn) s.order(1, { t: 'move', ids: [runner.id], x: -120, z: -80 });
+        }
+        if (e.e === 'blast') { assert.equal(e.x, aim); landed = true; }
+      }
+    }
+    assert.ok(landed);
+    assert.equal(runner.hp < CFG.hp.knight, !turn);
+  }
+});
+
+test('a hit in hooded mode leaves the common pace alone', () => {
+  const s = new Sim(1, ['king']), runner = s.add(1, 'knight', start);
+  s.add(0, 'tower', { x: runner.x + 8, z: runner.z });
+  for (let i = 0; i < CFG.tick; i++) s.step();
+  assert.ok(runner.hp < CFG.hp.knight);
+  assert.equal(runner.struckAt, undefined);
+});
+
+test('idle archers shoot across their full range even when swordsmen already cover the target', () => {
+  for (const [distance, allies] of [[11, 2], [14, 0], [15, 0], [20, 0]]) {
+    const s = new Siege(1, ['king']), archer = s.add(0, 'archer', start);
+    const foe = s.add(1, 'knight', { x: start.x + distance, z: start.z });
+    for (let i = 0; i < allies; i++) s.add(0, 'knight', { x: foe.x + 3, z: foe.z + 3 * i }).target = foe;
+    let arrows = 0;
+    for (let i = 0; i < 11; i++) {
+      s.step();
+      arrows += s.view(0).events.filter(e => e.e === 'hit' && e.kind === 'arrow').length;
+    }
+    assert.equal(arrows, distance <= CFG.reach.archer ? 1 : 0);
+    assert.equal(archer.x, start.x);
+  }
+});
+
+test('fury closes a visible 26 m gap even in fog, while an ordinary march or return home stays on course', () => {
+  for (const order of ['idle', 'out', 'home', 'calm', 'fog', 'hold']) {
+    const s = new Siege(1, ['king']), at = { x: -60, z: -20 };
+    const u = s.add(0, 'knight', at), foe = s.add(1, 'peasant', { ...at, x: at.x + 26 });
+    if (order !== 'calm') s.order(0, { t: 'stance', ids: [u.id], stance: order === 'hold' ? 'hold' : 'fury' });
+    if (order === 'fog') s.weather = 'fog';
+    if (order === 'out' || order === 'home') {
+      const to = order === 'home' ? s.king(0) : { x: 40, z: 0 };
+      s.order(0, { t: 'move', ids: [u.id], x: to.x, z: to.z });
+    }
+    for (let i = 0; i < 6; i++) s.step();
+    assert.equal(u.target === foe, order === 'idle' || order === 'out' || order === 'fog', order);
+  }
+});
+
+test('fury breaks an enemy building and resumes the march without attacking friendly or neutral structures', () => {
+  const s = new Siege(1, ['king'], ['even', 'even', 'even'], [0, 0, 1]);
+  const u = s.add(0, 'knight', start);
+  const own = s.add(0, 'farm', { ...start, z: -89 });
+  const ally = s.add(1, 'mill', { ...start, z: -70 });
+  const enemy = s.add(2, 'cottage', { ...start, x: -76, z: -73 });
+  enemy.hp = 10;
+  s.order(0, { t: 'stance', ids: [u.id], stance: 'fury' });
+  s.order(0, { t: 'move', ids: [u.id], ...end });
+  for (let i = 0; i < 145; i++) s.step();
+  assert.ok(!enemy.alive);
+  assert.ok(own.alive && ally.alive);
+  assert.ok(Math.hypot(u.x - end.x, u.z - end.z) < 3);
+});
+
+test('fury prefers defenders, respects explicit targets and stops raiding when switched off', () => {
+  const s = new Siege(1, ['king']), u = s.add(0, 'archer', start);
+  const farm = s.add(1, 'farm', { ...start, x: -89 });
+  s.add(1, 'trap', { ...start, x: -96 });
+  const plan = s.add(1, 'tower', { ...start, x: -92 });
+  plan.built = 0; // A hidden building order must never take priority over a visible farm.
+  const ticks = () => { for (let i = 0; i < 3; i++) s.step(); };
+  ticks();
+  assert.equal(u.target?.id, undefined);
+  s.order(0, { t: 'stance', ids: [u.id], stance: 'fury' });
+  ticks();
+  assert.equal(u.target?.id, farm.id);
+  s.order(0, { t: 'stance', ids: [u.id], stance: 'hold' });
+  ticks();
+  assert.equal(u.target?.id, undefined);
+  s.order(0, { t: 'stance', ids: [u.id], stance: 'fury' });
+  ticks();
+  const foe = s.add(1, 'knight', { ...start, x: -85 });
+  ticks();
+  assert.equal(u.target?.id, foe.id);
+  const key = s.view(0).towers.find(t => t.kind === 'farm')!.key;
+  s.order(0, { t: 'attack', ids: [u.id], target: key });
+  ticks();
+  assert.equal(u.target?.id, farm.id);
+});

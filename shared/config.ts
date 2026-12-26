@@ -132,6 +132,10 @@ export const CFG = {
     onWall: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
     bomb: { radius: 2.7, last: 3.8, fuse: 0.9 },
+    /** A damaging hit briefly checks a soldier's stride. Further hits refresh the same penalty. */
+    stagger: { pace: 0.8, seconds: 0.6 },
+    /** Fraction of the estimated path during a fire pot's flight. A change of course can dodge it. */
+    towerLead: 0.7,
     /** How fast each one walks, as a part of the usual pace. */
     pace: { king: 0.96, knight: 0.92, thief: 1.2, bomber: 0.96, archer: 1.02, ram: 0.62, ladder: 0.85 } as Partial<Record<Role, number>>,
     /** Arrows bounce off the roof of a ram, and it strikes buildings only. */
@@ -174,7 +178,7 @@ export const CFG = {
      */
     march: { men: 5, far: 30, files: 9, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
-    stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 20, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
+    stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 28, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
     /**
      * The line of battle. People sent at the same target within `mates` metres go together, and whoever shoots lets the swords pass (`yield` is his pace until then).
      * With a rival sword closer than `safe` and own swords within `shelter` metres, those who shoot step `behind` metres back behind them between two shots.

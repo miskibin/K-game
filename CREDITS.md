@@ -19,3 +19,5 @@ Workshop ambience (`ambient/hut`, `farm`, `quarry`, `mill`, `bakery`): original 
 Weather and landscape ambience (wind, forest, rain, meadow, desert, night and dawn) generated with OpenAI Sound and edited for looping.
 
 Battle ambience (`ambient/battle-line`, `battle-crowd`) and impacts (`sfx/parry`, `shield`, `flight`, `ram`, `charge`) generated with OpenAI Sound, edited and mixed for the game.
+
+Watchtower releases and building hits (`sfx/tower`, `timber`, `masonry`): generated with OpenAI Sound. The releases also layer the existing bow and flight recordings.

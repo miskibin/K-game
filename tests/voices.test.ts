@@ -43,3 +43,31 @@ test('the portrait follows the selected take on the audio clock until news inter
   v.news('news-danger');
   assert.equal(clip.position(), -1);
 });
+
+test('one village exchange gets either a rival line or the advisor, including when a lord is on cooldown', async t => {
+  const { Rival } = await import('../client/src/rival.ts');
+  const { v, load, played, ctx } = stage();
+  for (const line of ['baron-lost', 'baron-took', 'news-village', 'news-lostvillage']) load(line);
+  Object.assign(globalThis, { window: globalThis });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const random = t.mock.method(Math, 'random', () => 0.9);
+  const r = new Rival('baron', 0, 1, v, () => {}, () => 0);
+  r.resumeAt(3);
+  const capture = (time: number, previous: 0 | 1 | 2 | null, owner: 0 | 1) => {
+    ctx.currentTime = time;
+    r.receive({ time, units: [], towers: [], hamlets: [{ owner }] } as unknown as import('../shared/types.ts').Snapshot);
+    if (!r.village(previous, owner, true)) v.news(owner === 0 ? 'news-village' : 'news-lostvillage');
+    t.mock.timers.tick(1000);
+    t.mock.timers.tick(1000);
+    assert.equal(played.length, 1);
+    return played.pop()!;
+  };
+  assert.match(capture(90, 1, 0), /baron-lost/);
+  assert.match(capture(100, 0, 1), /news-lostvillage/);
+  assert.match(capture(180, 0, 1), /baron-took/);
+  assert.match(capture(270, 2, 0), /news-village/);
+  assert.match(capture(280, null, 0), /news-village/);
+  random.mock.mockImplementation(() => 0.2);
+  assert.match(capture(300, 1, 0), /news-village/);
+  r.dispose();
+});

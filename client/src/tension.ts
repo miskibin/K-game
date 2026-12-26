@@ -68,9 +68,10 @@ export class Tension {
     const royal = !!king && s.time - kingHurt < 5 && foes.some(f => f.mode === 'fight' && dist(f, king) < 18);
     const teams = s.teams;
     if (teams) {
-      // Stay quiet through gaps between volleys and while the last few soldiers fight.
-      if (this.front || royal || (s.time < this.quietUntil && s.events.some(e => e.e === 'hit' && e.side < teams.length))) {
-        this.quietUntil = s.time + 7;
+      // Small engagements still have a sound field. Only local contact in
+      // a large fight should lower the score. Stray hits cannot keep it down.
+      if (front && front.size >= 12 && s.events.some(e => e.e === 'hit' && e.side < teams.length && dist(e, front) < 35)) {
+        this.quietUntil = s.time + 5;
       }
       return s.time < this.quietUntil ? 2 : 0;
     }
