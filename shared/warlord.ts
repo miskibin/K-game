@@ -1,6 +1,6 @@
 import { CFG } from './config.ts';
 import { CASTLES, HAMLETS, HOMES, dist, useMap } from './map.ts';
-import { allies, course, fits, isWall, priceOf, snap, type Thing } from './siege.ts';
+import { allies, clash, course, fits, isWall, priceOf, snap, type Thing } from './siege.ts';
 import { Tactics } from './tactics.ts';
 import type { Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
 
@@ -13,16 +13,55 @@ const at = (kind: Build, x: number, z: number): Plan => ({ kind, x, z }), wall =
 export const LAYOUTS: Plan[][] = [
   // A square with towers on the corners that face the rival.
   [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), wall(-24, 32, 36, 32), at('gate', 36, 6), wall(36, 32, 36, -24), at('tower', 36, 32), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 32), { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12), at('tower', -24, 32), at('tower', 20, 32)],
-  // A long front with many towers; the back comes last.
-  [at('cottage', -12, 20), at('barracks', 18, 20), at('gate', 14, 32), wall(-28, 32, 40, 32), at('tower', 40, 32), at('gate', 40, 2), wall(40, 32, 40, -24), at('cottage', -12, 8), at('tower', 8, 32), at('tower', 20, 32), at('cottage', 28, 4), at('tower', 40, 8), { kind: 'stone' }, at('cottage', 28, -16), at('tower', 40, -4), at('tower', -16, 32), at('gate', -28, 6), wall(-28, 32, -28, -24), at('gate', 10, -24), wall(-28, -24, 40, -24), at('cottage', 4, 20), at('tower', 40, -24)],
-  // Soldiers first: a small yard, walls later.
-  [at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8), at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32), at('gate', 10, 32), wall(-24, 32, 36, 32), at('gate', 36, -2), wall(36, 32, 36, -24), at('tower', 4, 32), at('cottage', 28, -16), at('tower', 36, 8), { kind: 'stone' }, at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 4, 20), at('tower', -24, 32)],
+  // A recessed gate between two projecting wings. Keep the rear open for the lumber camps.
+  [
+    at('cottage', -12, 16), at('barracks', 18, 20), at('gate', 2, 32),
+    wall(-8, 32, 8, 32), at('tower', -8, 40), wall(-8, 32, -8, 40), wall(-8, 40, -24, 40),
+    at('tower', 8, 40), wall(8, 32, 8, 40), wall(8, 40, 36, 40), at('cottage', -12, 4),
+    at('gate', 36, 2), wall(36, 40, 36, -20), at('tower', 36, 40),
+    { kind: 'stone' }, at('cottage', 28, 4), at('tower', 36, 8),
+    at('gate', -24, 6), wall(-24, 40, -24, -20), at('cottage', 28, -16),
+    at('tower', -24, 40), at('cottage', 4, 20),
+  ],
+  // A stepped curtain wraps the two barracks with a fortified corner facing the centre.
+  [
+    at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+    at('gate', 2, 32), wall(-24, 32, 8, 32), at('tower', 8, 32),
+    wall(8, 32, 8, 40), wall(8, 40, 28, 40), at('tower', 28, 40),
+    at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
+    at('gate', 40, -2), wall(40, 24, 40, -24), at('tower', 40, 24),
+    { kind: 'stone' }, at('cottage', 28, 4), at('cottage', 28, -16),
+    at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24),
+    wall(-24, -24, 40, -24), at('cottage', 4, 20), at('tower', -24, 32),
+  ],
 ];
-/** The castle of somebody who does not expect to need one: soldiers, a front wall, and that is all. */
-const BOLD: Plan[] = [at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8), at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32), at('gate', 10, 32), wall(-24, 32, 36, 32), at('cottage', 28, -16), at('gate', 36, -2), wall(36, 32, 36, -24), at('cottage', 4, 20), at('tower', 4, 32)];
+/** An expeditionary camp. Two short independent barricades and a forward watch post. */
+const BOLD: Plan[] = [
+  at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+  at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
+  at('gate', 2, 32), wall(-20, 32, 20, 32), at('cottage', 28, -16),
+  at('tower', 20, 32), at('gate', 36, 2), wall(36, 16, 36, -16),
+  at('cottage', 4, 20), at('tower', 36, 16),
+];
 /** What feeds each castle, and after how many steps of the plan above it comes. */
 const FEED: [number, Plan][] = [[0, at('hut', 0, -40)], [0, at('hut', 12, -40)], [0, at('farm', -34, -10)], [1, at('cottage', -36, 28)], [1, at('hut', -12, -40)], [2, at('farm', -34, 6)], [2, at('quarry', -52, 12)], [3, at('mill', 20, -16)], [3, at('bakery', 20, 8)], [4, at('hut', 24, -40)], [5, at('farm', -50, -10)], [7, at('farm', -34, -26)], [9, at('hut', -12, -52)], [9, at('mill', -44, -36)], [9, at('bakery', -28, -36)], [11, at('farm', -50, -26)], [12, at('quarry', -8, 88)]];
-const feed = (plan: Plan[]) => { const out: Plan[] = [], todo = FEED.slice(); plan.forEach((p, i) => { while (todo.length && todo[0][0] <= i) out.push(todo.shift()![1]); out.push(p); }); return [...out, ...todo.map((q) => q[1])]; };
+// Keep the first two lumber camps. Then favour food, timber for soldiers, or a later quarry for the expeditionary camp.
+export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
+  const style = kingdoms === 2 ? (lord === 'gromislaw' ? 3 : 0) : side;
+  const plan = style === 3 ? BOLD : LAYOUTS[style];
+  const todo = FEED.map(([step, p]): [number, Plan] => {
+    if (style === 1 && p.kind === 'farm') step = Math.max(0, step - 1);
+    if (style === 2 && p.kind === 'hut') step = Math.max(0, step - 2);
+    if (style === 3 && p.kind === 'quarry' && step === 2) step = 5;
+    return [step, p];
+  }).sort((a, b) => a[0] - b[0]);
+  const out: Plan[] = [];
+  plan.forEach((p, i) => {
+    while (todo.length && todo[0][0] <= i) out.push(todo.shift()![1]);
+    out.push(p);
+  });
+  return [...out, ...todo.map((q) => q[1])];
+}
 const FIGHT: Role[] = ['knight', 'witch', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
 /** The bot of the stronghold mode. It plays from the same snapshot as a human and never sees the simulation. */
@@ -34,7 +73,7 @@ export class Warlord {
   /** Soldiers who fell lately: when, and whose gain it was. */
   private toll: { at: number; n: number }[] = [];
   private side: Side; private level: Skill; private wits = new Tactics(); private other: { hamlet: number; until: number } | null = null; private rnd: () => number; private lord: Lord;
-  constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron') { this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord; const n = Math.floor(rnd() * LAYOUTS.length) % LAYOUTS.length; this.plan = feed(lord === 'gromislaw' ? BOLD : LAYOUTS[n]); }
+  constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron') { this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord; this.plan = buildingPlan(side, lord, teams.length); }
   private to = (x: number, z: number): P => { const c = CASTLES[this.side], [a, b] = [[1, 1], this.duo ? [-1, -1] : [-1, 1], [-1, -1], [1, -1]][this.side]; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   private foes: Side[]; private duo = true; private foe: Side = 0; private ours = (o: Side | null) => o !== null && !this.foes.includes(o);
@@ -132,8 +171,8 @@ export class Warlord {
     for (let i = 0; i < this.plan.length; i++) {
       const p = this.plan[i]; if ((this.tries.get(i) ?? 0) > 3 || (p.kind === 'farm' && s.stock.food > 260) || (p.kind === 'stone' && !skill.stone) || (p.kind === 'tower' && towers >= skill.towers)) continue; let need: number, order: Order | null = null;
       if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60) continue; order = { t: 'upgrade', id: soft.id }; }
-      else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t)); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
-      else { const q = snap(p.kind, this.to(p.x, p.z), things); if (things.some((t) => t.kind === p.kind && dist(t, q) < 3)) continue; need = priceOf(p.kind, own.filter((t) => t.kind === p.kind).length).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: p.kind }; }
+      else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t) && !things.some((q) => clash(t, q))); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
+      else { const q = snap(p.kind, this.to(p.x, p.z), things); if (things.some((t) => (t.kind === p.kind && dist(t, q) < 3) || clash(q, t)) || !fits(q)) continue; need = priceOf(p.kind, own.filter((t) => t.kind === p.kind).length).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: p.kind }; }
       // Where wood is scarce, some of it is kept for soldiers and rams.
       if (s.stock.wood < need + (!this.duo && s.time > 400 ? 46 : 0)) return; this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
     }
