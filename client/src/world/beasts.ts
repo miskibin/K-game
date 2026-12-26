@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beside } from './plots.ts';
+import { beside } from './drifts.ts';
 import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
@@ -98,7 +98,7 @@ export class Beast {
 
 // ---------- harmless animals ----------
 /** How an animal is put together: a body, a head on its neck, and legs that swing from the hips. */
-interface Kind { body: () => Geo; head: () => Geo; leg: () => Geo; neck: [number, number, number]; hips: [number, number, number][]; s: number; gait: 'walk' | 'hop' | 'waddle'; /** A right wing hinged at its root, and where it is fastened. */ wing?: () => Geo; pin?: [number, number, number]; /** Metres per second: calm and frightened. For those that hop: metres per hop. */ pace: number; flee: number; /** Metres per full stride, or seconds in the air. */ stride: number; graze: number }
+interface Kind { body: () => Geo; head: () => Geo; leg: () => Geo; neck: [number, number, number]; hips: [number, number, number][]; s: number; gait: 'walk' | 'hop' | 'waddle'; /** A right wing hinged at its root, and where it is fastened. */ wing?: () => Geo; pin?: [number, number, number]; /** A tail that swings, hinged at the back. */ tail?: () => Geo; dock?: [number, number, number]; /** Metres per second: calm and frightened. For those that hop: metres per hop. */ pace: number; flee: number; /** Metres per full stride, or seconds in the air. */ stride: number; graze: number }
 const four = (x: number, y: number, z: number, z2 = -z): [number, number, number][] => [[-x, y, z], [x, y, z], [-x, y, z2], [x, y, z2]];
 const eyes = (g: Geo, x: number, y: number, z: number, r = 0.045) => { for (const k of [-1, 1]) { g.ball(r, '#17141c', k * x, y, z, 1); g.ball(r * 0.36, '#ffffff', k * (x + r * 0.55), y + r * 0.5, z + r * 0.5); } };
 /** A thin leg with a knee and a hoof. */
@@ -122,6 +122,20 @@ const wader = (c: string, dark: string, beak: string, legs: string, crest: boole
   wing: () => { const g = new Geo(seed + 3); g.loft([[0, 0, 0.2, 0.03, 0.05], [0.05, -0.03, 0.02, 0.04, 0.17], [0.05, -0.05, -0.26, 0.03, 0.15]], 6, c); for (let i = 0; i < 5; i++) g.loft([[0.05, 0.06 - i * 0.05, -0.2, 0.018, 0.035], [0.04, 0.05 - i * 0.045, -0.56 + i * 0.035, 0.012, 0.035], [0.02, 0.05 - i * 0.04, -0.74 + i * 0.06, 0.004, 0.01]], 4, dark); return g; }, pin: [0.165, 1.1, 0.12],
   neck: [0, 1.22, 0.32], hips: [[-0.08, 0.9, 0], [0.08, 0.9, 0]], s: 1.3, gait: 'walk', pace: 0.8, flee: 2, stride: 0.9, graze: 1.9,
 });
+/** A cow of the pastures: big patches, a pink nose, short horns and a bell. */
+const cow = (coat: string, patch: string, seed: number): Kind => ({
+  body: () => {
+    const g = new Geo(seed); g.loft([[0, 1.2, -0.98, 0.2, 0.22], [0, 1.14, -0.8, 0.39, 0.42], [0, 1.08, -0.25, 0.44, 0.47], [0, 1.08, 0.3, 0.42, 0.47], [0, 1.16, 0.7, 0.34, 0.42], [0, 1.24, 0.92, 0.2, 0.28]], 10, coat, '#f4ece0');
+    for (const [x, y, z, r] of [[0.2, 1.24, -0.55, 0.33], [-0.21, 1.2, -0.1, 0.34], [0.2, 1.12, 0.32, 0.31], [-0.14, 1.26, 0.62, 0.29], [-0.2, 1.16, -0.78, 0.24]]) g.lump(r, patch, x, y, z, 0.12, 1, 0.95);
+    g.lump(0.2, '#e8b0a4', 0, 0.68, -0.52, 0.05, 1, 0.75); for (const x of [-0.08, 0.08]) for (const z of [-0.6, -0.44]) g.cyl(0.025, 0.02, 0.12, 5, '#d8958a', x, 0.53, z); return g;
+  },
+  head: () => {
+    const g = new Geo(seed + 1); g.loft([[0, -0.12, -0.2, 0.2, 0.28], [0, 0.04, 0.04, 0.17, 0.22], [0, 0.12, 0.14, 0.19, 0.2]], 8, patch); g.loft([[0, 0.14, 0.08, 0.17, 0.18], [0, 0.13, 0.26, 0.19, 0.2], [0, 0.02, 0.5, 0.13, 0.14]], 8, patch); g.loft([[0, 0.2, 0.2, 0.07, 0.15], [0, 0.1, 0.5, 0.07, 0.09]], 6, '#f8f1e6'); g.loft([[0, 0.03, 0.46, 0.14, 0.14], [0, -0.03, 0.62, 0.155, 0.13], [0, -0.04, 0.7, 0.1, 0.09]], 8, '#e8b0a4');
+    for (const k of [-1, 1]) { g.box(0.035, 0.035, 0.02, '#7a4a48', k * 0.06, 0, 0.71); g.loft([[k * 0.15, 0.2, 0.13, 0.05, 0.05], [k * 0.33, 0.21, 0.09, 0.04, 0.085], [k * 0.45, 0.13, 0.08, 0.01, 0.03]], 6, patch); g.loft([[k * 0.1, 0.29, 0.14, 0.045], [k * 0.22, 0.38, 0.14, 0.035], [k * 0.25, 0.52, 0.18, 0.008]], 5, '#efe2c4'); } eyes(g, 0.165, 0.18, 0.3, 0.036);
+    g.loft([[0, -0.16, -0.06, 0.215, 0.275], [0, -0.13, -0.01, 0.21, 0.27]], 9, '#8a5a34', '#8a5a34', 0.02); g.cone(0.085, 0.14, 7, '#d8a83c', 0, -0.4, 0.08); return g;
+  },
+  leg: () => shank(0.84, 0.12, coat, '#efe6d8', '#2c2624'), neck: [0, 1.36, 0.88], hips: four(0.25, 0.84, 0.6, -0.68), tail: () => new Geo(seed + 2).loft([[0, 0, 0, 0.045], [0, -0.3, -0.07, 0.03], [0, -0.62, -0.05, 0.024]], 5, coat).lump(0.085, patch, 0, -0.72, -0.05, 0.1, 0, 1.7), dock: [0, 1.36, -1.05], s: 1.22, gait: 'walk', pace: 0.65, flee: 2, stride: 1.5, graze: 1.15,
+});
 const hare = (c: string, pale: string, low: string, tip: string): Kind => ({
     body: () => { const g = new Geo(8); g.loft([[0, 0.28, -0.32, 0.1, 0.12], [0, 0.34, -0.16, 0.2, 0.24], [0, 0.34, 0.06, 0.18, 0.21], [0, 0.4, 0.22, 0.12, 0.15]], 8, c, pale); g.ball(0.09, '#fbf6ec', 0, 0.36, -0.38, 1); for (const k of [-1, 1]) g.loft([[k * 0.09, 0.26, 0.16, 0.05], [k * 0.09, 0.06, 0.2, 0.035], [k * 0.09, 0.02, 0.28, 0.03]], 5, low); return g; },
     head: () => { const g = new Geo(9); g.loft([[0, -0.02, -0.1, 0.1, 0.11], [0, 0.06, 0.04, 0.14, 0.145], [0, 0.03, 0.18, 0.08, 0.08]], 8, c, pale); g.ball(0.022, '#c98088', 0, 0.045, 0.255); eyes(g, 0.105, 0.09, 0.1, 0.028); for (const k of [-1, 1]) { g.loft([[k * 0.05, 0.16, 0, 0.03, 0.02], [k * 0.08, 0.34, -0.05, 0.055, 0.022], [k * 0.1, 0.52, -0.1, 0.012]], 5, c); if (tip) g.loft([[k * 0.082, 0.36, -0.052, 0.054, 0.026], [k * 0.102, 0.54, -0.102, 0.014]], 5, tip); g.loft([[k * 0.052, 0.18, 0.02, 0.014, 0.012], [k * 0.08, 0.34, -0.028, 0.03, 0.012], [k * 0.095, 0.46, -0.07, 0.006]], 5, '#dcaaa0'); } return g; },
@@ -143,6 +157,7 @@ export const KIND: Record<string, Kind> = {
     },
     leg: () => shank(0.92, 0.1, '#7c6754', '#4c3d35', '#28201f'), neck: [0, 1.24, 0.58], hips: four(0.19, 0.92, 0.42, -0.46), s: 1.15, gait: 'walk', pace: 1.1, flee: 5.6, stride: 1.5, graze: 1.5,
   },
+  cow: cow('#f1eadf', '#4a3c3a', 860), cowred: cow('#e9d6b8', '#a4603a', 870),
   donkey: {
     body: () => {
       const g = new Geo(56), c = '#8f8a90'; g.loft([[0, 1.08, -0.78, 0.13, 0.17], [0, 1.06, -0.54, 0.3, 0.33], [0, 1.02, -0.05, 0.31, 0.35], [0, 1.06, 0.4, 0.29, 0.35], [0, 1.18, 0.62, 0.18, 0.26]], 9, c, '#dcd6d0'); g.loft([[0, 1.18, -0.78, 0.04], [0, 0.86, -0.92, 0.03], [0, 0.66, -0.92, 0.065], [0, 0.46, -0.9, 0.01]], 5, '#4c464e');
@@ -225,10 +240,10 @@ export const KIND: Record<string, Kind> = {
   fish: { body: () => { const g = new Geo(46); g.loft([[0, 0, 0.34, 0.03, 0.03], [0, 0.01, 0.2, 0.06, 0.1], [0, 0, -0.02, 0.07, 0.13], [0, 0, -0.24, 0.03, 0.05]], 6, '#7fa0b4', '#e8eef0'); g.tri([0, 0, -0.22], [0, 0.15, -0.42], [0, -0.13, -0.42], '#e0956a'); g.tri([0, 0, -0.22], [0, -0.13, -0.42], [0, 0.15, -0.42], '#e0956a'); return g; }, head: () => new Geo(1).box(0.01, 0.01, 0.01, '#7fa0b4'), leg: () => new Geo(1).box(0.01, 0.01, 0.01, '#7fa0b4'), neck: [0, 0, 0], hips: [], s: 1.7, gait: 'walk', pace: 1, flee: 1, stride: 1, graze: 0 },
 };
 const splash = () => { const g = new Geo(47); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 0.12 + (i % 3) * 0.1; g.lump(0.05 + (i % 3) * 0.015, i % 2 ? '#dff2f4' : '#a8d6dc', Math.cos(a) * d, 0.1 + (i % 4) * 0.09, Math.sin(a) * d, 0.1, 0, 1.3); } return g; };
-const SEP: Record<string, number> = { camel: 1.5, donkey: 1.3, ibex: 1.2, stork: 0.7, heron: 0.6, turtle: 0.6, hare: 0.55, deer: 1.15, boar: 1.0, sheep: 0.95, penguin: 0.85, fox: 0.85, rabbit: 0.55, frog: 0.5, goose: 0.6, duck: 0.45, crow: 0.4, hedgehog: 0.4 };
+const SEP: Record<string, number> = { camel: 1.5, cow: 1.75, cowred: 1.75, donkey: 1.3, ibex: 1.2, stork: 0.7, heron: 0.6, turtle: 0.6, hare: 0.55, deer: 1.15, boar: 1.0, sheep: 0.95, penguin: 0.85, fox: 0.85, rabbit: 0.55, frog: 0.5, goose: 0.6, duck: 0.45, crow: 0.4, hedgehog: 0.4 };
 /** Skeleton of an animal: its parts hang from `root` ready to be moved. */
 export function animal(kind: string) {
-  const k = KIND[kind], root = new THREE.Group(), hull = new THREE.Object3D(), body = part(geo(`a${kind}b`, k.body), hull), head = kind === 'frog' ? new THREE.Object3D() : part(geo(`a${kind}h`, k.head), body, ...k.neck), legs = k.hips.map((h) => part(geo(`a${kind}l`, k.leg), hull, ...h)); root.add(hull); if (kind === 'frog') legs[0].scale.x = -1; const wings = k.wing ? [1, -1].map((e) => { const w = part(geo(`a${kind}w`, k.wing!), body, k.pin![0] * e, k.pin![1], k.pin![2]); w.scale.x = e; w.rotation.order = 'ZYX'; return w; }) : []; return { k, root, hull, body, head, legs, wings };
+  const k = KIND[kind], root = new THREE.Group(), hull = new THREE.Object3D(), body = part(geo(`a${kind}b`, k.body), hull), head = kind === 'frog' ? new THREE.Object3D() : part(geo(`a${kind}h`, k.head), body, ...k.neck), legs = k.hips.map((h) => part(geo(`a${kind}l`, k.leg), hull, ...h)); root.add(hull); if (kind === 'frog') legs[0].scale.x = -1; const wings = k.wing ? [1, -1].map((e) => { const w = part(geo(`a${kind}w`, k.wing!), body, k.pin![0] * e, k.pin![1], k.pin![2]); w.scale.x = e; w.rotation.order = 'ZYX'; return w; }) : [], tail = k.tail ? part(geo(`a${kind}t`, k.tail), body, ...k.dock!) : null; return { k, root, hull, body, head, legs, wings, tail };
 }
 type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean; /** Metres of the nest above the ground, and seconds of a round flight. */ perch?: number; live?: () => boolean; trip?: number; /** Its own trick: seconds since it began, and until the next one. */ act?: number; next?: number; rival?: Creature };
 /** Seconds each trick takes: a stork clatters, a heron strikes, a donkey brays and kicks, a fox pounces, a penguin flaps. */
@@ -237,7 +252,9 @@ const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], au
 /** Small herds that graze, wander and run from people who come close. They have no part in the rules. */
 export class Fauna {
   private all: Creature[] = [];
-  constructor() {
+  private woods: readonly { x: number; z: number; r: number }[];
+  constructor(woods: readonly { x: number; z: number; r: number }[] = []) {
+    this.woods = woods;
     const r = rng(404), homes: P[] = [];
     for (let i = 0; i < 1600 && homes.length < 34; i++) {
       const p = { x: (r() - 0.5) * (W - 24), z: (r() - 0.5) * (H - 24) }; if (!open(p) || homes.some((q) => dist(q, p) < 36)) continue; homes.push(p);
@@ -289,6 +306,11 @@ export class Fauna {
     for (const q of ponds()) if (mild(q)) { const c = this.add('heron', q, rimOf(q, r() * 6.28, 0.45), 0.9 + r() * 0.15, r); c.pond = q; }
     for (const p of some(Math.round(4 * big), 60, (q) => biomeAt(q) === 'snow' && open(q) && [0, 1, 2, 3, 4, 5].every((i) => open({ x: q.x + Math.cos(i) * 5, z: q.z + Math.sin(i) * 5 })))) { const [a, b] = [0, 1].map((i) => this.add('ibex', p, { x: p.x + (i ? 3 : -3), z: p.z }, 1 + r() * 0.1, r)); a.rival = b; a.next = 4 + r() * 8; }
     if (MAP === 'market') for (const p of some(7, 16, (q) => open(q) && Math.hypot(q.x, q.z) < 78)) this.add('donkey', p, p, 0.95 + r() * 0.12, r);
+    // Pastures of the balk: cows of two coats with their calves, and flocks of sheep with lambs, each on a meadow of its own.
+    const pasture = (q: P) => open(q) && biomeAt(q) === 'meadow' && Array.from({ length: 6 }, (_, i) => ({ x: q.x + Math.cos(i) * 6, z: q.z + Math.sin(i) * 6 })).every(open) && this.all.every((a) => dist(a.home, q) > 11) && this.woods.every((g) => dist(g, q) > g.r + 11), mid = MAP === 'balk' ? some(4, 30, (q) => Math.hypot(q.x, q.z) < 72 && pasture(q)) : [];
+    if (MAP === 'balk') [...mid, ...some(6, 34, (q) => mid.every((o) => dist(o, q) > 34) && pasture(q))].forEach((p, i) => {
+      const cows = i % 3 !== 2, n = cows ? 4 + Math.floor(r() * 2) : 6; for (let k = 0; k < n; k++) { const young = k >= n - (cows ? 1 : 2), kind = cows ? (i % 2 ? 'cowred' : 'cow') : 'sheep', own = SEP[kind]; let q = p; for (let t = 0; t < 30; t++) { const at = near(p, cows ? 15 : 11); q = at; if (this.all.every((o) => dist(o.root.position, at) > own + (SEP[o.kind] ?? 0.9))) break; } this.add(kind, p, q, young ? 0.58 : 0.92 + r() * 0.14, r); }
+    });
     for (const f of FIELDS) { const at = { x: f.x + Math.cos(f.rot) * (f.w / 2 + 3.6), z: f.z - Math.sin(f.rot) * (f.w / 2 + 3.6) }; for (let i = 0; i < 4; i++) this.add('crow', at, near(at, 5), 0.9 + r() * 0.2, r); }
     for (const p of some(Math.round(4 * big), 70, (q) => open(q) && mild(q) && bank(q) > 3 && bank(q) < 8)) for (let i = 0; i < 4; i++) this.add('goose', p, near(p, 5), i === 3 ? 0.6 : 0.9 + r() * 0.15, r);
     for (const p of some(Math.round(5 * big), 60, (q) => afloat(q) && mild(q))) { let lead: Creature | undefined; for (let i = 0; i < 4; i++) { const c = this.add('duck', p, { x: p.x - i * 0.7, z: p.z }, i ? 0.5 : 1, r); c.swims = true; c.lead = lead; lead = c; } }
@@ -318,7 +340,7 @@ export class Fauna {
   poke(p: P): { kind: string; x: number; z: number } | null {
     let a: Creature | null = null, bd = 2.2; for (const q of this.all) { const d = q.root.visible ? Math.hypot(q.root.position.x - p.x, q.root.position.z - p.z) : 9; if (d < bd) { bd = d; a = q; } } if (!a) return null;
     const at = a.root.position, out = { kind: a.kind, x: at.x, z: at.z }; a.hop = 0.5;
-    if (TRICK[a.kind] && !['fox', 'penguin', 'heron'].includes(a.kind)) { a.act = 0; a.hop = 0; } else if (a.kind === 'turtle') { a.gape = 3.5; a.hop = 0; } else if (a.kind === 'sheep' || a.kind === 'camel') a.gape = 1.8; else if (a.kind === 'hedgehog') { a.gape = 3.5; a.hop = 0; } else this.startle(a, p); return out;
+    if (TRICK[a.kind] && !['fox', 'penguin', 'heron'].includes(a.kind)) { a.act = 0; a.hop = 0; } else if (a.kind === 'turtle') { a.gape = 3.5; a.hop = 0; } else if (a.kind === 'sheep' || a.kind === 'camel' || a.k.tail) a.gape = 1.8; else if (a.kind === 'hedgehog') { a.gape = 3.5; a.hop = 0; } else this.startle(a, p); return out;
   }
   private startle(a: Creature, f: P) {
     const p = a.root.position; a.gape = 0;
@@ -329,7 +351,7 @@ export class Fauna {
   }
   dispose() { const own = new Set<THREE.Object3D>([...this.all.map((a) => a.root), ...this.fish.flatMap((f) => [f.root, ...f.drop]), ...this.spray.map((q) => q.o)]); for (const q of [...crowd.people]) if (own.has(q.root)) crowd.people.delete(q); }
   /** The animal closest to a place, for its voice. Those with a trick of their own speak when they do it. */
-  nearest(p: P, r: number) { let best: string | null = null, bd = r; for (const a of this.all) { if (TRICK[a.kind] || a.rival) continue; const d = Math.hypot(a.root.position.x - p.x, a.root.position.z - p.z); if (d < bd) { bd = d; best = a.kind; } } return best; }
+  nearest(p: P, r: number) { let best: string | null = null, bd = r; for (const a of this.all) { if (TRICK[a.kind] || a.rival || a.k.tail) continue; const d = Math.hypot(a.root.position.x - p.x, a.root.position.z - p.z); if (d < bd) { bd = d; best = a.kind; } } return best; }
   update(dt: number, folk: Iterable<P>, view: { x: number; z: number; d: number }, time = 0) {
     const near = [...folk];
     // Nobody stands inside a neighbour.
@@ -348,7 +370,7 @@ export class Fauna {
     }
     for (const a of this.all) {
       const p = a.root.position; a.root.visible = Math.hypot(p.x - view.x, p.z - view.z) < 45 + view.d * 0.9 && (!a.live || a.live()); if (!a.root.visible) continue;
-      if (a.scare < 0.5) { const f = near.find((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 42); if (f && a.perch === undefined) { if (a.kind === 'hedgehog' || a.kind === 'turtle') a.gape = 2.5; else if (a.kind === 'donkey') a.gape = Math.max(a.gape ?? 0, 0.4); else this.startle(a, f); } }
+      if (a.scare < 0.5) { const f = near.find((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 42); if (f && a.perch === undefined) { if (a.kind === 'hedgehog' || a.kind === 'turtle') a.gape = 2.5; else if (a.kind === 'donkey' || a.k.tail) a.gape = Math.max(a.gape ?? 0, 0.4); else this.startle(a, f); } }
       a.scare = Math.max(0, a.scare - dt); a.gape = Math.max(0, (a.gape ?? 0) - dt); a.hop = Math.max(0, (a.hop ?? 0) - dt);
       if (a.rival) this.joust(a, dt); if (a.kind === 'ibex' && (a.act !== undefined || this.all.some((q) => q.rival === a && q.act !== undefined))) continue;
       this.trick(a, dt); if (a.perch !== undefined) roost(a, dt); else if (a.act !== undefined) a.v = 0; else if (a.fly) soar(a, dt); else if (a.lead) trail(a, dt); else if (!a.gape) step(a, dt); else a.v = 0;
@@ -379,7 +401,7 @@ export class Fauna {
 }
 /** Two dachshunds for every castle. They trot after their king, sit by the fire, wag their tails and enjoy being petted. */
 export class Dogs {
-  private all: (Creature & { side: number; tail: THREE.Object3D; joy: number; yap: number })[] = []; master: (side: number) => P | null = () => null;
+  private all: (Omit<Creature, 'tail'> & { side: number; tail: THREE.Object3D; joy: number; yap: number })[] = []; master: (side: number) => P | null = () => null;
   constructor() {
     for (const side of HOMES.keys()) ['jamnik', 'jamniczka'].forEach((kind, i) => { const a = animal(kind), h = HOMES[side], p = { x: h.x + (i ? 2.6 : -2.6), z: h.z + 1.5 }, c = i ? '#2c2428' : '#b5622e', tail = part(geo(`tail${kind}`, () => new Geo(14).loft([[0, 0, 0, 0.055], [0, 0.12, -0.22, 0.04], [0, 0.34, -0.4, 0.012]], 6, c)), a.body, 0, 0.55, -0.84); a.root.position.set(p.x, height(p.x, p.z), p.z); a.root.scale.setScalar(a.k.s); crowd.people.add({ root: a.root, side: WILD, tint: 0, ring: null, plain: true }); this.all.push({ ...a, tail, side, joy: 0, yap: 0, kind, home: { ...h }, to: { ...p }, wait: 1 + i * 2, v: 0, scare: 0, phase: 0, air: -1, calm: 0, down: 0, seed: i * 7 + side * 3 }); });
   }
@@ -412,7 +434,7 @@ function trot(a: Creature, dt: number) {
   let e = Math.atan2(dx, dz) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); const want = (a.scare > 0 ? k.flee : k.pace) * Math.min(1, 0.3 + d / 1.5) * (Math.abs(e) > 1.2 ? 0.35 : 1); a.v += (want - a.v) * Math.min(1, dt * 4); const m = Math.min(d, a.v * dt); a.root.rotation.y += e * Math.min(1, dt * 7); p.x += (dx / d) * m; p.z += (dz / d) * m; a.phase += (m / k.stride) * Math.PI * 2 * (a.v > 3 ? 0.62 : 1);
 }
 /** Room an animal takes up, as a radius. */
-const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (a.kind === 'camel' ? 1.5 : a.kind === 'fox' ? 0.6 : 0.95) : a.kind === 'goose' ? 0.5 : 0.36) * a.root.scale.x;
+const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (a.kind === 'camel' ? 1.5 : a.k.tail ? 1.25 : a.kind === 'fox' ? 0.6 : 0.95) : a.kind === 'goose' ? 0.5 : 0.36) * a.root.scale.x;
 /** A place at the edge of a pond. */
 const rimOf = (q: Pond, a: number, out: number): P => ({ x: q.x + Math.cos(a) * (q.r + out), z: q.z + Math.sin(a) * (q.r * 0.86 + out) });
 /** Level of the river, and open water away from bridges. */
@@ -444,6 +466,8 @@ function flourish(a: Creature, dt: number, t: number) {
     if (a.kind === 'heron') { const w = act < 0 ? 0 : act < 0.55 ? act / 0.55 : act < 0.62 ? 1 - (act - 0.55) / 0.035 : act < 0.8 ? -1 : -1 + (act - 0.8) / 0.5; a.head.rotation.x = act < 0 ? (a.v < 0.1 ? 0.12 + Math.sin(t * 0.5) * 0.08 : a.head.rotation.x) : w > 0 ? -0.35 * w : -1.95 * w; a.head.scale.y = 1 - Math.max(0, w) * 0.28; a.body.rotation.x = w < 0 ? -0.55 * w : 0; }
   }
   if (a.kind === 'donkey') { a.body.rotation.x = 0; if (act >= 0) { const saw = Math.sin(act * 11), kick = act > 1.3 ? Math.sin(Math.min(1, (act - 1.3) / 0.7) * Math.PI) : 0; a.head.rotation.x = -0.55 * Math.min(1, act * 5) * (1 - kick) + saw * 0.16 * (1 - kick) + kick * 0.5; a.hull.rotation.x = kick * 0.42; a.hull.position.y += kick * 0.32; a.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -0.42 * kick : 1.25 * kick; }); } }
+  // Cows chew, flick their ears of flies with a toss of the head, and swing their tails. The small ones caper.
+  if (a.tail) { const flick = Math.max(0, Math.sin(t * 0.7)) ** 3; a.tail.rotation.set(0.12 + flick * 0.35, 0, Math.sin(t * 5.5) * (0.12 + flick * 0.75)); if (a.v < 0.1 && a.down < 0.4) a.head.rotation.z = Math.sin(t * 4.4) * 0.05 + Math.max(0, Math.sin(t * 0.43)) ** 12 * Math.sin(t * 17) * 0.22; else a.head.rotation.z = 0; if (a.root.scale.x < 1 && a.v > 0.3) a.hull.position.y += Math.abs(Math.sin(a.phase)) * 0.14; }
   if (a.kind === 'fox' && act >= 0) { const k = act, coil = k < 0.3 ? Math.sin((k / 0.3) * Math.PI) : 0, j = Math.max(0, Math.min(1, (k - 0.3) / 0.55)); a.hull.position.y += Math.sin(j * Math.PI) * 1.05 - coil * 0.16; a.hull.position.z = j * 0; a.hull.rotation.x = j > 0 && j < 1 ? -0.75 + j * 1.9 : 0; a.head.rotation.x = j > 0.4 ? 0.7 : -0.2; a.legs.forEach((l, i) => { if (j > 0 && j < 1) l.rotation.x = i < 2 ? -0.9 : 0.9; }); }
   if (a.kind === 'penguin') {
     // Two notes and beating flippers when it is happy; flat on the belly when it is in a hurry.

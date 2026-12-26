@@ -29,7 +29,7 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
 const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
   mire: { swamp: { ground: '#45604e', spots: ['82,116,84', '48,74,66'], tuft: '#7d9c58', bush: '#4f7a52', flowers: ['#a98be8', '#8fe0c8', '#d8f07a'] } },
   market: { blossom: { ground: '#86a066', spots: ['196,178,150', '112,146,92'], tuft: '#d79ab0', bush: '#e58fb0', trees: [10, 11], flowers: ['#f7b8d2', '#fff3e0', '#f08cb0'] } },
-  balk: { meadow: { ground: '#a3a052', spots: ['196,178,98', '126,142,74'], tuft: '#cdb85c', bush: '#8a9a40', trees: [8, 9, 8, 5], flowers: ['#d2483c', '#5a78c8', '#fff3e0'] } },
+  balk: { meadow: { ground: '#8c9c50', spots: ['172,168,92', '108,136,72'], tuft: '#b4b45c', bush: '#8a9a40', trees: [8, 9, 8, 5], flowers: ['#d2483c', '#5a78c8', '#fff3e0'] } },
 };
 const TAME = Object.fromEntries(Object.entries(LAND).map(([k, l]) => [k, { ...l }])) as Record<Biome, Land>;
 onMap(() => { for (const k of Object.keys(LAND) as Biome[]) Object.assign(LAND[k], TAME[k], OPEN ? BRIGHT[k] : {}, OWN[MAP]?.[k] ?? {}); });

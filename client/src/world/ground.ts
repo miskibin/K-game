@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { MAP, OPEN, GRANARIES, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
-import { SOIL, type Plot } from './plots.ts';
 import type { P } from '../../../shared/types.ts';
 import { SAND, noise2, shore } from './coast.ts';
 import { GROVE, LAND } from './theme.ts';
@@ -70,7 +69,7 @@ function villageGround(x: CanvasRenderingContext2D, r: () => number, h: P, k: nu
   (big ? ['#b9b4a8', '#a9a59b', '#c4beb0'] : ['#a19c92', '#918d86', '#b0a99b']).forEach((c, i) => { x.fillStyle = blend(c, land, 0.08); x.fill(heaps[i]); });
 }
 /** Ground of the open lands: smooth light and dark in the colours of the land, with loose clumps over it. Cut into triangles it showed their outlines everywhere. */
-function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[], plots: Plot[]) {
+function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
   const X = GROUND.x, N = GROUND.n, S = GROUND.s, any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
   const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
   const dryness = (px: number, pz: number) => noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4;
@@ -108,21 +107,19 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
   // The market town is worn bare in the middle and green again before its walls would stand.
   if (MAP === 'market') cover(x, r, { x: 0, z: 0 }, 70, (p) => Math.hypot(p.x, p.z) - 46, shades(blend('#b3a294', LAND.blossom.ground, 0.25)), 18);
-  // Plots are dug right up to their fences and not a step further.
-  for (const q of plots) cover(x, r, q, q.r + 2, (p) => outside(q, p) + 0.5, shades(SOIL[q.crop]), 1.3, 0.6);
   for (const q of ORES) cover(x, r, q, 13, (p) => dist(q, p) - (q.rich ? 7.5 : 6), shades('#9c7565'), 4.5); for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
   for (const q of ponds()) cover(x, r, q, q.r + 5, (p) => Math.hypot(p.x - q.x, (p.z - q.z) / 0.86) - q.r - 1.2, shades('#66614a'), 2.6, 0.6);
   // Shade under everything, with what the trees let fall.
   for (const t of trees) { shard(t.x + 0.45 * t.s, t.z + 0.12 * t.s, 2.1 * t.s, 'rgba(30,44,40,.2)', 0.85); shard(t.x + 0.2 * t.s, t.z, 1.25 * t.s, 'rgba(30,44,40,.22)', 0.9); if (t.drop) for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 3; shard(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.16 + r() * 0.2, t.drop, 0.6); } }
 }
 
-export function paintGround(trees: Shade[], plots: Plot[] = []) {
+export function paintGround(trees: Shade[]) {
   const AREA = (GROUND.x * (GROUND.n + GROUND.s)) / (232 * 366);
   // As sharp as the graphics card allows.
   const K = Math.min(9, 4096 / (2 * GROUND.x)), c = document.createElement('canvas'); c.width = 2 * GROUND.x * K; c.height = (GROUND.n + GROUND.s) * K;
   const x = c.getContext('2d')!, r = rng(21); x.scale(K, K); x.translate(GROUND.x, GROUND.n); x.lineCap = x.lineJoin = 'round';
   const blob = (px: number, pz: number, rad: number, col: string, a: number, sq = 1) => { x.save(); x.translate(px, pz); x.scale(1, sq); const g = x.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.55, `rgba(${col},${a * 0.6})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-rad, -rad, rad * 2, rad * 2); x.restore(); };
-  if (OPEN) meadow(x, r, AREA, trees, plots); else {
+  if (OPEN) meadow(x, r, AREA, trees); else {
   // Regions first, on a small canvas: scaling it up softens the borders.
   const lc = document.createElement('canvas'), st = 2.5; lc.width = Math.ceil((2 * GROUND.x) / st); lc.height = Math.ceil((GROUND.n + GROUND.s) / st); const lx = lc.getContext('2d')!;
   for (let j = 0; j < lc.height; j++) for (let i = 0; i < lc.width; i++) { const gx = (i + 0.5) * st - GROUND.x, gz = (j + 0.5) * st - GROUND.n, b = biomeAt({ x: gx, z: gz }), sh = shore(gx, gz); lx.fillStyle = sh < 1 ? '#b59f74' : sh < 8 ? SAND[b] : LAND[b].ground; lx.fillRect(i, j, 1, 1); }
