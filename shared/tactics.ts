@@ -3,7 +3,7 @@ import { dist } from './map.ts';
 import type { Foe, MyUnit, Order, P, Role, Snapshot, TowerView } from './types.ts';
 
 /** How much somebody counts for in a fight, a healthy knight being 1. Whoever hides under a hood counts as one. */
-const MIGHT: Partial<Record<Role, number>> = { king: 1.2, knight: 1, templar: 2.5, witch: 0.9, bomber: 0.8, archer: 0.6, thief: 0.6, spear: 0.7, rider: 1.05, peasant: 0.15, wolf: 0.4, troll: 4, ram: 0, ladder: 0 };
+const MIGHT: Partial<Record<Role, number>> = { king: 1.2, knight: 1, templar: 2.5, witch: 0.9, bomber: 0.8, archer: 0.6, thief: 0.6, spear: 0.7, rider: 1.05, peasant: 0.15, wolf: 0.4, troll: 4, ram: 0 };
 const might = (u: { role?: Role; hp?: number }) => (u.role ? (MIGHT[u.role] ?? 0) : 1) * (0.3 + 0.7 * (u.hp ?? 1));
 const sum = (all: readonly { role?: Role; hp?: number }[]) => all.reduce((n, u) => n + might(u), 0);
 const T = CFG.bots.tactics;

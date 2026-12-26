@@ -21,12 +21,12 @@ function deep(x: number, z: number): Biome | null {
   // Room to spare: the wavy border bends within a square.
   if (v === undefined) { const e = borderAt({ x: (i + 0.5) * CELL - GROUND.x, z: (j + 0.5) * CELL - GROUND.n }); inner[k] = v = e.m > SEAM + 14 ? e.b : null; } return v;
 }
-/** The land as it is painted: tongues and islands of one in the other, and how much of the neighbour shows through (0 to 2). */
-function seam(x: number, z: number): { b: Biome; next: Biome; mix: number } {
-  const sure = deep(x, z); if (sure) return { b: sure, next: sure, mix: 0 }; const e = borderAt({ x, z }); if (e.m > SEAM) return { b: e.b, next: e.next, mix: 0 };
+/** The land as it is painted: tongues and islands of one in the other, and how much of the neighbour shows through (0 to 2). `off` is the way to the painted border, 0 on it and 0.3 where the neighbour is gone. */
+function seam(x: number, z: number): { b: Biome; next: Biome; mix: number; off: number } {
+  const sure = deep(x, z); if (sure) return { b: sure, next: sure, mix: 0, off: 1 }; const e = borderAt({ x, z }); if (e.m > SEAM) return { b: e.b, next: e.next, mix: 0, off: 1 };
   // Both sides must read the same noise the same way round, so it counts from the lower land to the higher.
   const up = ORDER.indexOf(e.b) > ORDER.indexOf(e.next), share = 0.5 + ((up ? 1 : -1) * e.m) / (2 * SEAM), n = 0.5 + (noise2(x * 0.05 + 40, z * 0.05 + 11) * 0.45 + noise2(x * 0.15 + 7, z * 0.15 + 60) * 0.35 + noise2(x * 0.42 + 21, z * 0.42 + 33) * 0.2 - 0.5) * 1.7, over = share - n, high = up ? e.b : e.next, low = up ? e.next : e.b, d = Math.abs(over);
-  return { b: over > 0 ? high : low, next: over > 0 ? low : high, mix: d < 0.13 ? 2 : d < 0.3 ? 1 : 0 };
+  return { b: over > 0 ? high : low, next: over > 0 ? low : high, mix: d < 0.13 ? 2 : d < 0.3 ? 1 : 0, off: d };
 }
 /** What grows at a point. In the open lands plants follow the painted border. */
 export const landAt = (p: P): Biome => (OPEN ? seam(p.x, p.z).b : biomeAt(p));
@@ -68,35 +68,36 @@ function villageGround(x: CanvasRenderingContext2D, r: () => number, h: P, k: nu
   const big = t.square === 'slabs', heaps = [new Path2D(), new Path2D(), new Path2D()], step = big ? 1.15 : 0.78; for (let R = 0.9; R < inner; R += step) { const n = Math.round((R * 6.283) / (step * 1.12)), o = r() * 6; for (let i = 0; i < n; i++) { const a = o + (i / n) * 6.283, p = { x: h.x + Math.cos(a) * R, z: h.z + Math.sin(a) * R }; if (noise2(p.x * 0.5 + 9, p.z * 0.5) * 0.7 + r() * 0.3 > 1.05 - (R / inner) * 0.42) continue; const c = heaps[Math.floor(r() * 3)], u = step * 0.4, v = (3.1416 * R) / n * 0.84, C = Math.cos(a), S = Math.sin(a); [[-u, -v], [u, -v], [u, v], [-u, v]].forEach(([f, g], j) => { const F = f + (r() - 0.5) * 0.14, G = g + (r() - 0.5) * 0.14, ax = p.x + C * F - S * G, az = p.z + S * F + C * G; if (j) c.lineTo(ax, az); else c.moveTo(ax, az); }); c.closePath(); } }
   (big ? ['#b9b4a8', '#a9a59b', '#c4beb0'] : ['#a19c92', '#918d86', '#b0a99b']).forEach((c, i) => { x.fillStyle = blend(c, land, 0.08); x.fill(heaps[i]); });
 }
-/** Ground of the open lands: a mosaic of small facets in a few clean tones, with cut edges between the regions instead of a blur. */
-function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
-  const X = GROUND.x, N = GROUND.n, S = GROUND.s, step = 2.3, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
+/** Ground of the open lands: smooth light and dark in the colours of the land, with loose clumps over it. Cut into triangles it showed their outlines everywhere. */
+function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
+  const X = GROUND.x, N = GROUND.n, S = GROUND.s, any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
   const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
+  const dryness = (px: number, pz: number) => noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4;
   const ground = (px: number, pz: number): string => { const s = shore(px, pz); if (s < 1) return 'wet'; const e = seam(px, pz); if (s + (noise2(px * 0.2 + 5, pz * 0.2) - 0.5) * 6 < 7.5) return `sand/${e.b}`;
-    if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4; return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
+    if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = dryness(px, pz); return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
   const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
     // Grass by the snow is withered first and white later.
     const to = next === 'dry' ? DRY[own as Biome]! : next === 'snow' ? '#b3b49a' : LAND[next as Biome].ground, m = (own === 'snow' ? 0.14 : 0.21) * Number(n); return all.map((c) => blend(c, to, m)) as [string, string, string]; };
-  const gx = new Float32Array((nx + 1) * (nz + 1)), gz = new Float32Array(gx.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { gx[j * (nx + 1) + i] = -X + (i + (r() - 0.5) * 0.75) * step; gz[j * (nx + 1) + i] = -N + (j + (r() - 0.5) * 0.75) * step; }
-  // Paths stay small: a single one over the whole land takes seconds to fill.
-  const BLOCK = 12, tiles = new Map<string, Map<number, (Path2D | undefined)[]>>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; for (const t of (i + j) % 2 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) {
-      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); const at = Math.floor(j / BLOCK) * 1000 + Math.floor(i / BLOCK); let m = tiles.get(k); if (!m) tiles.set(k, (m = new Map())); let q = m.get(at); if (!q) m.set(at, (q = Array.from({ length: 7 }, () => undefined)));
-      // Broad patches of light and dark first, a little grain from facet to facet on top.
-      const v = (noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4 + (r() - 0.5) * 1.1, w = (q[Math.max(0, Math.min(6, Math.round(3 + v)))] ??= new Path2D()); w.moveTo(gx[t[0]], gz[t[0]]); w.lineTo(gx[t[1]], gz[t[1]]); w.lineTo(gx[t[2]], gz[t[2]]); w.closePath();
+  // Every colour runs into the next one. It is painted small, one dot for less than a metre, and scaled up.
+  const step = 0.9, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), small = document.createElement('canvas'); small.width = nx; small.height = nz; const sx = small.getContext('2d')!, dots = sx.createImageData(nx, nz), known = new Map<string, number[][]>();
+  const tones = (k: string) => { let t = known.get(k); if (!t) known.set(k, (t = look(k).map(rgb))); return t; }, ease = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const cx = (i + 0.5) * step - X, cz = (j + 0.5) * step - N, k = ground(cx, cz), bare = k === 'wet' || k.includes('/'), own = k.split('~')[0] as Biome, [lo, mid, hi] = tones(bare ? k : own);
+    const v = ((noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4) / 3, t = Math.min(1, Math.abs(v)) * 0.75, side = v < 0 ? lo : hi; let to: number[] | null = null, m = 0;
+    if (!bare) {
+      const e = seam(cx, cz);
+      // Half of each colour right on the border. Grass by the snow is withered first and white later.
+      if (e.off < 0.3) { const snow = e.b === 'snow' || e.next === 'snow'; to = rgb(e.next === 'snow' ? '#b3b49a' : LAND[e.next].ground); m = (snow ? 0.36 : 0.5) * (1 - e.off / 0.3); }
+      else if (DRY[own]) { to = rgb(DRY[own]!); m = 0.42 * ease(0.56, 0.78, dryness(cx, cz)); }
     }
+    const at = (j * nx + i) * 4; for (let c = 0; c < 3; c++) { const q = mid[c] + (side[c] - mid[c]) * t; dots.data[at + c] = to ? q + (to[c] - q) * m : q; } dots.data[at + 3] = 255;
   }
-  // Taller growth and snow lie over the lower. Only snow is thick enough to cast an edge.
-  const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split(/[/~]/)[0]); let shaded = false;
-  for (const [k, blocks] of [...tiles].sort((a, b) => of(a[0]) - of(b[0]))) {
-    const [lo, mid, hi] = look(k), whole = [...blocks.values()].map((tones) => { const all = new Path2D(); for (const t of tones) if (t) all.addPath(t); return all; }); if (k.startsWith('snow') && !shaded) { shaded = true; x.save(); x.translate(0.05, 0.3); x.fillStyle = '#a9b8c6'; for (const [q, m] of tiles) if (q.startsWith('snow~')) for (const tones of m.values()) for (const p of tones) if (p) x.fill(p); x.restore(); } x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; for (const all of whole) { x.fill(all); x.stroke(all); }
-    for (const tones of blocks.values()) tones.forEach((t, i) => { if (!t || i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
-  }
+  sx.putImageData(dots, 0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(small, -X, -N, nx * step, nz * step);
   // Clumps of one colour are filled together: tens of thousands of single fills choke the canvas.
   const clumps = new Map<string, { col: string; path: Path2D }>(), clump = (p: P, k: string, tone: number, rad: number) => { const at = `${k}|${tone}|${Math.floor(p.x / 32)}|${Math.floor(p.z / 32)}`; let c = clumps.get(at); if (!c) clumps.set(at, (c = { col: look(k)[tone], path: new Path2D() })); trace(c.path, p.x, p.z, rad, 0.7); }, spread = (a: number) => { x.globalAlpha = a; for (const c of clumps.values()) { x.fillStyle = c.col; x.fill(c.path); } x.globalAlpha = 1; clumps.clear(); };
   // Stray clumps on both sides of every change, and loose dabs elsewhere.
   for (let i = 0; i < AREA * 15000; i++) { const p = any(), a = r() * 6.283, d = 1 + r() * 2.6, k = ground(p.x, p.z), o = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); if (k === o || o === 'wet' || k === 'wet' || o.includes('dry')) continue; clump(p, o, 1, 0.25 + r() * 0.6); } spread(1);
-  // Small clumps carried a little way over every seam, thicker towards its middle, break up the long edges of the facets.
+  // Small clumps carried a little way over every seam, thicker towards its middle, break up the border.
   for (let i = 0; i < AREA * 130000; i++) { const p = any(), near = seam(p.x, p.z).mix; if (!near || r() > near / 2) continue; const a = r() * 6.283, d = r() * 5.5, k = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), o = ground(p.x, p.z); if (k === o || k === 'wet' || o === 'wet' || k.includes('/') || o.includes('/')) continue; clump(p, k, Math.floor(r() * 3), 0.2 + r() * r() * 1.15); } spread(0.8);
   for (let i = 0; i < AREA * 5200; i++) { const p = any(), k = ground(p.x, p.z); if (k === 'wet' || k.includes('/')) continue; clump(p, k, r() > 0.45 ? 2 : 0, 0.2 + r() * r() * 1.1); } spread(0.45);
   // Dunes and drifts: a lit back and a shaded lee side, in groups.
@@ -116,7 +117,7 @@ export function paintGround(trees: Shade[]) {
   const K = Math.min(9, 4096 / (2 * GROUND.x)), c = document.createElement('canvas'); c.width = 2 * GROUND.x * K; c.height = (GROUND.n + GROUND.s) * K;
   const x = c.getContext('2d')!, r = rng(21); x.scale(K, K); x.translate(GROUND.x, GROUND.n); x.lineCap = x.lineJoin = 'round';
   const blob = (px: number, pz: number, rad: number, col: string, a: number, sq = 1) => { x.save(); x.translate(px, pz); x.scale(1, sq); const g = x.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.55, `rgba(${col},${a * 0.6})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-rad, -rad, rad * 2, rad * 2); x.restore(); };
-  if (OPEN) mosaic(x, r, AREA, trees); else {
+  if (OPEN) meadow(x, r, AREA, trees); else {
   // Regions first, on a small canvas: scaling it up softens the borders.
   const lc = document.createElement('canvas'), st = 2.5; lc.width = Math.ceil((2 * GROUND.x) / st); lc.height = Math.ceil((GROUND.n + GROUND.s) / st); const lx = lc.getContext('2d')!;
   for (let j = 0; j < lc.height; j++) for (let i = 0; i < lc.width; i++) { const gx = (i + 0.5) * st - GROUND.x, gz = (j + 0.5) * st - GROUND.n, b = biomeAt({ x: gx, z: gz }), sh = shore(gx, gz); lx.fillStyle = sh < 1 ? '#b59f74' : sh < 8 ? SAND[b] : LAND[b].ground; lx.fillRect(i, j, 1, 1); }

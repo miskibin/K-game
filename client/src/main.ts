@@ -73,7 +73,7 @@ function paint(skins: Skin[], mine: Side = 0) { stage.wear(skins, mine); const s
 const wardrobe = () => [tailor(prefs.look), ...[1, 2, 3].map((k) => SKINS[(prefs.look.skin + k) % SKINS.length])];
 let line: Figure[] = [];
 /** Shows the whole team in front of the castle. */
-function parade(on: boolean) { for (const f of line) f.hide(); line = []; if (on) { stage.orbit = null; stage.look(HOMES[0].x - 3.2, HOMES[0].z + 0.5, 27); dress(); } else { stage.orbit = 0; stage.look(0, 2, 215); } }
+function parade(on: boolean) { for (const f of line) f.hide(); line = []; stage.goal.yaw = stage.cam.yaw = 0; if (on) { stage.orbit = null; stage.look(HOMES[0].x - 3.2, HOMES[0].z + 0.5, 27); dress(); } else { stage.orbit = 0; stage.look(0, 2, 215); } }
 function dress() {
   if (game) return; crown(prefs.look.queen); paint(wardrobe()); if (screens.open !== 'skins' && !line.length && stage.orbit !== null) return; for (const f of line) f.hide();
   line = ([null, 'king', 'knight', 'witch', 'thief', 'peasant'] as const).map((role, i) => { const f = new Figure(0), x = HOMES[0].x - 1.9 + (i % 3) * 3.4 + Math.floor(i / 3) * 1.7, z = HOMES[0].z - 2.2 + Math.floor(i / 3) * 4; f.role = role; f.own = !!role; f.ring = null; f.root.position.set(x, standY(x, z), z); f.heading = -0.15 + (1 - (i % 3)) * 0.16; f.root.rotation.y = f.heading; f.show(); return f; });
@@ -120,7 +120,7 @@ function receive(m: ServerMsg) {
       if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(room, kind === 'solo'); if (m.phase === 'end') screens.rematch(m); break;
     }
     case 'start':
-      screens.close(); parade(false); stage.orbit = null; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
+      screens.close(); parade(false); stage.orbit = null; stage.goal.yaw = stage.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
       game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
       hud.pauseButton.hidden = !link?.solo;
       nextSave = (restoring?.data.sim.time ?? 0) + 60;
@@ -137,7 +137,7 @@ function receive(m: ServerMsg) {
               const lead = sfx.herald(lord);
               hud.portrait.show(lord, lead + .45);
               return lead;
-            }, realms.length > 2);
+            }, realms.length > 2, () => hud.portrait.ready(lord));
         }
       }
       hud.bind(game); music = ''; play('match');

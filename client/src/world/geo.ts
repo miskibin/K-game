@@ -70,7 +70,7 @@ export function unfight(p: number[]) {
 
 /** Collects flat shaded, vertex coloured primitives into a single geometry. */
 export class Geo {
-  pos: number[] = []; col: number[] = [];
+  pos: number[] = []; col: number[] = []; private smooth: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private r: () => number; private marks: [number, number, number][] = [];
   /** Real colour, or white plus a note for team paint. */
@@ -128,6 +128,10 @@ export class Geo {
     for (const p of [a, b, c]) { v.set(p[0], p[1], p[2]).applyMatrix4(m); this.pos.push(v.x, v.y, v.z); this.col.push(col.r * k, col.g * k, col.b * k); }
   }
   quad(a: number[], b: number[], c: number[], d: number[], color: string, k = 1) { this.tri(a, b, c, color, k); this.tri(a, c, d, color, k * 0.97); }
+  /** One piece of a soft surface: a colour for every corner, and light that flows over the edges between the pieces. */
+  soft(a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) {
+    this.smooth.push(this.pos.length); this.tri(a, b, c, '#ffffff'); [ca, cb, cc].forEach((q, i) => q.toArray(this.col, this.col.length - 9 + i * 3));
+  }
   /** Darkens parts close to the ground: cheap ambient occlusion. */
   ground(low = 0.62, h = 3.2, y0 = 0) { for (let i = 0; i < this.pos.length; i += 3) { const t = Math.max(0, Math.min(1, (this.pos[i + 1] - y0) / h)), k = low + (1 - low) * t * (2 - t); this.col[i] *= k; this.col[i + 1] *= k + (1 - k) * 0.05; this.col[i + 2] *= k + (1 - k) * 0.18; } return this; }
   build() {
@@ -135,6 +139,10 @@ export class Geo {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (this.marks.length) { PAINTED.push({ col: g.attributes.color as THREE.BufferAttribute, base: Float32Array.from(this.col), marks: this.marks }); const c = WORN.map((k) => new THREE.Color(k.roof)); for (const [f, t, k] of this.marks) for (let i = f; i < t; i += 3) { const a = g.attributes.color.array; a[i] *= c[k].r; a[i + 1] *= c[k].g; a[i + 2] *= c[k].b; } }
     g.computeVertexNormals(); g.computeBoundingSphere();
+    if (this.smooth.length) {
+      const n = g.attributes.normal.array, sums = new Map<string, THREE.Vector3>(), each = (f: (i: number, key: string) => void) => { for (const at of this.smooth) for (let i = at; i < at + 9; i += 3) f(i, `${this.pos[i].toFixed(2)},${this.pos[i + 2].toFixed(2)}`); };
+      each((i, key) => { let s = sums.get(key); if (!s) sums.set(key, (s = new THREE.Vector3())); s.x += n[i]; s.y += n[i + 1]; s.z += n[i + 2]; }); for (const s of sums.values()) s.normalize(); each((i, key) => sums.get(key)!.toArray(n, i));
+    }
     return g;
   }
   get tris() { return this.pos.length / 9; }

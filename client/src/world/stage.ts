@@ -43,7 +43,8 @@ export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 3, 1500);
   fx!: Effects;
   /** Camera goal and smoothed state. */
-  goal = { x: 0, z: 0, d: 120 }; cam = { x: 0, z: 0, d: 120 };
+  /** `yaw` is how far the view is turned: 0 looks north. */
+  goal = { x: 0, z: 0, d: 120, yaw: 0 }; cam = { x: 0, z: 0, d: 120, yaw: 0 };
   orbit: number | null = null;
   clock = 0;
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
@@ -178,6 +179,14 @@ export class Stage {
     const k = 1 / (1 - wide(this.cam.d) * 0.92 || 1), dx = (a.x - b.x) * Math.min(3, Math.abs(k)), dz = (a.z - b.z) * Math.min(3, Math.abs(k));
     const g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
   }
+  /** Turns the view with the cursor, around the middle of the screen. */
+  turnBy(px: number) { this.goal.yaw -= px * 0.006; this.cam.yaw = this.goal.yaw; }
+  /** Back to the usual side, by the shorter way. */
+  north() { this.cam.yaw = Math.atan2(Math.sin(this.cam.yaw), Math.cos(this.cam.yaw)); this.goal.yaw = 0; }
+  /** Metres on the ground for a step to the right and a step towards the player, as the view is turned now. */
+  steer(right: number, near: number): P { const s = Math.sin(this.cam.yaw), c = Math.cos(this.cam.yaw); return { x: right * c + near * s, z: near * c - right * s }; }
+  /** How far to the right of the middle of the view a place lies. */
+  aside(p: P) { return (p.x - this.cam.x) * Math.cos(this.cam.yaw) - (p.z - this.cam.z) * Math.sin(this.cam.yaw); }
   zoomAt(px: number, py: number, f: number) {
     const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(MAX, d0 * f));
     if (a && f < 1) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
@@ -187,7 +196,7 @@ export class Stage {
   private aim() {
     const c = this.cam;
     const far = Math.min(1, (c.d - 20) / 110);
-    let pitch = 0.6 + 0.3 * far, yaw = 0, x = c.x, z = c.z;
+    let pitch = 0.6 + 0.3 * far, yaw = c.yaw, x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
     // Seen from far away the whole map should fit.
     x *= 1 - wide(c.d) * 0.92; z = z * (1 - wide(c.d) * 0.92) + wide(c.d) * (OPEN ? 4 : 12);
@@ -199,11 +208,11 @@ export class Stage {
     U.uTime.value += dt; this.clock += dt; this.pace(dt);
     const g = this.goal, c = this.cam, k = 1 - Math.exp(-dt * 9);
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);
-    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k;
+    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;
     if (this.orbit !== null) this.orbit += dt * 0.025;
     const { x, z } = this.aim(); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
     const f = this.scene.fog as THREE.Fog; f.near = c.d + 80; f.far = c.d + 400;
-    this.placeSun(x, z - 4, c.d); this.sun.target.updateMatrixWorld();
+    const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();
 
     const data = this.visTex.image.data as Uint8Array, q = Math.min(1, dt * 4); let changed = false;
     for (let i = 0; i < data.length; i++) { const v = this.vis[i] + (this.visGoal[i] - this.vis[i]) * q; this.vis[i] = v; const b = (v * 255) | 0; if (b !== data[i]) { data[i] = b; changed = true; } }

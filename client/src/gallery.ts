@@ -39,7 +39,7 @@ const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { c
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
 const VIEWS: Record<string, () => [number, number, number]> = {
   riders: () => { row([0, 1, 2, 3], 5.2, (i, x) => { const f = new Rider(i as Side, i); f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [2.6, 20, 0.14]; },
-  shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
+  barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
   rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },
   spears: () => { row([0.3, 1.2, 2.2, 3.4], 3.4, (a, x) => { const f = new Figure(Math.abs(Math.round(x)) % 4 as Side); f.role = 'spear'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = a; f.show(); live.push(f); }); return [2.2, 14, 0.12]; },
   people: () => { people(); return [1.7, 14, 0.12]; }, red: () => { people(0.3, 1); return [1.7, 14, 0.12]; }, backs: () => { people(Math.PI + 0.4); return [1.7, 14, 0.12]; },

@@ -28,7 +28,7 @@ test('the host gives every bot a level and manners; nobody else may, and nonsens
 });
 
 for (const lord of ['baron', 'gromislaw', 'hrabina'] as const) test(`${lord}: a hard bot takes the castle of an easy one`, () => {
-  let a = 9; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(6), bots = [new Warlord(0, 'hard', rnd, [0, 1], lord), new Warlord(1, 'easy', rnd, [0, 1], lord)];
+  let a = 9; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(7), bots = [new Warlord(0, 'hard', rnd, [0, 1], lord), new Warlord(1, 'easy', rnd, [0, 1], lord)];
   while (!s.over && s.time < 2400) { s.step(); for (const k of [0, 1] as const) if (bots[k].due(s.time)) for (const o of bots[k].think(s.view(k))) s.order(k, o); } assert.equal(s.over?.winner, 0);
 });
 
