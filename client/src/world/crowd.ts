@@ -1,3 +1,4 @@
+import { buildingMaterial } from './fractures.ts';
 import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
 import { coarse } from './coarse.ts';
@@ -67,7 +68,7 @@ class Crowd {
       this.sets.set(geo, batch);
     }
     const { shapes } = batch, side = this.side, plain = this.plain;
-    const m = new THREE.InstancedMesh(shapes[this.level], this.recruit ? this.trainees[side] : this.mats[side], CAP);
+    const m = new THREE.InstancedMesh(shapes[this.level], geo.userData.structure ? buildingMaterial() : this.recruit ? this.trainees[side] : this.mats[side], CAP);
     if (this.recruit) m.customDepthMaterial = this.depth;
     m.frustumCulled = m.matrixAutoUpdate = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -95,11 +96,11 @@ class Crowd {
     if (g) {
       const q = this.sets.get(g)?.parts[this.slot] ?? this.create(g);
       if (q.n === q.tints.length) this.grow(q);
-      const i = q.n++, t = this.tint;
+      const i = q.n++, t = o.userData.damage ?? this.tint;
       o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16);
       if (q.tints[i] !== t) {
         const tone = q.m.instanceColor!.array;
-        q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
+        q.tints[i] = t; tone[i * 3] = o.userData.damage ?? this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
       }
     }
     for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
