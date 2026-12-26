@@ -1,3 +1,4 @@
+import { CFG } from '../../shared/config.ts';
 import { CASTLES, dist } from '../../shared/map.ts';
 import type { P, Role, Snapshot } from '../../shared/types.ts';
 
@@ -48,11 +49,64 @@ function melee(s: Snapshot): Front | null {
   return front;
 }
 
-/** 0 calm, 1 trouble ahead, 2 battle. Music follows the army. The crowd follows the camera. */
+/** Distance to contact for a marching group. Only public keeps and visible soldiers count. */
+function approach(s: Snapshot, teams: number[], foes: Snapshot['foes']) {
+  const ours = s.units.filter(u => soldier(u.role));
+  let nearest = Infinity;
+  for (const [i, keep] of CASTLES.entries()) {
+    if (i >= teams.length || s.out[i]) continue;
+    const army = teams[i] === teams[s.side] ? foes : ours;
+    let count = 0, d = Infinity;
+    for (const u of army) if (u.mode === 'walk') {
+      const r = dist(u, keep);
+      if (r < CFG.siege.range + 30) { count++; d = Math.min(d, r); }
+    }
+    if (count >= 4) nearest = Math.min(nearest, d - CFG.siege.range);
+  }
+  if (ours.length >= 3 && foes.length >= 3) {
+    for (const u of ours) {
+      let count = 0, d = Infinity;
+      for (const f of foes) {
+        const r = dist(u, f);
+        if (r < 33 && (u.mode === 'walk' || f.mode === 'walk')) { count++; d = Math.min(d, r); }
+      }
+      if (count >= 3 && d < nearest && ours.filter(a => dist(a, u) < 24).length >= 3) nearest = d;
+    }
+  }
+  return nearest;
+}
+
+/** 0 calm, 1 approach, 2 battle. In strongholds the score gives way to the field at contact. */
 export class Tension {
   private heat = 0; private last = 0; private on = false; private wary = 0;
   private siege: Front | null = null; private until = 0;
   private fade = 0;
+  private distance = Infinity; private cueEnd = 0; private nextCue = 0; private quietUntil = 0;
+
+  private stronghold(s: Snapshot, teams: number[], foes: Snapshot['foes'], royal: boolean): 0 | 1 | 2 {
+    const now = s.time;
+    // Keep the score out through gaps between volleys and the last few blows.
+    if (this.front || royal || ((now < this.cueEnd || now < this.quietUntil) &&
+        s.events.some(e => e.e === 'hit' && e.side < teams.length))) {
+      this.distance = Infinity;
+      this.quietUntil = now + 7;
+      this.nextCue = now + 75;
+      this.cueEnd = 0;
+    }
+    if (now < this.quietUntil) return 2;
+    if (now < this.cueEnd) return 1;
+    if (now < this.nextCue) return 0;
+    const d = approach(s, teams, foes);
+    if (d > 3 && Number.isFinite(this.distance) && this.distance - d >= 1.5) {
+      this.cueEnd = now + 5;
+      this.nextCue = now + 75;
+      this.distance = Infinity;
+      return 1;
+    }
+    if (!Number.isFinite(this.distance) || d > this.distance) this.distance = d;
+    return 0;
+  }
+
   front: Front | null = null;
   read(s: Snapshot, home: P, kingHurt: number): 0 | 1 | 2 {
     const dt = Math.min(1, Math.max(0, s.time - this.last)); this.last = s.time;
@@ -65,7 +119,8 @@ export class Tension {
     if (front) { this.front = front; this.fade = s.time + 1.2; }
     else if (s.time >= this.fade) this.front = null;
     const royal = !!king && s.time - kingHurt < 5 && foes.some(f => f.mode === 'fight' && dist(f, king) < 18);
-    this.heat = Math.max(0, Math.min(9, this.heat + dt * (royal ? 2 : this.siege ? 1.8 : fight ? 1 : -1)));
+    if (s.teams) return this.stronghold(s, s.teams, foes, royal);
+    this.heat = Math.max(0, Math.min(9, this.heat + dt * (royal ? 2 : fight ? 1 : -1)));
     if (this.heat >= 3) this.on = true;
     else if (this.heat === 0) this.on = false;
     // Drums only when a whole troop comes close to the own home or king.

@@ -35,7 +35,7 @@ const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? 
 
 function apply(p: Prefs) { savePrefs(p); sound.setVolume(p.mute ? 0 : p.music, p.mute ? 0 : p.sfx); sfx.volume(p.mute ? 0 : p.sfx); sfx.voices.on = p.voices; if (p.quality !== quality) { quality = p.quality; stage.setQuality(quality); } if (game) game.edgePan = p.edge; }
 let quality: Prefs['quality'] = 'medium';
-const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(); };
+const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege); };
 
 let restoring: Save | null = null, nextSave = 60;
 async function save(slot: Save['slot']) {
