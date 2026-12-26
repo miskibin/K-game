@@ -306,18 +306,18 @@ export class Sim {
   /** Allies share what they see. */
   private look(side: Side, out: Sight, more: number) {
     if (more && more !== this.farBy) { this.farBy = more; for (const e of this.far) e.fresh = false; }
-    const add = (p: P, r: number) => out.add(p.x, p.z, r > 20 ? r + more : r), r = this.sight(), home = this.homeSight(), ours = this.sides.map((s) => this.friend(s, side)); out.clear();
-    for (const s of this.sides) if (ours[s] && !this.out[s]) add(HOMES[s], home); HAMLETS.forEach((h, i) => { const o = this.owners[i]; if (o !== null && ours[o]) add(h, CFG.visionHamlet); });
-    for (const u of this.units) if (u.alive && ours[u.side] && (u.role !== 'wall' || u.id % 2)) add(u, u.role === 'tower' ? T.vision : BUILT.has(u.role) ? 7 : r);
+    const add = (p: P, r: number) => out.add(p.x, p.z, r > 20 ? r + more : r), r = this.sight(), eye = this.eye(), home = eye.home, ours = this.sides.map((s) => this.friend(s, side)); out.clear();
+    for (const s of this.sides) if (ours[s] && !this.out[s]) add(HOMES[s], home); HAMLETS.forEach((h, i) => { const o = this.owners[i]; if (o !== null && ours[o]) add(h, eye.hamlet); });
+    for (const u of this.units) if (u.alive && ours[u.side] && (u.built > 0 || this.hoods) && (u.role !== 'wall' || u.id % 2)) add(u, u.role === 'tower' ? eye.tower : BUILT.has(u.role) ? eye.house : r);
   }
   /** Where people of a group stand when they arrive: metres forward and sideways. */
   protected places(us: Unit[], _way: number): [number, number][] { return us.map((_, i) => slot(i)); }
   /** Those who march together keep together. */
   protected drill(_dt: number) {}
   protected held(_u: Unit) { return false; }
-  protected homeSight(): number { return CFG.visionHome; }
+  protected eye(): { home: number; unit: number; hamlet: number; tower: number; house: number } { return { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: T.vision, house: 7 }; }
   /** How far people see in this weather. */
-  sight() { return CFG.visionUnit * (this.weather === 'fog' ? CFG.fogSight : 1); }
+  sight() { return this.eye().unit * (this.weather === 'fog' ? CFG.fogSight : 1); }
   /** Teams without a king left. They watch the rest of the match from above. */
   protected gone: boolean[] = [];
   protected near(side: Side, p: P, r: number) { return this.units.some((u) => u.alive && u.side === side && u.folk < 0 && isPerson(u.role) && dist(u, p) < r); }

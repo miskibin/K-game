@@ -101,8 +101,8 @@ export const CFG = {
     /** Every further building of a kind costs this much more wood. */ dearer: { hut: 3 } as Partial<Record<string, number>>,
     /** Soldiers march on bread; siege gear only takes wood. Knights and riders also need arms from the smithy, and a horse eats grain. */
     hire: { knight: { bread: 12, arms: 1 }, spear: { bread: 7, wood: 6 }, rider: { bread: 14, food: 15, arms: 1 }, bomber: { bread: 10, wood: 15 }, thief: { bread: 8, wood: 5 }, archer: { bread: 7, wood: 12 }, ram: { wood: 45 }, ladder: { wood: 15 } } as Record<Exclude<Buyable, 'peasant' | 'witch'>, Partial<Stock>>,
-    /** Buildings go up on their own, in seconds. */
-    sec: { wall: 2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 3, cottage: 10, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4 },
+    /** Peasants walk to a site and build it. Seconds of work for one of them. */
+    sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 3, cottage: 10, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */
     slope: { base: 0.5, size: 0.08, wall: 1.3 },
     /** High ground: from `least` metres up to `full` metres the higher one deals up to `deal` more and the lower one as much less, and archers and bombers above shoot up to `reach` metres farther. */
@@ -121,17 +121,17 @@ export const CFG = {
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
     } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
-    arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** People without a place help to build: so many at once, and so much faster with each. */ hands: 2, hand: 0.25, eat: 60, starve: 12,
+    arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** So many build at one site, the second one adds `hand` of the first. When everybody has a place, up to `draft` workers leave theirs to build. */ hands: 2, hand: 0.5, draft: 2, eat: 60, starve: 12,
     /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
     regrow: 45,
-    /** Buildings mend themselves some time after the last blow: share of full strength a second. Nothing is built this close to rival soldiers. */
+    /** Buildings mend themselves some time after the last blow: share of full strength a second. Nobody builds this close to rival soldiers. */
     mendAfter: 15, mend: 0.012, foeGap: 18,
     /** A share of the price comes back when an own building is taken down. */
     back: 0.5,
     /** Walls are this many times as strong as in the valley. */
     wallTough: 2,
     /** How much of a blow a building feels: from a ram, from a bomb, from everyone else. */
-    onWall: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 },
+    onWall: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
     bomb: { radius: 2.7, last: 3.8, fuse: 0.9 },
     /** How fast each one walks, as a part of the usual pace. */
@@ -146,7 +146,7 @@ export const CFG = {
     highReach: 6, highShield: 0.65, climb: 0.55, drop: 35, stand: 2,
     /** A ladder is set up in this many seconds, and defenders right above it push it away in as many. */
     ladder: { up: 2.5, push: 4, speed: 0.4 },
-    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 80, /** With three or four kingdoms each is a little smaller. */ roomCrowd: 68, keepOut: 52,
+    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 80, /** With three or four kingdoms each is a little smaller. */ roomCrowd: 68, keepOut: 52, /** Everything but quarries and mines stands within this many metres of the own keep. */ land: 72,
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
     lairGift: 25,
@@ -168,7 +168,9 @@ export const CFG = {
       } as Record<Fate, [{ cost: Bag; gain: Bag }, { cost: Bag; gain: Bag }]>,
     },
     /** The keep: so many archers, their damage and range. The king of a stronghold is this many times tougher. */
-    archers: 4, arrow: 13, range: 34, sight: 72, kingTough: 3.2, kingToughCrowd: 1.6,
+    archers: 4, arrow: 13, range: 34, kingTough: 3.2, kingToughCrowd: 1.6,
+    /** How far one sees: from the keep, a person, a village, a tower, any other building. */
+    eyes: { home: 95, unit: 42, hamlet: 40, tower: 50, house: 18 },
     /** Buildings are seen from this much farther away than people. */ sightHouse: 26,
     /**
      * Marching together: at least `men` people going `far` metres form ranks of up to `files`, `apart` and `deep` metres from each other.

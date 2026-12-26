@@ -128,25 +128,25 @@ export function onBridge(p: P, pad = 0): { b: Bridge; l: number; c: number } | n
 }
 
 /**
- * Heights made by hand: everything within `r` metres of the line from `a` to `b` lies `h` metres high. The edge falls as a crag that nobody
- * climbs, except along ramps `w` metres wide each way, which go down over `run` metres in the direction `rot` from the middle.
+ * Heights made by hand: the land around the line `path` is `h` metres high, as far as the `r` of its points says, and rises by `peak` more towards the
+ * middle. The edge falls as a crag that nobody climbs, except along ramps about `w` metres wide each way, which start `from` metres from the
+ * middle in the direction `rot` and go down over `run` metres.
  */
-export interface Mound { a: P; b: P; r: number; h: number; ramps: { rot: number; w: number; run: number }[] }
+export interface Mound { path: (P & { r: number })[]; h: number; peak: number; ramps: { rot: number; w: number; from: number; run: number }[] }
 export let MOUNDS: Mound[] = [];
 const FALL = 3.4, ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-/** Metres from the line in the middle of a mound, with a ragged edge that is the same after half a turn. */
-export function toMound(m: Mound, p: P): number {
-  const vx = m.b.x - m.a.x, vz = m.b.z - m.a.z, l = vx * vx + vz * vz, t = l ? Math.max(0, Math.min(1, ((p.x - m.a.x) * vx + (p.z - m.a.z) * vz) / l)) : 0, x = p.x - m.a.x - vx * t, z = p.z - m.a.z - vz * t, a = Math.atan2(z, x);
-  return Math.hypot(x, z) + m.r * (0.07 * Math.sin(a * 4 + 1) + 0.045 * Math.sin(a * 10));
-}
-/** Height of the mounds at a point. */
+/** Height of the mounds at a point. Nature draws no straight lines, so everything is bent; the bends are the same after half a turn. */
 export function mound(p: P): number {
-  let y = 0;
+  let y = 0; const { sin, cos } = Math, x = p.x + 5 * sin(p.x * 0.05 + p.z * 0.073) + 2.2 * sin(p.z * 0.19 - p.x * 0.11), z = p.z + 5 * sin(p.x * 0.067 - p.z * 0.045) + 2.2 * sin(p.x * 0.21 + p.z * 0.09), rag = 0.1 * cos(p.x * 0.31 + p.z * 0.17) + 0.09 * cos(p.x * 0.13 - p.z * 0.37) + 0.05 * cos(p.x * 0.71 - p.z * 0.53);
   for (const m of MOUNDS) {
-    const d = toMound(m, p), far = Math.max(0, ...m.ramps.map((q) => q.run)); if (d > m.r + FALL + far + 4) continue; let k = 1 - ease((d - m.r) / FALL);
-    const cx = (m.a.x + m.b.x) / 2, cz = (m.a.z + m.b.z) / 2;
-    for (const q of m.ramps) { const s = Math.sin(q.rot), c = Math.cos(q.rot), l = (p.x - cx) * s + (p.z - cz) * c, o = Math.abs((p.x - cx) * c - (p.z - cz) * s); if (l > 0) k = Math.max(k, Math.max(0, Math.min(1, 1 - (l - m.r + 3) / q.run)) * (1 - ease((o - q.w) / FALL))); }
-    y = Math.max(y, m.h * k);
+    // How deep inside: the best of all stretches of the line, each as wide as its two ends say.
+    let deep = -Infinity, wide = 1; const n = m.path.length;
+    for (let i = 0; i < Math.max(1, n - 1); i++) {
+      const a = m.path[i], b = m.path[Math.min(i + 1, n - 1)], vx = b.x - a.x, vz = b.z - a.z, l = vx * vx + vz * vz, t = l ? Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / l)) : 0, r = a.r + (b.r - a.r) * t, d = r * (1 + rag) - Math.hypot(x - a.x - vx * t, z - a.z - vz * t); if (d > deep) { deep = d; wide = r; }
+    }
+    const far = Math.max(0, ...m.ramps.map((q) => q.from + q.run)); if (deep < -FALL && !m.ramps.length) continue; let k = 1 - ease(-deep / FALL);
+    if (far) { const cx = m.path.reduce((s, q) => s + q.x, 0) / n, cz = m.path.reduce((s, q) => s + q.z, 0) / n; for (const q of m.ramps) { const s = sin(q.rot), c = cos(q.rot), l = (x - cx) * s + (z - cz) * c, o = Math.abs((x - cx) * c - (z - cz) * s); if (l > 0) { const down = Math.max(0, Math.min(1, 1 - (l - q.from) / q.run)); k = Math.max(k, down * (1 - ease((o - q.w - 5 * (1 - down)) / (FALL + 2)))); } } }
+    y = Math.max(y, m.h * k + (deep > 0 ? m.peak * ease(deep / wide) * (0.8 + 2 * rag) : 0));
   }
   return y;
 }
@@ -344,7 +344,9 @@ const groves = (F: [number, number, number, Grove, Grove][]) => { FORESTS = [...
 /** Snow, and a pass between two ridges. Whoever holds the height in the middle, with its stone, shoots down on both ways through. */
 function pass() {
   plain(440, 320, { x: -144, z: -52 }); HOME_HAMLET = [0, 3]; HOME_FIELD = [0, 1];
-  MOUNDS = [{ a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, r: 27, h: 7, ramps: [{ rot: -Math.PI / 2, w: 7, run: 27 }, { rot: Math.PI / 2, w: 7, run: 27 }] }, ...[1, -1].map((k): Mound => ({ a: { x: 20 * k, z: -176 * k }, b: { x: -8 * k, z: -90 * k }, r: 13, h: 13, ramps: [] }))];
+  MOUNDS = [{ path: [{ x: -9, z: -5, r: 20 }, { x: 0, z: 0, r: 25 }, { x: 9, z: 5, r: 20 }], h: 7, peak: 0, ramps: [{ rot: -Math.PI / 2, w: 7, from: 28, run: 26 }, { rot: Math.PI / 2, w: 7, from: 28, run: 26 }] },
+    // Two mountains, broad at the coast and thin where the pass begins, each with a spur; and a few lonely crags.
+    ...[1, -1].flatMap((k): Mound[] => [[[34, -190, 26], [22, -158, 19], [27, -132, 14], [8, -108, 12], [-6, -92, 7]], [[27, -136, 12], [46, -122, 6]], [[-32, -66, 5], [-26, -62, 4]], [[-104, 92, 5], [-111, 87, 4]]].map((line, i) => ({ path: line.map(([x, z, r]) => ({ x: x * k, z: z * k, r })), h: [6, 4, 3.5, 3.5][i], peak: [13, 5, 2, 2][i], ramps: [] })))];
   HAMLETS = both([{ x: -88, z: 16 }, { x: -76, z: -112 }, { x: -64, z: 108 }]); VILLAGE_R = HAMLETS.map(() => 15);
   FIELDS = both([field(-98, 48, 18, 12, 0.1, false)]);
   groves([[-136, -112, 13, 'pine', 'snow'], [-198, -122, 13, 'snow', 'pine'], [-44, -140, 11, 'snow', 'snow'], [-98, 134, 12, 'birch', 'birch'], [-196, 40, 12, 'pine', 'snow']]);
@@ -362,6 +364,8 @@ function balk() {
   FIELDS = both([field(-96, 92, 18, 12, 0.1, false), field(14, -30, 16, 11, 0, false)]);
   groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'birch', 'oak'], [-30, 110, 12, 'autumn', 'birch']]);
   ROCKS = both([{ x: -124, z: -8 }, { x: -76, z: 66 }]); ORES = both([{ x: -120, z: 12, rich: false }, { x: -20, z: 72, rich: true }]); PACKS = both([{ x: -146, z: 108 }]);
+  // Crags break up the open ground between the castles: something to walk around and to hide a flank behind.
+  MOUNDS = [1, -1].flatMap((k): Mound[] => [[[-32, 66, 6], [-20, 60, 8], [-12, 64, 5]], [[-58, -122, 9], [-44, -130, 6]]].map((line, i) => ({ path: line.map(([x, z, r]) => ({ x: x * k, z: z * k, r })), h: 4.5, peak: [4, 5][i], ramps: [] })));
   WONDERS = [{ x: -152, z: -120, kind: 'oak' }, { x: 152, z: 120, kind: 'hut' }];
   mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }]));
   const roads = [[{ x: -30, z: 34 }, { x: -20, z: 14 }, HAMLETS[4]], [HAMLETS[4], { x: -8, z: -40 }, HAMLETS[0]], [{ x: -58, z: 34 }, { x: -92, z: 44 }, HAMLETS[1]]].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))];

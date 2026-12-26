@@ -1,7 +1,7 @@
 import { CFG } from './config.ts';
 import { CASTLES, CHOICE, HAMLETS, HOMES, ORES, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
-import { allies, clash, course, fits, isWall, priceOf, snap, tight, type Thing } from './siege.ts';
+import { allies, clash, course, fits, isWall, priceOf, snap, tight, within, type Thing } from './siege.ts';
 import { Tactics } from './tactics.ts';
 import type { Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
 import { KINDS_OF_GOODS } from './types.ts';
@@ -230,7 +230,7 @@ export class Warlord {
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
   private plot(things: Thing[]): P | null {
-    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
+    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (within(q, CASTLES[this.side]) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
     const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, lads: number, own: Snapshot['towers'], out: Order[]) {
