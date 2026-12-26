@@ -7,7 +7,7 @@ import type { Woods } from './nature.ts';
 /** What somebody does, where exactly he stands for it, and which way he turns. */
 export interface Duty { task: Task | null; at: P | null; face: number | null; tree: number; key: string; /** When a job with several steps began. */ t0?: number }
 export interface Hand { fig: Figure; x: number; z: number; /** Where the rules see him. */ px: number; pz: number; id: number; duty: Duty | null }
-const TOOL: Partial<Record<Task, Tool>> = { chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none', pour: 'none', scoop: 'shovel', knead: 'none', bake: 'peel', lay: 'none' };
+const TOOL: Partial<Record<Task, Tool>> = { chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none', pour: 'none', scoop: 'shovel', knead: 'none', bake: 'peel', lay: 'none', blow: 'none', forge: 'sledge', quench: 'tongs' };
 const to = (a: P, b: P) => Math.atan2(b.x - a.x, b.z - a.z), NONE: Duty = { task: null, at: null, face: null, tree: -1, key: '' };
 
 /**
@@ -33,6 +33,10 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
     }
     if (own?.kind === 'hut') return { task: 'saw', at: { x: own.x - 0.15, z: own.z + 3.95 }, face: Math.PI, tree: -1, key: 'saw' };
     if (own?.kind === 'quarry') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `m0${own.key}` && h.duty?.key !== `m0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? -0.35 : 1.75), z: own.z - 0.55 }, face: Math.PI + (slot ? 0.1 : -0.1), tree: -1, key: `m${slot}${own.key}` }; }
+    // One miner on either side of the mouth, at the seams of ore.
+    if (own?.kind === 'shaft') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `s0${own.key}` && h.duty?.key !== `s0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? 2.3 : -2.3), z: own.z + 1.05 }, face: Math.PI + (slot ? -0.08 : 0.08), tree: -1, key: `s${slot}${own.key}` }; }
+    // The smith fans the coals, hammers the glowing iron, and cools it in the barrel.
+    if (own?.kind === 'smithy') { const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 }); return t < 3.6 ? job('blow', 0.35, -0.1, Math.PI) : t < 9.8 ? job('forge', 1.42, 0.38, 0) : job('quench', 2.3, 0.4, 0.1); }
     // The miller empties a sack into the hopper and then shovels flour. The baker kneads, bakes and lays out the loaves.
     if (own?.kind === 'mill' || own?.kind === 'bakery') {
       const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 });

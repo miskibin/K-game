@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, ROCKS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
+import { OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
@@ -391,5 +391,5 @@ function pose(a: Creature, dt: number, t: number) {
 }
 /** Swimmers, birds in the air and frogs at a pond mind their own places. */
 const apart = (a: Creature) => !!(a.swims || a.fly || a.lead || a.kind === 'fish' || (a.kind === 'frog' && a.pond));
-const open = (p: P) => !solid(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && ROCKS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
+const open = (p: P) => !solid(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && OUTCROPS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
 export { geo as wildGeo, part as wildPart };

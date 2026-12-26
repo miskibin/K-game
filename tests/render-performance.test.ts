@@ -5,6 +5,7 @@ import { boundScenery } from '../client/src/world/bounds.ts';
 import { crowd, drillVisibility } from '../client/src/world/crowd.ts';
 import { Drill } from '../client/src/world/drill.ts';
 import { Figure } from '../client/src/world/figure.ts';
+import { Rider } from '../client/src/world/rider.ts';
 import type { Piece } from '../client/src/world/fort.ts';
 import { coarse } from '../client/src/world/coarse.ts';
 
@@ -50,6 +51,25 @@ test('a cached pose follows movement and is invalidated even if the actor animat
     actor.root.updateMatrixWorld(true);
     assert.ok(after.equals(leg.matrixWorld));
   } finally { actor.hide(); crowd.clear(); }
+});
+
+test('a hussar falling out of the saddle gets both legs back in the same frame', () => {
+  const rider = new Rider(0);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.z = 20; camera.updateMatrixWorld();
+  rider.show();
+  try {
+    rider.moving = 7; rider.update(0.1); crowd.draw(camera, 160);
+    const legs = rider.man.root.children.filter((o) => o.userData.geo);
+    assert.equal(legs.length, 2);
+    assert.ok(legs.every((o) => !o.visible));
+    rider.fall = 0; rider.update(0.1); crowd.draw(camera, 160);
+    assert.equal(rider.man.root.parent, rider.root);
+    assert.ok(legs.every((o) => o.visible));
+    const drawn = legs.map((o) => o.matrixWorld.clone());
+    rider.root.updateMatrixWorld(true);
+    legs.forEach((o, i) => assert.ok(drawn[i].equals(o.matrixWorld)));
+  } finally { rider.hide(); crowd.clear(); }
 });
 
 test('both tree shapes and the tip of a falling tree stay inside the world bounds', () => {

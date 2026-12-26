@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, GRANARIES, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
@@ -104,7 +104,7 @@ function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
   // The floor of a forest reaches as far as its trees do, gravel lies around the rocks, bare earth before a lair, mud around still water.
   for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
-  for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
+  for (const q of ORES) cover(x, r, q, 13, (p) => dist(q, p) - (q.rich ? 7.5 : 6), shades('#9c7565'), 4.5); for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
   for (const q of ponds()) cover(x, r, q, q.r + 5, (p) => Math.hypot(p.x - q.x, (p.z - q.z) / 0.86) - q.r - 1.2, shades('#66614a'), 2.6, 0.6);
   // Shade under everything, with what the trees let fall.
   for (const t of trees) { shard(t.x + 0.45 * t.s, t.z + 0.12 * t.s, 2.1 * t.s, 'rgba(30,44,40,.2)', 0.85); shard(t.x + 0.2 * t.s, t.z, 1.25 * t.s, 'rgba(30,44,40,.22)', 0.9); if (t.drop) for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 3; shard(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.16 + r() * 0.2, t.drop, 0.6); } }

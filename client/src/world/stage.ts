@@ -135,10 +135,10 @@ export class Stage {
   setVision(src: { x: number; z: number; r: number }[] | null) {
     U.uFull.value = src ? 0 : 1;
     if (!src) return;
-    this.visGoal.fill(0); const sx = W / VW, sz = H / VH;
+    this.visGoal.fill(0); const soft = OPEN ? 9 : 3.2, sx = W / VW, sz = H / VH;
     for (const s of src) {
       const i0 = Math.max(0, Math.floor((s.x - s.r + W / 2) / sx)), i1 = Math.min(VW - 1, Math.ceil((s.x + s.r + W / 2) / sx)), j0 = Math.max(0, Math.floor((s.z - s.r + H / 2) / sz)), j1 = Math.min(VH - 1, Math.ceil((s.z + s.r + H / 2) / sz));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / 3.2; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / soft; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
     }
   }
 
@@ -167,7 +167,7 @@ export class Stage {
     this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera);
     const { origin: o, direction: d } = this.ray.ray; if (d.y > -0.02) return null;
     // Crags may hide the ground behind them, so there the ray is followed step by step.
-    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
+    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h + m.peak * 1.3)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
     let t = -o.y / d.y; for (let i = 0; i < 7; i++) t = (standY(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }

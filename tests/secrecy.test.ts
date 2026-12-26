@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../shared/bot.ts';
-import { FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
+import { CFG } from '../shared/config.ts';
+import { CASTLES, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { Sim } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
@@ -103,4 +104,12 @@ test('falling fire is told only to those who see the spot, and only as a place',
 test('how soldiers were told to behave is known to their own player only, and nobody can change it for others', () => {
   const s = new Siege(3), u = s.add(0, 'knight', { x: -60, z: -20 }), r = s.add(0, 'ram', { x: -60, z: -15 }), e = s.add(1, 'knight', { x: -50, z: -20 }); s.order(1, { t: 'stance', ids: [u.id], stance: 'hold' }); s.order(0, { t: 'stance', ids: [u.id, r.id, e.id], stance: 'fury' }); s.step();
   const mine = s.view(0).units; assert.equal(mine.find((q) => q.id === u.id)!.stance, 'fury'); assert.equal(mine.find((q) => q.id === r.id)!.stance, undefined); assert.equal(s.view(1).units.find((q) => q.id === e.id)!.stance, undefined); assert.ok(s.view(1).foes.length); assert.ok(!JSON.stringify(s.view(1)).includes('stance'));
+});
+
+test('iron, arms and the state of a smithy stay with their owner', () => {
+  const s = new Siege(3), c = CASTLES[0]; s.stock[0] = { food: 300, wood: 300, bread: 50, iron: 77, arms: CFG.siege.plenty + 3 }; s.stock[1] = { food: 300, wood: 300, bread: 50, iron: 0, arms: 0 };
+  s.order(0, { t: 'build', what: 'smithy', ids: [], x: c.x, z: c.z + 28 }); const m = s.works(0)[0]; m.built = 1; const spy = s.add(1, 'knight', { x: m.x + 10, z: m.z }); spy.tough = 100; spy.hp *= 100; for (let i = 0; i < 25 * CFG.tick; i++) s.step();
+  const own = s.view(0).towers.find((t) => t.kind === 'smithy')!, foe = s.view(1).towers.find((t) => t.kind === 'smithy'); assert.equal(own.full, true); assert.ok(foe, 'the rival sees the building'); assert.equal(foe.full, undefined); assert.equal(foe.lack, undefined); assert.equal(foe.crew, undefined);
+  s.stock[0].arms = 0; s.stock[0].iron = 0; for (let i = 0; i < 25 * CFG.tick; i++) s.step(); assert.equal(s.view(0).towers.find((t) => t.kind === 'smithy')!.lack, 'iron'); const seen = s.view(1).towers.find((t) => t.kind === 'smithy')!; assert.equal(seen.lack, undefined);
+  assert.equal(s.view(1).stock.iron, Math.floor(s.stock[1].iron!)); assert.equal(s.view(1).stock.arms, Math.floor(s.stock[1].arms!)); assert.ok(!('flow' in s.view(1)) || s.view(1).flow!.arms === 0);
 });
