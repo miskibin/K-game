@@ -1,5 +1,5 @@
 import { joinedWidth, type FieldStyle } from './fields.ts';
-import { civicMotion } from './civic.ts';
+import { civicMotion, crate } from './civic.ts';
 import * as THREE from 'three';
 import { HOMES, HOUSES, PACKS, type Biome, biomeAt } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
@@ -83,7 +83,7 @@ export const CHIMNEY: [number, number, number][] = [
   [1.11, 6.4, -1.6], [-2.02, 9.8, 0.06], [1.2, 7.3, -1.92],
   [-1.9, 6.72, -0.22], [0.81, 7.42, -1.6], [-2.08, 9.5, -2.12],
 ];
-export const KINDS = { cottage: 6, farm: 4, hut: 2 } as const;
+export const KINDS = { cottage: 6, hut: 2 } as const;
 export function cottageGeo(side: Side, v = 0) {
   const g = new Geo(52 + v * 7), r = rng(15 + v * 31), s = WORN[side], q = [
     { w: 2.75, d: 2.1, top: 3.5, wall: '#cbc2b4', roof: ['#b0905e', '#a88858', '#9c7e50'], thatch: true, stone: false }, { w: 2.7, d: 2, top: 6.6, wall: '#d6c39c', roof: ['#8f5a48', '#9c6552', '#824f40'], thatch: false, stone: false },
@@ -161,7 +161,7 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
     const bed = snow ? ['#d5e0ed', '#c6d2e0', '#b9b5ae'] : dry ? ['#be945a', '#b58a52', '#c89f66'] : v === 2 ? ['#6f8a49', '#7a9450', '#668044', '#857f4c'] : ['#8f6d44', '#86643e', '#98764c'];
     if (style === 'single') g.at(0, 0, 1.5, 0, () => soil(g, r, 11, 7.8, bed, LAND[land].ground, 0.15));
     // Windfall and tufts under the fruit trees.
-    if (v === 2 && !snow) for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 10.4, z = -2 + r() * 7; if (i % 6 === 0) g.ball(0.1, '#c8402f', x, 0.22, z); else { const q = 0.12 + r() * 0.14; for (let k = 0; k < 3; k++) g.cone(0.045, q * 2.2, 3, ['#7fa24e', '#8fb058', '#6a8c44'][k], x + (k - 1) * 0.09, 0.14 + q, z + (r() - 0.5) * 0.1, [(r() - 0.5) * 0.5, 0, (k - 1) * -0.35]); } }
+    if (v === 2 && !snow) for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 10.4, z = -2 + r() * 7; if (i % 6 === 0) g.ball(0.1, '#cfb442', x, 0.22, z); else { const q = 0.12 + r() * 0.14; for (let k = 0; k < 3; k++) g.cone(0.045, q * 2.2, 3, ['#7fa24e', '#8fb058', '#6a8c44'][k], x + (k - 1) * 0.09, 0.14 + q, z + (r() - 0.5) * 0.1, [(r() - 0.5) * 0.5, 0, (k - 1) * -0.35]); } }
     if (v !== 2) for (let i = start; i < 6; i++) {
       const z = -1.7 + i * 1.28;
       furrow(g, r, -5.4, 5.4, z, 0.35, snow ? '#68503f' : v === 0 ? '#b08a50' : '#7d5b3c');
@@ -171,11 +171,13 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
     if (snow) for (const k of [-1, 1]) for (const z of [-1.4, 4.65])
       g.lump(0.82, '#f2f6ff', k * 5.38, 0.16, z, 0.14, 1, 0.37);
   }
-  // Wheat, vegetables, an orchard or pumpkins.
+  // Wheat for the mill, or vegetable, pear and pumpkin beds in a garden.
   if (v === 1) for (let i = start; i < 6; i++) for (let k = 0; k < 13; k++) { const x = -5 + k * 0.83, z = -1.7 + i * 1.28; if (!strip(x, z)) continue; if ((i + 3) % 3 === 0) { g.lump(0.3, '#8fb45a', x, 0.26, z, 0.16, 1, 0.75); g.lump(0.17, '#c4d98a', x, 0.42, z, 0.1, 1, 0.8); } else if ((i + 3) % 3 === 1) { g.cone(0.13, 0.3, 5, '#d9813a', x, 0.2, z, [Math.PI, 0, 0]); for (let q = 0; q < 3; q++) g.box(0.05, 0.42, 0.05, '#6f9a48', x + (q - 1) * 0.07, 0.5, z, [0, 0, (q - 1) * -0.4]); } else { g.lump(0.24, '#5f8a48', x, 0.3, z, 0.2, 1, 1); g.ball(0.09, '#c8443a', x + 0.14, 0.36, z + 0.14); g.ball(0.08, '#d8604a', x - 0.12, 0.28, z + 0.16); } }
   if (v === 2) for (let i = style === 'rows' ? -1 : 0; i < 3; i++) for (let k = 0; k < 5; k++) { const x = -4.4 + k * 2.2, z = -1 + i * 2.6 + (k % 2) * 0.3; if (yard) { g.loft([[x, 0, z, 0.2], [x + 0.05, 0.9, z, 0.13], [x, 1.5, z, 0.1]], 6, '#6a4c3a'); g.lump(0.95, ['#6d9a4c', '#7aa556', '#639046'][(i + 3 + k) % 3], x, 2.1, z, 0.14, 1, 0.85, 0.08, true);
     if (snow) g.lump(0.81, '#e8f3ff', x, 2.58, z, 0.12, 1, 0.49);
-  } if (strip(x, z)) for (let q = 0; q < 5; q++) { const a = q * 1.257 + k; g.ball(0.12, '#d0402f', x + Math.cos(a) * 0.82, 1.95 + (q % 2) * 0.35, z + Math.sin(a) * 0.82); } }
+  } if (strip(x, z)) for (let q = 0; q < 5; q++) { const a = q * 1.257 + k, px = x + Math.cos(a) * 0.82, py = 1.95 + (q % 2) * 0.35, pz = z + Math.sin(a) * 0.82;
+      g.ball(0.14, '#f2ce45', px, py, pz);
+      g.cone(0.13, 0.24, 5, '#d5b347', px, py + 0.13, pz); } }
   if (v === 3) for (let i = start; i < 6; i++) for (let k = 0; k < 8; k++) { if (r() < 0.12) continue; const x = -4.9 + k * 1.38 + (r() - 0.5) * 0.4, z = -1.7 + i * 1.28, q = 0.26 + r() * 0.2; if (!strip(x, z)) continue; g.ball(q, i % 2 ? '#e08a35' : '#d2752c', x, q * 0.75, z, 1, 0.78); g.box(0.07, 0.18, 0.07, '#5f7a3c', x, q * 1.5, z); g.tri([x - 0.5, 0.16, z - 0.2], [x - 0.1, 0.2, z], [x - 0.5, 0.16, z + 0.25], '#6f9a48'); }
   if (v === 0) for (let i = start; i < 6; i++) for (let k = 0; k < 21; k++) { if (r() < 0.05) continue; const x = -5.2 + k * 0.52, z = -1.7 + i * 1.28 + (r() - 0.5) * 0.2, h = 0.85 + r() * 0.35; if (!strip(x, z)) continue; for (const o of [-0.13, 0.13]) { g.box(0.05, h, 0.05, '#c9a04a', x + o, h / 2, z, [(r() - 0.5) * 0.2, 0, o]); g.box(0.12, 0.34, 0.12, k % 2 ? '#f0cf72' : '#e2b954', x + o * 1.7, h + 0.06, z, [0, 0.6, 0]); } }
   if (!yard || style === 'rows') return finish();
@@ -188,7 +190,10 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
       g.box(0.6, 2.65, 0.6, C.stoneDark, 1.42, 3.58, -0.48);
       g.box(0.84, 0.21, 0.84, '#eff6ff', 1.42, 4.94, -0.48);
     } });
-  for (const [x, z, q] of [[1.2, -4.2, 1], [2.9, -3.9, 0.8]] as const) { g.cyl(0.95 * q, 1.2 * q, 1.4 * q, 9, '#d9b45c', x, 0.7 * q, z); g.cone(1.05 * q, 1 * q, 9, snow ? '#eff6ff' : '#e6c878', x, 1.85 * q, z); } g.at(4.5, 0, -3.8, 0.4, () => { g.box(0.13, 2.3, 0.13, C.timberDark, 0, 1.1, 0); g.box(1.7, 0.12, 0.12, C.timberDark, 0, 1.6, 0); g.loft([[0, 0.8, 0, 0.3, 0.22], [0, 1.7, 0, 0.36, 0.26]], 7, s.main); g.ball(0.26, '#e6c878', 0, 2.05, 0, 1); g.cone(0.5, 0.5, 8, '#c9a45c', 0, 2.4, 0); }); return g;
+  if (v !== 0) {
+    const tone = v === 1 ? '#91bd44' : v === 2 ? '#f2ce45' : '#f48720';
+    for (const [x, z] of [[0.38, -4.65], [1.84, -4.63], [1.36, -3.58]]) crate(g, x, 0.1, z, tone);
+  } else for (const [x, z, q] of [[1.2, -4.2, 1], [2.9, -3.9, 0.8]] as const) { g.cyl(0.95 * q, 1.2 * q, 1.4 * q, 9, '#d9b45c', x, 0.7 * q, z); g.cone(1.05 * q, 1 * q, 9, snow ? '#eff6ff' : '#e6c878', x, 1.85 * q, z); } g.at(4.5, 0, -3.8, 0.4, () => { g.box(0.13, 2.3, 0.13, C.timberDark, 0, 1.1, 0); g.box(1.7, 0.12, 0.12, C.timberDark, 0, 1.6, 0); g.loft([[0, 0.8, 0, 0.3, 0.22], [0, 1.7, 0, 0.36, 0.26]], 7, s.main); g.ball(0.26, '#e6c878', 0, 2.05, 0, 1); g.cone(0.5, 0.5, 8, '#c9a45c', 0, 2.4, 0); }); return g;
 }
 /** A stone pit with a wooden crane. */
 export function quarryGeo(side: Side, land: Biome = 'meadow') {

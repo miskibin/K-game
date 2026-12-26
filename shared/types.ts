@@ -17,6 +17,8 @@ export type Lord = 'baron' | 'gromislaw' | 'hrabina';
 /** How well a bot plays. */
 export type Skill = 'easy' | 'normal' | 'hard';
 /** `food` is grain, `arms` are swords and lances from the smithy. */
+export const GARDEN_CROPS = ['apples', 'vegetables', 'pears', 'pumpkins'] as const;
+export type GardenCrop = typeof GARDEN_CROPS[number];
 export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold';
 /** New kinds go to the end: the books of a match keep them by their place here. */
 export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms', 'apples', 'hops', 'ale', 'gold'];
@@ -96,7 +98,7 @@ export interface MyUnit extends P {
 /** What a player may know about a rival unit. `role` and `hp` exist only while it is unmasked. */
 export interface Foe extends P { id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
 /** `key` is what an attack order names. `built` and `up` run from 0 to 1; `up` is null unless an upgrade is under way. */
-export interface TowerView extends P { burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own shop only. Existing paid batches may still be delivered. */ paused?: boolean; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
+export interface TowerView extends P { crop?: GardenCrop; burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own shop only. Existing paid batches may still be delivered. */ paused?: boolean; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
 /** A rival footprint. Golden ones belong to a king, or to someone who pretends. */
 export interface Print extends P { a: number; king: boolean; age: number }
 
@@ -146,6 +148,8 @@ export interface Folk extends P { id: number; mode: Mode; hp: number; load: Good
 export interface HamletView { owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
 export interface Snapshot {
+  /** The owner's next isolated garden, for the placement preview. */
+  nextCrop?: GardenCrop;
   rally?: P;
   time: number; side: Side;
   stock: Stock; queue: { role: Role; left: number }[];

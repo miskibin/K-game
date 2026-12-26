@@ -46,7 +46,7 @@ function fruit(g: Geo, x: number, y: number, z: number, tone: string) {
   g.lump(0.16, tone, x, y, z, 0.04, 0, 1.05);
   g.lump(0.082, '#658136', x + 0.046, y + 0.155, z, 0.14, 0, 0.5);
 }
-function crate(g: Geo, x: number, y: number, z: number, tone: string) {
+export function crate(g: Geo, x: number, y: number, z: number, tone: string) {
   g.at(x, y, z, 0, () => {
     g.box(1.3, 0.32, 0.78, dark, 0, 0.16, 0);
     for (const k of [-1, 1]) {
