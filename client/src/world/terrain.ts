@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OPEN, GRANARIES, ROCKS, BRIDGES, CASTLES, FIELDS, H, HAMLETS, HOMES, HOUSES, ROADS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
-import { groundTexture } from './ground.ts';
+import { groundTexture, ponds } from './ground.ts';
 import { shore, steepness } from './coast.ts';
 import { LAND } from './theme.ts';
 
@@ -17,7 +17,7 @@ const LV = 2; let LW = 0, LH = 0, LEVEL = new Float32Array(0);
 function settle() {
   LW = Math.ceil((2 * GROUND.x) / LV) + 1; LH = Math.ceil((GROUND.n + GROUND.s) / LV) + 1; LEVEL = new Float32Array(LW * LH).fill(1);
   const press = (x: number, z: number, r0: number, r1: number) => { for (let j = Math.max(0, Math.floor((z - r1 + GROUND.n) / LV)); j <= Math.min(LH - 1, (z + r1 + GROUND.n) / LV); j++) for (let i = Math.max(0, Math.floor((x - r1 + GROUND.x) / LV)); i <= Math.min(LW - 1, (x + r1 + GROUND.x) / LV); i++) { const v = smooth(r0, r1, Math.hypot(i * LV - GROUND.x - x, j * LV - GROUND.n - z)); if (v < LEVEL[j * LW + i]) LEVEL[j * LW + i] = v; } };
-  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 1, VILLAGE_R[i] + 12)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12);
+  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 1, VILLAGE_R[i] + 12)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
 }
 function level(x: number, z: number) {
   const u = Math.max(0, Math.min(LW - 1.001, (x + GROUND.x) / LV)), v = Math.max(0, Math.min(LH - 1.001, (z + GROUND.n) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * LW + i;
@@ -43,6 +43,19 @@ export function standY(x: number, z: number): number {
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
+/** In the open lands the painting is read once per small facet, so the ground is cut like everything that stands on it and stays sharp from close by. */
+function facets(mat: THREE.MeshLambertMaterial) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `
+        // Bent rows of triangles; each takes one colour. From afar they melt into the painting.
+        vec2 fw = vW.xz + vec2(gn(vW.xz * 0.55), gn(vW.xz * 0.55 + 31.0)) * 1.5, fs = vec2(fw.x - fw.y * 0.577, fw.y * 1.155) * 1.25, fi = floor(fs), ff = fs - fi; float up3 = step(1.0, ff.x + ff.y);
+        vec2 fc = fi + mix(vec2(0.333), vec2(0.667), up3), mid = vec2(fc.x + fc.y * 0.5, fc.y * 0.866) / 1.25 - (fw - vW.xz);
+        float close3 = 1.0 - smoothstep(0.10, 0.24, length(fwidth(vW.xz))), tone3 = gh(fi + up3 * 17.3) - 0.5;
+        vec2 gx3 = dFdx(gu), gy3 = dFdy(gu); vec3 paint = mix(texture2D(uGround, gu).rgb, textureGrad(uGround, (mid + uPaint.zw) / gs, gx3, gy3).rgb * (1.0 + tone3 * 0.09), close3);`);
+  };
+  mat.customProgramCacheKey = () => `${key}f`; return mat;
+}
 export function buildTerrain(): THREE.Object3D {
   settle(); const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
   const X = GROUND.x, N = GROUND.n, S = GROUND.s;
@@ -54,24 +67,27 @@ export function buildTerrain(): THREE.Object3D {
   }
   const col = (h: string) => new THREE.Color(h), rock = ['#a08c86', '#8d7b7c', '#786a72', '#b39d90'].map(col), soil = ['#a07a58', '#8c6a4e', '#785a46', '#b38c66'].map(col);
   // Chunks, so that whatever is off screen costs nothing.
-  const chunk = 34, chunks = new Map<string, { p: number[]; c: number[]; k: number[] }>(), out = new THREE.Color();
+  const chunk = 34, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[] }>(), out = new THREE.Color();
   const tints = new Map(Object.entries(LAND).map(([n, l]) => [n, new THREE.Color(l.cliff)])), tint = (x: number, z: number) => tints.get(biomeAt({ x, z }))!;
+  // One steep facet among gentle ones is a dark splinter, so open ground is lit smoothly. Banks and rocks keep their edges.
+  const slopeAt = (n: number) => { const i = n % (nx + 1), l = i ? n - 1 : n, e = i < nx ? n + 1 : n, u = n > nx ? n - nx - 1 : n, d = n + nx + 1 < py.length ? n + nx + 1 : n, a = (py[l] - py[e]) / (px[e] - px[l]), b = (py[u] - py[d]) / (pz[d] - pz[u]), L = Math.hypot(a, b, 1); return [a / L, 1 / L, b / L]; };
   const face = (a: number, b: number, c: number) => {
     const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3, slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
     const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 ? 1 : 0;
     out.copy((river && Math.abs(x) < W / 2 ? soil : rock)[Math.floor(r() * 4)]).multiply(tint(x, z)).multiplyScalar(0.94 + r() * 0.12);
     const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
-    let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [] }));
-    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); }
+    let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [] }));
+    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); if (OPEN) { if (k) q.n.push(NaN, 0, 0); else q.n.push(...slopeAt(n)); } }
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if ((i + j) % 2) { face(a, c, b); face(b, c, d); } else { face(a, c, d); face(a, d, b); }
   }
-  const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture });
+  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? facets(base) : base;
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals();
+    if (OPEN) { const v = g.attributes.normal.array; for (let i = 0; i < v.length; i += 3) if (!Number.isNaN(q.n[i])) { v[i] = q.n[i]; v[i + 1] = q.n[i + 1]; v[i + 2] = q.n[i + 2]; } }
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
   }
   group.add(water(), bridges());

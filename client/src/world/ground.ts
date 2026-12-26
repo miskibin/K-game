@@ -1,18 +1,71 @@
 import * as THREE from 'three';
-import { OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSES, ROADS, RUINS, FIELDS, VILLAGE_R, bank, biomeAt } from '../../../shared/map.ts';
+import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
 import { GROUND, rng } from './geo.ts';
-import { SAND, shore } from './coast.ts';
+import type { P } from '../../../shared/types.ts';
+import { SAND, noise2, shore } from './coast.ts';
 import { GROVE, LAND } from './theme.ts';
 
 /** The painted ground: soft grass, winding paths and shade under everything that stands on it. */
 export const groundTexture: { value: THREE.Texture | null } = { value: null };
 
-export function paintGround(trees: { x: number; z: number; s: number }[]) {
+/** Small still waters of the open lands, most of them in the swamp. The land is level around them. */
+export interface Pond extends P { r: number; /** Has it given way to a building? */ dry?: () => boolean }
+const pools = new Map<string, Pond[]>();
+export function ponds(): Pond[] {
+  if (!OPEN) return []; let all = pools.get(MAP); if (all) return all; pools.set(MAP, (all = [])); const r = rng(515); let wet = 0, dry = 0;
+  for (let i = 0; i < 6000 && wet + dry < 10; i++) {
+    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || (marsh ? wet > 5 : dry > 3)) continue;
+    if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || ROCKS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
+    all.push({ ...p, r: R }); if (marsh) wet++; else dry++;
+  }
+  return all;
+}
+const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * k)).join()})`; };
+
+/** What stands on the ground: its shade, and the colour of what it sheds. */
+export interface Shade { x: number; z: number; s: number; drop?: string }
+/** Ground of the open lands: a mosaic of small facets in a few clean tones, with cut edges between the regions instead of a blur. */
+function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
+  const X = GROUND.x, N = GROUND.n, S = GROUND.s, step = 2.3, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
+  const shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); x.fillStyle = col; x.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; x.lineTo(px + u * c - v * s, pz + u * s + v * c); } x.fill(); };
+  const ground = (px: number, pz: number): string => { const s = shore(px, pz), b = biomeAt({ x: px, z: pz }); return s < 1 ? 'wet' : s < 7.5 ? `sand/${b}` : b; };
+  const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const l = LAND[k as Biome]; return [`rgb(${l.spots[1]})`, l.ground, `rgb(${l.spots[0]})`]; };
+  const gx = new Float32Array((nx + 1) * (nz + 1)), gz = new Float32Array(gx.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { gx[j * (nx + 1) + i] = -X + (i + (r() - 0.5) * 0.75) * step; gz[j * (nx + 1) + i] = -N + (j + (r() - 0.5) * 0.75) * step; }
+  const lands = new Map<string, Path2D[]>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; for (const t of (i + j) % 2 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) {
+      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); let q = lands.get(k); if (!q) lands.set(k, (q = Array.from({ length: 7 }, () => new Path2D())));
+      // Broad patches of light and dark first, a little grain from facet to facet on top.
+      const v = (noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4 + (r() - 0.5) * 1.1, w = q[Math.max(0, Math.min(6, Math.round(3 + v)))]; w.moveTo(gx[t[0]], gz[t[0]]); w.lineTo(gx[t[1]], gz[t[1]]); w.lineTo(gx[t[2]], gz[t[2]]); w.closePath();
+    }
+  }
+  // Taller growth and snow lie over the lower and cast a thin edge on it.
+  const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split('/')[0]);
+  for (const [k, tones] of [...lands].sort((a, b) => of(a[0]) - of(b[0]))) {
+    const [lo, mid, hi] = look(k), all = new Path2D(); for (const t of tones) all.addPath(t); x.save(); x.translate(0.05, 0.42); x.fillStyle = k === 'snow' ? '#9db2cc' : 'rgba(38,48,34,.26)'; x.fill(all); x.restore(); x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; x.fill(all); x.stroke(all);
+    tones.forEach((t, i) => { if (i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
+  }
+  // Stray clumps on both sides of every border, and loose dabs elsewhere.
+  for (let i = 0; i < AREA * 15000; i++) { const p = any(), a = r() * 6.283, d = 1 + r() * 2.6, k = ground(p.x, p.z), o = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); if (k === o || o === 'wet' || k === 'wet') continue; shard(p.x, p.z, 0.25 + r() * 0.6, look(o)[1]); }
+  for (let i = 0; i < AREA * 5200; i++) { const p = any(), k = ground(p.x, p.z); if (k === 'wet' || k.includes('/')) continue; x.globalAlpha = 0.3 + r() * 0.3; shard(p.x, p.z, 0.2 + r() * r() * 1.1, look(k)[r() > 0.45 ? 2 : 0], 0.6); } x.globalAlpha = 1;
+  // Dunes and drifts: a lit back and a shaded lee side, in groups.
+  const dune = (px: number, pz: number, l: number, hi: string, lo: string) => { const b = l * (0.16 + r() * 0.08), back = [[-0.28, -0.75], [-0.05, -1], [0.2, -0.7]], keel = [[0.2, -0.35], [-0.05, -0.5], [-0.28, -0.35]], lee = [[0.2, 0.3], [-0.05, 0.45], [-0.28, 0.3]]; x.save(); x.translate(px, pz); x.rotate(0.25 * Math.sin(px * 0.03) + (r() - 0.5) * 0.25); const shape = (col: string, pts: number[][]) => { x.fillStyle = col; x.beginPath(); for (const [u, v] of pts) x.lineTo(u * l, v * b); x.fill(); }; shape(lo, [[-0.5, 0], ...keel.slice().reverse(), [0.5, 0], ...lee]); shape(hi, [[-0.5, 0], ...back, [0.5, 0], ...keel]); x.restore(); };
+  for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
+  // The floor of a forest, gravel around the rocks, bare earth before a lair, mud around still water.
+  const patch = (q: P, R: number, n: number, cols: string[]) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R; shard(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.7 + r() * 1.7, cols[i % cols.length], 0.75); } };
+  for (const f of FORESTS) { const c = GROVE[f.grove].ground.split(',').map(Number), tone = (k: number) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join()})`; for (let i = 0; i < 46; i++) { const g = i * 2.4, d = Math.sqrt((i + 0.5) / 46) * f.r * 1.08; shard(f.x + Math.cos(g) * d, f.z + Math.sin(g) * d, 3.2, tone(1), 0.9); } patch(f, f.r * 1.1, 130, [tone(f.grove === 'snow' ? 0.94 : 0.88), tone(1.1)]); }
+  for (const q of ROCKS) { patch(q, 9.4, 26, ['rgba(150,148,140,.7)']); patch(q, 7.6, 60, ['#a8a69c', '#96958e', '#b8b5a8']); } for (const q of PACKS) patch(q, 5.4, 34, ['rgba(128,104,76,.8)', 'rgba(150,124,90,.8)']);
+  for (const q of ponds()) for (let i = 0; i < 22; i++) { const a = i * 0.286; shard(q.x + Math.cos(a) * (q.r + 0.3), q.z + Math.sin(a) * (q.r + 0.3) * 0.86, 0.9 + r() * 0.5, i % 2 ? '#5e5a40' : '#6d6848', 0.8); }
+  // Shade under everything, with what the trees let fall.
+  for (const t of trees) { shard(t.x + 0.45 * t.s, t.z + 0.12 * t.s, 2.1 * t.s, 'rgba(30,44,40,.2)', 0.85); shard(t.x + 0.2 * t.s, t.z, 1.25 * t.s, 'rgba(30,44,40,.22)', 0.9); if (t.drop) for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 3; shard(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.16 + r() * 0.2, t.drop, 0.6); } }
+}
+
+export function paintGround(trees: Shade[]) {
   const AREA = (GROUND.x * (GROUND.n + GROUND.s)) / (232 * 366);
   // As sharp as the graphics card allows.
   const K = Math.min(9, 4096 / (2 * GROUND.x)), c = document.createElement('canvas'); c.width = 2 * GROUND.x * K; c.height = (GROUND.n + GROUND.s) * K;
   const x = c.getContext('2d')!, r = rng(21); x.scale(K, K); x.translate(GROUND.x, GROUND.n); x.lineCap = x.lineJoin = 'round';
   const blob = (px: number, pz: number, rad: number, col: string, a: number, sq = 1) => { x.save(); x.translate(px, pz); x.scale(1, sq); const g = x.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.55, `rgba(${col},${a * 0.6})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-rad, -rad, rad * 2, rad * 2); x.restore(); };
+  if (OPEN) mosaic(x, r, AREA, trees); else {
   // Regions first, on a small canvas: scaling it up softens the borders.
   const lc = document.createElement('canvas'), st = 2.5; lc.width = Math.ceil((2 * GROUND.x) / st); lc.height = Math.ceil((GROUND.n + GROUND.s) / st); const lx = lc.getContext('2d')!;
   for (let j = 0; j < lc.height; j++) for (let i = 0; i < lc.width; i++) { const gx = (i + 0.5) * st - GROUND.x, gz = (j + 0.5) * st - GROUND.n, b = biomeAt({ x: gx, z: gz }), sh = shore(gx, gz); lx.fillStyle = sh < 1 ? '#b59f74' : sh < 8 ? SAND[b] : LAND[b].ground; lx.fillRect(i, j, 1, 1); }
@@ -28,21 +81,22 @@ export function paintGround(trees: { x: number; z: number; s: number }[]) {
   for (const f of FORESTS) { blob(f.x, f.z, f.r * 1.45, GROVE[f.grove].ground, 0.95); blob(f.x, f.z, f.r * 1.1, '40,60,48', f.grove === 'dead' ? 0.4 : 0.2); }
   // Short dabs in every direction. Long flat strokes looked like scratches.
   for (let i = 0; i < AREA * 16000; i++) { const px = (r() - 0.5) * 2 * GROUND.x, pz = r() * (GROUND.n + GROUND.s) - GROUND.n, l = LAND[biomeAt({ x: px, z: pz })]; if (shore(px, pz) < 9) continue; x.fillStyle = `rgba(${l.spots[i % 2]},${0.1 + r() * 0.14})`; x.beginPath(); x.ellipse(px, pz, 0.25 + r() * 0.9, 0.18 + r() * 0.45, r() * 3.14, 0, 7); x.fill(); }
+  }
 
   const trace = (p: { x: number; z: number }[], off = 0, wob = 0) => { x.beginPath(); p.forEach((q, i) => { const n = p[Math.min(p.length - 1, i + 1)], b = p[Math.max(0, i - 1)], L = Math.hypot(n.x - b.x, n.z - b.z) || 1, o = off + (wob ? (r() - 0.5) * wob : 0), px = q.x - ((n.z - b.z) / L) * o, pz = q.z + ((n.x - b.x) / L) * o; if (i) x.lineTo(px, pz); else x.moveTo(px, pz); }); x.stroke(); };
   const roads = (col: string, w: number, off = 0, wob = 0) => { x.strokeStyle = col; x.lineWidth = w; for (const p of ROADS) trace(p, off, wob); };
   // In the open realm people only trod the grass a little; the valley has real roads.
-  const trod = OPEN; if (trod) { x.filter = 'blur(5px)'; roads('rgba(122,98,66,.2)', 2.6, 0, 0.5); x.filter = 'none'; for (const o of [-0.55, 0.55]) roads('rgba(112,88,60,.13)', 0.4, o, 0.25); } else { x.filter = 'blur(7px)'; roads('rgba(70,64,44,.34)', 6.4); x.filter = 'none'; }
+  const trod = OPEN; if (trod) { roads('rgba(122,98,66,.12)', 2.4, 0, 0.7); roads('rgba(122,98,66,.1)', 1.5, 0, 0.7); for (const o of [-0.55, 0.55]) roads('rgba(112,88,60,.13)', 0.4, o, 0.25); } else { x.filter = 'blur(7px)'; roads('rgba(70,64,44,.34)', 6.4); x.filter = 'none'; }
   const round = (rad: number, col: string) => { if (OPEN) return; x.fillStyle = col; for (const [h, k] of [...HOMES.map((q) => [q, 1.7] as const)]) { x.beginPath(); for (let i = 0; i <= 30; i++) { const a = (i / 30) * Math.PI * 2, d = rad * k * (0.95 + ((i * 7) % 5) * 0.025); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d * 0.95); } x.fill(); } };
   const yard = (g: number, col: string) => { x.fillStyle = col; for (const q of CASTLES) { if (OPEN) { x.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, d = g * 1.55 * (0.95 + ((i * 7) % 5) * 0.022); x.lineTo(q.x + Math.cos(a) * d, q.z + (q.rot ? -1 : 1) * 0.6 + Math.sin(a) * d); } x.fill(); continue; } x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.fillRect(-g, -g, 2 * g, 2 * g); x.restore(); } };
-  for (const h of HOMES) { blob(h.x, h.z, HOME_R + 3, '196,190,120', 0.5); }
+  if (!OPEN) for (const h of HOMES) { blob(h.x, h.z, HOME_R + 3, '196,190,120', 0.5); }
   // Each village stands on its own trodden ground, so that its edge is plain to see.
-  HAMLETS.forEach((h, k) => { const R = VILLAGE_R[k]; const ring = (rad: number, col: string) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * Math.PI * 2, d = rad * (0.985 + ((i * 7) % 5) * 0.008); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d); } x.fill(); }; if (k === ISLE) { ring(R - 1.5, '#9a8f5c'); ring(R - 2.4, '#a99a66'); } else { ring(R, '#8d8257'); ring(R - 0.8, '#a59763'); } ring(9.2, '#a78c62'); ring(8.6, '#bda077'); for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 8.3; x.fillStyle = r() > 0.5 ? 'rgba(226,202,160,.5)' : 'rgba(122,100,78,.32)'; x.beginPath(); x.ellipse(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d, 0.34 + r() * 0.3, 0.26 + r() * 0.2, r() * 3, 0, 7); x.fill(); } });
+  HAMLETS.forEach((h, k) => { const R = VILLAGE_R[k], own = (c: string, m: number) => blend(c, LAND[biomeAt(h)].ground, m); const ring = (rad: number, col: string) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * Math.PI * 2, d = rad * (OPEN ? 0.92 + ((i * 7) % 5) * 0.01 + noise2(h.x + Math.cos(a) * 3, h.z + Math.sin(a) * 3) * 0.1 : 0.985 + ((i * 7) % 5) * 0.008); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d); } x.fill(); }; if (k === ISLE) { ring(R - 1.5, '#9a8f5c'); ring(R - 2.4, '#a99a66'); } else { ring(R, OPEN ? own('#8d7a55', 0.5) : '#8d8257'); ring(R - 0.8, OPEN ? own('#ac946a', 0.42) : '#a59763'); } ring(9.2, '#a78c62'); ring(8.6, '#bda077'); for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 8.3; x.fillStyle = r() > 0.5 ? 'rgba(226,202,160,.5)' : 'rgba(122,100,78,.32)'; x.beginPath(); x.ellipse(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d, 0.34 + r() * 0.3, 0.26 + r() * 0.2, r() * 3, 0, 7); x.fill(); } });
   const solid = (col: string, w: number, off = 0, wob = 0) => { if (!trod) roads(col, w, off, wob); };
   solid('#8a6d4c', 5, 0, 0.25); round(6, '#8a6d4c'); yard(9.6, '#8f7a5e'); solid('#a98760', 4.3, 0, 0.3); round(5.6, '#a98760'); yard(9, '#a08a68'); solid('#c09c70', 3.4, 0, 0.35); round(4.8, '#c09c70');
   // Wheat fields in ploughed rows, and trodden earth around the mines and ruins.
   for (const q of FIELDS) {
-    x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = 'blur(6px)'; x.fillStyle = 'rgba(96,72,44,.55)'; x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
+    x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = OPEN ? 'none' : 'blur(6px)'; x.fillStyle = OPEN ? 'rgba(84,66,42,.4)' : 'rgba(96,72,44,.55)'; x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
     x.fillStyle = '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); for (let i = 0; i * 1.25 < q.d; i++) { x.fillStyle = '#b98f50'; x.fillRect(-w, -d + i * 1.25, q.w, 0.72); x.fillStyle = 'rgba(70,46,28,.45)'; x.fillRect(-w, -d + i * 1.25 + 0.78, q.w, 0.34); } x.restore();
   }
   for (const q of RUINS) { blob(q.x, q.z, 10, '170,166,140', 0.8); x.strokeStyle = 'rgba(150,146,134,.7)'; x.lineWidth = 1.2; x.beginPath(); x.arc(q.x, q.z, 3.4, 0, 7); x.stroke(); }
@@ -50,10 +104,10 @@ export function paintGround(trees: { x: number; z: number; s: number }[]) {
   for (let i = 0; i < (trod ? 0 : 420); i++) { const p = ROADS[i % ROADS.length], q = p[Math.floor(r() * p.length)]; blob(q.x + (r() - 0.5) * 2.4, q.z + (r() - 0.5) * 2.4, 0.4 + r() * 1.1, r() > 0.5 ? '232,204,156' : '130,102,72', 0.2, 0.6); }
   for (const q of CASTLES) { x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); for (let i = 0; i < 90; i++) { x.fillStyle = r() > 0.5 ? 'rgba(160,140,122,.2)' : 'rgba(70,60,62,.2)'; x.fillRect((r() - 0.5) * 16, -1 + r() * 9, 0.7 + r() * 0.7, 0.5 + r() * 0.3); } x.restore(); }
   // Shade.
-  for (const t of trees) blob(t.x + 0.5, t.z + 0.1, 2.3 * t.s, '34,52,44', 0.42, 0.85);
+  if (!OPEN) for (const t of trees) blob(t.x + 0.5, t.z + 0.1, 2.3 * t.s, '34,52,44', 0.42, 0.85);
   for (const h of HOUSES) { x.save(); x.translate(h.x, h.z); x.rotate(-h.rot); x.filter = 'blur(9px)'; x.fillStyle = 'rgba(44,48,46,.45)'; x.fillRect(-h.w / 2 - 0.9, -h.d / 2 - 0.9, h.w + 1.8, h.d + 1.8); x.filter = 'none'; x.restore(); }
   for (const q of CASTLES) { x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.filter = 'blur(12px)'; x.strokeStyle = OPEN ? 'rgba(0,0,0,0)' : 'rgba(44,46,52,.5)'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(-2.6, 9.7); x.lineTo(-9.7, 9.7); x.lineTo(-9.7, -9.7); x.lineTo(9.7, -9.7); x.lineTo(9.7, 9.7); x.lineTo(2.6, 9.7); x.stroke(); x.fillStyle = 'rgba(44,46,52,.42)'; x.fillRect(-5.2, -9, 10.4, 8.2); x.filter = 'none'; x.restore(); }
-  for (const q of ROCKS) blob(q.x, q.z, 10, '168,168,172', 0.85);
+  if (!OPEN) for (const q of ROCKS) blob(q.x, q.z, 10, '168,168,172', 0.85);
   for (const g of GRANARIES) { x.filter = 'blur(9px)'; x.fillStyle = 'rgba(70,58,44,.5)'; x.fillRect(g.x - 5, g.z - 4.6, 10, 9.2); x.filter = 'none'; }
   groundTexture.value?.dispose(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; groundTexture.value = t;
 }

@@ -1,4 +1,4 @@
-import type { Biome, Grove } from '../../../shared/map.ts';
+import { OPEN, onMap, type Biome, type Grove } from '../../../shared/map.ts';
 /** Tree kinds of `nature.ts` by grove, and the look of every region. */
 export const GROVE: Record<Grove, { ground: string; trees: number[] }> = {
   oak: { ground: '84,116,62', trees: [3, 4, 5] }, autumn: { ground: '150,104,54', trees: [6, 7, 6, 9] }, birch: { ground: '150,140,70', trees: [8, 9] }, blossom: { ground: '140,120,120', trees: [10, 11] },
@@ -14,3 +14,16 @@ export const LAND: Record<Biome, Land> = {
   swamp: { ground: '#5f7050', spots: ['92,112,70', '48,62,54'], tuft: '#7f9450', tufts: 0.9, trees: [16, 17, 17], clumps: 1, bush: '#5c7d4c', rock: '#a9b0a0', cliff: '#c4ccc0', flowers: ['#a98be8', '#8fe0c8'], hill: 0.35 },
   heath: { ground: '#8d8a5e', spots: ['146,112,140', '104,116,82'], tuft: '#b58aa8', tufts: 1, trees: [0, 1, 2, 18, 8], clumps: 0.8, bush: '#9a6a92', rock: '#bdbac0', cliff: '#dcd6e2', flowers: ['#c58ad0', '#e6b8e0'], hill: 1.35 },
 };
+
+/** The stronghold lands are bare, so their ground carries the picture: clear colours, and shapes cut as cleanly as the things that stand on them. */
+const BRIGHT: Record<Biome, Partial<Land>> = {
+  meadow: { ground: '#6c934c', spots: ['126,160,84', '92,132,72'], tuft: '#9cc05a', bush: '#86b84e' },
+  autumn: { ground: '#b0894c', spots: ['192,154,90', '158,114,62'], tuft: '#e2ae48', bush: '#d2813a' },
+  blossom: { ground: '#7a9f5c', spots: ['148,176,110', '102,140,82'], tuft: '#a9c86c', bush: '#dc8fb2' },
+  snow: { ground: '#dde6f1', spots: ['248,251,255', '196,212,232'], tuft: '#c3d2d6' },
+  desert: { ground: '#d3ac70', spots: ['228,196,140', '196,152,96'], tuft: '#cfae58' },
+  swamp: { ground: '#557a50', spots: ['110,146,90', '66,100,72'], tuft: '#86a854', bush: '#628a4c' },
+  heath: { ground: '#87935c', spots: ['152,154,102', '138,122,122'], tuft: '#b996b0', bush: '#a5709c' },
+};
+const TAME = Object.fromEntries(Object.entries(LAND).map(([k, l]) => [k, { ...l }])) as Record<Biome, Land>;
+onMap(() => { for (const k of Object.keys(LAND) as Biome[]) Object.assign(LAND[k], TAME[k], OPEN ? BRIGHT[k] : {}); });
