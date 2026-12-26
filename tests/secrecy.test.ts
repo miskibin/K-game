@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../shared/bot.ts';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
+import { CASTLES, HAMLETS, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { Sim } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
@@ -162,4 +162,38 @@ test('iron, arms and the state of a smithy stay with their owner', () => {
   const own = s.view(0).towers.find((t) => t.kind === 'smithy')!, foe = s.view(1).towers.find((t) => t.kind === 'smithy'); assert.equal(own.full, true); assert.ok(foe, 'the rival sees the building'); assert.equal(foe.full, undefined); assert.equal(foe.lack, undefined); assert.equal(foe.crew, undefined);
   s.stock[0].arms = 0; s.stock[0].iron = 0; for (let i = 0; i < 25 * CFG.tick; i++) s.step(); assert.equal(s.view(0).towers.find((t) => t.kind === 'smithy')!.lack, 'iron'); const seen = s.view(1).towers.find((t) => t.kind === 'smithy')!; assert.equal(seen.lack, undefined);
   assert.equal(s.view(1).stock.iron, Math.floor(s.stock[1].iron!)); assert.equal(s.view(1).stock.arms, Math.floor(s.stock[1].arms!)); assert.ok(!('flow' in s.view(1)) || s.view(1).flow!.arms === 0);
+});
+
+test('ultimatums and tribute stay between the two rulers, even with an ally watching',()=>{
+  const s=new Siege(2,['king'],['even','even','even','even'],[0,1,1,2]);
+  s.owners[0]=1;s.stock[1].wood=100;
+  for(let i=0;i<CFG.siege.diplomacy.pressure;i++) s.add(0,'knight',HAMLETS[0]);
+  const before=s.view(0).foes;
+  s.order(0,{t:'propose',to:1,terms:{kind:'demand',hamlet:0}});
+  for(const q of [2,3] as const) {
+    const v=s.view(q);
+    assert.deepEqual(v.offers,[]);assert.equal(v.proposalWait,undefined);
+    assert.ok(!v.events.some(e=>e.e==='offer'));
+  }
+  const offer=s.view(1).offers![0];
+  if(offer.terms?.kind==='demand') offer.terms.hamlet=7;
+  s.order(1,{t:'answer',id:offer.id,yes:true,tribute:true});
+  assert.equal(s.view(0).accords?.length,1);
+  assert.deepEqual(s.view(0).foes,before);
+  for(const q of [2,3] as const) {
+    const v=s.view(q);
+    assert.equal(v.accords,undefined);assert.ok(!v.events.some(e=>e.e==='agreed'));
+  }
+});
+
+test('the target of a joint attack never receives its invitation or countdown',()=>{
+  const s=new Siege(2,['king'],['even','even','even'],[0,0,1]);
+  for(let i=0;i<CFG.bots.negotiation.force;i++)s.add(0,'spear',CASTLES[0]);
+  s.order(0,{t:'propose',to:1,terms:{kind:'joint',target:2}});
+  assert.deepEqual(s.view(2).offers,[]);
+  s.order(1,{t:'answer',id:s.view(1).offers![0].id,yes:true});
+  assert.equal(s.view(1).accords![0].marchIn,CFG.siege.diplomacy.march);
+  const target=s.view(2);
+  assert.equal(target.accords,undefined);
+  assert.ok(!target.events.some(e=>e.e==='offer'||e.e==='agreed'));
 });

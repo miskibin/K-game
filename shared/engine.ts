@@ -18,8 +18,8 @@ export type Ask = { t: 'order'; side: Side; o: Order } | { t: 'defeat'; side: Si
 export type Say = { t: 'view'; side: Side; w: WireMsg } | { t: 'out'; out: boolean[] } | { t: 'over'; summary: Summary };
 
 export interface Mind { mind: Bot | Warlord; side: Side }
-export function minds(game: GameMode, list: { side: Side; skill: Skill; lord: Lord }[], teams: number[], map: MapId, random: () => number = Math.random): Mind[] {
-  const all = list.map(({ side, skill, lord }): Mind => ({ side, mind: game === 'siege' ? new Warlord(side, skill, random, teams, lord, map) : new Bot(side, skill, random, teams, lord) }));
+export function minds(game: GameMode, list: { side: Side; skill: Skill; lord: Lord }[], teams: number[], map: MapId, random: () => number = Math.random, seed = 0): Mind[] {
+  const all = list.map(({ side, skill, lord }): Mind => ({ side, mind: game === 'siege' ? new Warlord(side, skill, random, teams, lord, map, seed) : new Bot(side, skill, random, teams, lord) }));
   for (const b of all) if (b.mind instanceof Warlord) b.mind.kin = all.map((q) => q.side);
   return all;
 }
@@ -35,7 +35,7 @@ export class Engine {
   private mine: Side; private say: (m: Say) => void; private own: (m: WireMsg) => void;
   constructor(plan: Plan, say: (m: Say) => void, own: (m: WireMsg) => void) {
     this.say = say; this.own = own; this.mine = plan.mine; this.people = new Set(plan.people);
-    this.sim = new Siege(plan.seed, CFG.siege.start, plan.levels, plan.teams, plan.map); this.bots = minds('siege', plan.bots, plan.teams, plan.map);
+    this.sim = new Siege(plan.seed, CFG.siege.start, plan.levels, plan.teams, plan.map); this.bots = minds('siege', plan.bots, plan.teams, plan.map, Math.random, plan.seed);
   }
   /** The connection to the table is new, so nobody there has anything to build on. */
   fresh() { for (const s of [...this.packs.keys()]) if (s !== this.mine) this.packs.delete(s); this.out = ''; this.news(); }

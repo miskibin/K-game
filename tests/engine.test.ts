@@ -4,6 +4,8 @@ import test from 'node:test';
 import { desk, type Tells } from '../client/src/desk.ts';
 import { Engine, type Ask, type Say } from '../shared/engine.ts';
 import { Room } from '../shared/room.ts';
+import { HAMLETS } from '../shared/map.ts';
+import { CFG } from '../shared/config.ts';
 import type { ServerMsg, Snapshot } from '../shared/types.ts';
 import { parse, parseSay } from '../shared/validate.ts';
 import { Packer, Unpacker, type WireMsg } from '../shared/wire.ts';
@@ -83,4 +85,26 @@ test('over a real network: the desk of the host serves a guest through the serve
     const thief = new WebSocket(`ws://localhost:${PORT}/engine`); socks.push(thief); const shut = new Promise<number>((r) => { thief.onclose = (e) => r(e.code); }); await new Promise((r) => { thief.onopen = r; }); thief.send(JSON.stringify({ code, key: 'guess' })); assert.equal(await shut, 4004);
     b.send({ m: 'surrender' }); assert.equal((await a.find('end')).summary.winner, 0); assert.equal((await b.find('end')).side, 1);
   } finally { d?.stop(); for (const w of socks) w.close(); proc.kill(); }
+});
+
+test('a guest pays tribute once through the host and a fresh snapshot keeps the signed terms',()=>{
+  const t=table(['human','human','closed','closed']);
+  assert.ok(t.attach());t.run(2);
+  const sim=t.engine.sim, host=last(t.own).side, guest=last(t.log[1]).side;
+  sim.owners[0]=guest;
+  for (let i=0;i<CFG.siege.diplomacy.pressure;i++) sim.add(host,'knight',{x:HAMLETS[0].x+2*i,z:HAMLETS[0].z});
+  t.engine.order({t:'propose',to:guest,terms:{kind:'demand',hamlet:0}});
+  t.run(2);
+  const offer=last(t.log[1]).offers![0];
+  assert.deepEqual(offer.terms,{kind:'demand',hamlet:0});
+  assert.equal(last(t.log[1]).proposalWait,undefined);
+  const amount=sim.stock[guest].wood;
+  const reply=parse(JSON.stringify({m:'order',o:{t:'answer',id:offer.id,yes:true,tribute:true}}));
+  assert.ok(reply);
+  t.room.handle(1,reply);t.room.handle(1,reply);
+  assert.equal(sim.stock[guest].wood,amount-CFG.siege.diplomacy.tribute);
+  t.run(2);t.engine.fresh();t.run(1);
+  assert.deepEqual(last(t.log[1]).offers,[]);
+  assert.deepEqual(last(t.log[1]).accords,last(t.own).accords);
+  assert.deepEqual(last(t.log[1]).accords![0].protected,[0]);
 });

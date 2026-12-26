@@ -1,5 +1,18 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  '{who} · Wymarsz na {name} za {n} s': '{who} · March against {name} in {n} s',
+  '{who} · Atak na {name} · {n} s': '{who} · Attack on {name} · {n} s',
+  '{who} · Ochrona wsi · {n} s': '{who} · Village protection · {n} s',
+  'Wspólny atak na {name}': 'Joint attack on {name}', 'Żądanie wsi · {name}': 'Village demanded · {name}',
+  'Oddaj wieś': 'Cede village', 'Zapłać {n} drewna': 'Pay {n} wood',
+  'Wymarsz {n} s po zawarciu umowy.': 'March {n} s after accepting.',
+  'Rywal może oddać wieś lub zapłacić {wood} drewna. Przez {n} s nie zajmiesz jego obecnych wsi. Walki trwają.': 'The rival can cede the village or pay {wood} wood. You cannot take their current villages for {n} s. Fighting continues.',
+  'Po zapłacie lub oddaniu wsi rywal przez {n} s nie zajmie twoich obecnych wsi. Przez ten czas nie odbijesz oddanej wsi. Walki trwają.': 'After payment or surrender, the rival cannot take your current villages for {n} s. You cannot recapture a ceded village during that time. Fighting continues.',
+  'Kolejna propozycja za {n} s': 'Next proposal in {n} s', 'Negocjacje lub umowa w toku': 'Talks or agreement in progress',
+  'Potrzeba {n} żołnierzy i wspólnego wroga.': 'Requires {n} soldiers and a common enemy.',
+  'Podeślij {n} żołnierzy na {r} m od wrogiej wsi. Jeden musi stać przy fladze.': 'Send {n} soldiers within {r} m of the enemy village. One must be at the flag.',
+  'Żądaj wsi · {name}': 'Demand village · {name}', 'Żądaj': 'Demand',
+  'Trybut zapłacony · {name}': 'Tribute paid · {name}',
   'Templariusz': 'Templar', 'Templariusze': 'Templars', 'Możesz mieć tylko jedne koszary.': 'You can only have one barracks.',
   'Ciężki rycerz. Wytrzymuje więcej ciosów i co czwartym uderzeniem razi całą grupę.': 'Heavy knight. Takes more hits and strikes a whole group with every fourth blow.',
   'Miejsca: {n}': 'Capacity: {n}', 'Błąd autozapisu': 'Autosave failed', 'Pauza (Pause)': 'Pause (Pause)', 'Zapisz grę': 'Save game', 'Zapisano grę': 'Game saved', 'Błąd zapisu. Spróbuj ponownie': 'Save failed. Try again',

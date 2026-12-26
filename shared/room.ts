@@ -184,7 +184,7 @@ export class Room {
       this.botSeed = (Math.imul(this.botSeed, 1664525) + 1013904223) >>> 0;
       return this.botSeed / 4294967296;
     } : Math.random;
-    this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random);
+    this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random, this.botSeed);
   }
 
   /** Only local matches can be persisted. Never send this unfiltered state over the wire. */
