@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { GRANARIES, HOMES, HOUSES, PACKS, biomeAt } from '../../../shared/map.ts';
+import { HOMES, HOUSES, PACKS, biomeAt } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { house, type Built } from './buildings.ts';
 import { crowd } from './crowd.ts';
-import { C, Geo, ROOF, WORN, glowMat, rng, solidMat } from './geo.ts';
-import { cloth, door, gable, hip, ivy, masonry, pane, slit } from './parts.ts';
+import { C, Geo, WORN, glowMat, rng, solidMat } from './geo.ts';
+import { cloth, door, gable, ivy, masonry, pane, slit } from './parts.ts';
 import { height } from './terrain.ts';
 import { LAND } from './theme.ts';
 
@@ -49,7 +49,7 @@ export function barracksGeo(side: Side) {
     g.box(W + 0.5, 1, D + 0.5, C.stoneDark, 0, 0.4, 0); g.box(W, H, D, C.stone, 0, 0.7 + H / 2, 0); masonry(g, r, W + 0.05, D + 0.05, 1, H + 0.5, 30); g.box(W + 0.2, 0.26, D + 0.2, C.timber, 0, H + 0.65, 0);
     for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-D / 2, H + 0.7, W / 2], [D / 2, H + 0.7, W / 2], [0, H + 3.1, W / 2], C.plaster); g.box(0.2, 2.2, 0.16, C.timber, 0, H + 1.7, W / 2 + 0.05); for (const o of [-1, 1]) g.box(0.17, 2.1, 0.15, C.timber, o * 1.1, H + 1.4, W / 2 + 0.05, [0, 0, o * -0.8]); });
     gable(g, r, W / 2, D / 2, H + 0.7, 2.4, [s.roof, s.roof, s.roof], false); g.at(0, 0.55, D / 2 + 0.05, 0, () => door(g, 2, 2.7, '#6a4234')); for (let i = 0; i < 2; i++) g.box(3 + i * 0.4, 0.24, 0.6, C.stoneLight, 0, 0.42 - i * 0.24, D / 2 + 0.6 + i * 0.5);
-    for (const x of [-3.3, 3.3]) { g.at(0, 0, 0, 0, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); g.at(0, 0, 0, Math.PI, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); } for (const x of [-1.75, 1.75]) g.at(x, 4.1, D / 2 + 0.12, 0, () => cloth(g, s, 1, 1.9)); g.at(W / 2 + 0.05, 3.6, 0, Math.PI / 2, () => cloth(g, s, 1.3, 1.9));
+    for (const x of [-3.3, 3.3]) { g.at(0, 0, 0, 0, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); g.at(0, 0, 0, Math.PI, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); } g.at(0, H + 2.15, D / 2 + 0.55, 0, () => { g.cyl(1.02, 1.02, 0.16, 14, s.trim, 0, 0, 0.06, [Math.PI / 2, 0, 0]); g.cyl(0.88, 0.88, 0.2, 14, s.main, 0, 0, 0.08, [Math.PI / 2, 0, 0]); g.ball(0.24, C.gold, 0, 0, 0.22, 1); for (const k of [-1, 1]) { g.box(0.17, 2.7, 0.08, '#d9deea', 0, 0.15, 0.02 - k * 0.05, [0, 0, k * 0.8]); g.box(0.62, 0.13, 0.13, C.gold, k * 0.74, -0.62, 0, [0, 0, k * 0.8]); } }); for (const x of [-1.75, 1.75]) g.at(x, 4.1, D / 2 + 0.12, 0, () => cloth(g, s, 1, 1.9)); g.at(W / 2 + 0.05, 3.6, 0, Math.PI / 2, () => cloth(g, s, 1.3, 1.9));
   });
   // Training ground: a rack of spears, shields and two straw men.
   g.at(-3.4, 0, 3.1, 0, () => { for (const x of [-1.1, 1.1]) g.box(0.15, 1.3, 0.15, C.timberDark, x, 0.65, 0); g.box(2.5, 0.12, 0.12, C.timber, 0, 1.15, 0); for (let i = 0; i < 6; i++) { g.cyl(0.04, 0.04, 2.4, 5, '#8a6b4c', -0.95 + i * 0.38, 1.15, 0.16, [-0.13, 0, 0]); g.cone(0.09, 0.36, 4, '#d3d9e6', -0.95 + i * 0.38, 2.45, 0, [-0.13, 0, 0]); } });
@@ -86,6 +86,7 @@ export function hutGeo(side: Side, v = 0) {
     for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { for (let i = 0; i < 6; i++) if (k !== 0 || i < 1 || i > 3) g.cyl(0.21, 0.21, 4.3, 7, i % 2 ? '#8a6343' : '#79563c', 0, 0.35 + i * 0.4, 1.95, [0, 0, Math.PI / 2]); });
     for (const x of [-1, 1]) g.box(0.24, 2.5, 0.24, C.timberDark, x * 0.95, 1.25, 2.02); g.box(1.7, 1.5, 0.08, '#2a1d18', 0, 1.1, 1.82); for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { for (let i = 0; i < 4; i++) g.cyl(0.18, 0.18, 3.4 - i * 0.95, 6, '#79563c', 0, 2.7 + i * 0.36, 1.95, [0, 0, Math.PI / 2]); });
     gable(g, r, 2.15, 2.1, 2.55, 1.7, v ? ['#8a8452', '#7d784a', '#969058'] : ['#7a5a42', '#86654a', '#6d4f3a'], !!v); g.at(0, 2.4, 2.35, 0, () => cloth(g, s, 0.75, 0.9));
+    g.at(1.2, 4.75, 0.2, 0.25, () => { g.box(0.16, 2.5, 0.16, '#b98f5c', 0, 0, 0, [0, 0, -0.55]); g.loft([[0.42, 1.12, 0, 0.13, 0.4], [0.86, 0.86, 0, 0.1, 0.58], [1.02, 0.77, 0, 0.03, 0.66]], 6, '#cfd5e2', undefined, 0.04); g.box(0.44, 0.4, 0.26, '#8d93a4', 0.55, 1.03, 0, [0, 0, -0.55]); });
   });
   g.at(2.5, 0, -1.4, 0, () => { for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) { const x = (i - (3 - y) / 2) * 0.56; g.cyl(0.27, 0.27, 3, 8, (i + y) % 2 ? '#8a6343' : '#7a553c', x, 0.28 + y * 0.48, 0, [Math.PI / 2, 0, 0]); for (const f of [-1, 1]) g.cyl(0.21, 0.21, 0.05, 8, '#dcb98a', x, 0.28 + y * 0.48, f * 1.51, [Math.PI / 2, 0, 0]); } });
   // Sawhorse with a half-cut trunk, then planks and the chopping block.
@@ -127,42 +128,59 @@ export function millGeo(side: Side) {
     for (let i = 0; i < 5; i++) g.cyl(2.05 - i * 0.42, 2.2 - i * 0.4, 0.42, 12, ['#8f5a48', '#9c6552', '#824f40'][i % 3], 0, 6.2 + i * 0.36, 0); g.ball(0.2, C.gold, 0, 8.1, 0, 1); g.cyl(0.2, 0.2, 1.3, 8, C.timberDark, 0, 5.75, 2, [Math.PI / 2, 0, 0]);
     g.at(0, 0, 2.55, 0, () => door(g, 1.25, 2.1, s.cloak)); g.at(0, 3.6, 2.12, 0, () => cloth(g, s, 0.8, 1.1)); for (const a of [-1.25, 1.25]) g.at(0, 3.1, 0, a, () => g.at(0, 0, 2.24, 0, () => pane(g, g, r, s.cloak)));
   });
-  for (const [x, z, h] of [[-2.7, 2.4, 1], [-2, 2.9, 0.9], [-2.9, 3.2, 0.85], [2.7, 2.2, 1]] as const) { g.loft([[x, 0, z, 0.36], [x, 0.5 * h, z, 0.42], [x, 0.95 * h, z, 0.25], [x, 1.1 * h, z, 0.15]], 8, '#f2ece0'); g.cyl(0.16, 0.2, 0.1, 6, '#b29a6a', x, 0.98 * h, z); }
-  g.at(2.6, 0, 3.1, 0.3, () => { g.cyl(0.8, 0.8, 0.3, 14, '#a9abb6', 0, 0.2, 0); g.cyl(0.2, 0.2, 0.34, 8, '#4a3a32', 0, 0.2, 0); for (let i = 0; i < 6; i++) g.box(0.06, 0.05, 0.62, '#83869a', Math.sin(i * 1.047) * 0.48, 0.36, Math.cos(i * 1.047) * 0.48, [0, i * 1.047, 0]); });
+  // A pair of millstones under a hopper on legs, a bin of flour, and full sacks waiting in a row.
+  g.at(1.95, 0, 2.9, 0, () => { g.cyl(1.12, 1.2, 0.34, 14, C.stoneDark, 0, 0.17, 0); g.cyl(1.2, 1.2, 0.1, 14, '#a07a50', 0, 0.36, 0); for (const x of [-0.95, 0.95]) for (const z of [-0.5, 0.5]) g.box(0.12, 1.75, 0.12, C.timberDark, x, 0.88, z); for (const z of [-0.5, 0.5]) g.box(2.1, 0.12, 0.12, C.timber, 0, 1.68, z); for (let i = 0; i < 4; i++) g.at(0, 0, 0, i * 1.5708, () => g.quad([-0.22, 1.05, 0.22], [0.22, 1.05, 0.22], [0.62, 1.85, 0.62], [-0.62, 1.85, 0.62], i % 2 ? '#a87c4a' : '#b98f5c')); g.cyl(0.5, 0.2, 0.05, 4, '#e6bd58', 0, 1.7, 0, [0, 0.785, 0]); });
+  g.at(-1.85, 0, 3.1, 0, () => { g.box(1.25, 0.12, 1.1, '#a87c4a', 0, 0.12, 0); for (const k of [-1, 1]) { g.box(1.25, 0.5, 0.1, '#b98f5c', 0, 0.32, k * 0.52); g.box(0.1, 0.5, 1.1, '#a07a50', k * 0.6, 0.32, 0); } });
+  g.loft([[-0.95, 0, 4.05, 0.32], [-0.95, 0.4, 4.05, 0.38], [-0.95, 0.72, 4.05, 0.34]], 8, '#d8c9a4'); g.cyl(0.31, 0.31, 0.05, 8, '#f6f1e6', -0.95, 0.71, 4.05); for (const [x, z, h] of [[-3.05, 1.5, 1], [-3.2, 2.15, 0.9], [-2.55, 1.75, 0.95]] as const) { g.loft([[x, 0, z, 0.34], [x, 0.45 * h, z, 0.4], [x, 0.88 * h, z, 0.24], [x, 1.02 * h, z, 0.15]], 8, '#f2ece0'); g.cyl(0.16, 0.2, 0.1, 6, '#a0713f', x, 0.92 * h, z); }
   return g.ground(0.62, 2.2);
 }
 const sails = () => { const g = new Geo(74); g.cyl(0.3, 0.3, 0.4, 8, C.timberDark, 0, 0, 0, [Math.PI / 2, 0, 0]); g.ball(0.2, C.gold, 0, 0, 0.26, 1); for (let k = 0; k < 4; k++) g.at(0, 0, 0, 0, () => { const a = k * 1.5708, c = Math.cos(a), n = Math.sin(a), put = (w: number, h: number, d: number, col: string, x: number, y: number, z: number) => g.box(w, h, d, col, x * c - y * n, x * n + y * c, z, [0, 0, a]); put(0.16, 3.7, 0.14, C.timber, 0, 1.85, 0.05); put(0.78, 2.7, 0.05, '#f4ecd8', 0.46, 2.25, 0.02); put(0.07, 2.8, 0.09, C.timberDark, 0.86, 2.25, 0.05); for (let i = 0; i < 6; i++) put(0.86, 0.07, 0.09, C.timberDark, 0.44, 0.95 + i * 0.52, 0.06); }); return g; };
-/** Top of the oven's chimney, for the smoke. */
-export const OVEN = [2.35, 5.3, -0.6] as const;
-/** A bakery: a plastered house, a round oven with a fire in it, and a counter full of loaves. */
+/** Top of the oven's chimney, for the smoke, and the mouth of the oven. */
+export const OVEN = [2, 6.6, -1.1] as const;
+const LOAF = ['#d0893c', '#c47a30', '#e0a255'], loaf = (g: Geo, x: number, y: number, z: number, k: number, r = 0.24) => g.lump(r, LOAF[k % 3], x, y, z, 0.06, 1, 0.72);
+/** A bakery is an oven with a house around it: a big brick dome with a fire in it, a striped awning over the counter and a giant loaf on the roof. */
 export function bakeryGeo(side: Side) {
-  const g = new Geo(59), r = rng(23), s = WORN[side], loaf = (x: number, y: number, z: number, k: number) => g.lump(0.24, ['#d0893c', '#c47a30', '#dd9c4e'][k % 3], x, y, z, 0.06, 1, 0.72);
-  g.at(-1, 0, -1, 0, () => {
-    const w = 2.3, d = 2.1, top = 3.3; g.box(w * 2 + 0.4, 0.9, d * 2 + 0.4, C.stoneDark, 0, 0.35, 0); g.box(w * 2, top - 0.6, d * 2, '#ecd3ae', 0, 0.65 + (top - 0.6) / 2, 0, undefined, 0.02);
-    for (const k of [-1, 1]) { g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-d, top, w], [d, top, w], [0, top + 1.9, w], '#ecd3ae'); for (const o of [-1, 0, 1]) g.box(0.18, top - 0.7, 0.14, C.timber, o * (d - 0.1), 0.7 + (top - 0.7) / 2, w + 0.04); g.box(d * 2, 0.22, 0.18, C.timber, 0, top, w + 0.04); }); g.at(0, 0, 0, k > 0 ? 0 : Math.PI, () => { for (const o of [-1, 0, 1]) g.box(0.18, top - 0.7, 0.14, C.timber, o * (w - 0.1), 0.7 + (top - 0.7) / 2, d + 0.04); g.box(w * 2, 0.22, 0.18, C.timber, 0, top - 0.06, d + 0.04); }); }
-    gable(g, r, w, d, top, 1.9, ['#b5613f', '#c06c48', '#a55537'], false); g.at(-1.15, 0.6, d + 0.05, 0, () => door(g, 1.1, 2.1, s.cloak)); g.at(1.15, 2.1, d + 0.04, 0, () => pane(g, g, r, s.cloak)); g.at(-w - 0.04, 2.1, 0, -Math.PI / 2, () => pane(g, g, r, s.cloak));
-    // The sign of the baker hangs over the door.
-    g.box(0.1, 0.1, 1.1, C.timberDark, -0.35, 3.05, d + 0.6); g.cyl(0.42, 0.42, 0.1, 12, s.main, -0.35, 2.5, d + 0.95, [Math.PI / 2, 0, 0]); g.lump(0.26, '#e0a04c', -0.35, 2.5, d + 1.04, 0.05, 1, 0.6);
+  const g = new Geo(59), r = rng(23), s = WORN[side], brick = ['#b5654a', '#c17255', '#a65a40', '#cb8062'];
+  g.at(-1.55, 0, -1.2, 0, () => {
+    const w = 2, d = 1.8, top = 3.5; g.box(w * 2 + 0.4, 0.9, d * 2 + 0.4, C.stoneDark, 0, 0.35, 0); g.box(w * 2, top - 0.6, d * 2, '#f2dcb4', 0, 0.65 + (top - 0.6) / 2, 0, undefined, 0.02);
+    for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-d, top, w], [d, top, w], [0, top + 1.9, w], '#f2dcb4'); for (const o of [-1, 0, 1]) g.box(0.18, top - 0.7, 0.14, C.timber, o * (d - 0.1), 0.7 + (top - 0.7) / 2, w + 0.04); g.box(d * 2, 0.22, 0.18, C.timber, 0, top, w + 0.04); }); for (const o of [-1, 1]) g.box(0.2, top - 0.7, 0.16, C.timber, o * (w - 0.1), 0.7 + (top - 0.7) / 2, d + 0.04); g.box(w * 2, 0.22, 0.18, C.timber, 0, top - 0.06, d + 0.04);
+    gable(g, r, w, d, top, 1.9, ['#b5613f', '#c06c48', '#a55537'], false); g.at(-1.2, 0.6, d + 0.05, 0, () => door(g, 1, 2, s.cloak));
+    // The open shop window with shelves, and an awning in the colours of the owner.
+    g.box(2.1, 1.35, 0.1, '#4a3228', 0.75, 2.05, d + 0.03); for (const y of [1.55, 2.15]) { g.box(1.95, 0.07, 0.3, '#b98f5c', 0.75, y, d + 0.18); for (let i = 0; i < 5; i++) loaf(g, 0 + i * 0.37, y + 0.16, d + 0.2, i, 0.17); }
+    for (let i = 0; i < 7; i++) { const x = -0.45 + i * 0.4; g.box(0.4, 0.08, 1.35, i % 2 ? '#f6f0e2' : s.main, x, 2.98, d + 0.72, [0.42, 0, 0]); g.box(0.38, 0.24, 0.05, i % 2 ? '#e6dcc4' : s.cloak, x, 2.6, d + 1.32); } for (const x of [-0.6, 2.1]) g.box(0.09, 2.6, 0.09, C.timberDark, x, 1.3, d + 1.28);
+    // Nobody has to ask what is made here.
+    g.at(0, top + 2.5, 0.1, 0, () => { for (const x of [-0.75, 0.75]) g.box(0.14, 0.9, 0.14, C.timberDark, x, -0.35, 0); g.loft([[-1.45, 0.22, 0, 0.14], [-1.15, 0.24, 0, 0.42], [-0.5, 0.27, 0, 0.6], [0.5, 0.27, 0, 0.6], [1.15, 0.24, 0, 0.42], [1.45, 0.22, 0, 0.14]], 10, '#d98f3e', undefined, 0.04); for (const x of [-0.75, -0.25, 0.25, 0.75]) g.box(0.13, 0.1, 0.78, '#fbe3b0', x, 0.84 - Math.abs(x) * 0.1, 0.06, [0, 0.55, 0]); });
   });
-  g.at(2.35, 0, -0.6, 0, () => { g.box(2.3, 0.8, 2.5, C.stone, 0, 0.4, 0); masonry(g, r, 2.34, 2.54, 0.1, 0.8, 10); g.lump(1.12, '#b9694a', 0, 0.95, 0, 0.04, 2, 0.95, 0.04); g.box(0.9, 0.75, 0.3, C.stoneDark, 0, 1.15, 1.02); g.box(0.62, 0.52, 0.1, '#ff9a3c', 0, 1.1, 1.16); g.box(0.4, 0.3, 0.12, '#ffd66a', 0, 1.02, 1.17); g.box(0.62, 3.2, 0.62, '#a55c42', 0, 3.1, 0); g.box(0.82, 0.2, 0.82, C.stoneLight, 0, 4.75, 0); });
-  g.at(-1.1, 0, 2.9, 0, () => { g.box(3.4, 0.12, 0.95, '#a5794f', 0, 1, 0); for (const x of [-1.5, 1.5]) for (const z of [-0.35, 0.35]) g.box(0.14, 1, 0.14, C.timberDark, x, 0.5, z); g.box(3.2, 0.1, 0.8, C.timber, 0, 0.4, 0); for (let i = 0; i < 12; i++) loaf(-1.35 + (i % 6) * 0.54, 1.2, i < 6 ? -0.2 : 0.22, i); for (let i = 0; i < 5; i++) loaf(-1.2 + i * 0.6, 0.6, 0.1, i + 1); });
-  g.at(2.9, 0, 2.7, 0, () => { for (let k = 0; k < 9; k++) g.cyl(0.14, 0.14, 1.2, 6, k % 2 ? '#a07a58' : '#8a6448', 0, 0.16 + Math.floor(k / 3) * 0.27, (k % 3) * 0.3 - 0.3, [0, 0, Math.PI / 2]); }); return g.ground(0.62, 2.2);
+  g.at(2, 0, -1.1, 0, () => {
+    g.box(3, 0.85, 3, C.stone, 0, 0.42, 0); masonry(g, r, 3.05, 3.05, 0.1, 0.85, 16);
+    // Rings of brick up to the top of the dome.
+    for (let y = 0; y < 6; y++) { const a = (y + 0.5) * 0.25, n = Math.max(6, Math.round(15 * Math.cos(a))), q = 1.46 * Math.cos(a); for (let i = 0; i < n; i++) { const b = ((i + (y % 2) * 0.5) / n) * Math.PI * 2; if (y < 3 && Math.sin(b) > 0.86) continue; g.box((q * Math.PI * 2) / n - 0.04, 0.4, 0.34, brick[Math.floor(r() * 4)], Math.cos(b) * q, 0.98 + Math.sin(a) * 1.46, Math.sin(b) * q, [-a * 0.0, Math.PI / 2 - b, 0], 0.06); } } g.ball(1.4, '#8f4c36', 0, 0.9, 0, 2, 1);
+    // The mouth: a stone arch, dark inside.
+    g.box(1.24, 1.1, 0.5, '#2a1a16', 0, 1.4, 1.22); for (let i = 0; i < 7; i++) { const a = ((i + 0.5) / 7) * Math.PI; g.box(0.4, 0.34, 0.5, i === 3 ? C.stoneLight : C.stone, Math.cos(a) * 0.76, 1.5 + Math.sin(a) * 0.62, 1.34, [0, 0, a - Math.PI / 2], 0.08); } for (const k of [-1, 1]) g.box(0.32, 0.62, 0.5, C.stoneLight, k * 0.76, 1.16, 1.34); g.box(1.9, 0.16, 0.6, C.stoneLight, 0, 0.88, 1.55);
+    for (let y = 0; y < 9; y++) for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708 + (y % 2) * 0.02, () => { for (const x of [-0.2, 0.2]) g.box(0.38, 0.38, 0.2, brick[Math.floor(r() * 4)], x, 2.3 + y * 0.42, 0.34, undefined, 0.06); }); g.box(1.05, 0.2, 1.05, C.stoneLight, 0, 6.1, 0); g.box(0.6, 0.16, 0.6, '#3a2a26', 0, 6.22, 0);
+  });
+  // The counter in the yard is empty here: the loaves on it are a part of their own. Then flour, a trough of dough and firewood.
+  g.at(-1.5, 0, 2.95, 0, () => { g.box(3.6, 0.12, 0.95, '#b98f5c', 0, 1, 0); for (const x of [-1.6, 1.6]) for (const z of [-0.35, 0.35]) g.box(0.14, 1, 0.14, C.timberDark, x, 0.5, z); g.box(3.4, 0.1, 0.8, C.timber, 0, 0.4, 0); for (const x of [-1.1, -0.2, 0.8]) { g.loft([[x, 0.44, 0, 0.26], [x, 0.7, 0, 0.32], [x, 0.94, 0, 0.18]], 8, '#f6f1e6'); } });
+  g.at(3.05, 0, 3.15, 0, () => { g.box(1.5, 0.14, 0.75, '#b98f5c', 0, 0.92, 0); for (const k of [-1, 1]) g.box(1.5, 0.2, 0.07, '#a87c4a', 0, 1.02, k * 0.36); for (const x of [-0.6, 0.6]) g.box(0.13, 0.9, 0.6, C.timberDark, x, 0.45, 0); g.lump(0.16, '#f6f1e6', 0.58, 1.05, 0.1, 0.1, 1, 0.6); }); g.at(0.1, 0, 0.6, 0, () => { for (let k = 0; k < 9; k++) g.cyl(0.14, 0.14, 1.1, 6, k % 2 ? '#a07a58' : '#8a6448', 0, 0.16 + Math.floor(k / 3) * 0.27, (k % 3) * 0.3 - 0.3, [0, 0, Math.PI / 2]); }); return g.ground(0.66, 2.2);
 }
 /** Parts that move on their own: the saw, the load of the crane, the flag of the barracks. */
-export const MOVING: Partial<Record<string, { geo: (side: Side) => Geo; at: [number, number, number]; turn: number; move: (o: THREE.Object3D, t: number, busy: boolean) => void }>> = {
-  mill: { geo: sails, at: [0, 5.75, 1.72], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 1.15 : 0.16) - (d.v ?? 0)) * Math.min(1, k * 0.8); o.rotation.z -= d.v * k; } },
-  quarry: { geo: () => { const g = new Geo(72); g.box(0.06, 2.6, 0.06, '#c0a67c', 0, 1.65, 0); g.box(0.9, 0.7, 0.8, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (const q of [-0.3, 0.3]) g.box(0.06, 0.8, 0.86, '#c0a67c', q, 0, 0); return g; }, at: [-2.79, 1.95, 3.32], turn: -0.5, move: (o, t, busy) => { o.position.y = 1.75 + (busy ? Math.sin(t * 0.7) * 0.75 : -1); o.rotation.y = -0.5 + Math.sin(t * 0.5) * 0.5; o.scale.y = 1; } },
-  barracks: { geo: (side) => { const g = new Geo(73), s = WORN[side], n = 5; for (let i = 0; i < n; i++) { const x = i * 0.48, z = Math.sin(i * 1.3) * 0.1, z2 = Math.sin((i + 1) * 1.3) * 0.1, h = 0.62 - i * 0.03; for (const f of [1, -1]) { const a = [x, h, z], b = [x, -h, z], c = [x + 0.48, -h + 0.03, z2], d = [x + 0.48, h - 0.03, z2]; if (f > 0) g.quad(b, c, d, a, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); else g.quad(a, d, c, b, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); } } return g; }, at: [5.1, 4.75, 3.2], turn: 0, move: (o, t) => { o.rotation.y = Math.sin(t * 1.7) * 0.22 + Math.sin(t * 3.9) * 0.08; o.scale.x = 1 + Math.sin(t * 5.2) * 0.035; } },
+interface Moving { geo: (side: Side) => Geo; at: [number, number, number]; turn: number; /** `kick` jumps to 1 with every stroke of the worker and fades; `given` counts what he has laid out. */ move: (o: THREE.Object3D, t: number, busy: boolean, kick: number, given: number) => void }
+export const MOVING: Partial<Record<string, Moving[]>> = {
+  mill: [{ geo: sails, at: [0, 5.75, 1.72], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 1.15 : 0.16) - (d.v ?? 0)) * Math.min(1, k * 0.8); o.rotation.z -= d.v * k; } },
+    // The upper stone turns with the sails, and flour piles up in the bin.
+    { geo: () => { const g = new Geo(78); g.cyl(0.86, 0.9, 0.3, 14, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (let i = 0; i < 6; i++) g.box(0.08, 0.05, 0.5, '#8d91a2', Math.sin(i * 1.047) * 0.55, 0.16, Math.cos(i * 1.047) * 0.55, [0, i * 1.047, 0]); g.cyl(0.18, 0.18, 0.34, 8, '#3a2f2c', 0, 0.02, 0); return g; }, at: [1.95, 0.56, 2.9], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 2.4 : 0.1) - (d.v ?? 0)) * Math.min(1, k * 0.9); o.rotation.y += d.v * k; } },
+    { geo: () => new Geo(79).lump(0.62, '#f8f4ea', 0, 0, 0, 0.12, 2, 0.6, 0.02), at: [-1.85, 0.42, 3.1], turn: 0, move: (o, _t, _b, kick, given) => { const s = o.scale.y + ((0.55 + given * 0.14) - kick * 0.12 - o.scale.y) * 0.12; o.scale.set(0.8 + s * 0.2, s, 0.72 + s * 0.12); } }],
+  quarry: [{ geo: () => { const g = new Geo(72); g.box(0.06, 2.6, 0.06, '#c0a67c', 0, 1.65, 0); g.box(0.9, 0.7, 0.8, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (const q of [-0.3, 0.3]) g.box(0.06, 0.8, 0.86, '#c0a67c', q, 0, 0); return g; }, at: [-2.79, 1.95, 3.32], turn: -0.5, move: (o, t, busy) => { o.position.y = 1.75 + (busy ? Math.sin(t * 0.7) * 0.75 : -1); o.rotation.y = -0.5 + Math.sin(t * 0.5) * 0.5; o.scale.y = 1; } }],
+  barracks: [{ geo: (side) => { const g = new Geo(73), s = WORN[side], n = 5; for (let i = 0; i < n; i++) { const x = i * 0.48, z = Math.sin(i * 1.3) * 0.1, z2 = Math.sin((i + 1) * 1.3) * 0.1, h = 0.62 - i * 0.03; for (const f of [1, -1]) { const a = [x, h, z], b = [x, -h, z], c = [x + 0.48, -h + 0.03, z2], d = [x + 0.48, h - 0.03, z2]; if (f > 0) g.quad(b, c, d, a, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); else g.quad(a, d, c, b, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); } } return g; }, at: [5.1, 4.75, 3.2], turn: 0, move: (o, t) => { o.rotation.y = Math.sin(t * 1.7) * 0.22 + Math.sin(t * 3.9) * 0.08; o.scale.x = 1 + Math.sin(t * 5.2) * 0.035; } }],
+  bakery: [
+    // Flames in the mouth of the oven.
+    { geo: () => { const g = new Geo(75); for (const [x, h, c] of [[-0.3, 0.5, '#ff8a2c'], [0.28, 0.56, '#ff9a3c'], [0, 0.72, '#ffb44c'], [-0.12, 0.42, '#ffe07a'], [0.14, 0.36, '#ffe89a']] as const) g.cone(0.2, h, 5, c, x, h / 2, c === '#ffe07a' || c === '#ffe89a' ? 0.12 : 0, undefined, 0.02); return g; }, at: [2, 0.96, 0.3], turn: 0, move: (o, t, busy) => { const k = busy ? 1 : 0.45; o.scale.set(1 + Math.sin(t * 9) * 0.08, k * (1 + Math.sin(t * 13) * 0.16 + Math.sin(t * 7.3) * 0.1), 1); } },
+    // The dough gives way under the hands.
+    { geo: () => { const g = new Geo(76); g.lump(0.46, '#f6ead0', 0, 0, 0, 0.1, 2, 0.55, 0.03); return g; }, at: [3, 1.08, 3.15], turn: 0, move: (o, t, _, kick) => { o.scale.set(1 + kick * 0.28, 1 - kick * 0.45, 1 + kick * 0.12); o.rotation.y = Math.sin(t * 0.4) * 0.5; } },
+    // Fresh loaves gather on the counter; when it is full, they have all been sold to the army.
+    ...[0, 1, 2, 3, 4].map((n): Moving => ({ geo: () => { const g = new Geo(77 + n); for (let i = 0; i < 4; i++) loaf(g, (i % 2) * 0.36, 0, i < 2 ? -0.18 : 0.2, i + n, 0.22); return g; }, at: [-3.15 + n * 0.72, 1.2, 2.95], turn: 0, move: (o, _t, _b, _k, given) => { const s = o.scale.x + ((n < given ? 1 : 0.001) - o.scale.x) * 0.16; o.scale.setScalar(s); } })),
+  ],
 };
-/** Raised on stone feet against mice, open in front, full of wheat and timber. */
-export function granaryGeo(roof: string, team: { main: string; trim: string } | null) {
-  const g = new Geo(53), r = rng(16); for (const x of [-3.1, -1, 1, 3.1]) for (const z of [-2.6, 0, 2.6]) { g.cyl(0.3, 0.42, 0.9, 7, C.stone, x, 0.4, z); g.cyl(0.55, 0.55, 0.14, 8, C.stoneLight, x, 0.9, z); }
-  g.box(7.6, 0.26, 6.6, '#7d5a45', 0, 1.08, 0); for (let i = 0; i < 10; i++) g.box(0.72, 0.06, 6.7, i % 2 ? '#8a6550' : '#74503c', -3.4 + i * 0.755, 1.24, 0);
-  for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { for (let i = 0; i < 8; i++) g.box(0.76, 2.9, 0.16, i % 2 ? '#94704f' : '#866244', -2.75 + i * 0.785, 2.7, 3.55, undefined, 0.07); g.box(6.6, 0.24, 0.24, C.timber, 0, 4.1, 3.55); for (const o of [-1, 1]) g.box(0.16, 3.5, 0.12, C.timberDark, 0, 2.7, 3.66, [0, 0, o * 0.95]); }); for (let i = 0; i < 9; i++) g.box(0.8, 2.9, 0.16, i % 2 ? '#94704f' : '#866244', -3.2 + i * 0.8, 2.7, -3.1, undefined, 0.07);
-  for (const x of [-3.5, -1.2, 1.2, 3.5]) g.box(0.32, 3, 0.32, C.timber, x, 2.7, 3.1); g.box(7.5, 0.34, 0.34, C.timber, 0, 4.25, 3.1); hip(g, 0, 4.35, 0, 9.2, 8.2, 3, roof);
-  g.lump(1.7, '#e6bd58', -2.1, 1.7, 0.3, 0.1, 2, 0.75); g.lump(1.2, '#f0cb6c', -1.2, 1.6, 1.4, 0.1, 1, 0.7); for (let i = 0; i < 12; i++) g.cyl(0.2, 0.2, 2.6, 7, i % 2 ? '#a07a58' : '#8a6343', 1.5 + (i % 4) * 0.43, 1.45 + Math.floor(i / 4) * 0.36, 0.8, [Math.PI / 2, 0, 0]);
-  for (const [x, z] of [[-3.1, 4], [-2.3, 4.2], [-2.7, 3.6], [3.2, 4]] as const) { g.loft([[x, 0, z, 0.34], [x, 0.45, z, 0.4], [x, 0.85, z, 0.24], [x, 1, z, 0.14]], 8, '#d8c9a4'); g.cyl(0.16, 0.2, 0.12, 6, '#b29a6a', x, 0.92, z); } for (let i = 0; i < 4; i++) g.box(2, 0.22, 0.5, '#7d5a45', 0, 0.95 - i * 0.25, 3.6 + i * 0.42); if (team) void team; void r; return g.ground(0.62, 2.4);
-}
 /** A cave under heaped rocks, with bones in front of it. The mouth faces the camera. */
 export function lairGeo(rock: string) {
   const g = new Geo(54), r = rng(18), dark = `#${new THREE.Color(rock).multiplyScalar(0.62).getHexString()}`, mid = `#${new THREE.Color(rock).multiplyScalar(0.82).getHexString()}`;
@@ -183,7 +201,6 @@ export class Stands {
     PACKS.forEach((p, i) => { const g = new Geo(1), rock = LAND[biomeAt(p)].rock; void g; const b = lairGeo(rock).build(); b.translate(p.x, height(p.x, p.z) - 0.1, p.z); add(p.x, p.z, b, null, [], [rock, C.stoneDark], 40 + i); });
     // The fire where people without work meet.
     HOMES.forEach((p, i) => { const g = new Geo(58), l = new Geo(3), z = p.z + 3, y = height(p.x, z); g.at(p.x, y, z, 0, () => { for (let k = 0; k < 9; k++) g.lump(0.3, k % 2 ? C.stone : C.stoneLight, Math.cos(k * 0.698) * 1.05, 0.12, Math.sin(k * 0.698) * 1.05, 0.2, 1, 0.75); g.cyl(0.95, 0.95, 0.06, 10, '#2f2724', 0, 0.05, 0); for (let k = 0; k < 5; k++) g.at(0, 0.3, 0, k * 1.257, () => g.cyl(0.13, 0.13, 1.5, 6, '#5f4433', 0, 0.1, 0.25, [Math.PI / 2 - 0.5, 0, 0])); for (const a of [0.5, 2.6, 4.4]) g.at(Math.cos(a) * 2.6, 0.26, Math.sin(a) * 2.6, -a, () => g.cyl(0.26, 0.26, 1.7, 7, '#7a553c', 0, 0, 0, [Math.PI / 2, 0, 0])); }); void l; const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; this.group.add(m); out.flames.push(new THREE.Vector3(p.x, y + 0.35, z)); out.glows.push({ x: p.x, y: 0, z, r: 5.5, color: '#ff9a4a', k: 0.6 }); });
-    GRANARIES.forEach((p, i) => { const g = granaryGeo(ROOF[i], null).build(); g.translate(p.x, height(p.x, p.z), p.z); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.group.add(m); });
   }
   hp(i: number) { return this.all[i]?.hp ?? 1; }
   /** Sets the health of one of them; returns true when it has just fallen. */

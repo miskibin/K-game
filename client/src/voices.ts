@@ -11,7 +11,7 @@ const LINES = [
   'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'baron-start', 'baron-took', 'baron-lost',
   'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-win', 'baron-lose',
   'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-win', 'gromislaw-lose', 'troll-spot', 'troll-roar', 'troll-die',
-  'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel',
+  'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel', 'beast-frog', 'beast-hen', 'beast-cat', 'beast-goose', 'beast-crow',
   'beast-rabbit',
 ] as const;
 export type Line = typeof LINES[number];

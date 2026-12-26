@@ -5,16 +5,16 @@ import { look } from './fort.ts';
 import type { Woods } from './nature.ts';
 
 /** What somebody does, where exactly he stands for it, and which way he turns. */
-export interface Duty { task: Task | null; at: P | null; face: number | null; tree: number; key: string }
+export interface Duty { task: Task | null; at: P | null; face: number | null; tree: number; key: string; /** When a job with several steps began. */ t0?: number }
 export interface Hand { fig: Figure; x: number; z: number; /** Where the rules see him. */ px: number; pz: number; id: number; duty: Duty | null }
-const TOOL: Partial<Record<Task, Tool>> = { chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none' };
+const TOOL: Partial<Record<Task, Tool>> = { chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none', pour: 'none', scoop: 'shovel', knead: 'none', bake: 'peel', lay: 'none' };
 const to = (a: P, b: P) => Math.atan2(b.x - a.x, b.z - a.z), NONE: Duty = { task: null, at: null, face: null, tree: -1, key: '' };
 
 /**
  * The rules only know that somebody works at a place. This finds a tree, a rock or a row for him, so that people do things
  * to the world instead of waving tools in the air. Looks alone: nothing here goes back to the rules.
  */
-export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerView }>, woods: Woods, siege: boolean, time: number): Duty {
+export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerView }>, woods: Woods, siege: boolean, time: number, king: P | null = null, pet: (p: P) => P | null = () => null): Duty {
   const f = h.fig, me = { x: h.px, z: h.pz }, side = f.side; if (f.role !== 'peasant' || (f.masked && !f.own)) return NONE;
   if (f.mode === 'work') {
     let own: TowerView | null = null, od = 9; for (const { v } of keeps) if (v.side === side && v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'trap') { const d = dist(v, me) - (v.kind === 'farm' ? 3 : 0); if (d < od) { od = d; own = v; } }
@@ -27,9 +27,12 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
     }
     if (own?.kind === 'hut') return { task: 'saw', at: { x: own.x - 0.15, z: own.z + 3.95 }, face: Math.PI, tree: -1, key: 'saw' };
     if (own?.kind === 'quarry') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `m0${own.key}` && h.duty?.key !== `m0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? -0.35 : 1.75), z: own.z - 0.55 }, face: Math.PI + (slot ? 0.1 : -0.1), tree: -1, key: `m${slot}${own.key}` }; }
-    // The miller is busy with sacks by the door, the baker with his oven.
-    if (own?.kind === 'mill') return { task: 'pickup', at: { x: own.x - 1.6, z: own.z + 2.1 }, face: Math.PI + 0.5, tree: -1, key: 'mill' };
-    if (own?.kind === 'bakery') return { task: 'reach', at: { x: own.x + 2.35, z: own.z + 1.55 }, face: Math.PI, tree: -1, key: 'oven' };
+    // The miller empties a sack into the hopper and then shovels flour. The baker kneads, bakes and lays out the loaves.
+    if (own?.kind === 'mill' || own?.kind === 'bakery') {
+      const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 });
+      if (own.kind === 'mill') return t < 4.2 ? job('pour', 0.35, 2.95, Math.PI / 2) : job('scoop', 0.35, 3.6, -Math.PI / 2);
+      return t < 4 ? job('knead', 3.05, 2.25, 0) : t < 8 ? job('bake', 2.55, 2.75, Math.PI) : job('lay', -2.5 + Math.min(2, (t - 8) * 0.6), 2.2, 0);
+    }
     if (own?.kind === 'farm') {
       const v = look('farm', own.x, own.z), x = Math.max(-4.3, Math.min(4.3, me.x - own.x)), row = Math.max(0, Math.min(4, Math.round((me.z - own.z + 1.06) / 1.28))), z = -1.06 + row * 1.28;
       if (v === 2) { const k = Math.max(0, Math.min(4, Math.round((x + 4.4) / 2.2))), i = Math.max(0, Math.min(1, Math.round((z - 0.6) / 2.6))); return { task: 'reach', at: { x: own.x - 4.4 + k * 2.2, z: own.z - 1 + i * 2.6 + (k % 2) * 0.3 + 1.2 }, face: Math.PI, tree: -1, key: `f${k}${i}` }; }
@@ -41,6 +44,8 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
   }
   // Evenings at the fire: some sit, some warm their hands, some tell stories.
   if (siege && f.mode === 'idle') {
+    // The ruler passes by, or a dachshund wants to be stroked.
+    if (king && dist(king, me) < 5 && dist(king, me) > 1.2 && (h.id * 5 + Math.floor(time / 9)) % 3 === 0) return { task: 'bow', at: null, face: to(h, king), tree: -1, key: 'bow' }; const dog = (h.id + Math.floor(time / 11)) % 4 === 0 ? pet({ x: h.x, z: h.z }) : null; if (dog) return { task: 'stroke', at: null, face: to(h, dog), tree: -1, key: 'dog' };
     const fire = { x: HOMES[side].x, z: HOMES[side].z + 3 }, d = dist(me, fire); if (d < 9) {
       const mood = (h.id * 7 + Math.floor((time + h.id * 3.7) / 17)) % 5; if (d > 2 && d < 4.4 && mood < 2) return { task: mood ? 'warm' : 'sit', at: null, face: to(me, fire), tree: -1, key: 'fire' }; if (mood === 2 && d < 6) return { task: 'sit', at: null, face: to(me, fire), tree: -1, key: 'fire' };
       if (mood === 3) { let mate: Hand | null = null, bd = 3.4; for (const q of all) if (q !== h && q.fig.side === side && q.fig.mode === 'idle') { const k = Math.hypot(q.x - h.x, q.z - h.z); if (k > 0.3 && k < bd) { bd = k; mate = q; } } if (mate) return { task: 'talk', at: null, face: to(h, mate), tree: -1, key: 'talk' }; }

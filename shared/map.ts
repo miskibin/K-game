@@ -164,7 +164,7 @@ export function solid(p: P): boolean {
     if (!OPEN && ax < 11 && az < 11 && (ax > 8.4 || az > 8.4) && !(l.z > 0 && ax < 2)) return true;
     if (ax < 4.8 && l.z < -1.5 && l.z > -9) return true;
   }
-  for (const g of GRANARIES) if (Math.abs(p.x - g.x) < 4.4 && Math.abs(p.z - g.z) < 3.9) return true;
+  for (const g of GRANARIES) if (Math.abs(p.x - g.x) < 6.1 && Math.abs(p.z - g.z) < 3.7) return true;
   if (wall(p)) return true;
   for (const q of WONDERS) if (dist(q, p) < 4.6) return true;
   for (const q of RUINS) if (dist(q, p) > 5 && dist(q, p) < 7 && Math.sin(Math.atan2(p.z - q.z, p.x - q.x) * 8) > 0.35) return true;

@@ -105,3 +105,8 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Questions of the advisor are rare and simple** (`CFG.siege.fate`): one in 7–9 minutes, never in a fight, no repeats until all have been asked. They only move goods, people and news, or use a blessing that exists already. Ideas that need new rules for fighting or walking were turned down on purpose.
 - **His questions are voiced in Polish only.** The English version shows the text.
 - **The witch does not speak.** Her voice was not liked. Workers of the stronghold talk instead: rarely on their own, and whenever they are clicked.
+- **The store shows what is in it.** A granary for grain, flour and bread, and a storehouse for timber and stone. The doors stand open while there is something inside. The stores of others keep their doors shut, because stocks are a secret.
+- **A trade is a small scene, not a gesture.** The miller tips sacks into the hopper and shovels flour; the baker kneads, bakes and lays out loaves. The steps are in `duty()`, and the strokes move things in `MOVING` (dough, flour bin, loaves).
+- **Small things answer a touch.** Hens, the cat by the granary, wild animals, buildings and the doors of the store react to a click. They change nothing in the rules. New ones should be few, quiet and cheap.
+- **The camera stops at 210.** Seeing the whole land at once was slow and pointless; the small map does that.
+- **No roads painted across the stronghold lands.** They were taken out on purpose; people walk where they like.

@@ -10,6 +10,7 @@ import { C, Geo, TEAM, U, painted, unpaint, duskify, solidMat, wear } from './ge
 import { buildNature, type Woods } from './nature.ts';
 import { Dogs, Fauna } from './beasts.ts';
 import { buildForts } from './fort.ts';
+import { Stores } from './stores.ts';
 import { Stands } from './strong.ts';
 import { Wonders } from './wonders.ts';
 import { crowd } from './crowd.ts';
@@ -26,9 +27,9 @@ const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const VW = 128, VH = 96;
 /** Zoom where the view starts to settle on the whole valley, and the widest zoom. */
-const WIDE = 260; let MAX = 440;
+const WIDE = 260; /** Nobody needs to see the whole land at once: the small map does that, and drawing it all is slow. */ let MAX = 210;
 
-const wide = (d: number) => Math.max(0, (d - WIDE) / (MAX - WIDE));
+const wide = (d: number) => (MAX > WIDE ? Math.max(0, (d - WIDE) / (MAX - WIDE)) : 0);
 
 /** What the debug window can change. `null` leaves it to the match. */
 export interface Tune { day: number | null; weather: Weather | null; sun: number; sky: number; turn: number; height: number; shadow: number; clouds: number; haze: number; blur: number; light: number; colour: number }
@@ -63,7 +64,7 @@ export class Stage {
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
   }
   private gameTime: () => number; /** The land that is drawn now, and everything that belongs to it. */
-  map: MapId = MAP; private scenery = new THREE.Group(); private paint: [number, number] = [0, 0]; stands: Stands | null = null;
+  map: MapId = MAP; private scenery = new THREE.Group(); private paint: [number, number] = [0, 0]; stands: Stands | null = null; stores: Stores | null = null;
   /** Draws another land. Takes a second or two, so it happens behind a curtain. */
   setMap(id: MapId) {
     if (id === this.map) { useMap(id); return; } useMap(id); this.map = id; const q = this.quality; this.fauna.dispose(); this.dogs.dispose(); this.life.dispose(); this.wonders.clear(); this.scene.remove(this.scenery);
@@ -71,7 +72,7 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
-    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); s.add(buildTerrain(), this.sea.group, buildDetails(), this.moths.mesh); MAX = { valley: 440, realm: 680, glen: 620, crown: 840 }[MAP]; const b = buildBuildings(); this.stands = null; if (OPEN) { this.stands = new Stands(b); s.add(this.stands.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); s.add(buildTerrain(), this.sea.group, buildDetails(), this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
     this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(); s.add(this.wonders.group); const n = buildNature(b.glows), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
@@ -170,7 +171,7 @@ export class Stage {
     const g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
   }
   zoomAt(px: number, py: number, f: number) {
-    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(22, Math.min(MAX, d0 * f));
+    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(MAX, d0 * f));
     if (a && f < 1) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
   }
 
@@ -205,7 +206,7 @@ export class Stage {
     });
     const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.45) * (1 - gl * 0.3) * this.tune.sun;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
-    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.dogs.update(dt, c, U.uTime.value); this.life.update(dt, this.folk, c, this.danger); this.fauna.update(dt, this.folk, c, U.uTime.value);
+    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, U.uTime.value); this.life.update(dt, this.folk, c, this.danger); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
   private nth = 0;
   render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : 2) === 0; // from far away nobody sees a shadow lag by three frames
