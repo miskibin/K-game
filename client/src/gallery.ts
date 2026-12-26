@@ -21,7 +21,7 @@ scene.background = new THREE.Color('#767d8c'); sun.position.set(-14, 22, 16); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7b8464' })); floor.receiveShadow = true; scene.add(sun, new THREE.HemisphereLight('#cfe2ff', '#8a8468', 1.7), floor, stand, crowd.group); U.uTime.value = 5;
 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
-const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'thief', 'witch', 'peasant', 'archer'];
+const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'thief', 'witch', 'peasant', 'archer', 'bomber'];
 const row = <T>(list: T[], gap: number, put: (q: T, x: number) => void) => list.forEach((q, i) => put(q, (i - (list.length - 1) / 2) * gap));
 const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
 const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { const f = new Figure(side); f.role = role; f.own = !!role; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = turn; f.show(); live.push(f); });
@@ -46,7 +46,7 @@ function show(name: string) { for (const q of live) q.hide?.(); live = []; stand
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
-const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Figure || q instanceof Beast) q.strike(kind ?? (q.role === 'witch' ? 'magic' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
+const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Figure || q instanceof Beast) q.strike(kind ?? (q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
 for (const k of Object.keys(VIEWS)) add(k, () => show(k));
 add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast) q.moving = q.moving ? 0 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });

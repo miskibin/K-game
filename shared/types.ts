@@ -2,9 +2,11 @@
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
-export type Role = 'king' | 'knight' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'ladder';
+export type Role = 'king' | 'knight' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'ladder' | 'bomber';
 export type Boon = 'might' | 'swift' | 'sight';
-export type Buyable = 'peasant' | 'knight' | 'thief' | 'witch' | 'ram' | 'archer' | 'ladder';
+export type Buyable = 'peasant' | 'knight' | 'thief' | 'witch' | 'ram' | 'archer' | 'ladder' | 'bomber';
+/** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
+export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. */
 export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
@@ -38,6 +40,7 @@ export type Order =
   | { t: 'attack'; ids: number[]; target: string }
   | { t: 'gather'; ids: number[]; site: number }
   | { t: 'guard'; ids: number[] }
+  | { t: 'stance'; ids: number[]; stance: Stance | null }
   | { t: 'stop'; ids: number[] }
   | { t: 'buy'; role: Buyable }
   | { t: 'crown'; id: number }
@@ -70,6 +73,8 @@ export interface MyUnit extends P {
   aim: { x: number; z: number; foe: boolean } | null;
   /** Stands on a wall. */
   high?: boolean;
+  /** Only his own player knows. */
+  stance?: Stance;
 }
 /** What a player may know about a rival unit. `role` and `hp` exist only while it is unmasked. */
 export interface Foe extends P { id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
@@ -78,11 +83,11 @@ export interface TowerView extends P { kind: Build | 'wall'; rot: number; key: s
 /** A rival footprint. Golden ones belong to a king, or to someone who pretends. */
 export interface Print extends P { a: number; king: boolean; age: number }
 
-export type Blow = 'blade' | 'sweep' | 'stab' | 'magic' | 'arrow';
+export type Blow = 'blade' | 'sweep' | 'stab' | 'magic' | 'arrow' | 'bomb';
 export type GameEvent =
   /** A blow begins at (fx, fz), aimed at (x, z), and lands `t` seconds later. */
   /** Fire lands on a spot this player sees. */
-  | { e: 'blast'; x: number; z: number }
+  | { e: 'blast'; x: number; z: number; /** A bomb, not a whole fire. */ small?: boolean }
   | { e: 'wind'; x: number; z: number; fx: number; fz: number; kind: Blow; t: number; side: Side }
   /** Someone of `side` is hurt by `n`. */
   | { e: 'hit'; x: number; z: number; fx: number; fz: number; kind: Blow; n: number; side: Side; king: boolean }

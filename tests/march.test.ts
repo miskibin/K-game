@@ -18,7 +18,7 @@ test('an army falls into ranks on the march, blades in front, and all of it arri
 });
 test('another order is obeyed at once, by everybody or by a part', () => {
   const s = new Siege(3), us = crowd(s, 20), ids = us.map((u) => u.id); s.order(0, { t: 'move', ids, x: 60, z: 30 }); run(s, 12); const at = us.map((u) => ({ x: u.x, z: u.z })), half = ids.slice(0, 10);
-  s.order(0, { t: 'stop', ids: half }); s.order(0, { t: 'move', ids: ids.slice(10), ...HOMES[0] }); run(s, 3); us.forEach((u, i) => (i < 10 ? assert.ok(dist(u, at[i]) < 4, 'he stopped') : assert.ok(dist(u, HOMES[0]) < dist(at[i], HOMES[0]) - 5, 'he turned back')));
+  s.order(0, { t: 'stop', ids: half }); s.order(0, { t: 'move', ids: ids.slice(10), ...HOMES[0] }); run(s, 3); us.forEach((u, i) => (i < 10 ? assert.ok(dist(u, at[i]) < 4, 'he stopped') : assert.ok(dist(u, at[i]) > 6 && dist(u, HOMES[0]) < dist(at[i], HOMES[0]), 'he turned back')));
 });
 test('the ranks close up to pass a gate', () => {
   const s = new Siege(3), c = CASTLES[0]; s.stock[0].wood = 2000; const x = c.x + 40; s.order(0, { t: 'wall', ids: [], ax: x, az: c.z - 40, bx: x, bz: c.z + 48 }); s.order(0, { t: 'build', ids: [], what: 'gate', x, z: c.z + 6 }); run(s, 1); for (const w of s.works(0)) w.built = 1; run(s, 1);

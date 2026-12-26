@@ -7,24 +7,31 @@ import type { P, Role } from './types.ts';
 export interface Walker extends P { id: number; role: Role; path: P[]; goal: P | null; target: unknown; alive: boolean; mode: string }
 const M = CFG.siege.march;
 /** Who walks where: blades in front, bows behind them, slow things at the end. */
-const RANK: Partial<Record<Role, number>> = { knight: 0, thief: 1, king: 1, witch: 2, archer: 3 };
+const RANK: Partial<Record<Role, number>> = { knight: 0, thief: 1, king: 1, bomber: 2, archer: 3 };
+/** Rams and ladders need more room than people. */
+const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'ladder']);
+const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
 
 /** Places in ranks for people who go the way `a`, as metres forward and sideways from the middle, in the order of `us`. */
 export function ranks(us: readonly Walker[], a: number): [number, number][] {
-  const wide = Math.max(3, Math.min(M.files, Math.ceil(Math.sqrt(us.length * 1.6)))), rows = Math.ceil(us.length / wide), out: [number, number][] = us.map(() => [0, 0]), side = (i: number) => us[i].x * Math.cos(a) - us[i].z * Math.sin(a);
-  const all = us.map((_, i) => i).sort((p, q) => (RANK[us[p].role] ?? 4) - (RANK[us[q].role] ?? 4) || p - q);
-  for (let k = 0; k < rows; k++) {
+  const wide = Math.max(3, Math.min(M.files, Math.ceil(Math.sqrt(us.length * 1.6)))), out: [number, number][] = us.map(() => [0, 0]), side = (i: number) => us[i].x * Math.cos(a) - us[i].z * Math.sin(a);
+  const all = us.map((_, i) => i).sort((p, q) => (RANK[us[p].role] ?? 4) - (RANK[us[q].role] ?? 4) || p - q), men = all.filter((i) => !GEAR.has(us[i].role)), gear = all.filter((i) => GEAR.has(us[i].role)), rows: { row: number[]; gap: number; back: number }[] = []; let back = 0;
+  for (let i = 0; i < men.length; i += wide) { rows.push({ row: men.slice(i, i + wide), gap: M.apart, back }); back += M.deep; }
+  // Heavy things follow in rows of their own.
+  for (let i = 0, n = Math.max(2, Math.ceil(wide / 2)); i < gear.length; i += n) { if (back) back += (M.gear - M.deep) / (i ? 1 : 2); rows.push({ row: gear.slice(i, i + n), gap: M.gear, back }); back += M.deep; }
+  const mid = rows[rows.length - 1].back / 2;
+  for (const { row, gap, back } of rows) {
     // Nobody crosses the way of his neighbour, except for the king, who walks in the middle.
-    const row = all.slice(k * wide, (k + 1) * wide).sort((p, q) => side(p) - side(q)), king = row.findIndex((i) => us[i].role === 'king'); if (king >= 0) row.splice(row.length >> 1, 0, row.splice(king, 1)[0]);
+    row.sort((p, q) => side(p) - side(q)); const king = row.findIndex((i) => us[i].role === 'king'); if (king >= 0) row.splice(row.length >> 1, 0, row.splice(king, 1)[0]);
     // Not a parade: everybody is a little off his place.
-    row.forEach((i, c) => { const id = us[i].id; out[i] = [((rows - 1) / 2 - k) * M.deep + Math.sin(id * 2.4) * 0.3, (c - (row.length - 1) / 2) * M.apart + Math.cos(id * 1.7) * 0.25]; });
+    row.forEach((i, c) => { const id = us[i].id; out[i] = [mid - back + Math.sin(id * 2.4) * 0.3, (c - (row.length - 1) / 2) * gap + Math.cos(id * 1.7) * 0.25]; });
   }
   return out;
 }
 
 /**
  * People who go somewhere together. A point moves along the way, and everybody keeps his place around it: late ones hurry, the first ones
- * slow down, and where it is narrow the ranks close up. Whoever fights, falls or gets another order is no longer counted.
+ * slow down, and where it is narrow the ranks close up. All of them go at the pace of the slowest. Whoever fights, falls or gets another order is no longer counted.
  */
 export class Column {
   private way: P[]; private far: number[] = [0]; private at = 0; private k = 0.7; private men: { u: Walker; goal: P; f: number; r: number; in: boolean; pace: number }[] = []; private by = new Map<Walker, { pace: number; in: boolean }>();
@@ -45,12 +52,14 @@ export class Column {
   /** One step. `fast` is how far a person walks in it, `look` whether to choose new places to head for, `bit` what stops one. */
   step(fast: number, look: boolean, fence: Uint8Array, bit: (u: Walker) => number, go: (u: Walker, p: P) => void) {
     this.men = this.men.filter((m) => { const ok = m.u.alive && m.u.goal === m.goal; if (!ok) this.by.delete(m.u); return ok; }); if (!this.men.length) return;
-    this.at += fast * this.k; const done = this.at >= this.total; let late = 0, n = 0;
+    // Rams do not roll on alone while their people fight.
+    const all = this.men.reduce((v, m) => Math.min(v, own(m.u)), 2), busy = this.men.filter((m) => m.u.target).length * 3 > this.men.length;
+    this.at += fast * this.k * all * (busy ? M.busy : 1); const done = this.at >= this.total; let late = 0, n = 0;
     for (const m of this.men) {
       const { u } = m; if (u.target) { m.in = false; continue; }
       if (done) { const g = nearestFree(m.goal); if (m.in) { if (clear(u, g, fence, bit(u))) { u.path = [g]; u.mode = 'walk'; } else { go(u, g); } } continue; }
       const s = this.at + m.f, [p, d] = this.point(s), x = p.x + d.z * m.r - u.x, z = p.z - d.x * m.r - u.z, behind = x * d.x + z * d.z;
-      if (m.in) { m.pace = Math.max(M.slow, Math.min(M.hurry, this.k + behind * 0.12)); n++; late += Math.max(0, behind); }
+      if (m.in) { m.pace = Math.max(M.slow, Math.min(M.hurry, (all * (busy ? M.slow : this.k) + behind * 0.12) / own(u))); n++; late += Math.max(0, behind); }
       if (!look) continue;
       if (Math.hypot(x, z) < M.join) {
         // Whoever is ahead walks on slowly and never back.

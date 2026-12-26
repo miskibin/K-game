@@ -13,6 +13,8 @@ function fireball() {
   for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) { at(r, k); at(r, k + 1); at(r + 1, k); at(r, k + 1); at(r + 1, k + 1); at(r + 1, k); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
 }
+/** A round black bomb with a burning fuse. */
+function bombGeo() { const g = new Geo(21); g.ball(0.24, '#2b2a35', 0, 0, 0, 2); g.cyl(0.08, 0.09, 0.09, 7, '#4a4a58', 0, 0.24, 0); g.cyl(0.02, 0.02, 0.16, 4, '#cdb387', 0.03, 0.34, 0, [0, 0, -0.3]); g.ball(0.08, '#ffb03a', 0.06, 0.44, 0, 1); return g.build(); }
 export class Effects {
   group = new THREE.Group();
   private dye = 3; private flames: THREE.InstancedMesh; private flameAt: THREE.Vector3[];
@@ -128,6 +130,11 @@ export class Effects {
     const m = this.take(magic ? 'fire' : 'arrow', () => new THREE.Mesh(magic ? fireball() : new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: magic ? '#ffffff' : '#3a2a20', vertexColors: magic, toneMapped: false, side: THREE.DoubleSide }))), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
     m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2 });
   }
+  /** A bomb flies high and tumbles; it lands when the blow does. */
+  bomb(fx: number, fz: number, x: number, z: number, sec: number) {
+    const m = this.take('bomb', () => new THREE.Mesh(bombGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))), wait = sec * 0.4, a = new THREE.Vector3(fx, standY(fx, fz) + 2.6 + this.lift(fx, fz), fz), b = new THREE.Vector3(x, standY(x, z) + 0.4 + this.lift(x, z), z);
+    m.position.copy(a); m.visible = false; m.renderOrder = 8; this.shots.push({ m, a, b, t: -wait, life: sec - wait, arc: 3.4 });
+  }
   flock(x: number, z: number, n = 13) {
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, 0.75, 0.12, -0.12, 0, 0, -0.18, 0, 0, 0.3, 0, 0, -0.18, -0.75, 0.12, -0.12], 3));
     for (let i = 0; i < n; i++) { const m = new THREE.Mesh(wing, this.birdMat), a = Math.random() * 6.28; m.position.set(x + (Math.random() - 0.5) * 5, 3 + Math.random() * 2, z + (Math.random() - 0.5) * 5); const v = new THREE.Vector3(Math.cos(a) * 4, 4.5 + Math.random() * 3, Math.sin(a) * 4 - 2); m.rotation.y = Math.atan2(v.x, v.z); m.renderOrder = 8; this.group.add(m); this.birds.push({ m, v, t: -i * 0.05, w: 14 + Math.random() * 6 }); }
@@ -166,7 +173,7 @@ export class Effects {
     this.list.forEach((q, i) => { d.position.set(q.p.x, height(q.p.x, q.p.z) + 0.1, q.p.z); d.rotation.set(0, q.p.a, 0); const s = (q.p.king ? 1.75 : 1.45) * big; d.scale.set(s, 1, s); d.updateMatrix(); this.prints.setMatrixAt(i, d.matrix); const f = 1 - (now - q.born) / 60; this.pInfo.setXY(i, (q.p.king ? 0.95 : 0.62) * Math.min(1, f * 1.5 + 0.1), q.p.king ? 1 : 0); });
     this.prints.count = this.list.length; this.prints.instanceMatrix.needsUpdate = true; this.pInfo.needsUpdate = true;
 
-    this.shots = this.shots.filter((q) => { q.t += dt; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) return this.put(q.m); return true; });
+    this.shots = this.shots.filter((q) => { q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) return this.put(q.m); return true; });
     const gone = (m: THREE.Mesh) => this.put(m);
     this.slashes = this.slashes.filter((q) => { q.t += dt; const k = q.t / q.life; if (k >= 1) return gone(q.m); q.m.rotation.y -= q.turn * dt; q.m.scale.setScalar(1 + k * q.grow); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = k; return true; });
     this.marks = this.marks.filter((q) => { q.t += dt; if (q.t >= q.life) return gone(q.m); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = q.t / q.life; return true; });
