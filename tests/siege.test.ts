@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
-import { findPath } from '../shared/path.ts';
+import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, crag, dist, useMap, type Biome } from '../shared/map.ts';
+import { blocked, findPath } from '../shared/path.ts';
+import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
 import { lift } from '../shared/relief.ts';
 import { Siege, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill } from '../shared/siege.ts';
@@ -112,6 +113,23 @@ test('whoever stands higher strikes harder and shoots farther', () => {
 test('a quarry stands anywhere, but works faster on an outcrop', () => {
   const made = (at: { x: number; z: number }) => { const s = world(['king', 'peasant', 'peasant']); s.stock[0].stone = 0; s.order(0, { t: 'build', what: 'quarry', ids: [], ...at }); assert.equal(s.works(0).length, 1); s.step(); run(s, 240); return s.stock[0].stone!; };
   useMap('realm'); assert.ok(onRock(snap('quarry', ROCKS[0]))); const rock = made(ROCKS[0]), field = made({ x: -188, z: -108 }); assert.ok(field > 0); assert.ok(rock > field, `${rock} on rocks, ${field} elsewhere`);
+});
+
+test('the pass and the balk are fair, open and fit for a castle', () => {
+  for (const id of ['pass', 'balk'] as const) {
+    useMap(id); const n = Math.floor(HAMLETS.length / 2), far = (a: { x: number; z: number }, b: { x: number; z: number }) => { let at = a, d = 0; for (const p of findPath(a, b)) { d += dist(at, p); at = p; } return d; };
+    assert.ok(findPath(HOMES[0], HOMES[1]).length); for (const h of HAMLETS) assert.ok(findPath(HOMES[0], h).length); for (const q of ROCKS) assert.ok(fits(snap('quarry', q)), `${id}: ${q.x},${q.z}`);
+    for (let i = 0; i < n; i++) { assert.deepEqual([HAMLETS[i].x, HAMLETS[i].z], [-HAMLETS[i + n].x, -HAMLETS[i + n].z]); assert.equal(SITES[siteOf(i)].kind, SITES[siteOf(i + n)].kind); const [a, b] = [far(CASTLES[0], HAMLETS[i]), far(CASTLES[1], HAMLETS[i + n])]; assert.ok(Math.abs(a - b) < 25, `${id}: ${a} and ${b}`); }
+    for (let x = -W / 2 + 5; x < W / 2 - 5; x += 5) for (let z = -H / 2 + 5; z < H / 2 - 5; z += 5) assert.ok(Math.abs(lift(x, z) - lift(-x, -z)) < 1e-4);
+    const s = new Siege(4, S.start, ['even', 'even'], undefined, id), b = new Warlord(0, 'normal', () => 0.5, [0, 1], 'baron', id); while (s.time < 240) { s.step(); if (b.due(s.time)) for (const o of b.think(s.view(0))) s.order(0, o); } assert.ok(s.works(0).filter((u) => u.role !== 'wall').length >= 8, id);
+  }
+  useMap('pass'); assert.ok(lift(0, 0) > 6); assert.equal(uphill({ x: 0, z: 0 }, { x: 0, z: 50 }), 1); const edge = Array.from({ length: 40 }, (_, i) => ({ x: 0, z: 20 + i * 0.5 })).filter(crag); assert.ok(edge.length > 2, 'the side is a crag'); assert.ok(edge.every((p) => blocked(p))); assert.equal(crag({ x: -40, z: 0 }), false, 'a ramp can be walked');
+});
+
+test('the host picks the land, and one that does not fit gives way', () => {
+  const play = (land: 'pass' | 'crown' | 'any', bots: number) => { const r = new Room('l', 'solo'), got: ServerMsg[] = []; r.join('A', (m) => got.push(m), 'a'); r.handle(0, { m: 'game', game: 'siege' }); r.handle(0, { m: 'land', land }); for (let i = 1; i <= bots; i++) r.handle(0, { m: 'chair', seat: i, kind: 'normal' }); r.handle(0, { m: 'ready', on: true }); const m = got.findLast((q) => q.m === 'start'); assert.equal(r.sim!.map, m!.m === 'start' && m!.map); return r.sim!.map; };
+  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'crown'); assert.ok(['realm', 'pass', 'balk'].includes(play('any', 1)));
+  assert.deepEqual(parse('{"m":"land","land":"balk"}'), { m: 'land', land: 'balk' }); assert.equal(parse('{"m":"land","land":"valley"}'), null); assert.equal(parse('{"m":"land"}'), null);
 });
 
 test('a den torn down stays empty and leaves goods', () => {

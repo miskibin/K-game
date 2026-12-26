@@ -1,3 +1,4 @@
+import type { MapId } from './map.ts';
 /** A kingdom: its corner of the map, up to four of them. Who plays with whom is a matter of teams. */
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
@@ -172,14 +173,16 @@ export interface Summary {
   goods: number[][][];
 }
 
+/** A land of the stronghold mode, or whichever comes. */
+export type Land = MapId | 'any';
 /** One of the four chairs at the table. Bots and people sit alike. */
 export interface Chair { kind: 'open' | 'closed' | 'human' | Skill; /** For bots: whose manners. */ lord: Lord; name: string; look: Look; ready: boolean; online: boolean; level: Level; team: number }
 /** One kingdom of a match, listed by side. */
 export interface Realm { name: string; look: Look; level: Level; team: number; bot: boolean; lord: Lord }
 
 export type ServerMsg =
-  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; phase: 'lobby' | 'play' | 'end' }
-  | { m: 'start'; game: GameMode; side: Side; realms: Realm[] }
+  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; phase: 'lobby' | 'play' | 'end' }
+  | { m: 'start'; game: GameMode; map: MapId; side: Side; realms: Realm[] }
   | { m: 'snap'; s: Snapshot }
   | { m: 'pause'; left: number | null }
   | { m: 'end'; summary: Summary; side: Side }
@@ -199,6 +202,8 @@ export type ClientMsg =
   | { m: 'lord'; seat: number; lord: Lord }
   /** The host chooses the mode. */
   | { m: 'game'; game: GameMode }
+  /** The host chooses the land of the stronghold mode. */
+  | { m: 'land'; land: Land }
   | { m: 'order'; o: Order }
   | { m: 'surrender' }
   | { m: 'leave' };

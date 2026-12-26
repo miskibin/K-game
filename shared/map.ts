@@ -3,12 +3,14 @@ import type { P, Side } from './types.ts';
 /**
  * The land of the current match. Everything is symmetric under a 180 degree turn: (x, z) -> (-x, -z).
  *
- * There are two lands for two kingdoms: the `valley` of the hooded kings and the open `realm` of the stronghold mode. With
+ * Two kingdoms play in the `valley` of the hooded kings, or in the stronghold mode on the open `realm`, in the snowy `pass` or on the narrow `balk`. With
  * three or four the matches move to the square `glen` and `crown`, where everything is reflected in both axes. The values below are
  * live bindings: `useMap` swaps them all at once. A simulation calls it before it does anything, so matches on different
  * lands can share one server. Nothing here may be kept in a constant outside a function; see `onMap`.
  */
-export type MapId = 'valley' | 'realm' | 'glen' | 'crown';
+export type MapId = 'valley' | 'realm' | 'pass' | 'balk' | 'glen' | 'crown';
+/** Lands to choose from in the stronghold mode, for two kingdoms and for more. The first one is the usual. */
+export const CHOICE: readonly [readonly MapId[], readonly MapId[]] = [['realm', 'pass', 'balk'], ['crown']];
 export let MAP: MapId = 'valley';
 /** Open lands belong to the stronghold mode: no walled yards or villages, houses that fall, lairs. */
 export let OPEN = false;
@@ -89,6 +91,8 @@ export const fromUV = (u: number, v: number): P => ({ x: 0.8 * u + 0.6 * v, z: -
 let bends = [9, 32], isle = 30;
 /** Square lands have two rivers that cross in the middle, with a round island of this radius between them; 0 elsewhere. */
 let cross = 0;
+/** Has this land a river at all? */
+let river = true;
 const sway = (t: number) => 5 * Math.sin(t / 27) * Math.min(1, Math.max(0, (Math.abs(t) - cross) / 30));
 const arm = (t: number, v: number) => Math.abs(v - sway(t)) * 0.985;
 const bend = (u: number) => bends[0] * Math.sin(u / bends[1]);
@@ -96,6 +100,7 @@ const split = (u: number) => (isle && Math.abs(u) < 50 ? isle * Math.cos((Math.P
 export const RIVER_W = 5.6;
 /** Distance to the river bank: negative means water. */
 export function bank(p: P): number {
+  if (!river) return 99;
   if (cross) { const r = Math.hypot(p.x, p.z); return Math.min(Math.abs(r - cross), Math.max(cross - r, Math.min(arm(p.x, p.z), arm(p.z, p.x)))) - RIVER_W; }
   const { u, v } = toUV(p);
   let d = Infinity;
@@ -115,6 +120,34 @@ export function onBridge(p: P, pad = 0): { b: Bridge; l: number; c: number } | n
     if (Math.abs(l) < b.len / 2 + pad && Math.abs(c) < b.w / 2 + pad) return { b, l, c };
   }
   return null;
+}
+
+/**
+ * Heights made by hand: everything within `r` metres of the line from `a` to `b` lies `h` metres high. The edge falls as a crag that nobody
+ * climbs, except along ramps `w` metres wide each way, which go down over `run` metres in the direction `rot` from the middle.
+ */
+export interface Mound { a: P; b: P; r: number; h: number; ramps: { rot: number; w: number; run: number }[] }
+export let MOUNDS: Mound[] = [];
+const FALL = 3.4, ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+/** Metres from the line in the middle of a mound, with a ragged edge that is the same after half a turn. */
+export function toMound(m: Mound, p: P): number {
+  const vx = m.b.x - m.a.x, vz = m.b.z - m.a.z, l = vx * vx + vz * vz, t = l ? Math.max(0, Math.min(1, ((p.x - m.a.x) * vx + (p.z - m.a.z) * vz) / l)) : 0, x = p.x - m.a.x - vx * t, z = p.z - m.a.z - vz * t, a = Math.atan2(z, x);
+  return Math.hypot(x, z) + m.r * (0.07 * Math.sin(a * 4 + 1) + 0.045 * Math.sin(a * 10));
+}
+/** Height of the mounds at a point. */
+export function mound(p: P): number {
+  let y = 0;
+  for (const m of MOUNDS) {
+    const d = toMound(m, p), far = Math.max(0, ...m.ramps.map((q) => q.run)); if (d > m.r + FALL + far + 4) continue; let k = 1 - ease((d - m.r) / FALL);
+    const cx = (m.a.x + m.b.x) / 2, cz = (m.a.z + m.b.z) / 2;
+    for (const q of m.ramps) { const s = Math.sin(q.rot), c = Math.cos(q.rot), l = (p.x - cx) * s + (p.z - cz) * c, o = Math.abs((p.x - cx) * c - (p.z - cz) * s); if (l > 0) k = Math.max(k, Math.max(0, Math.min(1, 1 - (l - m.r + 3) / q.run)) * (1 - ease((o - q.w) / FALL))); }
+    y = Math.max(y, m.h * k);
+  }
+  return y;
+}
+/** Too steep to walk: the face of a mound. */
+export function crag(p: P): boolean {
+  if (!MOUNDS.length) return false; const e = 0.6, x = mound({ x: p.x + e, z: p.z }) - mound({ x: p.x - e, z: p.z }), z = mound({ x: p.x, z: p.z + e }) - mound({ x: p.x, z: p.z - e }); return Math.hypot(x, z) > 0.75 * 2 * e;
 }
 
 /** Regions of the valley. They differ in looks only, so both sides play the same map. */
@@ -182,7 +215,7 @@ export let PACKS: P[] = [];
 export function solid(p: P): boolean {
   if (Math.abs(p.x) > W / 2 - 4 || Math.abs(p.z) > H / 2 - 4) return true;
   if (onBridge(p, 0.2)) return !onBridge(p, -0.4) && bank(p) < 0.8;
-  if (bank(p) < 0.6) return true;
+  if (bank(p) < 0.6 || crag(p)) return true;
   for (let s = 0; s < CASTLES.length; s++) {
     const l = toCastle(s as Side, p), ax = Math.abs(l.x), az = Math.abs(l.z);
     if (!OPEN && ax < 11 && az < 11 && (ax > 8.4 || az > 8.4) && !(l.z > 0 && ax < 2)) return true;
@@ -292,6 +325,44 @@ function realm() {
   const all = [...roads, ...roads.map((r) => r.map(mirror))]; finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
 }
 
+/** A few spots of other lands in one large region. */
+function mostly(b: Biome, spots: (P & { b: Biome })[]) {
+  LANDS = spots.slice(); const X = W / 2 + 40, Z = H / 2 + 40, S = 52;
+  for (let x = -X; x <= X; x += (2 * X) / Math.round((2 * X) / S)) for (let z = -Z; z <= Z; z += (2 * Z) / Math.round((2 * Z) / S)) if (spots.every((q) => Math.hypot(q.x - x, q.z - z) > 34)) LANDS.push({ x, z, b });
+}
+/** What the lands of one biome for two have in common: no river, both keeps face the camera, everything has a twin. */
+function plain(w: number, h: number, keep: P) {
+  W = w; H = h; river = false; MOUNDS = []; isle = 0; cross = 0; ISLE = -1; RUINS = []; SHRINES = []; DENS = []; BRIDGES = [];
+  CASTLES = [{ ...keep, rot: 0 }, { ...mirror(keep), rot: 0 }]; HOMES = [gate(0, 7), gate(1, 7)]; GRANARIES = both([{ x: keep.x + 20, z: keep.z - 4 }]);
+}
+const groves = (F: [number, number, number, Grove, Grove][]) => { FORESTS = [...F.map(([x, z, r, grove]) => ({ x, z, r, grove })), ...F.map(([x, z, r, , grove]) => ({ x: -x, z: -z, r, grove }))]; NEAR_WOOD = [FIELDS.length, FIELDS.length + F.length]; };
+/** Snow, and a pass between two ridges. Whoever holds the height in the middle, with its stone, shoots down on both ways through. */
+function pass() {
+  plain(440, 320, { x: -144, z: -52 }); HOME_HAMLET = [0, 3]; HOME_FIELD = [0, 1];
+  MOUNDS = [{ a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, r: 27, h: 7, ramps: [{ rot: -Math.PI / 2, w: 7, run: 27 }, { rot: Math.PI / 2, w: 7, run: 27 }] }, ...[1, -1].map((k): Mound => ({ a: { x: 20 * k, z: -176 * k }, b: { x: -8 * k, z: -90 * k }, r: 13, h: 13, ramps: [] }))];
+  HAMLETS = both([{ x: -88, z: 16 }, { x: -76, z: -112 }, { x: -64, z: 108 }]); VILLAGE_R = HAMLETS.map(() => 15);
+  FIELDS = both([field(-98, 48, 18, 12, 0.1, false)]);
+  groves([[-136, -112, 13, 'pine', 'snow'], [-198, -122, 13, 'snow', 'pine'], [-44, -140, 11, 'snow', 'snow'], [-98, 134, 12, 'birch', 'birch'], [-196, 40, 12, 'pine', 'snow']]);
+  ROCKS = [...both([{ x: -196, z: -40 }]), { x: 0, z: 0 }]; PACKS = both([{ x: -160, z: 104 }, { x: -34, z: 74 }]);
+  WONDERS = [{ x: -204, z: 142, kind: 'beacon' }, { x: 204, z: -142, kind: 'dragon' }];
+  mostly('snow', both([{ x: -96, z: 26, b: 'meadow' }, { x: -46, z: 52, b: 'meadow' }, { x: 8, z: 60, b: 'snow' }, { x: -20, z: 26, b: 'snow' }, { x: -100, z: 60, b: 'snow' }]));
+  const roads = [
+    [{ x: -118, z: -2 }, HAMLETS[0], { x: -56, z: 34 }, { x: -20, z: 50 }, { x: 24, z: 56 }, { x: 66, z: 52 }, { x: 100, z: 44 }], [{ x: -66, z: -52 }, { x: -76, z: -84 }, HAMLETS[1]], [{ x: -56, z: 34 }, { x: -62, z: 72 }, HAMLETS[2]],
+  ].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))]; finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
+}
+/** A strip of farmland between two castles that stand almost at each other's gates. Little room, one village in the middle, war from the first minute. */
+function balk() {
+  plain(336, 272, { x: -72, z: -20 }); HOME_HAMLET = [0, 2]; HOME_FIELD = [0, 2];
+  HAMLETS = [...both([{ x: -18, z: -92 }, { x: -122, z: 66 }]), { x: 0, z: 0 }]; VILLAGE_R = HAMLETS.map(() => 15);
+  FIELDS = both([field(-96, 92, 18, 12, 0.1, false), field(14, -30, 16, 11, 0, false)]);
+  groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'birch', 'oak'], [-30, 110, 12, 'autumn', 'birch']]);
+  ROCKS = both([{ x: -124, z: -8 }, { x: -76, z: 66 }]); PACKS = both([{ x: -146, z: 108 }]);
+  WONDERS = [{ x: -152, z: -120, kind: 'oak' }, { x: 152, z: 120, kind: 'hut' }];
+  mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }]));
+  const roads = [[{ x: -30, z: 34 }, { x: -20, z: 14 }, HAMLETS[4]], [HAMLETS[4], { x: -8, z: -40 }, HAMLETS[0]], [{ x: -58, z: 34 }, { x: -92, z: 44 }, HAMLETS[1]]].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))];
+  finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
+}
+
 /** The four corners, in the order in which kingdoms sit around the middle: neighbours in this list are neighbours on the map. */
 const CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 const four = <T extends P>(q: T[]): T[] => q.flatMap((v) => CORNERS.map(([a, b]) => ({ ...v, x: v.x * a, z: v.z * b })));
@@ -327,13 +398,13 @@ function square(open: boolean) {
   finish(open ? HAMLETS.flatMap((h, k) => settle(h, k, roads)) : list, roads, true); if (open) LAMPS = [];
 }
 
-const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });
+const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });
 const known = new Map<MapId, ReturnType<typeof grab>>(), followers: (() => void)[] = [];
 /** Makes a land the current one. Costs nothing when it already is. */
 export function useMap(id: MapId): MapId {
   if (id === MAP && known.has(id)) return id; MAP = id; const m = known.get(id);
-  if (m) ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF } = m);
-  else { OPEN = id === 'realm' || id === 'crown'; if (id === 'valley') valley(); else if (id === 'realm') realm(); else square(OPEN); known.set(id, grab()); }
+  if (m) ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF } = m);
+  else { OPEN = id !== 'valley' && id !== 'glen'; river = true; MOUNDS = []; if (id === 'valley') valley(); else if (id === 'realm') realm(); else if (id === 'pass') pass(); else if (id === 'balk') balk(); else square(OPEN); known.set(id, grab()); }
   for (const f of followers) f(); return id;
 }
 /** Runs now and after every change of land. */

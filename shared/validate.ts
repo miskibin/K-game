@@ -1,3 +1,4 @@
+import { CHOICE } from './map.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
 
 const num = (v: unknown, m = 480): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= m;
@@ -57,6 +58,7 @@ export function parse(text: string): ClientMsg | null {
     case 'lord': return seat(v.seat) && (v.lord === 'baron' || v.lord === 'gromislaw' || v.lord === 'hrabina') ? { m: 'lord', seat: v.seat, lord: v.lord } : null;
     case 'level': return seat(v.seat) && ['light', 'even', 'heavy'].includes(v.level) ? { m: 'level', seat: v.seat, level: v.level } : null;
     case 'game': return v.game === 'hoods' || v.game === 'siege' ? { m: 'game', game: v.game } : null;
+    case 'land': return v.land === 'any' || CHOICE.some((q) => q.includes(v.land)) ? { m: 'land', land: v.land } : null;
     case 'ready': return { m: 'ready', on: v.on === true };
     case 'order': { const o = order(v.o); return o && { m: 'order', o }; }
     case 'surrender': return { m: 'surrender' };

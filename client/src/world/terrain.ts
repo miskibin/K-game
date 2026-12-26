@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, BRIDGES, H, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
+import { OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -57,7 +57,7 @@ export function buildTerrain(): THREE.Object3D {
   const slopeAt = (n: number) => { const i = n % (nx + 1), l = i ? n - 1 : n, e = i < nx ? n + 1 : n, u = n > nx ? n - nx - 1 : n, d = n + nx + 1 < py.length ? n + nx + 1 : n, a = (py[l] - py[e]) / (px[e] - px[l]), b = (py[u] - py[d]) / (pz[d] - pz[u]), L = Math.hypot(a, b, 1); return [a / L, 1 / L, b / L]; };
   const face = (a: number, b: number, c: number) => {
     const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3, slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
-    const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 ? 1 : 0;
+    const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 || crag({ x, z }) ? 1 : 0;
     out.copy((river && Math.abs(x) < W / 2 ? soil : rock)[Math.floor(r() * 4)]).multiply(tint(x, z)).multiplyScalar(0.94 + r() * 0.12);
     const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
     let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [] }));

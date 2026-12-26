@@ -185,6 +185,8 @@ export const CFG = {
      * Soldiers run out to meet guests this close to the keep (`meet`); with a short one they let pits and archers work first.
      * `riposte`: a troop of this size that breaks under the walls is followed home; 0 for never.
      */
+    /** Castles closer than `apart` metres go to war sooner: the first march comes after this part of the usual time, with `base` soldiers, and until `bare` seconds without a ram. Their kings are as tough as in a crowd. */
+    close: { apart: 220, first: 0.4, base: 6, bare: 480 },
     lords: {
       /** `crowd` is the same for three or four kingdoms. */
       baron: { crowd: { first: 400, base: 6, per: 70, top: 24 }, first: 500, base: 8, per: 52, top: 30, bare: 0, quit: 0.3, rest: 60, guard: 0.25, bows: 6, mix: 3, lands: 99, meet: 66, rams: 7, riposte: 0 },

@@ -1,10 +1,10 @@
 import { Bot } from './bot.ts';
 import { CFG } from './config.ts';
-import { HOMES } from './map.ts';
+import { CHOICE, HOMES, type MapId } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
 import { Warlord } from './warlord.ts';
-import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, Side, Skill } from './types.ts';
+import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, ServerMsg, Side, Skill } from './types.ts';
 
 /** `table`: people over the network. `solo`: one person and bots, inside the page. */
 export type RoomKind = 'table' | 'solo' | 'tutorial';
@@ -25,6 +25,9 @@ export class Room {
   private bots: { mind: Bot | Warlord; side: Side }[] = [];
   /** Which game is played here. The host may change it between matches. */
   game: GameMode = 'hoods';
+  /** Where the stronghold mode is played. What does not fit the number of kingdoms gives way to the usual land. */
+  land: Land = 'realm';
+  private chosen(n: number): MapId { const all = CHOICE[n > 2 ? 1 : 0]; return this.land === 'any' ? all[Math.floor(Math.random() * all.length)] : all.includes(this.land) ? this.land : all[0]; }
   private pausedLeft: number | null = null; private realms: Realm[] = [];
   emptySince = 0;
   readonly code: string;
@@ -52,7 +55,7 @@ export class Room {
       this.seats[i] = { kind: 'human', name: name || (i ? 'Gość' : 'Gospodarz'), look, lord, level, team, token, ready: this.kind === 'tutorial', send, goneAt: 0 }; this.sideOf[i] = -1;
     } else { const s = this.seats[i]; s.send = send; s.goneAt = 0; if (name) s.name = name; }
     this.tellRoom(); const side = this.sideOf[i] as Side;
-    if (this.phase === 'play' && side >= 0) { send({ m: 'start', game: this.game, side, realms: this.realms }); if (this.pausedLeft !== null && !this.missing()) this.unpause(); }
+    if (this.phase === 'play' && side >= 0) { send({ m: 'start', game: this.game, map: this.sim!.map, side, realms: this.realms }); if (this.pausedLeft !== null && !this.missing()) this.unpause(); }
     if (this.phase === 'end' && this.sim?.over && side >= 0) send({ m: 'end', summary: this.sim.over, side });
     this.maybeStart();
     return i;
@@ -84,6 +87,7 @@ export class Room {
     else if (msg.m === 'chair') { const q = this.seats[msg.seat]; if (idle && host && q.kind !== 'human' && q.kind !== msg.kind) this.deal(() => { if (isSkill(msg.kind)) this.sit(msg.seat, msg.kind); else this.seats[msg.seat] = { ...this.empty(msg.seat, msg.kind), team: q.team, level: q.level, lord: q.lord }; }); }
     else if (msg.m === 'lord') { const q = this.seats[msg.seat]; if (idle && host && isBot(q) && q.lord !== msg.lord) this.deal(() => { q.lord = msg.lord; }); }
     else if (msg.m === 'game') { if (idle && host && this.kind !== 'tutorial' && this.game !== msg.game) this.deal(() => { this.game = msg.game; }); }
+    else if (msg.m === 'land') { if (idle && host && this.land !== msg.land) this.deal(() => { this.land = msg.land; }); }
     else if (msg.m === 'ready' && idle) { s.ready = msg.on; this.tellRoom(); this.maybeStart(); }
     else if (msg.m === 'order' && !idle && this.pausedLeft === null) this.sim!.order(this.sideOf[i] as Side, msg.o);
     else if (msg.m === 'surrender' && !idle) { this.sim!.defeat([this.sideOf[i] as Side], 'surrender'); if (this.sim!.over) this.finished(); }
@@ -135,13 +139,13 @@ export class Room {
       this.sim.stock[0] = { food: 16, wood: 38 }; this.sim.skyAt = Infinity; // rain would wash the lesson away
       // The rival king passed the first village on his way to the island.
       for (let k = 0; k < 16; k++) { const t = k / 15; this.sim.traces.push({ x: -41.5 + 13 * t, z: -56 + 18.5 * t, a: 0.6, king: true, born: 260, side: 1, known: 0 }); }
-    } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams) : new Sim(seed, CFG.start, levels, teams);
+    } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
     this.botSeed = seed;
     this.makeBots(order, teams);
     this.phase = 'play'; this.pausedLeft = null;
     for (const s of this.seats) if (s.kind === 'human') s.ready = false;
     this.tellRoom();
-    this.seats.forEach((s, i) => s.send?.({ m: 'start', game: this.game, side: this.sideOf[i] as Side, realms: this.realms }));
+    this.seats.forEach((s, i) => s.send?.({ m: 'start', game: this.game, map: this.sim!.map, side: this.sideOf[i] as Side, realms: this.realms }));
   }
   private botSeed = 0;
   private makeBots(order: number[], teams: number[]) {
@@ -150,7 +154,7 @@ export class Room {
       this.botSeed = (Math.imul(this.botSeed, 1664525) + 1013904223) >>> 0;
       return this.botSeed / 4294967296;
     } : Math.random;
-    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
+    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord, this.sim!.map) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
     for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
   }
 
@@ -171,7 +175,7 @@ export class Room {
     room.game = data.game; room.rounds = data.rounds; room.realms = data.realms; room.sideOf = data.sideOf;
     room.seats = data.seats.map((s, i) => ({ ...s, token: i === 0 ? 'me' : '', send: null, goneAt: 0 }));
     const levels = data.realms.map(r => r.level), teams = data.realms.map(r => r.team);
-    const sim = data.game === 'siege' ? new Siege(1, [], levels, teams) : new Sim(1, [], levels, teams);
+    const sim = data.game === 'siege' ? new Siege(1, [], levels, teams, CHOICE[levels.length > 2 ? 1 : 0].find((q) => q === data.sim.map)) : new Sim(1, [], levels, teams);
     if (sim.map !== data.sim.map || data.sim.over || !(data.sim.fence instanceof Uint8Array)) throw new Error('Invalid map');
     sim.restore(data.sim); room.sim = sim;
     room.makeBots(teams.map((_, side) => data.sideOf.indexOf(side)), teams);
@@ -193,6 +197,6 @@ export class Room {
   }
   private tellRoom() {
     const chairs = this.seats.map(({ kind, lord, name, look, ready, level, team, send }): Chair => ({ kind, lord, name, look, ready, level, team, online: kind !== 'human' || !!send }));
-    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game }));
+    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game, land: this.land }));
   }
 }

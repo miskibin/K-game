@@ -3,8 +3,8 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/latin-ext-600.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './style.css';
-import type { GameMode, Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
-import { HAMLETS, HOMES, NEAR_WOOD, SITES, dist } from '../../shared/map.ts';
+import type { Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
+import { HAMLETS, HOMES, NEAR_WOOD, SITES, dist, type MapId } from '../../shared/map.ts';
 import { el } from './dom.ts';
 import { Game, soundscape } from './game.ts';
 import { Hud } from './hud.ts';
@@ -100,18 +100,18 @@ const odds = (all: Realm[], me: Side) => {
 };
 /** Messages wait while another land is being drawn. */
 let held: ServerMsg[] | null = null;
-function land(game: GameMode, many: boolean): boolean {
-  const id = game === 'siege' ? (many ? 'crown' as const : 'realm' as const) : many ? 'glen' as const : 'valley' as const; if (stage.map === id) return false;
+function land(id: MapId): boolean {
+  if (stage.map === id) return false;
   held = []; veil.textContent = tr('Rysuję krainę…'); veil.classList.add('on'); screens.close();
   setTimeout(() => { stage.setMap(id); veil.classList.remove('on'); const q = held!; held = null; q.forEach(receive); }, 60); return true;
 }
 function receive(m: ServerMsg) {
-  if (held) { if (m.m !== 'snap') held.push(m); return; } if (m.m === 'start' && land(m.game, m.realms.length > 2)) { held!.push(m); return; }
+  if (held) { if (m.m !== 'snap') held.push(m); return; } if (m.m === 'start' && land(m.map)) { held!.push(m); return; }
   switch (m.m) {
     case 'room': {
-      const first = !room; room = m; if (first && kind !== 'tutorial') { link?.send({ m: 'look', look: prefs.look }); if (kind === 'table' && m.chairs.findIndex((c) => c.kind === 'human') === m.seat && m.phase === 'lobby') link?.send({ m: 'game', game: prefs.game }); }
+      const first = !room; room = m; if (first && kind !== 'tutorial') { link?.send({ m: 'look', look: prefs.look }); if (kind === 'table' && m.chairs.findIndex((c) => c.kind === 'human') === m.seat && m.phase === 'lobby') link?.send({ m: 'game', game: prefs.game }); if (m.phase === 'lobby') link?.send({ m: 'land', land: prefs.land }); /* What was just sent has already changed the table, so the newest one is shown. */ }
       if (kind === 'table') setUrl(m.code); if (kind === 'tutorial') break;
-      if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(m, kind === 'solo'); if (m.phase === 'end') screens.rematch(m); break;
+      if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(room, kind === 'solo'); if (m.phase === 'end') screens.rematch(m); break;
     }
     case 'start':
       screens.close(); parade(false); stage.orbit = null; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);

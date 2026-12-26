@@ -90,16 +90,18 @@ export function allies(a: Side, b: Side, teams: readonly number[], out: readonly
 const SHOOTS: ReadonlySet<Role> = new Set<Role>(['archer', 'bomber']);
 /** How much higher `a` stands than `b`: from -1 to 1, and 0 where it makes no difference. */
 export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z); return Math.abs(d) < S.hill.least ? 0 : Math.max(-1, Math.min(1, d / S.hill.full)); };
+/** Do two castles stand almost at each other's gates? */
+export const tight = () => CASTLES.length === 2 && dist(CASTLES[0], CASTLES[1]) < S.close.apart;
 export const isShop = (r: string): r is Shop => r in S.jobs;
 export class Siege extends Sim {
   static override lands: readonly [MapId, MapId] = ['realm', 'crown'];
   override get hoods() { return false; }
   /** Houses and lairs, in the order of `standing()`. */
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private ladders = new Map<Unit, { side: Side; push: number }>(); private raising = new Map<Unit, number>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
-  constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[]) {
-    super(seed, start, levels, teams); this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
+  constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
+    super(seed, start, levels, teams, map); this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
     for (const s of this.sides) { const extra = CFG.handicap[levels[s]].stock; this.stock[s] = { food: S.stock.food + extra, wood: S.stock.wood + extra, stone: S.stock.stone, flour: 0, bread: S.stock.bread + extra }; }
-    for (const s of this.sides) { const k = this.king(s); if (k) { k.tough = this.sides.length > 2 ? S.kingToughCrowd : S.kingTough; k.hp = maxHp(k); } }
+    for (const s of this.sides) { const k = this.king(s); if (k) { k.tough = this.sides.length > 2 || tight() ? S.kingToughCrowd : S.kingTough; k.hp = maxHp(k); } }
     for (const q of standing()) { const u = this.add(WILD, q.kind as Role, q); u.x = q.x; u.z = q.z; u.rot = q.rot; this.stands.push(u); }
     if (start === S.start) { this.dens = PACKS.map((at) => ({ at, role: 'wolf' as const, back: 0 })); }
     for (const u of this.units) if (u.role === 'peasant') u.folk = TOWN;

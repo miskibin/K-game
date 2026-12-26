@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { Bot } from '../shared/bot.ts';
 import { CFG } from '../shared/config.ts';
+import type { MapId } from '../shared/map.ts';
 import { Sim } from '../shared/sim.ts';
 import { Siege } from '../shared/siege.ts';
 import { Warlord } from '../shared/warlord.ts';
@@ -12,16 +13,17 @@ import type { Level, Lord, Side, Skill, Summary } from '../shared/types.ts';
  * Usage: npm run balance -- 200 [first seed] [blue level] [red level] [siege], where a level is light, even or heavy.
  * With `siege` at the end the bots play the stronghold mode; a match longer than forty minutes counts as a draw.
  * One more argument gives the team of every side and adds kingdoms: `0011` is two against two, `012` everyone for himself.
+ * Last of all, after the lords and the levels, the land: `pass` or `balk`.
  * Then the lords, such as `gromislaw,baron`, and how well each bot plays, such as `hard,normal`.
  */
 const N = Number(process.argv[2] ?? 200), FROM = Number(process.argv[3] ?? 0), LEVELS = [process.argv[4] ?? 'even', process.argv[5] ?? 'even'] as Level[], SIEGE = process.argv[6] === 'siege', TEAMS = (process.argv[7] ?? '01').split('').map(Number); while (LEVELS.length < TEAMS.length) LEVELS.push('even');
-const LORDS = (process.argv[8] ?? '').split(',') as Lord[], SKILLS = (process.argv[9] ?? '').split(',') as Skill[];
+const LORDS = (process.argv[8] ?? '').split(',') as Lord[], SKILLS = (process.argv[9] ?? '').split(',') as Skill[], LAND = process.argv[10] as MapId | undefined;
 
 type Short = Pick<Summary, 'winner' | 'reason' | 'time' | 'kills'> & { crowns: number; captures: number };
 function play(g: number, levels: Level[]): Short {
   let a = g * 7919 + 13;
   const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
-  const sim = SIEGE ? new Siege(g + 1, CFG.siege.start, levels, TEAMS) : new Sim(g + 1, CFG.start, levels, TEAMS), bots = TEAMS.map((_, s) => SIEGE ? new Warlord(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron') : new Bot(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron'));
+  const sim = SIEGE ? new Siege(g + 1, CFG.siege.start, levels, TEAMS, LAND) : new Sim(g + 1, CFG.start, levels, TEAMS), bots = TEAMS.map((_, s) => SIEGE ? new Warlord(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron', LAND) : new Bot(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron'));
   while (!sim.over) {
     sim.step(); if (sim.time > 2400) sim.finish(null, 'draw'); if (sim.over) break;
     const order = sim.sides.slice(); if (sim.n % 4 >= 2) order.reverse();

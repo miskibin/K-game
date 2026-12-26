@@ -1,6 +1,6 @@
-import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, Side, Summary } from '../../shared/types.ts';
+import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, ServerMsg, Side, Summary } from '../../shared/types.ts';
 import { readSaves, type Save } from './saves.ts';
-import { HAMLETS } from '../../shared/map.ts';
+import { CHOICE, HAMLETS, MAP, useMap, type MapId } from '../../shared/map.ts';
 import { btn, el } from './dom.ts';
 import { LANG, tr, type Lang } from './lang.ts';
 import { ledger } from './ledger.ts';
@@ -14,8 +14,8 @@ import { CORNER, uiOf } from './world/geo.ts';
 /** The preview without a server offers solo play only. */
 const SOLO = import.meta.env.VITE_SOLO === '1';
 
-export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: boolean; look: Look; game: GameMode; lord: Lord; lang: Lang }
-export const loadPrefs = (): Prefs => { const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, voices: true, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', lord: 'baron', lang: 'pl' }; try { const p = { ...d, ...JSON.parse(localStorage.getItem('kaptury') ?? '{}') }; p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 }; return p; } catch { return d; } };
+export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: boolean; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang }
+export const loadPrefs = (): Prefs => { const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, voices: true, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl' }; try { const p = { ...d, ...JSON.parse(localStorage.getItem('kaptury') ?? '{}') }; p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 }; return p; } catch { return d; } };
 export const savePrefs = (p: Prefs) => { try { localStorage.setItem('kaptury', JSON.stringify(p)); } catch { /* private mode */ } };
 
 /** Names the server gives to people who have not typed one. */
@@ -55,6 +55,17 @@ export class Screens {
     const row = el('div', { class: 'modes', role: 'radiogroup', 'aria-label': tr('Tryb gry') }); let at = now;
     const draw = () => row.replaceChildren(...(['siege', 'hoods'] as const).map((g) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(g === at), class: g === at ? 'on' : '', ...(pick ? { onclick: () => { if (g !== at) { at = g; draw(); pick(g); } } } : { disabled: '' }) }, el('i', { html: ICON[g === 'siege' ? 'gate' : 'unknown'] }), el('b', {}, T.MODE[g][0]), el('span', {}, T.MODE[g][1])))); draw(); return row;
   }
+  /** Small pictures of the lands, drawn one by one after the page has shown, since each land has to be laid out first. */
+  private views = new Map<MapId, HTMLCanvasElement>();
+  private view(id: MapId): HTMLCanvasElement {
+    let c = this.views.get(id); if (c) return c; this.views.set(id, (c = el('canvas'))); const v = c;
+    setTimeout(() => { const was = MAP; useMap(id); drawValley(v, 176); useMap(was); }, 60 * this.views.size); return c;
+  }
+  /** Lands for this many kingdoms. The row is always there and always as high, so that nothing below it moves. */
+  private lands(m: Extract<ServerMsg, { m: 'room' }>, many: boolean, pick?: (l: Land) => void) {
+    const all: Land[] = m.game === 'hoods' ? [many ? 'glen' : 'valley'] : [...CHOICE[many ? 1 : 0]]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
+    return el('div', { class: 'lands', role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0]))));
+  }
   /** Dressing room: the whole team stands in front of the castle. */
   skins(back: () => void) {
     this.a.show(true);
@@ -69,7 +80,7 @@ export class Screens {
   private last = '';
   /** The table with four chairs. The host decides who sits where; everybody may change his own row. */
   room(m: Extract<ServerMsg, { m: 'room' }>, solo: boolean) {
-    const key = JSON.stringify([m.chairs, m.game, m.seat, m.phase]); if (this.open === 'room' && key === this.last) return; this.last = key;
+    const key = JSON.stringify([m.chairs, m.game, m.land, m.seat, m.phase]); if (this.open === 'room' && key === this.last) return; this.last = key;
     const me = m.seat, host = m.chairs.findIndex((c) => c.kind === 'human') === me, url = `${location.href.split(/[?#]/)[0]}?r=${m.code}`, used = m.chairs.filter((c) => c.kind !== 'closed'), open = used.some((c) => c.kind === 'open'), teams = new Set(used.map((c) => c.team)).size, tell = (msg: ClientMsg) => this.a.tell(msg);
     const link = el('input', { readonly: '', 'aria-label': tr('Link do pokoju') }); link.value = url; link.addEventListener('focus', () => link.select());
     const copy = btn(tr('Skopiuj link'), async () => { try { await navigator.clipboard.writeText(url); } catch { link.focus(); document.execCommand('copy'); } copy.textContent = tr('Skopiowano'); setTimeout(() => { copy.textContent = tr('Skopiuj link'); }, 1800); }, 'main');
@@ -90,7 +101,7 @@ export class Screens {
     const plans = host ? el('div', { class: 'plans' }, btn(tr('1 na 1'), plan([null, free, 'closed', 'closed'], [0, 1, 2, 3])), btn(solo ? tr('Z botem na 2 boty') : tr('Razem na 2 boty'), plan([null, solo ? 'normal' : 'open', 'normal', 'normal'], [0, 0, 1, 1])), btn(tr('Każdy na każdego'), plan([null, free, 'normal', 'normal'], [0, 1, 2, 3]))) : null;
     const why = open ? tr('Na wolne miejsce musi ktoś wejść. Możesz je też zamknąć albo dać botowi.') : used.length < 2 ? tr('Potrzeba co najmniej dwóch graczy.') : teams < 2 ? tr('Wszyscy są w jednej drużynie. Potrzebne są co najmniej dwie.') : '';
     this.show('room', 'mid', el('div', { class: 'panel sheet table' }, el('h2', {}, tr('Kto gra?')), solo ? null : el('div', { class: 'copy' }, link, copy), this.modes(m.game, host ? (g) => { this.p.game = g; this.a.prefs(this.p); tell({ m: 'game', game: g }); } : undefined),
-      plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
+      this.lands(m, used.length > 2, host ? (l) => { this.p.land = l; this.a.prefs(this.p); tell({ m: 'land', land: l }); } : undefined), plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
       el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table())), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 

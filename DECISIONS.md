@@ -74,6 +74,10 @@
 - **Buildings go up on their own** within seconds, on any free squares in sight, but not close to rival soldiers. Workplaces matter by distance: a woodcutter walks to the forest, to his hut and to the granary.
 - **Stone** comes from quarries and pays for strong walls and better towers. A quarry stands anywhere but on the land of a rival castle; on a pale outcrop it works 1.6 times faster, so the outcrops stay worth a fight.
 - **The height of the land is a rule** (`shared/relief.ts`). It used to live in the page only. Hills are symmetric, nothing stands on a steep slope, and whoever is higher strikes up to a quarter harder and shoots up to 4 m farther (`CFG.siege.slope`, `CFG.siege.hill`). Walls bear steeper ground than houses. The yard of a castle is always level, so every plan of a castle still fits.
+- **Lands with one idea each.** The pass is snow with a plateau that commands both ways through and holds the only free outcrop; the balk puts two castles 150 m apart with one village between them. Each has one biome and a few spots of others: all seven at once was too much to look at.
+- **Heights made by hand are mounds** (`MOUNDS` in `map.ts`): a level top, crags nobody climbs, and ramps. Bots do not hold the plateau on purpose yet.
+- **Castles at each other's gates** (`CFG.siege.close`) go to war sooner and their kings are less tough. With the usual numbers 5 of 9 matches of two barons on the balk were a draw, afterwards 1 of 12.
+- **The row of lands at the table is always there**, also when there is nothing to choose, so that the page never moves.
 - **Bots look for a level place for their extra cottages.** With fixed places half of them fell on slopes; the castle stopped at 60 people, and hard Gromisław won 3 of 16 matches against an easy one instead of all.
 - **Losses hurt.** New people come every nine seconds. When they came every five, most sieges between bots never ended.
 - **Faint tracks, no roads.** Players build where they like, so the realm shows only trodden grass between villages, and no lamps.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CFG } from '../../../shared/config.ts';
-import { CASTLES, H, HAMLETS, MAP, OPEN, W, useMap, type MapId } from '../../../shared/map.ts';
+import { CASTLES, H, HAMLETS, MAP, MOUNDS, OPEN, W, useMap, type MapId } from '../../../shared/map.ts';
 import type { HamletView, P, Side, Weather } from '../../../shared/types.ts';
 import { buildBuildings, buildVillages } from './buildings.ts';
 import { Effects } from './effects.ts';
@@ -166,6 +166,8 @@ export class Stage {
   pick(px: number, py: number): P | null {
     this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera);
     const { origin: o, direction: d } = this.ray.ray; if (d.y > -0.02) return null;
+    // Crags may hide the ground behind them, so there the ray is followed step by step.
+    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
     let t = -o.y / d.y; for (let i = 0; i < 7; i++) t = (standY(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }

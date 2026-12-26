@@ -31,7 +31,7 @@ test('what arrives is what the rules let out, and most of it is not sent twice',
 
 test('a new match and a new connection begin with a whole snapshot', () => {
   const sim = new Sim(2), snap = (): ServerMsg => ({ m: 'snap', s: sim.view(0) }), out = new Packer(), first = out.pack(snap()); assert.equal(first.m, 'snap'); sim.step(); const next = out.pack(snap()); assert.equal(next.m, 'next');
-  assert.equal(new Unpacker().open(over(next)), null, 'nothing to build on'); out.pack({ m: 'start', game: 'hoods', side: 0, realms: [] }); assert.equal(out.pack(snap()).m, 'snap');
+  assert.equal(new Unpacker().open(over(next)), null, 'nothing to build on'); out.pack({ m: 'start', game: 'hoods', map: 'valley', side: 0, realms: [] }); assert.equal(out.pack(snap()).m, 'snap');
 });
 
 test('the last snapshot stays as it was when the next one arrives', () => {

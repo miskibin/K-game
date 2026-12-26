@@ -1,4 +1,4 @@
-import { CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, ROCKS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, type Biome, type MapId } from './map.ts';
+import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, ROCKS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, type Biome, type MapId } from './map.ts';
 import type { P } from './types.ts';
 
 /*
@@ -44,6 +44,8 @@ function bake() {
   // Include the terrain mesh jitter and interpolation margin around doorsteps.
   for (const p of WONDERS) press(p.x, p.z, 10, 18); for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const p of HOMES) press(p.x, p.z, 15, 25);
   HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const p of HOUSES) press(p.x, p.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
+  // Tops and ramps made by hand are smooth, so that there is room to build on them.
+  for (const m of MOUNDS) for (let t = 0; t <= 1; t += 0.125) { const far = Math.max(0, ...m.ramps.map((q) => q.run)); press(m.a.x + (m.b.x - m.a.x) * t, m.a.z + (m.b.z - m.a.z) * t, m.r + 4 + far, m.r + 16 + far); }
   // Regions change slowly, so they are asked for every fourth of these squares and blended in between.
   const S = 4, sw = Math.ceil(w / S) + 2, sh = Math.ceil(h / S) + 2, rough = new Float32Array(sw * sh);
   for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const all = twins(i * S * LV - X, j * S * LV - Z); let s = 0; for (const [x, z] of all) for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) s += HILL[biomeAt({ x: x + a, z: z + b })]; rough[j * sw + i] = s / 5 / all.length; }
@@ -53,7 +55,8 @@ function bake() {
   const out = { w, h, k }; kept.set(MAP, out); return out;
 }
 /** Height of the land itself, without banks, beaches and bridges. */
-export function lift(x: number, z: number): number {
+export const lift = (x: number, z: number): number => rolling(x, z) + (MOUNDS.length ? mound({ x, z }) : 0);
+function rolling(x: number, z: number): number {
   const { w, h, k } = kept.get(MAP) ?? bake(), u = Math.max(0, Math.min(w - 1.001, (x + W / 2 + PAD) / LV)), v = Math.max(0, Math.min(h - 1.001, (z + H / 2 + PAD) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * w + i;
   const much = (k[a] * (1 - f) + k[a + 1] * f) * (1 - g) + (k[a + w] * (1 - f) + k[a + w + 1] * f) * g; if (much < 0.01) return 0;
   const wave = (p: number, q: number) => Math.max(0, noise(p * 0.042 + 5, q * 0.042) - 0.32) * 6.4 + (noise(p * 0.11, q * 0.11 + 9) - 0.5) * 1.3;

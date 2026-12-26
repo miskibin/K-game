@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, dist, inSite, onBridge, roadDist, type Biome } from '../../../shared/map.ts';
+import { OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -173,12 +173,14 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   HIVES = []; const woods = new Woods(), stumps: { x: number; z: number; s: number }[] = [];
   const group = new THREE.Group(), lush = new THREE.Group(), r = rng(77), dummy = new THREE.Object3D();
   const clearOf = (list: Footprint[], p: { x: number; z: number }, pad = 0) => list.every((f) => Math.hypot(p.x - f.x, p.z - f.z) > f.r + pad);
+  // Nothing takes root on a crag or right at its foot.
+  const firm = (p: { x: number; z: number }, d = 2.5) => ![[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([x, z]) => crag({ x: p.x + x, z: p.z + z }));
   const free = (x: number, z: number, pad = 0) => {
     const p = { x, z };
-    return clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && ROCKS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
+    return firm(p, 2.5 + pad) && clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && ROCKS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
   };
   // A forest that the rules know is a forest, however close to a castle it lies.
-  const grows = (x: number, z: number) => { const p = { x, z }; return clearOf(footprints, p, 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && ROCKS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
+  const grows = (x: number, z: number) => { const p = { x, z }; return firm(p) && clearOf(footprints, p, 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && ROCKS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
   const spots: { x: number; z: number; kind: number }[] = [], any = (a: number[]) => a[Math.floor(r() * a.length)];
   const far = (x: number, z: number, d: number) => spots.every((s) => (s.x - x) ** 2 + (s.z - z) ** 2 > d * d);
   for (const f of FORESTS) for (let i = 0; i < f.r * f.r * 0.8; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (Math.abs(x) < W / 2 - 2 && Math.abs(z) < H / 2 - 2 && grows(x, z) && far(x, z, 3.3)) spots.push({ x, z, kind: any(GROVE[f.grove].trees) }); }
@@ -240,7 +242,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   function broad(seed: number, n: number) { const g = new Geo(seed), q = rng(seed); for (let i = 0; i < n; i++) { const a = i * 2.4 + q() * 0.5, d = 0.05 + (i / n) * 0.2, c = Math.cos(a), s = Math.sin(a), h = 0.75 - (i / n) * 0.3 + q() * 0.12, o = 0.2 + (i / n) * 0.3, w = 0.085, x = c * d, z = s * d, b = [x + c * o * 0.4, h * 0.6, z + s * o * 0.4], t = [x + c * o, h, z + s * o], l = [x - s * w, 0, z + c * w], e = [x + s * w, 0, z - c * w]; g.tri(l, b, t, '#ffffff', 1.06); g.tri(e, t, b, '#e3ecd0', 0.94); g.tri(l, e, b, '#ffffff'); } return g; }
   // Thick in some places, sparse in others.
   const clearings = WONDERS.map((q) => ({ ...q, r: q.kind === 'oak' ? 5.3 : 4 }));
-  const open = (p: { x: number; z: number }) => bank(p) > 1.1 && clearOf(clearings, p) && clearOf(footprints, p, 0.6) && roadDist(p) > (wide ? 0.5 : 2.6) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] - 6) && CASTLES.every((c) => dist(c, p) > 14) && GRANARIES.every((c) => dist(c, p) > 7) && FIELDS.every((q) => !inSite(q, p, 1)) && (!wide || still(p.x, p.z));
+  const open = (p: { x: number; z: number }) => bank(p) > 1.1 && firm(p) && clearOf(clearings, p) && clearOf(footprints, p, 0.6) && roadDist(p) > (wide ? 0.5 : 2.6) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] - 6) && CASTLES.every((c) => dist(c, p) > 14) && GRANARIES.every((c) => dist(c, p) > 7) && FIELDS.every((q) => !inSite(q, p, 1)) && (!wide || still(p.x, p.z));
   const wave = (x: number, z: number) => Math.sin(x * 0.13 + 1) + Math.sin(z * 0.17) + Math.sin((x + z) * 0.07), tall = tuft.build(), tone = (x: number, z: number) => LAND[landAt({ x, z })].tuft;
   const grassy = (x: number, z: number) => r() < LAND[landAt({ x, z })].tufts * (wide ? Math.min(1, 0.1 + Math.max(0, noise2(x * 0.11 + 3, z * 0.11 + 8) * 0.6 + noise2(x * 0.3, z * 0.3 + 5) * 0.4 - 0.4) * 5) : wave(x, z) > 0 ? 1 : 0.35) && open({ x, z });
   // Meadows are not one lawn: short turf, tall seeding grass in drifts, clover in the hollows, broad leaves here and there.
