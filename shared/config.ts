@@ -1,4 +1,4 @@
-import type { Commodity, Bag, Fate, Goods, Role, Stock, Buyable } from './types.ts';
+import type { VillageWork, Commodity, Bag, Fate, Goods, Role, Stock, Buyable } from './types.ts';
 
 /** Every balance number in the game. Distances in metres, times in seconds. */
 export const CFG = {
@@ -94,6 +94,20 @@ export const CFG = {
     /** Seconds. Weather rolls independently of the light cycle. */
     daylight: { cycle: 360, transition: 24, night: 24 },
     clearSeconds: [190, 290], badWeatherSeconds: [25, 40],
+    village: {
+      slots: 2, seconds: 22, grain: 3, timber: 3, gold: 1, transport: 1.45,
+      reach: 19, arrow: 9, shelter: 0.75, defenders: 3,
+      costs: {
+        granary: { wood: 45, stone: 5 }, sawmill: { wood: 50, stone: 5 }, stable: { wood: 65, stone: 10 },
+        fair: { wood: 60, stone: 15 }, watch: { wood: 60, stone: 30 }, post: { wood: 50, stone: 20 },
+      } as Record<VillageWork, Bag>,
+    },
+    extensions: {
+      mill: { wood: 50, stone: 15 }, bakery: { wood: 55, stone: 15 }, smithy: { wood: 65, stone: 15 },
+      barracks: { wood: 75, stone: 20 }, cottage: { wood: 30, stone: 8 },
+    },
+    extraBeds: 5, extraFlour: 4, extraBakers: 1, tempered: 1.15,
+    investment: { distant: 145, first: 220, interval: 35, reserve: 35, stone: 5, crowd: 6, ready: 4 },
     civic: {
       bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
         low: 55, high: 180, target: 110, bread: 15 },

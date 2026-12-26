@@ -8,6 +8,7 @@ import type { GardenCrop, Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
   crop?: GardenCrop;
+  tempered?: boolean;
   id: number; side: Side; role: Role; alive: boolean; lostAt: number | null; hp: number;
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
@@ -172,7 +173,7 @@ export class Sim {
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
-    if (o.t === 'policy' || o.t === 'trade' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (o.t === 'develop' || o.t === 'policy' || o.t === 'trade' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {

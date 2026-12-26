@@ -22,6 +22,7 @@ import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
 import { Butterflies, buildDetails } from './details.ts';
+import { Outposts } from './outposts.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
@@ -41,6 +42,7 @@ export const DEFAULTS: Readonly<Tune> = { day: null, weather: null, sun: 1, sky:
 const SUN = new THREE.Vector3(-165, 160, 93), UP = new THREE.Vector3(0, 1, 0);
 /** Renderer, light, camera and everything in the valley that is not a player. */
 export class Stage {
+  private outposts!: Outposts;
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 3, 1500);
   fx!: Effects;
   /** Camera goal and smoothed state. */
@@ -78,6 +80,7 @@ export class Stage {
   private build() {
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
+    this.outposts=new Outposts(); s.add(this.outposts.group);
     const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
     this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
@@ -126,6 +129,7 @@ export class Stage {
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
+    this.outposts.sync(hs);
     this.flags.forEach((f, i) => {
       const h = hs?.[i], side: Side | null = h?.flag ? h.flag.side : (h?.owner ?? null), col = side === null ? '#d8cfc0' : TEAM[side];
       f.mats.color.set(col); (f.base.material as THREE.MeshBasicMaterial).color.set(h?.flag ? TEAM[h.flag.side] : h?.owner != null ? TEAM[h.owner] : '#efe6d2'); this.cloth[i].color.set(h?.owner != null ? TEAM[h.owner] : '#e6dcc8');
@@ -206,6 +210,7 @@ export class Stage {
   }
 
   update(dt: number) {
+    this.outposts.update(this.gameTime());
     U.uTime.value += dt; this.clock += dt; this.pace(dt);
     const g = this.goal, c = this.cam, k = 1 - Math.exp(-dt * 9);
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);

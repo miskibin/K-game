@@ -308,3 +308,28 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
   .rates>div { grid-template-columns:1fr; }
   .fort-up em { gap:0; padding-left:2px; }
 }
+
+/* The village ledger shares the dark wood and brass of the castle council. */
+.stronghold .flags { cursor:pointer; pointer-events:auto }
+.stronghold .flags:hover { color:#ffe3a3 }
+.manor { position:absolute; top:clamp(72px,13vh,152px); right:18px; width:min(340px,94vw); max-height:72vh; overflow:auto;
+  padding:13px; z-index:12; pointer-events:auto; color:#f6e5bb; text-align:left; font-size:13px;
+  background:linear-gradient(110deg,#3b2c23ed,#211c1afc),#211b18; border:1px solid #b48b50; border-radius:9px;
+  box-shadow:inset 0 0 0 3px #241b18,inset 0 0 0 4px #82643b,0 10px 24px #150d0b77 }
+.manor header,.manor button,.manor em { display:flex; align-items:center; gap:9px }
+.manor header { border-bottom:1px solid #84653e; padding:0 2px 8px; margin-bottom:5px }
+.manor header strong { font:600 16px Cinzel,serif; flex:1 }
+.manor button { background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; border:0; padding:0 }
+.manor header button { font-size:22px; color:#edca85; padding:0 6px }
+.manor .plots button { width:100%; min-height:49px; padding:5px 7px; border-bottom:1px solid #f8c46b24 }
+.manor .plots button:enabled:hover,.manor .send-watch:enabled:hover { background:#ffc76520; color:#ffe19a }
+.manor .plots span { flex:1 }
+.manor small { display:block; font-size:11px; line-height:1.35; color:#dac6a8 }
+.manor>small { padding:9px 5px 2px }
+.manor i { width:32px; height:32px; flex:none }
+.manor em { font-style:normal; gap:3px; font-size:12px }
+.manor u { width:17px; height:17px }
+.manor button:disabled { opacity:.63; cursor:default }
+.manor button.owned { color:#c8e797; background:#8bba5421; opacity:1 }
+.manor .owned em,.manor .send-watch[hidden],.manor[hidden] { display:none }
+.manor .send-watch { margin-top:8px; width:100%; background:#735034; justify-content:center; padding:8px; border:1px solid #a87d45 }

@@ -1,3 +1,4 @@
+import { villagePlots } from '../../../shared/plots.ts';
 import * as THREE from 'three';
 import { H, W, MAP, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, OUTCROPS, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
 import { crate } from './scenes.ts';
@@ -146,6 +147,8 @@ export function buildDetails() {
 
   HAMLETS.forEach((h, k) => {
     const g = new Geo(90 + k), t = themeOf(k), snow = biomeAt(h) === 'snow';
+    const plots = OPEN ? villagePlots(k) : [];
+    for (const p of plots) footprints.push({...p,r:3.4});
     // Place the well first. Search around the square if the original slot faces a road or a door.
     for (let what = 0; what < 5; what++) {
       const start = 85 + 90 * (what - k) + (k % 2) * 6 + (what === 4 ? 45 : 0);
@@ -153,7 +156,7 @@ export function buildDetails() {
       for (let j = 0; j < 72; j++) {
         const a = (start + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 5) * Math.PI / 180;
         const far = (what === 4 ? 10.6 : 11.6) + ((k * 3 + what * 2) % 4) * 0.7, q = { x: h.x + Math.cos(a) * far, z: h.z + Math.sin(a) * far };
-        if (roadDist(q) < 2.6 || HOUSES.some(house => dist(house, q) < 6.3)) continue;
+        if (plots.some(p => dist(p,q)<5.4) || roadDist(q) < 2.6 || HOUSES.some(house => dist(house, q) < 6.3)) continue;
         if (yards[k].some(other => dist(other, q) < 5.2) || !levelSite(q, 2, 0.06)) continue;
         p = q;
         break;

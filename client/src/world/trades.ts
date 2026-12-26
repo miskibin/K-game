@@ -40,6 +40,15 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
     if (own?.kind === 'mill' || own?.kind === 'bakery') {
       const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 });
       if (own.kind === 'mill') return t < 4.2 ? job('pour', 0.35, 2.95, Math.PI / 2) : job('scoop', 0.35, 3.6, -Math.PI / 2);
+      if(own.level){
+        const key='oven'+own.key;
+        let slot=0;
+        for(const q of all)if(q!==h && q.duty?.key===key && h.duty?.key!==key)slot=1;
+        const task=t<4 ? job('knead',slot?3.12:1.55,2.25,0)
+          : t<8 ? job('bake',slot?3.09:1.32,2.22,Math.PI)
+          : job('lay',slot?-.72:-2.47,2.11,0);
+        return {...task,key:slot?key+'b':key};
+      }
       return t < 4 ? job('knead', 3.05, 2.25, 0) : t < 8 ? job('bake', 2.55, 2.75, Math.PI) : job('lay', -2.5 + Math.min(2, (t - 8) * 0.6), 2.2, 0);
     }
     if ((own?.kind === 'orchard' && (!own.crop || own.crop === 'apples')) || own?.kind === 'hopyard') {
