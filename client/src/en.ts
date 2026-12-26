@@ -34,7 +34,7 @@ export const EN: Record<string, string> = {
   'Trzy studnie': 'Three Wells',
   'Czerwona pustynia. Przy zamku rośnie garść palm, reszta drewna jest w oazach.': 'A red desert. A handful of palms grows by each castle; the rest of the timber is at the oases.',
   'Wąwóz': 'The Gorge',
-  'Nierówna: jeden zamek siedzi w ciasnym wąwozie i ma kamień, drugi wysoko, z miejscem i lasem. Wiosek brak.': 'Uneven: one castle sits in a cramped gorge and has stone, the other is high up, with room and timber. No villages.',
+  'Nierówna: jeden zamek w wąwozie z kamieniem, drugi wysoko, z miejscem i lasem. Bez wiosek.': 'Uneven: one castle in a gorge with stone, the other high up with room and timber. No villages.',
   'Poczekaj na kupca': 'Wait for the merchant',
   'Potrzebna Warownia (H)': 'Requires a stronghold (H)',
   'Potrzebna Cytadela (H)': 'Requires a citadel (H)',
