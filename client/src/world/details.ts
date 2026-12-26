@@ -191,7 +191,7 @@ export function buildDetails() {
       }
     }
     for (const q of ROCKS.slice((half * ROCKS.length) / 2, ((half + 1) * ROCKS.length) / 2)) {
-      const a = r() * 6.283, p = { x: q.x + Math.cos(a) * 9.6, z: q.z + Math.sin(a) * 9.6 };
+      const a = r() * 6.283, p = { x: q.x + Math.cos(a) * 10.6, z: q.z + Math.sin(a) * 10.6 };
       if (!blocked(p) && roadDist(p) > 3 && levelSite(p, 1.5, 0.06)) {
         put(p, a, () => { cart(g, r, '#a8abb8'); g.cyl(0.05, 0.05, 1.5, 5, '#8a5f3c', 1.5, 0.75, 0.4, [0, 0, 0.3]); g.box(0.9, 0.12, 0.14, '#9aa2b4', 1.3, 1.45, 0.4, [0, 0, 0.3]); });
         footprints.push({ x: p.x, z: p.z, r: 2.2 });
