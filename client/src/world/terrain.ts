@@ -24,19 +24,14 @@ export function standY(x: number, z: number): number {
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
-/** In the open lands the painting is read once per small facet, so the ground is cut like everything that stands on it and stays sharp from close by. */
-function facets(mat: THREE.MeshLambertMaterial) {
+/** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
+function mottled(mat: THREE.MeshLambertMaterial) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
-    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `
-        // Bent rows of triangles; each takes one colour. From afar they melt into the painting.
-        vec2 fw = vW.xz + vec2(gn(vW.xz * 0.55), gn(vW.xz * 0.55 + 31.0)) * 1.5, fs = vec2(fw.x - fw.y * 0.577, fw.y * 1.155) * 1.25, fi = floor(fs), ff = fs - fi; float up3 = step(1.0, ff.x + ff.y);
-        vec2 fc = fi + mix(vec2(0.333), vec2(0.667), up3), mid = vec2(fc.x + fc.y * 0.5, fc.y * 0.866) / 1.25 - (fw - vW.xz);
-        float close3 = 1.0 - smoothstep(0.10, 0.24, length(fwidth(vW.xz))), tone3 = gh(fi + up3 * 17.3) - 0.5;
-        vec2 gx3 = dFdx(gu), gy3 = dFdy(gu); vec3 paint = mix(texture2D(uGround, gu).rgb, textureGrad(uGround, (mid + uPaint.zw) / gs, gx3, gy3).rgb * (1.0 + tone3 * 0.09), close3);
-        // Grass is no sheet of paper: its facets are soft, with a mottle of dry and lush blades that fades with the distance.
-        float green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b)), fine3 = 1.0 - smoothstep(0.05, 0.16, length(fwidth(vW.xz))), mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
-        paint = mix(paint, mix(paint, texture2D(uGround, gu).rgb, 0.55) * (1.0 + mot * vec3(0.62, 0.46, 0.30)), green3);`);
+    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+        float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
+        float mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);`);
   };
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }
@@ -67,7 +62,7 @@ export function buildTerrain(): THREE.Object3D {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if ((i + j) % 2) { face(a, c, b); face(b, c, d); } else { face(a, c, d); face(a, d, b); }
   }
-  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? facets(base) : base;
+  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? mottled(base) : base;
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals();

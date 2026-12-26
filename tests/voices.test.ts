@@ -71,3 +71,25 @@ test('one village exchange gets either a rival line or the advisor, including wh
   assert.match(capture(300, 1, 0), /news-village/);
   r.dispose();
 });
+
+test('a lord with nothing to remark on speaks every few minutes, waits for his face and does not repeat himself', async t => {
+  const { Rival } = await import('../client/src/rival.ts');
+  const { v, ctx, load } = stage(), said: [number, string][] = [];
+  for (const line of ['baron-start', 'baron-chat', 'baron-refused', 'baron-bored']) load(line);
+  Object.assign(globalThis, { window: globalThis });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let time = 0, face = false;
+  const r = new Rival('baron', 0, 1, v, (text) => said.push([time, text]), () => 0, false, () => face);
+  const run = (until: number) => { for (; time < until; time++) {
+    ctx.currentTime = time; if (time % 20 === 0) r.fight();
+    r.receive({ time, units: [], towers: [], hamlets: [] } as unknown as import('../shared/types.ts').Snapshot);
+    for (let i = 0; i < 5; i++) t.mock.timers.tick(200);
+  } };
+  run(10); assert.equal(said.length, 0, 'no words before the portrait is there');
+  face = true; run(12); assert.equal(said.length, 1);
+  run(900); assert.ok(said.length >= 4 && said.length <= 5, `${said.length} remarks in a quarter of an hour`);
+  assert.ok(said.every(([at], i) => !i || at - said[i - 1][0] >= 200));
+  run(1500); const chat = said.slice(1).map(([, text]) => text); assert.equal(new Set(chat).size, chat.length);
+  assert.equal(r.answer(2, false), false, 'only his own refusals'); run(1530); said.length = 0;
+  time = 1700; assert.equal(r.answer(1, false), true); r.dispose();
+});

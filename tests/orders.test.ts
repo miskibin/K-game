@@ -90,7 +90,7 @@ test('out-of-map waypoints and pings have no effect on any stronghold map', () =
 test('mixed patrols include new fighters, but Fury and patrol orders cannot turn siege gear into autonomous raiders', () => {
   const s = new Siege(17,['king']);
   const soldiers = (['rider','templar','spear'] as const).map(role => s.add(0,role,a));
-  const engines = (['catapult','ram','ladder'] as const).map(role => s.add(0,role,a));
+  const engines = (['catapult','ram'] as const).map(role => s.add(0,role,a));
   const ids = [...soldiers,...engines].map(q => q.id);
   s.order(0,{t:'stance',ids,stance:'fury'});
   s.order(0,{t:'patrol',ids,...b});

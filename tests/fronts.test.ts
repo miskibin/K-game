@@ -6,9 +6,9 @@ import { Siege } from '../shared/siege.ts';
 import { Warlord } from '../shared/warlord.ts';
 import type { TowerView } from '../shared/types.ts';
 
-test('a cheap ladder cannot claim or indefinitely contest a village, even in a mixed group',()=>{
+test('siege engines cannot claim or indefinitely contest a village, even in a mixed group',()=>{
   const s=new Siege(8,['king']);
-  for (const role of ['ram','ladder','catapult'] as const) s.add(0,role,HAMLETS[0]);
+  for (const role of ['ram','catapult'] as const) s.add(0,role,HAMLETS[0]);
   const wait=()=>{ for(let i=0;i<CFG.tick*(CFG.captureTime+1);i++) s.step(); };
   wait(); assert.equal(s.owners[0],null);
   s.add(1,'spear',HAMLETS[0]); wait();

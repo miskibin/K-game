@@ -47,7 +47,6 @@ export function hood(s: Skin) {
 }
 export const logs = () => { const g = new Geo(9); for (const [x, y] of [[-0.2, 0], [0.2, 0], [0, 0.32]]) { g.cyl(0.19, 0.19, 1.9, 7, '#7a553c', x, y, 0, [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) g.cyl(0.15, 0.15, 0.04, 7, '#dcb98a', x, y, s * 0.96, [Math.PI / 2, 0, 0]); } return g.build(); };
 /** Two poles and rungs, standing upright; the foot is the origin. */
-export function ladderGeo(h: number) { const g = new Geo(12); for (const k of [-1, 1]) g.loft([[k * 0.36, 0, 0, 0.07], [k * 0.31, h, 0, 0.055]], 6, '#8a6343', undefined, 0.1); for (let y = 0.35; y < h - 0.1; y += 0.46) g.cyl(0.045, 0.045, 0.72, 5, '#b08a5c', 0, y, 0, [0, 0, Math.PI / 2]); return g; }
 const flour = () => new Geo(9).lump(0.56, '#f4efe4', 0, 0, 0, 0.1, 1, 0.95, 0.04, true).cyl(0.16, 0.24, 0.24, 6, '#d9cdb4', 0, 0.55, 0).box(0.1, 0.1, 0.9, '#8a6a42', -0.18, 0.5, 0.45, [0.3, 0, 0]).build();
 const sack = () => new Geo(9).lump(0.56, '#d8b36a', 0, 0, 0, 0.1, 1, 0.95, 0.06, true).cyl(0.16, 0.24, 0.24, 6, '#b98f4c', 0, 0.55, 0).box(0.1, 0.1, 0.9, '#8a6a42', -0.18, 0.5, 0.45, [0.3, 0, 0]).build();
 /** A tub of ore, and a bundle of new arms for the shoulder. */
@@ -588,12 +587,12 @@ export class Figure {
 
   update(dt: number) {
     this.poseDirty = true;
-    const run = this.moving > 0.4, bare = this.own || !this.masked, role = (this.role === 'ladder' ? 'peasant' : this.role) as Who | null, busy = this.mode === 'fight' && !run, face = this.own || this.open > 0.5;
+    const run = this.moving > 0.4, bare = this.own || !this.masked, role = this.role as Who | null, busy = this.mode === 'fight' && !run, face = this.own || this.open > 0.5;
     const robe = !(bare && (armoured(role) || role === 'thief' || role === 'peasant' || role === 'archer' || role === 'bomber' || role === 'spear' || role === 'rider')), wide = robe ? 0.6 : 1, v = this.moving / (1.12 * this.size), S = Math.min(0.66, 0.24 + v * 0.075) * wide, pace = Math.min(1, v / 5);
     this.lean += ((run ? 0.05 + pace * 0.11 : 0) - this.lean) * Math.min(1, dt * 8); this.stance += ((busy ? 1 : 0) - this.stance) * Math.min(1, dt * 7);
     // Steps follow the ground that is covered, so feet do not slide.
     this.phase += run ? (Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
-    const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.role === 'ladder' || (this.task === 'saw' && !run) ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
+    const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
     if (this.had && !load) this.give = 0.55; this.had = load; this.give = Math.max(0, this.give - dt);
     const hold = !load ? null : load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
     // Between blows: arms swing with the steps, or the guard is up and the weight shifts from foot to foot.
@@ -654,7 +653,7 @@ export class Figure {
       let want = z.yaw; if (this.look !== null && !run) want = Math.atan2(Math.sin(this.look - this.root.rotation.y), Math.cos(this.look - this.root.rotation.y)); if ((task && LOOPS[task].beat !== null) || run) want = 0; want = Math.max(-1.05, Math.min(1.05, want));
       z.now += (want - z.now) * Math.min(1, dt * 5); const nod = task === 'talk' ? Math.sin(this.clock * 2.6) * 0.09 : task === 'sit' ? 0.12 : run || busy ? 0 : z.nod; z.dip += (nod - z.dip) * Math.min(1, dt * 5); this.head.rotation.set(-(this.lean + bow) * 0.62 + z.dip, z.now - q[7] * 0.75, -q[9] * 0.8);
       // Common people swap the pitchfork for the tool they need.
-      if (role === 'peasant') { const t: Tool = busy || b ? 'fork' : hold || this.role === 'ladder' ? 'none' : (tool ?? this.trade ?? 'fork'); if (t !== this.held) { this.held = t; this.tool.userData.geo = t === 'none' ? undefined : t === 'fork' ? geo(`t${this.skin.name}peasant`, () => arm('peasant', this.skin, 'tool')) : geo(`tool-${t}`, () => { const g = new Geo(6); tools[t](g); return g.build(); }); } }
+      if (role === 'peasant') { const t: Tool = busy || b ? 'fork' : hold ? 'none' : (tool ?? this.trade ?? 'fork'); if (t !== this.held) { this.held = t; this.tool.userData.geo = t === 'none' ? undefined : t === 'fork' ? geo(`t${this.skin.name}peasant`, () => arm('peasant', this.skin, 'tool')) : geo(`tool-${t}`, () => { const g = new Geo(6); tools[t](g); return g.build(); }); } }
       this.cant += ((b || role === 'rider' || role === 'witch' || role === 'peasant' ? 0 : 0.2) - this.cant) * Math.min(1, dt * 12); this.grasp(role as Who, task, busy, run);
     }
 
@@ -667,8 +666,7 @@ export class Figure {
     if (this.sack && (cargo === 'sack' || cargo === 'flour')) { const tip = task === 'pour'; if (tip) { const up = -(q[0] + q[12] * 0.5); this.sack.position.set(0, 1.15 + Math.max(0, up - 1) * 0.95, 0.72); this.sack.rotation.x = Math.max(0, q[8] + 0.12) * 5; } else { this.sack.position.set(0.1, 1.55, -0.76); this.sack.rotation.x = 0; } }
     if (cargo === 'loaves' && this.sack) this.sack.position.set(task === 'lay' ? -0.42 : 0, 1.14, task === 'lay' ? 0.5 : 0.74);
     if (cargo === 'basket' && this.sack) this.sack.position.set(load ? 0 : -0.4, load ? 1.12 : 1.18, load ? 0.74 : 0.56);
-    if (this.role === 'ladder' && !this.sack) { this.sack = this.part(geo('ladder', () => ladderGeo(4.2).build()), this.hull); this.sack.position.set(0.5, 2.15, -1.6); this.sack.rotation.set(1.5, 0, 0); }
-    if (this.sack) this.sack.visible = !!cargo || this.role === 'ladder';
+    if (this.sack) this.sack.visible = !!cargo;
     if (this.hurt > 0) { this.root.position.x += this.back.x * this.hurt * 0.5; this.root.position.z += this.back.y * this.hurt * 0.5; }
     // Thrown over in the direction of the blow, in a low arc, then flat on the ground.
     if (this.fall >= 0) {

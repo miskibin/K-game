@@ -32,16 +32,30 @@ export class Portrait {
   private name = el('b');
   private words = el('span');
   readonly root = el('div', { class: 'speech', role: 'status', 'aria-atomic': 'true' }, this.canvas, this.name, this.words);
-  private image = new Image();
+  private image!: HTMLImageElement;
+  /** Loaded with the page: at the start of a match they would queue behind all the recordings, and he would speak without a face. */
+  private faces = new Map<Lord, HTMLImageElement>();
   private lord?: Lord;
   private since = 0;
   private frame = 0;
   private timeout = 0;
 
+  constructor() { for (const lord of Object.keys(LORDS) as Lord[]) this.load(lord); }
+
+  private load(lord: Lord) {
+    const image = new Image();
+    image.src = `${import.meta.env.BASE_URL}lords/${lord}.webp`;
+    this.faces.set(lord, image);
+    return image;
+  }
+  ready(lord: Lord) { return !!this.faces.get(lord)?.naturalWidth; }
+
   prepare(lord: Lord) {
+    const face = this.faces.get(lord);
+    // One lost connection must not hide him for the whole match.
+    if (!face || (face.complete && !face.naturalWidth)) this.image = this.load(lord); else this.image = face;
     if (this.lord === lord) return;
     this.lord = lord;
-    this.image.src = `${import.meta.env.BASE_URL}lords/${lord}.webp`;
     const [first, ...rest] = LORDS[lord].name.split(' ');
     this.name.replaceChildren(first, el('small', {}, rest.join(' ')));
     this.ctx?.clearRect(0, 0, 480, 480);

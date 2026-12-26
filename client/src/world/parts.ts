@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Skin } from '../skins.ts';
 import { C, Geo } from './geo.ts';
 
@@ -12,8 +13,10 @@ export function soil(g: Geo, r: () => number, w: number, d: number, tones: strin
   // Metres outside a rectangle with round corners, plus a wave.
   const out = (x: number, z: number) => { const a = Math.abs(x) - w / 2 + R, b = Math.abs(z) - d / 2 + R; return Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - R + Math.sin(x * 1.1 + t0 + z * 0.4) * 0.26 + Math.sin(z * 1.3 + t1 - x * 0.5) * 0.26 + Math.sin((x + z) * 2.3 + t2) * 0.24; };
   const at = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => { const x = -w / 2 - M + ((i + (r() - 0.5) * 0.7) * (w + 2 * M)) / nx, z = -d / 2 - M + ((j + (r() - 0.5) * 0.7) * (d + 2 * M)) / nz, o = out(x, z), k = Math.max(0, Math.min(1, (0.75 - o) / 1.35)); return { p: [x, -0.32 + (top + 0.32) * k * (2 - k) + (r() - 0.5) * 0.07 * k, z], o }; }));
-  const face = (a: { p: number[]; o: number }, b: typeof a, c: typeof a) => { const o = (a.o + b.o + c.o) / 3 + (r() - 0.5) * 1.3; if (Math.min(a.o, b.o, c.o) > 0.7) return; g.tri(a.p, b.p, c.p, mix(tones[Math.floor(r() * tones.length)], rim, o > -0.7 ? 0.85 : o > -1.25 ? 0.6 : o > -1.9 ? 0.34 : o > -2.6 ? 0.14 : 0), 0.96 + r() * 0.08); };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = at[j][i], b = at[j][i + 1], c = at[j + 1][i + 1], e = at[j + 1][i]; if (r() > 0.5) { face(a, e, c); face(a, c, b); } else { face(a, e, b); face(b, e, c); } }
+  // The colour belongs to the corners, not to the faces: one tone runs into the next, and the last one into the land.
+  const edge = new THREE.Color(rim), own = tones.map((t) => new THREE.Color(t)), tint = at.map((row) => row.map(({ p, o }) => { const k = Math.max(0, Math.min(1, (o + 2.8) / 2.5)), q = (0.5 + 0.28 * Math.sin(p[0] * 0.9 + t1 + p[2] * 0.5) + 0.22 * Math.sin(p[2] * 1.2 + t2 - p[0] * 0.4)) * (own.length - 1), i = Math.max(0, Math.min(own.length - 2, Math.floor(q))); return own[i].clone().lerp(own[i + 1], Math.max(0, Math.min(1, q - i))).multiplyScalar(0.97 + r() * 0.06).lerp(edge, k * k * (3 - 2 * k) * 0.88); }));
+  const face = (...v: [number, number][]) => { const [a, b, c] = v.map(([j, i]) => at[j][i]), [ca, cb, cc] = v.map(([j, i]) => tint[j][i]); if (Math.min(a.o, b.o, c.o) <= 0.7) g.soft(a.p, b.p, c.p, ca, cb, cc); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (r() > 0.5) { face([j, i], [j + 1, i], [j + 1, i + 1]); face([j, i], [j + 1, i + 1], [j, i + 1]); } else { face([j, i], [j + 1, i], [j, i + 1]); face([j, i + 1], [j + 1, i], [j + 1, i + 1]); }
   // Clods on both sides of the edge.
   for (let i = 0; i < (w + d) * 1.6; i++) { const a = r() * 6.283, x = Math.cos(a) * (w / 2 + 0.9) * (0.8 + r() * 0.3), z = Math.sin(a) * (d / 2 + 0.9) * (0.8 + r() * 0.3), o = out(x, z); if (o < -0.6 || o > 1) continue; g.lump(0.1 + r() * 0.16, mix(tones[i % tones.length], rim, r() * 0.7), x, 0.08, z, 0.3, 0, 0.45); }
 }

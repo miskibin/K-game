@@ -27,7 +27,7 @@ function pair() {
 }
 test('demands require soldiers on the flag and nearby, a real opponent and a valid village',()=>{
   const {s}=siege(d.pressure-1);
-  s.add(0,'ladder',{x:HAMLETS[0].x+12,z:HAMLETS[0].z});s.order(0,demand);
+  s.add(0,'ram',{x:HAMLETS[0].x+12,z:HAMLETS[0].z});s.order(0,demand);
   const u=s.add(0,'templar',CASTLES[0]);s.order(0,demand);
   assert.equal(s.view(1).offers!.length,0);
   Object.assign(u,{x:HAMLETS[0].x+4,z:HAMLETS[0].z});
