@@ -144,7 +144,7 @@ export class Woods {
     const m = new THREE.Matrix4(), a = new THREE.Matrix4(), axis = new THREE.Vector3();
     for (const i of this.moving) {
       // A tree falls in a moment and lies down for good; its stump is uncovered as it tips. A new one is a sapling for a while and hides the stump again.
-      const q = this.trees[i]; q.t = Math.min(1, q.t + dt / (q.down ? 1.5 : 16)); const p = new THREE.Vector3().setFromMatrixPosition(q.full);
+      const q = this.trees[i]; q.t = Math.min(1, q.t + dt / (q.down ? 1.5 : OPEN ? 24 : 16)); const p = new THREE.Vector3().setFromMatrixPosition(q.full);
       if (q.down) { const k = Math.min(1, q.t / 0.7), s = q.from * (q.t > 0.8 ? Math.max(0.0001, (1 - q.t) / 0.2) : 1); q.size = s; this.bare(q, q.from > 0.5 ? 1 : q.t * 0.6); m.makeTranslation(p.x, p.y, p.z).multiply(a.makeRotationAxis(axis.set(Math.cos(q.dir), 0, Math.sin(q.dir)), k * k * 1.5)).multiply(a.makeScale(s, s, s)); }
       else { const up = Math.min(1, q.t / 0.06), s = Math.max(0.0001, 0.2 * up + 0.8 * Math.max(0, (q.t - 0.25) / 0.75) ** 1.4); q.size = s; this.bare(q, Math.max(0, 1 - q.t / 0.12)); m.makeTranslation(p.x, p.y, p.z).multiply(a.makeScale(s, s, s)); }
       m.multiply(a.makeTranslation(-p.x, -p.y, -p.z)).multiply(q.full); q.m.setMatrixAt(q.i, m); q.m.instanceMatrix.needsUpdate = true; if (q.t >= 1) this.moving.delete(i);

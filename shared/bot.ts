@@ -21,6 +21,15 @@ export class Bot {
   /** The home of the closest rival who is still in the game. */
   private foeHome(s: Snapshot): P { const h = HOMES[this.side]; return HOMES[this.foes.filter((q) => !s.out[q]).sort((a, b) => dist(HOMES[a], h) - dist(HOMES[b], h))[0] ?? this.foes[0]]; }
 
+  checkpoint() {
+    return Object.fromEntries(Object.entries(this).filter(([, value]) => typeof value !== 'function'));
+  }
+  restore(state: Record<string, unknown>) {
+    const { wits, ...rest } = state;
+    Object.assign(this, rest);
+    Object.assign(this.wits, wits);
+  }
+
   /** Footprints are found by looking, so he looks several times a second. */
   due(time: number) { return Math.round(time * 10) % 3 === 0; }
   think(s: Snapshot): Order[] {

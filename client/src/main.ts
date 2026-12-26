@@ -11,6 +11,8 @@ import { Hud } from './hud.ts';
 import { LANG, tr } from './lang.ts';
 import { Music } from './music.ts';
 import { Local, Online, type Link } from './net.ts';
+import { Room } from '../../shared/room.ts';
+import { writeSave, type Save } from './saves.ts';
 import { Rival } from './rival.ts';
 import { Screens, called, loadPrefs, savePrefs, type Prefs } from './screens.ts';
 import { Sfx } from './sfx.ts';
@@ -35,12 +37,29 @@ function apply(p: Prefs) { savePrefs(p); sound.setVolume(p.mute ? 0 : p.music, p
 let quality: Prefs['quality'] = 'medium';
 const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(); };
 
+let restoring: Save | null = null, nextSave = 60;
+async function save(slot: Save['slot']) {
+  if (!(link instanceof Local)) throw new Error('No local match');
+  await writeSave({ slot, date: Date.now(), camera: { ...stage.cam }, data: link.checkpoint() });
+}
+function resume() {
+  screens.close();
+  if (link) link.paused = false;
+  if (game?.rival) game.rival.paused = false;
+}
 const screens = new Screens(ui, prefs, {
   solo(k) { leave(); kind = k; link = new Local(k, prefs.name || tr('Ty'), receive, k === 'tutorial' ? 'hoods' : prefs.game, prefs.lord); }, tell(msg) { link?.send(msg); },
   host() { connect(null); }, join(code) { connect(code); }, quit() { home(); },
   ready(on) { link?.send({ m: 'ready', on }); }, surrender() { link?.send({ m: 'surrender' }); screens.close(); },
   look(l) { dress(); link?.send({ m: 'look', look: l }); }, show: parade, table() { if (room) screens.room(room, kind === 'solo'); else home(); },
-  resume() { screens.close(); if (link) link.paused = false; }, prefs: apply,
+  resume, prefs: apply, save: () => save('manual'),
+  load(record) {
+    try {
+      const match = Room.restore(record.data);
+      leave(); kind = 'solo'; stage.setMap(match.sim!.map); restoring = record;
+      link = new Local('solo', '', receive, match.game, prefs.lord, match);
+    } catch { stage.setMap(stage.map); home(tr('Nie udało się odczytać zapisu.')); }
+  },
 });
 /** Colours of the interface follow the skins on the field. */
 function paint(skins: Skin[], mine: Side = 0) { stage.wear(skins, mine); const st = document.documentElement.style; skins.forEach((s, i) => { st.setProperty(`--${CORNER[i]}`, s.ui); st.setProperty(`--${CORNER[i]}-bg`, `color-mix(in srgb, ${s.cloak} 58%, #14102a)`); }); }
@@ -62,9 +81,17 @@ function connect(code: string | null) {
     if (s === 'failed') home(tr('Nie udało się połączyć z serwerem gry. Gra z botami działa bez niego.'));
   });
 }
-function leave() { held = null; link?.close(); link = null; room = null; step = -1; veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
+function leave() { restoring = null; held = null; link?.close(); link = null; room = null; step = -1; veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
 function home(note = '') { leave(); setUrl(null); stage.orbit = 0; stage.look(0, 2, 215); stage.setTime(0.3); stage.setVision(null); play('menu'); screens.menu(null, note); }
-function menu() { if (!game || !link) return; if (screens.open) { screens.close(); link.paused = false; } else { if (link.solo) link.paused = true; screens.pause(link.solo, !!game.snap?.out[game.me]); } }
+function menu() {
+  if (!game || !link || room?.phase !== 'play') return;
+  if (screens.open) return resume();
+  if (link.solo) {
+    link.paused = true;
+    if (game.rival) game.rival.paused = true;
+  }
+  screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo');
+}
 
 const odds = (all: Realm[], me: Side) => {
   const mates = all.filter((r, s) => s !== me && r.team === all[me].team).map((r) => r.name), low = (l: Level) => LEVEL[l].toLowerCase(); if (mates.length) return tr('Grasz razem z: {names}', { names: mates.join(', ') });
@@ -87,12 +114,39 @@ function receive(m: ServerMsg) {
     }
     case 'start':
       screens.close(); parade(false); stage.orbit = null; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
-      game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); }; if (m.game === 'siege' && realms.length === 2 && realms[1 - m.side].bot) game.rival = new Rival(realms[1 - m.side].lord, m.side, (1 - m.side) as Side, sfx.voices, (n, t, s) => hud.speech(n, t, s), () => sfx.herald(realms[1 - m.side].lord)); hud.bind(game); music = ''; play('match');
-      if (kind === 'tutorial') lesson(0); else hud.big(m.game === 'siege' ? tr('Zbuduj twierdzę') : realms.length > 2 ? tr('Znajdź wrogich władców') : realms[1 - m.side].look.queen ? tr('Znajdź wrogą królową') : tr('Znajdź wrogiego króla'), odds(realms, m.side)); break;
-    case 'snap': game?.receive(m.s); if (kind === 'tutorial') teach(); break;
+      game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
+      hud.pauseButton.hidden = !link?.solo;
+      nextSave = (restoring?.data.sim.time ?? 0) + 60;
+      if (m.game === 'siege') {
+        const bots = game.rivals().filter(i => realms[i].bot);
+        const voiced = bots.filter(i => sfx.voices.has(`${realms[i].lord}-start`));
+        const pool = voiced.length ? voiced : bots;
+        if (pool.length) {
+          const foe = pool[Math.floor(Math.random() * pool.length)], lord = realms[foe].lord;
+          game.rival = new Rival(lord, m.side, foe, sfx.voices, (n, t, s) => hud.speech(n, t, s), () => sfx.herald(lord), realms.length > 2);
+        }
+      }
+      hud.bind(game); music = ''; play('match');
+      if (restoring) {
+        game.rival?.resumeAt(restoring.data.sim.time);
+        const { x, z, d } = restoring.camera;
+        stage.look(x, z, d, true); restoring = null;
+      } else if (kind === 'tutorial') lesson(0); else hud.big(m.game === 'siege' ? tr('Zbuduj twierdzę') : realms.length > 2 ? tr('Znajdź wrogich władców') : realms[1 - m.side].look.queen ? tr('Znajdź wrogą królową') : tr('Znajdź wrogiego króla'), odds(realms, m.side)); break;
+    case 'snap':
+      game?.receive(m.s);
+      if (kind === 'tutorial') teach();
+      if (kind === 'solo' && m.s.time >= nextSave && !m.s.out[m.s.side]) {
+        nextSave = m.s.time + 60;
+        // Room.tick still has to run the bots for this snapshot.
+        const current = link;
+        queueMicrotask(() => {
+          if (current === link && room?.phase === 'play') void save('auto').catch(() => hud.toast(tr('Błąd autozapisu'), 'bad'));
+        });
+      }
+      break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
-      const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((r) => r.team !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null) g?.rival?.end(s.winner === m.side);
+      const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((r) => r.team !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
       hud.big(s.winner === null ? tr('Remis') : won ? beaten(!!foe?.look.queen) : fell(!!realms[m.side]?.look.queen), ''); if ((s.reason !== 'king' || realms.length > 2) && s.winner !== null) hud.big(won ? tr('Zwycięstwo') : tr('Koniec partii'), '');
       setTimeout(() => { if (game !== g) return; hud.show(false); if (kind === 'tutorial' && won) screens.lessonDone(); else { screens.end(s, m.side, realms, kind !== 'table'); if (room) screens.rematch(room); } play('menu'); }, s.reason === 'king' || s.reason === 'zone' ? 3400 : 900);
       break;
@@ -123,7 +177,7 @@ function teach() {
 // ---------- wiring ----------
 const wake = () => { void sound.unlock(); void sfx.unlock(); };
 addEventListener('pointerdown', wake); addEventListener('keydown', wake); addEventListener('resize', () => stage.resize());
-addEventListener('keydown', (e) => { if (e.code !== 'Escape' || !game) return; if (!screens.open && game.cancel()) return; if (['', 'pause', 'settings', 'rules'].includes(screens.open)) menu(); });
+addEventListener('keydown', (e) => { if (!game || e.repeat) return; if (e.code === 'Pause' && link?.solo && (!screens.open || screens.open === 'pause')) { e.preventDefault(); menu(); return; } if (e.code !== 'Escape') return; if (!screens.open && game.cancel()) return; if (['', 'pause', 'settings', 'rules'].includes(screens.open)) menu(); });
 ui.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.btn')) sfx.click(); });
 crown(prefs.look.queen); paint(wardrobe()); apply(prefs); stage.setQuality(prefs.quality); quality = prefs.quality;
 stage.look(0, 2, 215, true); stage.setTime(0.3); stage.orbit = 0; stage.setVision(null); play('menu'); screens.menu(invite());
@@ -131,5 +185,5 @@ stage.look(0, 2, 215, true); stage.setTime(0.3); stage.orbit = 0; stage.setVisio
 { const c = invite(); let seat: string | null = null; try { seat = c && sessionStorage.getItem(`seat:${c}`); } catch { /* private mode */ } if (c && seat) connect(c); }
 const debug = new Debug(ui, stage, () => link);
 let last = performance.now(), heard = 0;
-stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; game?.update(dt); for (const f of line) f.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
+stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; if (link?.solo && link.paused) return; game?.update(dt); for (const f of line) f.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
 if (import.meta.env.DEV) Object.assign(window, { dbg: { stage, hud, screens, sound, sfx, get game() { return game; }, get link() { return link; } } });

@@ -135,13 +135,56 @@ export class Room {
       // The rival king passed the first village on his way to the island.
       for (let k = 0; k < 16; k++) { const t = k / 15; this.sim.traces.push({ x: -41.5 + 13 * t, z: -56 + 18.5 * t, a: 0.6, king: true, born: 260, side: 1, known: 0 }); }
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams) : new Sim(seed, CFG.start, levels, teams);
-    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, Math.random, teams, lord) : new Bot(side as Side, k, Math.random, teams, lord), side: side as Side }] : []; });
-    for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
+    this.botSeed = seed;
+    this.makeBots(order, teams);
     this.phase = 'play'; this.pausedLeft = null;
     for (const s of this.seats) if (s.kind === 'human') s.ready = false;
     this.tellRoom();
     this.seats.forEach((s, i) => s.send?.({ m: 'start', game: this.game, side: this.sideOf[i] as Side, realms: this.realms }));
   }
+  private botSeed = 0;
+  private makeBots(order: number[], teams: number[]) {
+    // Solo bots must continue their own random stream across a reload.
+    const random = this.kind === 'solo' ? () => {
+      this.botSeed = (Math.imul(this.botSeed, 1664525) + 1013904223) >>> 0;
+      return this.botSeed / 4294967296;
+    } : Math.random;
+    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
+    for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
+  }
+
+  /** Only local matches can be persisted. Never send this unfiltered state over the wire. */
+  checkpoint() {
+    if (this.kind !== 'solo' || this.phase !== 'play' || !this.sim || this.sim.over) throw new Error('No active solo match');
+    const seats = this.seats.map(({ kind, lord, name, look, ready, level, team }) => ({ kind, lord, name, look, ready, level, team }));
+    return { version: 1, game: this.game, seats, sideOf: this.sideOf, rounds: this.rounds, realms: this.realms,
+      sim: this.sim.checkpoint(), botSeed: this.botSeed, bots: this.bots.map(b => b.mind.checkpoint()) };
+  }
+
+  static restore(data: ReturnType<Room['checkpoint']>) {
+    if (data.version !== 1 || !['siege', 'hoods'].includes(data.game) || data.seats.length !== 4 ||
+      data.seats[0].kind !== 'human' || data.realms.length < 2 || data.realms.length > 4 ||
+      data.bots.length !== data.realms.length - 1 || !Array.isArray(data.sim.units) || !Number.isFinite(data.sim.time))
+      throw new Error('Invalid solo save');
+    const room = new Room('solo', 'solo');
+    room.game = data.game; room.rounds = data.rounds; room.realms = data.realms; room.sideOf = data.sideOf;
+    room.seats = data.seats.map((s, i) => ({ ...s, token: i === 0 ? 'me' : '', send: null, goneAt: 0 }));
+    const levels = data.realms.map(r => r.level), teams = data.realms.map(r => r.team);
+    const sim = data.game === 'siege' ? new Siege(1, [], levels, teams) : new Sim(1, [], levels, teams);
+    if (sim.map !== data.sim.map || data.sim.over || !(data.sim.fence instanceof Uint8Array)) throw new Error('Invalid map');
+    sim.restore(data.sim); room.sim = sim;
+    room.makeBots(teams.map((_, side) => data.sideOf.indexOf(side)), teams);
+    room.bots.forEach((b, i) => b.mind.restore(data.bots[i]));
+    room.botSeed = data.botSeed; room.phase = 'play';
+    return room;
+  }
+
+  reconnectSolo(send: (m: ServerMsg) => void) {
+    if (this.kind !== 'solo' || !this.sim) throw new Error('Not a local match');
+    this.join('', send, 'me', 'me');
+    send({ m: 'snap', s: this.sim.view(this.sideOf[0] as Side) });
+  }
+
   private finished() {
     this.phase = 'end';
     this.seats.forEach((s, i) => { if (s.kind === 'human') s.ready = false; if (this.sideOf[i] >= 0) s.send?.({ m: 'end', summary: this.sim!.over!, side: this.sideOf[i] as Side }); });
