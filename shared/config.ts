@@ -151,6 +151,12 @@ export const CFG = {
     archers: 4, arrow: 13, range: 34, sight: 72, kingTough: 3.2, kingToughCrowd: 1.6,
     /** Buildings are seen from this much farther away than people. */ sightHouse: 26,
     /**
+     * Marching together: at least `men` people going `far` metres form ranks of up to `files`, `apart` and `deep` metres from each other.
+     * Paces are parts of the usual one: of those who are ahead (`slow`), of those who are late (`hurry`), and of all while they wait (`wait`).
+     * Whoever is more than `join` metres from his place walks alone until he catches up.
+     */
+    march: { men: 5, far: 30, files: 9, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30 },
+    /**
      * How the lords wage war on normal: seconds before the first march, soldiers for it (`base`, one more every `per` seconds, `top` at most),
      * the time before which they march without a ram, the share of losses that sends them home, the rest after that, and the part that stays to guard.
      */

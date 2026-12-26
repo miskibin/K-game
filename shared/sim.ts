@@ -165,8 +165,9 @@ export class Sim {
       const a = Math.atan2(c.x - cx, c.z - cz);
       // Whoever finds a way of his own leads: those who come after him join it as far along as they can see. A crowd that stands together needs one search.
       const leads: { u: Unit; way: P[] }[] = [];
+      const places = this.places(us, a);
       us.forEach((u, i) => {
-        const [f, r] = slot(i), sa = Math.sin(a), ca = Math.cos(a);
+        const [f, r] = places[i], sa = Math.sin(a), ca = Math.cos(a);
         u.goal = us.length === 1 ? c : { x: c.x + sa * f + ca * r, z: c.z + ca * f - sa * r };
         const g = nearestFree(u.goal), bit = this.bit(u), end = (way: P[]) => { if (clear(way[way.length - 2] ?? u, g, this.fence, bit)) way[way.length - 1] = g; u.path = way; u.mode = 'walk'; };
         const close = leads.filter((q) => dist(u, q.u) < 45).sort((p, q) => dist(u, p.u) - dist(u, q.u));
@@ -284,6 +285,11 @@ export class Sim {
     for (const s of this.sides) if (ours[s] && !this.out[s]) add(HOMES[s], home); HAMLETS.forEach((h, i) => { const o = this.owners[i]; if (o !== null && ours[o]) add(h, CFG.visionHamlet); });
     for (const u of this.units) if (u.alive && ours[u.side] && (u.role !== 'wall' || u.id % 2)) add(u, u.role === 'tower' ? T.vision : BUILT.has(u.role) ? 7 : r);
   }
+  /** Where people of a group stand when they arrive: metres forward and sideways. */
+  protected places(us: Unit[], _way: number): [number, number][] { return us.map((_, i) => slot(i)); }
+  /** Those who march together keep together. */
+  protected drill(_dt: number) {}
+  protected held(_u: Unit) { return false; }
   protected homeSight(): number { return CFG.visionHome; }
   /** How far people see in this weather. */
   sight() { return CFG.visionUnit * (this.weather === 'fog' ? CFG.fogSight : 1); }
@@ -314,7 +320,7 @@ export class Sim {
     const dt = 1 / CFG.tick;
     this.n++; this.time = this.n / CFG.tick; this.blink(); this.spare = 2;
     if (this.n % CFG.tick === 0 && this.units.some((u) => !u.alive)) { for (const u of this.units) if (!u.alive) { this.fallen.push(u); for (const s of this.sides) { this.names[s].delete(u); this.spied[s].delete(u); this.foundKing[s].delete(u); } } this.units = this.units.filter((u) => u.alive); }
-    this.economy(dt); this.sky(); this.wonders(dt);
+    this.economy(dt); this.sky(); this.wonders(dt); this.drill(dt);
     if (this.n % 3 === 0) this.watch();
     // Whoever moves second reaches the other first, so the order turns around every step.
     const turn = this.units.slice(); if (this.n % 2) turn.reverse();
@@ -468,11 +474,11 @@ export class Sim {
       const k = this.king(u.side), [f, r] = SLOTS[1 + (u.id % 6)], p = { x: k.x + r * 1.3, z: k.z + f * 1.3 }; u.repath = 0.5;
       if (dist(u, p) > 2.2) this.go(u, p);
     }
-    const moved = this.walk(u, CFG.speed * dt * (this.blessed(u.side, 'swift') ? CFG.boon.speed : 1)); if (u.goal && !u.path.length && !u.target) u.goal = null;
+    const moved = this.walk(u, CFG.speed * dt * (this.blessed(u.side, 'swift') ? CFG.boon.speed : 1)); const held = this.held(u); if (u.goal && !u.path.length && !u.target && !held) u.goal = null;
     if (u.build && !u.target) this.construct(u, dt); else if (u.site !== null && !u.target) this.gather(u, dt);
     if (moved > 0) { u.still = 0; this.walked(u, moved); }
     else u.still += dt;
-    if (!u.path.length && u.mode === 'walk' && !u.target) u.mode = 'idle';
+    if (!u.path.length && u.mode === 'walk' && !u.target && !held) u.mode = 'idle';
   }
 
   /** Follows a moving target. Only a few people a step may look for a way around; the rest keep walking and ask again. */

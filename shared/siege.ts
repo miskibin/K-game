@@ -1,6 +1,7 @@
 import { CFG } from './config.ts';
 import { HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
-import { HARD, blocked, cell, nearestFree } from './path.ts';
+import { Column, ranks } from './march.ts';
+import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, Sim, WILD, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock } from './types.ts';
 
@@ -120,7 +121,22 @@ export class Siege extends Sim {
     if (o.t === 'attack') { const t = this.aimed(side, o.target), ids = o.ids; const lads = this.units.filter((u) => u.alive && u.side === side && u.role === 'ladder' && ids.includes(u.id)); if (lads.length) { o = { ...o, ids: ids.filter((id) => !lads.some((u) => u.id === id)) }; if (t && isWall(t.role) && t.side !== WILD && !this.friend(t.side, side)) for (const u of lads) { this.drop(u); u.goal = null; u.build = null; this.raising.set(u, t.id); this.go(u, this.by(u, t)); } if (!o.ids.length) return; } }
     // A ram cannot chase people, so it keeps doing what it did.
     if (o.t === 'attack') { const t = this.aimed(side, o.target); if (t && !BUILT.has(t.role)) o = { ...o, ids: o.ids.filter((id) => this.units.find((u) => u.id === id)?.role !== 'ram') }; }
-    super.order(side, o);
+    super.order(side, o); if (o.t === 'move') this.muster(side, o.ids, o);
+  }
+  // ---------- marching ----------
+  private columns: Column[] = [];
+  /** Rams and ladders are too slow for the ranks and go as they always did. */
+  private ranked(u: Unit) { return u.role !== 'ram' && u.role !== 'ladder'; }
+  protected override places(us: Unit[], way: number) { return us.length < S.march.men ? super.places(us, way) : ranks(us, way); }
+  private muster(side: Side, ids: number[], to: P) {
+    const set = new Set(ids), us = this.units.filter((u) => u.alive && u.side === side && set.has(u.id) && u.goal && u.path.length && this.ranked(u) && !this.climbs.has(u)); if (us.length < S.march.men) return;
+    const c = { x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length }, head = us.reduce((a, b) => (dist(a, c) <= dist(b, c) ? a : b)), end = nearestFree(to), way = [{ x: head.x, z: head.z }, ...head.path.slice(0, -1), end].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.5);
+    if (way.length < 2 || !clear(way[way.length - 2], end, this.fence, this.bit(head))) return; const col = new Column(us, way); if (col.total < S.march.far) { for (const u of us) u.goal = u.path[u.path.length - 1]; return; } this.columns.push(col);
+  }
+  protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
+  protected override drill(dt: number) {
+    if (!this.columns.length) return; const look = this.n % 3 === 0, bit = (u: unknown) => this.bit(u as Unit);
+    this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
   /** Houses and lairs stand where the map shows them, so people march there from anywhere. */
   protected override visibleTo(side: Side, u: Unit) { return u.role === 'house' || u.role === 'lair' || (BUILT.has(u.role) && u.role !== 'trap' ? this.sees(side, u, S.sightHouse) : super.visibleTo(side, u)); }
@@ -248,7 +264,7 @@ export class Siege extends Sim {
     }
   }
   private crossing(u: Unit) { for (const [w, l] of this.ladders) if (this.friend(l.side, u.side) && dist(w, u) < 2.4) return true; return false; }
-  protected override walk(u: Unit, left: number) { return super.walk(u, u.role === 'ram' ? left * S.ramSpeed : this.ladders.size && this.atLadder(u) && this.crossing(u) ? left * S.ladder.speed : left); }
+  protected override walk(u: Unit, left: number) { if (this.columns.length && u.goal) for (const c of this.columns) if (c.has(u)) { left *= c.pace(u); break; } return super.walk(u, u.role === 'ram' ? left * S.ramSpeed : this.ladders.size && this.atLadder(u) && this.crossing(u) ? left * S.ladder.speed : left); }
   protected override toppled(t: Unit, by: Unit | null) {
     this.refence(); const i = this.stands.indexOf(t); if (i < 0) return;
     if (t.role === 'house') { const p = this.posts[i]; if (p.unit?.alive) this.leave(p.unit); p.back = Infinity; return; }
