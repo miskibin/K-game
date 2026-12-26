@@ -181,25 +181,131 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .reckon { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 12px; align-items: center; margin-top: 12px; font-size: 14px; } .reckon .fine { margin: 0; max-width: none; min-height: 2.6em; display: grid; align-items: center; } .reckon.unseen { visibility: hidden; }
 .door div { display: flex; gap: 8px; } .door input { flex: 1; min-width: 0; } @media (max-width: 640px) { .reckon { grid-template-columns: auto 1fr; } .reckon .fine { grid-column: 1 / 3; } }
 
-/* The council sits below the resource bar and scrolls independently on short displays. */
-.civic-toggle,.council header,.civic-stock,.civic-stock span,.council button,.council em,.civic-lots>div,.rates { display:flex; align-items:center; gap:6px; }
-.civic-toggle { padding:4px 11px; font-size:13px; font-variant-numeric:tabular-nums; }
-.civic-toggle i,.council i,.council u { display:inline-block; width:21px; height:21px; flex:none; }
-.civic-toggle [class~=gold],.civic-toggle strong:last-child { color:#ffda8a; }
-.civic-toggle i:nth-child(3){ margin-left:6px; }
-.civic-toggle:hover,.civic-toggle[aria-expanded=true]{ border-color:#efc881; }
-.council { position:absolute; top:86px; left:12px; z-index:12; display:grid; gap:8px; padding:14px; width:min(386px,94vw); max-height:calc(100dvh - 105px); overflow:auto; background:#201c29f7; box-shadow:0 12px 40px #100c1859; font-size:13px; font-weight:600; }
-.council header { justify-content:space-between; color:#ffdf98; font-size:17px; }
-.council small { color:#d5c6b6; font-size:11px; }
-.council button { background:#ffffff0d; color:inherit; justify-content:center; padding:6px 8px; border:1px solid #fff2; border-radius:7px; font-size:12px; font-weight:700; }
-.council button:hover:not(:disabled), .council button[aria-pressed=true] { border-color:#ffcf74; color:#ffdf98; background:#eeb45622; }
-.council button:disabled { opacity:.51; }
-.council em { font-style:normal; }
-.rates b { width:68px; }
-.rates button { flex:1; }
-.civic-stock { justify-content:space-between; border-block:1px solid #fff2; padding-block:8px; font-size:12px; }
-.civic-lots>div { padding:3px 0; font-size:12px; }
-.civic-lots span { flex:1; }
-.civic-lots b { min-width:28px; text-align:right; color:#ffdf98; }
-.civic-lots button { gap:3px; padding:5px; }
-.civic-lots button i { width:15px; height:15px; }
+/* Oak and brass around the map and command bar in the stronghold. */
+.stronghold {
+  --oak: repeating-linear-gradient(178deg,#180d080d 0 1px,transparent 1px 5px),linear-gradient(#543829,#392419 55%,#2d1f19);
+  --gilt: inset 0 0 0 1px #e6b866,inset 0 0 0 3px #523725,inset 0 4px 0 #f7c67a7d,0 3px 7px #160c094d;
+  --garnet: linear-gradient(#ac4332,#752319);
+}
+.stronghold :is(.top,.civic-toggle,.forge,.map,.menus .icon,.goal:not(.urgent),.keep,.pick.panel) {
+  background:var(--oak); color:#ffedc8; border:2px solid #2e1d15; border-radius:7px; box-shadow:var(--gilt);
+  --line:#cfa96c62; --soft:#e1c49d;
+}
+.stronghold .map canvas { border-radius:3px; }
+.stronghold .forge { padding:2px; }
+.stronghold .tabs { background:#22141085; }
+.stronghold .tab { font:600 12px/1.3 var(--head); letter-spacing:.25px; padding-block:5px; }
+.stronghold .tab+.tab { border-left:1px solid #bd8f525e; }
+.stronghold .tab.on { background:var(--garnet); color:#fff1b9; box-shadow:inset 0 -2px #f4c368; }
+.stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .civic-toggle:hover,.stronghold .goal:hover { filter:brightness(1.19); }
+.stronghold .card { border-radius:4px; background:#ffdf970f; box-shadow:inset 0 0 0 1px #cea96845; }
+.stronghold .card:hover,.stronghold .card.on { background:#ffc26535; }
+.stronghold .card:hover:not(.off) > i { transform:translateY(-1px); }
+.stronghold .card em { color:#ffda8b; }
+.stronghold .card.off em { color:#f5a090; }
+.stronghold .civic-toggle[aria-expanded=true] { background:var(--garnet); }
+.civic-toggle { display:flex; align-items:center; gap:5px; padding:4px 9px; font-size:12px; font-variant-numeric:tabular-nums; }
+.civic-toggle i,.council i,.council u { width:21px; height:21px; flex:none; }
+.civic-toggle i:nth-child(3) { margin-left:6px; width:17px; height:17px; }
+.civic-toggle strong:nth-child(4) { color:#ffdc84; }
+.civic-toggle kbd { padding:3px 4px; margin-left:4px; font-size:10px; border:1px solid #fbd48a74; border-radius:3px; }
+
+/* The council charter. Only the body scrolls on short screens. */
+.council {
+  --rule:1px solid #94633263; --vine:linear-gradient(#437050,#234b38);
+  position:absolute; left:12px; top:94px; z-index:12; width:min(366px,100vw - 24px); max-height:calc(100dvh - 106px);
+  display:flex; flex-direction:column; padding:4px; background:var(--oak); color:#422512;
+  border:2px solid #301b0c; border-radius:7px; box-shadow:var(--gilt),0 10px 24px #24100854;
+  font-size:13px; font-weight:650; font-variant-numeric:tabular-nums;
+}
+.council header,.council button,.council-tabs,.mood-line,.perks,.civic-stock,.council :is(.perks,.civic-stock,.treasury,.civic-lots) span,.treasury {
+  display:flex; align-items:center; gap:5px;
+}
+.council header {
+  flex:none; position:relative; height:83px; background:url('./council.svg') center/100% 100% no-repeat;
+  border-bottom:2px solid #d59a4c; box-shadow:inset 0 0 10px #38221985; gap:12px; padding-left:13px;
+}
+.council header small { display:block; font-size:10px; text-transform:uppercase; letter-spacing:2px; color:#7b4126; font-weight:850; }
+.council header strong { font:600 21px/1.4 var(--head); display:block; text-shadow:0 1px #fff3cc; }
+.council .standard {
+  align-self:flex-start; display:grid; place-items:center; width:42px; height:67px; padding-bottom:12px; background:#eab363;
+  clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%); position:relative;
+}
+.council .standard::before { content:''; position:absolute; inset:0 2px 3px; clip-path:inherit; background:linear-gradient(90deg,#752114,#b73d28 38%,#872219 84%,#aa3521); }
+.council .standard i { position:relative; width:31px; height:31px; filter:drop-shadow(0 2px 1px #410d0a); }
+.council button { background:none; border:none; font-weight:750; justify-content:center; padding:0; }
+.council button:focus-visible { outline:2px solid #2f74b5; outline-offset:0; }
+.council header button { position:absolute; top:5px; right:5px; height:26px; width:26px; color:#ffeabc; background:var(--garnet); border-radius:50%; font:700 20px/1 Georgia,serif; box-shadow:0 0 0 1px #49231a,inset 0 0 0 2px #e8b966; }
+.council-tabs { flex:none; gap:0; background:#2e1d14; color:#f5d399; }
+.council-tabs button { flex:1; padding-block:6px; gap:7px; font:600 13px var(--head); }
+.council-tabs button[aria-pressed=true] { background:var(--garnet); color:#fff0bb; box-shadow:inset 0 -2px #efbb61,inset 0 1px #dfa465; }
+.decrees,.ledger {
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#956338 #e4c486; padding:13px 15px 14px;
+  background:radial-gradient(ellipse at 30% 20%,#fff5ce80,transparent 70%),repeating-linear-gradient(6deg,#6e411507 0 1px,transparent 1px 3px),linear-gradient(105deg,#e4ba76,#f5daa3 24%,#f6dfaf 59%,#eac180);
+  box-shadow:inset 0 0 14px #9055137a,inset 0 0 0 1px #ffe2a5;
+}
+.mood-line { gap:6px; }
+.mood-line strong { margin-right:auto; font:600 16px var(--head); }
+.mood-line b { color:#285039; font-size:18px; }
+.mood-line span { color:#754524; font-size:12px; }
+.civic-meter { position:relative; height:11px; margin:4px 1px 10px; border:2px solid #694525; background:#765436; box-shadow:0 1px #fff0c1; border-radius:4px; }
+.civic-meter s { height:100%; width:var(--mood); background:linear-gradient(#90b642,#538033); box-shadow:inset 0 1px #faffb29e; }
+.civic-meter.low s { background:linear-gradient(#e28a47,#a94427); }
+.civic-meter::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#39230572 calc(10% - 1px) 10%); }
+.civic-meter i { z-index:1; position:absolute; left:var(--target); top:50%; width:10px; height:10px; transform:translate(-50%,-50%) rotate(45deg); background:#ffdc77; box-shadow:0 0 0 1px #472710,inset 0 0 0 2px #d28a3c; }
+.perks,.civic-stock,.treasury { justify-content:space-between; }
+.perks,.civic-stock { font-size:11.5px; padding-bottom:11px; border-bottom:var(--rule); }
+.perks b { color:#315936; }
+.council .perks span,.council .civic-stock span { gap:3px; }
+.council .perks i { width:17px; height:17px; }
+.rates { display:grid; grid-template-columns:30% repeat(3,minmax(0,1fr)); gap:4px; align-items:center; margin:12px 0; }
+.rates>div { display:grid; grid-template-columns:23px 1fr; align-items:center; column-gap:4px; line-height:1.28; }
+.rates i { grid-row:1/3; }
+.rates b { color:#764220; font-size:11px; }
+.rates button,.civic-lots button {
+  background:linear-gradient(#ffebbb,#e0af69); border:1px solid #946233; border-radius:4px;
+  box-shadow:inset 0 1px 1px #fff6cf,0 1px 1px #6c461e64; font-size:11.5px; height:32px;
+}
+.rates button[aria-pressed=true],.council .fort-up {
+  background:var(--vine); border:1px solid #45311a; color:#fff5ce; box-shadow:inset 0 0 0 1px #d6aa59,0 1px 2px #4c331965;
+}
+.council button:hover:not(:disabled) { filter:brightness(1.13); }
+.council button:active:not(:disabled) { transform:translateY(1px); }
+.civic-stock { padding-top:10px; border-top:var(--rule); }
+.civic-stock b { font-size:13px; }
+.council .fort-up { width:100%; margin-top:12px; border-radius:5px; gap:7px; min-height:42px; font:600 15px var(--head); }
+.fort-up:disabled { filter:saturate(.38); color:#f7e9c3; }
+.fort-up em { gap:2px; font:750 12px 'Plus Jakarta Sans Variable',sans-serif; border-left:1px solid #f3d37d66; margin-left:4px; padding-left:8px; }
+.fort-up u { width:18px; height:18px; }
+.fort-up i { width:30px; height:30px; }
+.decrees small { display:block; text-align:center; font-size:11px; margin-top:5px; }
+.treasury { margin-bottom:6px; }
+.treasury small { font-size:11px; color:#78311c; }
+.civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 13% 18% 19%; gap:4px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
+.civic-lots .lot-head { color:#783c1b; font-size:11px; }
+.lot-head span:not(:first-child) { justify-content:center; }
+.civic-lots button { height:27px; font-size:12px; }
+.civic-lots button i { width:16px; height:16px; }
+.civic-lots button:disabled { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
+.civic-lots button:disabled i { opacity:.58; }
+@media (max-height:810px) {
+  .council header { height:65px; }
+  .council .standard { height:56px; }
+  .decrees,.ledger { padding-block:8px; }
+  .rates { margin:7px 0; }
+  .civic-lots>div { padding-block:2px; }
+}
+@media (min-height:680px) and (min-width:1001px) {
+  .council { max-height:max(402px,100dvh - clamp(140px,14vw,210px) - 124px); }
+}
+@media (max-width:380px) {
+  .council header { padding-left:8px; gap:7px; }
+  .council header strong { font-size:clamp(15px,4.7vw,18px); }
+  .council .standard { width:33px; }
+  .decrees,.ledger { padding-inline:8px; }
+  .rates { grid-template-columns:27% repeat(3,minmax(0,1fr)); }
+  .rates button,.perks,.civic-stock { font-size:10px; }
+  .perks span:not(:first-child) i,.rates i { display:none; }
+  .rates>div { grid-template-columns:1fr; }
+  .fort-up em { gap:0; padding-left:2px; }
+}

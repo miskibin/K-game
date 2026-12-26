@@ -575,7 +575,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
       const keep = a ? null : this.towerAt(e.clientX, e.clientY, true); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE; }
       if (this.tower !== null) {
-        if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern();
+        if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
         if (this.siege && keep?.kind === 'barracks') { this.hud.showArmy(); if (keep.built >= 1) this.hud.toast(tr('PPM ustawia punkt zbiórki rekrutów. X go usuwa.')); }
         const t = [...this.keeps.values()].find((q) => q.v === keep)?.t, puff = keep && PUFF[keep.kind]; if (keep && keep.built >= 1 && t instanceof Piece) { t.nudge(); if (puff && this.stage.cam.d < 110) this.stage.fx.burst(keep.x, keep.z + 2.5, puff[0], puff[1], 3); } this.selected.clear(); this.sfx.click(); this.refresh(); return; }
       // A double click, or a click with Ctrl, takes everyone of that kind in view.
@@ -751,7 +751,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Can anybody of the selection stand on a wall? */
   private climbers() { return [...this.selected].some((id) => { const r = this.unit(id)?.role; return r && r !== 'ram' && r !== 'catapult' && r !== 'rider'; }); }
-  cancel() { if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
+  cancel() { if (this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   /** Somebody from the selection answers. The king speaks only for himself. */
   /** Who of these answers. The witch keeps silent. */
   private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }

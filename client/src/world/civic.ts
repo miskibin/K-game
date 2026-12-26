@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
 import { CASTLE_SCALE, CASTLES } from '../../../shared/map.ts';
 import { C, Geo, ROOF, WORN, rng, solidMat } from './geo.ts';
-import { gable, pane, flag, ivy, cloth, door, soil, spire } from './parts.ts';
+import { gable, pane, flag, ivy, cloth, door, furrow, spire } from './parts.ts';
 import type { Moving } from './strong.ts';
 
 const oak = '#825137',
@@ -59,13 +59,9 @@ function lamp(g: Geo, x: number, y: number, z: number) {
   for (const k of [-1, 1]) g.cyl(0.11, 0.25, 0.16, 6, dark, x, y + k * 0.24, z);
   g.cyl(0.03, 0.03, 0.35, 5, hoop, x, y + 0.48, z);
 }
-function bed(g: Geo, w: number, d: number, green = false) {
-  soil(g, rng(321), w, d, green ? ['#77943d', '#939840', '#758441'] : ['#c59b67', '#b28454', '#b58450'], '#856547', 0.15);
-}
 function garden(side: Side, hops: boolean) {
   const g = new Geo(722),
     r = rng(60);
-  bed(g, 11, 11, true);
   for (const sign of [-1, 1]) {
     g.at(sign * 5.45, 0, 0, half, () => {
       for (let j = -2; j <= 2; j++) g.box(0.19, 1.32, 0.19, oak, j * 2.6, 0.55, 0, [0, 0, 0.08 * r()]);
@@ -78,7 +74,7 @@ function garden(side: Side, hops: boolean) {
   for (const z of [-3.35, 0.65]) {
     if (hops) {
       g.box(9.8, 0.18, 0.17, oak, 0, 4.52, z);
-      g.box(9.9, 0.24, 1.58, '#87633f', 0, 0.17, z);
+      for (const dz of [-0.32, 0.32]) furrow(g, rng(dz < 0 ? 39 : 413), -5, 5, z + dz, 0.48, '#977049', 0.115);
       for (const x of [-4.7, 0, 4.7]) {
         g.cyl(0.095, 0.16, 4.8, 6, oak, x, 2.26, z);
         g.box(0.13, 1.45, 0.14, oak, x + Math.sign(-x || 1) * 0.52, 4, z, [0, 0, Math.sign(x || -1) * 0.78]);
@@ -134,17 +130,17 @@ function garden(side: Side, hops: boolean) {
         g.lump(1.23, '#96ae3e', x, h + 0.33, z, 0.18, 1, 0.9);
         for (let i = 0; i < 5; i++) fruit(g, x + Math.sin(i * 1.31) * 1.03, h + 0.95, z + Math.cos(i * 1.31) * 1.03, '#f0371a');
         g.lump(0.69, '#547533', x, 0.15, z, 0.26, 0, 0.54);
-        for (let i = 0; i < 3; i++) fruit(g, x + 0.86 * Math.cos(i * 2.2), 0.28, z + 0.9 * Math.sin(i * 2.2), '#e54a23');
+        for (let i = 0; i < 3; i++) fruit(g, x + 0.86 * Math.cos(i * 2.2), 0.202, z + 0.9 * Math.sin(i * 2.2), '#e54a23');
       }
   }
   for (let i = 0; i < 38; i++) {
     const x = (r() - 0.5) * 10,
       z = 3.7 + r() * 1.25;
     if (Math.abs(x) < 1.6) continue;
-    g.lump(0.17, '#638037', x, 0.26, z, 0.18, 0, 1.1);
-    g.ball(0.09, i % 2 ? milk : '#f2b642', x, 0.47, z);
+    g.lump(0.17, '#638037', x, 0.173, z, 0.18, 0, 1.1);
+    g.ball(0.09, i % 2 ? milk : '#f2b642', x, 0.37, z);
   }
-  for (const x of [2.67, 4.2]) crate(g, x, 0.17, 4.1, hops ? '#b4ce4b' : '#db3524');
+  for (const x of [2.67, 4.2]) crate(g, x, 0.045, 4.1, hops ? '#b4ce4b' : '#db3524');
   if (hops) {
     // Drying frame with loose cones and hop sacks.
     for (const x of [-4.6, -2.14]) for (const z of [3.47, 4.52]) g.box(0.12, 1.33, 0.12, oak, x, 0.73, z);
@@ -157,7 +153,7 @@ function garden(side: Side, hops: boolean) {
     for (const x of [-3.88, -2.78])
       g.loft(
         [
-          [x, 0.16, 2.77, 0.43],
+          [x, 0.03, 2.77, 0.43],
           [x, 0.64, 2.77, 0.51],
           [x, 1.3, 2.77, 0.19],
           [x, 1.5, 2.77, 0.31],
@@ -166,7 +162,7 @@ function garden(side: Side, hops: boolean) {
         '#efd8ab'
       );
   } else
-    g.at(-3.55, 0.14, 3.12, 0, () => {
+    g.at(-3.55, 0.03, 3.12, 0, () => {
       for (const x of [-0.42, 0.42]) g.box(0.1, 3.74, 0.11, oak, x, 1.76, -0.55, [-0.32, 0, 0]);
       for (let j = 1; j <= 7; j++) g.box(0.95, 0.09, 0.13, hay, 0, j * 0.44, -j * 0.145);
     });
@@ -194,16 +190,15 @@ function lodge(g: Geo, side: Side, w: number, d: number, h: number, inn: boolean
   }
   gable(g, r, w, d, h, 2.45, inn ? red : slate, false);
   g.at(inn ? -0.52 : -0.91, 0.31, d + 0.11, 0, () => door(g, 1.48, 2.38, s.cloak));
-  g.box(1.94, 0.26, 0.56, C.stoneLight, inn ? -0.52 : -0.91, 0.22, d + 0.34);
+  g.box(1.94, 0.36, 0.56, C.stoneLight, inn ? -0.52 : -0.91, 0.17, d + 0.34);
   ivy(g, r, -w + 0.25, h - 0.22, d + 0.15, 1.05, 2.2);
 }
 function brewery(side: Side) {
   const g = new Geo(732);
-  bed(g, 7.8, 7.7);
   g.at(-0.77, 0, -1.62, 0, () => lodge(g, side, 2.36, 1.54, 3.62, false));
   // Copper kettle and swan neck rising above the slate roof.
   g.at(1.98, 0, -1.05, 0, () => {
-    g.cyl(1.36, 1.52, 1.17, 12, '#90432e', 0, 0.61, 0);
+    g.cyl(1.36, 1.52, 1.28, 12, '#90432e', 0, 0.61, 0);
     g.loft(
       [
         [0, 1.1, 0, 1.19],
@@ -226,12 +221,12 @@ function brewery(side: Side) {
     for (let j = 0; j < 10; j++) g.ball(0.065, brass, Math.sin(j * 0.628) * 1.51, 2.13, Math.cos(j * 0.628) * 1.51);
     g.cyl(0.14, 0.14, 1.65, 7, brass, 0, 2.13, 1.98, [half, 0, 0]);
     g.cyl(0.16, 0.16, 0.46, 7, brass, 0, 1.96, 2.76);
-    g.cyl(0.98, 1.06, 1.04, 12, oak, 0, 0.67, 3.21);
+    g.cyl(0.98, 1.06, 1.2, 12, oak, 0, 0.59, 3.21);
     for (const y of [0.31, 1.14]) g.cyl(1.08, 1.08, 0.12, 12, hoop, 0, y, 3.21);
     g.cyl(0.97, 0.97, 0.05, 12, '#f6b338', 0, 1.21, 3.21);
   });
-  for (const x of [-3, -1.87]) keg(g, x, 0.12, 2.83);
-  keg(g, -2.46, 1.4, 2.83, 0.77);
+  for (const x of [-3, -1.87]) keg(g, x, 0.025, 2.83);
+  keg(g, -2.46, 1.29, 2.83, 0.77);
   g.at(-2.7, 5, -1.63, 0, () => flag(g, 2.82, WORN[side].main, milk));
   return g.ground();
 }
@@ -242,7 +237,6 @@ function tankard(g: Geo, x: number, y: number, z: number) {
 }
 function inn(side: Side) {
   const g = new Geo(971);
-  bed(g, 11.4, 7.86);
   g.at(-0.66, 0, -1.34, 0, () => lodge(g, side, 3.97, 1.8, 5.52, true));
   // Projecting dormer above the door.
   g.at(-1.04, 5.25, 0.04, 0, () => {
@@ -256,19 +250,19 @@ function inn(side: Side) {
   g.box(0.19, 0.17, 2.34, dark, 2.66, 4.5, 1.6);
   g.box(0.15, 1.6, 0.15, oak, 2.66, 4, 1.32, [0.87, 0, 0]);
   g.at(3.68, 0, -0.8, 0, () => {
-    for (const x of [0, 1.18]) keg(g, x, 0.14, 0);
-    keg(g, 0.59, 1.43, 0, 0.85);
+    for (const x of [0, 1.18]) keg(g, x, 0.025, 0);
+    keg(g, 0.59, 1.3, 0, 0.85);
   });
   g.at(-3.35, 0, 2.23, 0, () => {
-    for (const x of [-1, 1]) g.box(0.21, 1, 0.78, oak, x, 0.6, 0);
+    for (const x of [-1, 1]) g.box(0.21, 1.12, 0.78, oak, x, 0.54, 0);
     for (const z of [-0.32, 0, 0.32]) g.box(2.94, 0.13, 0.31, '#af7849', 0, 1.13, z);
     for (const x of [-0.92, 0.1, 0.79]) tankard(g, x, 1.2, 0.04);
-    for (const x of [-1, 1]) g.cyl(0.35, 0.38, 0.55, 8, oak, x, 0.45, 1.01);
+    for (const x of [-1, 1]) g.cyl(0.35, 0.38, 0.72, 8, oak, x, 0.365, 1.01);
   });
   for (const x of [-2.26, 0.34]) lamp(g, x, 2.42, 0.8);
   g.at(-4.42, 5.94, -1.4, 0, () => flag(g, 3.8, WORN[side].main, milk, 2.1));
   g.at(0.84, 1.18, 3.07, 0, () => {
-    g.box(2.38, 1, 0.76, oak, 0, -0.51, 0);
+    g.box(2.38, 1.18, 0.76, oak, 0, -0.59, 0);
     g.box(2.55, 0.15, 0.85, hay);
     for (const x of [-0.9, -0.35, 0.32]) tankard(g, x, 0.08, 0);
   });
@@ -286,25 +280,25 @@ function stall(g: Geo, col: string, fruitColor: string) {
       g.cyl(0.31, 0.31, 0.11, 10, tone, x, 2.76, k * 1.58, [half, 0, 0]);
     }
   }
-  g.box(4.16, 0.91, 0.86, oak, 0, 0.59, 1.03);
+  g.box(4.16, 1.04, 0.86, oak, 0, 0.52, 1.03);
   for (let j = -1; j <= 1; j++) crate(g, j * 1.35, 1.05, 1.03, j ? fruitColor : '#f6c441');
-  for (const x of [-1.3, 1.3]) keg(g, x, 0.15, -0.56, 0.86);
+  for (const x of [-1.3, 1.3]) keg(g, x, 0.025, -0.56, 0.86);
   lamp(g, 1.7, 2.26, 0.6);
 }
 function market(side: Side) {
   const g = new Geo(129),
     r = rng(132);
-  bed(g, 11.3, 11.3);
-  for (let i = 0; i < 36; i++)
-    g.box(0.55 + r() * 0.43, 0.14, 0.51, i % 3 ? '#ae8b6a' : '#c7a781', ((i % 6) - 2.5) * 1.09, 0.115, (Math.floor(i / 6) - 2) * 0.86, [
-      0,
-      r() * 0.12,
-      0,
-    ]);
+  // Broken courses of paving, with the terrain visible between the stones.
+  for (let j = -3; j <= 5; j++) for (let i = -4; i <= 4; i++) {
+    const x = i * 0.88 + (j % 2) * 0.43, z = j * 0.65;
+    if (Math.hypot(x, (z - 0.25) * 1.16) > 2.8 + r() * 1.28 || r() < 0.09) continue;
+    g.box(0.71 + r() * 0.12, 0.17, 0.54 + r() * 0.055, ['#c5ad8a', '#bca282', '#d2bc9e'][Math.floor(r() * 3)],
+      x, 0.052 + r() * 0.026, z, [0, (r() - 0.5) * 0.1, 0]);
+  }
   g.at(-2.65, 0, -3.3, 0, () => stall(g, '#ca4831', '#c63221'));
   g.at(2.57, 0, -3.3, 0, () => stall(g, WORN[side].main, '#83ad40'));
   g.at(-3.65, 0, 2.52, half, () => stall(g, '#288877', '#9a4a74'));
-  for (const x of [3.36, 4.55]) keg(g, x, 0.12, 3.95);
+  for (const x of [3.36, 4.55]) keg(g, x, 0.025, 3.95);
   for (const k of [-1, 1]) {
     g.box(0.14, 5.12, 0.14, dark, 5.12 * k, 2.54, 0.35);
     g.at(5.12 * k, 4.9, 0.35, 0, () => flag(g, 1.6, WORN[side].main, milk));

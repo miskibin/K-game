@@ -15,6 +15,13 @@ const labels = {
   ration: [tr('Głodowe'), tr('Zwykłe'), tr('Obfite')],
 };
 const image = (k: keyof typeof ICON) => el('i', { html: ICON[k] });
+const crest = () => el('i',{html:`<svg viewBox="0 0 36 36" aria-hidden="true">
+  <path d="M3 11l9 7 6-12 6 12 9-7-4 16H7z" fill="#edaa30" stroke="#632610" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M3 11l9 7 6-12 6 12 9-7-6 10H9z" fill="#ffe698"/>
+  <path d="M6 25h24v4H6z" fill="#efb444" stroke="#78391a"/><path d="M7 25h22M8 16l2 5m18-5-2 5" stroke="#fff1a5" stroke-width="1.7"/>
+  <path d="M18 14l3 5-3 4-3-4z" fill="#ae3630" stroke="#fff29d"/>
+  <g fill="#fff1a3" stroke="#a35719"><circle cx="3" cy="10" r="2.1"/><circle cx="18" cy="6" r="2.3"/><circle cx="33" cy="10" r="2.1"/></g>
+</svg>`});
 const write = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
 };
@@ -25,10 +32,24 @@ export class CouncilPanel {
   private status = el('strong');
   private coins = el('strong');
   private title = el('strong');
-  private summary = el('span');
-  private effect = el('small');
+  private tier = el('small');
+  private mood = el('b');
+  private target = el('span');
+  private bar = el('div', { class: 'civic-meter' }, el('s'), el('i'));
+  private arrivals = el('b');
+  private diet = el('b');
+  private ale = el('b');
+  private tax = el('b');
+  private ration = el('b');
+  private purse = el('b');
+  private tabs = [
+    el('button', { type: 'button', onclick: () => this.page(false) }, crest(), tr('Rada')),
+    el('button', { type: 'button', onclick: () => this.page(true) }, image('market'), ROLE.market),
+  ];
+  private orders = el('div', { class: 'decrees' });
+  private ledger = el('div', { class: 'ledger' });
   private stores = el('div', { class: 'civic-stock' });
-  private upgrade = el('button', { type: 'button', onclick: () => this.gameSend?.({ t: 'fort' }) });
+  private upgrade = el('button', { class: 'fort-up', type: 'button', onclick: () => this.gameSend?.({ t: 'fort' }) });
   private hint = el('small');
   private buttons: [HTMLButtonElement, 'tax' | 'ration', Rate][] = [];
   private stock = new Map<Commodity, HTMLElement>();
@@ -36,13 +57,15 @@ export class CouncilPanel {
   private market = el('div', { class: 'civic-lots' });
   private wait = el('small');
   private level = -1;
+  private latest?: Snapshot;
   readonly toggle = el(
     'button',
     { type: 'button', class: 'civic-toggle panel', onclick: () => this.open(!!this.root.hidden), 'aria-label': tr('Zarządzaj osadą') },
     image('fort'),
     this.status,
     image('gold'),
-    this.coins
+    this.coins,
+    el('kbd', {}, 'H')
   );
   readonly root = el('section', { class: 'council panel', hidden: true });
 
@@ -51,7 +74,7 @@ export class CouncilPanel {
       el(
         'div',
         { class: 'rates' },
-        el('b', {}, name),
+        el('div', {}, image(key === 'tax' ? 'gold' : 'bread'), el('strong', {}, name), key === 'tax' ? this.tax : this.ration),
         ...labels[key].map((label, i) => {
           const value = i as Rate;
           const b = el('button', { type: 'button', onclick: () => this.gameSend?.({ t: 'policy', key, value }) }, label);
@@ -59,86 +82,140 @@ export class CouncilPanel {
           return b;
         })
       );
+    this.market.append(
+      el(
+        'div',
+        { class: 'lot-head' },
+        el('span', {}, tr('Towar')),
+        el('span', {}, tr('Zapas')),
+        el('span', {}, tr('Kup')),
+        el('span', {}, tr('Sprzedaj'))
+      )
+    );
     for (const good of Object.keys(c.prices) as Commodity[]) {
       const [n, bid, ask] = c.prices[good];
-      const button = (buy: boolean) =>
-        el(
+      const name = GOODS[good][0] + ' ×' + n;
+      const button = (buy: boolean) => {
+        const amount = buy ? bid : ask;
+        const label = (buy ? tr('Kup') : tr('Sprzedaj')) + ' · ' + name + ' · ' + amount + ' ' + GOODS.gold[0];
+        return el(
           'button',
-          { type: 'button', onclick: () => this.gameSend?.({ t: 'trade', good, buy }) },
-          buy ? tr('Kup') : tr('Sprzedaj'),
+          { type: 'button', 'aria-label': label, title: label, onclick: () => this.gameSend?.({ t: 'trade', good, buy }) },
           image('gold'),
-          String(buy ? bid : ask)
+          String(amount)
         );
+      };
       const buy = button(true),
         sell = button(false),
         count = el('b');
       this.lots.set(good, [buy, sell]);
       this.stock.set(good, count);
-      this.market.append(el('div', {}, image(good), el('span', {}, GOODS[good][0] + ' ×' + n), count, buy, sell));
+      this.market.append(el('div', {}, el('span', {}, image(good), name), count, buy, sell));
     }
-    this.root.append(
-      el('header', {}, this.title, el('button', { type: 'button', 'aria-label': tr('Zamknij'), onclick: () => this.open(false) }, '×')),
-      this.summary,
-      this.effect,
+    const stat = (icon: keyof typeof ICON, label: string, value: HTMLElement) => el('span', {}, image(icon), label, value);
+    this.stores.append(...(['apples', 'hops', 'ale'] as const).map((k) => stat(k, GOODS[k][0], el('b'))));
+    this.orders.append(
+      el('div', { class: 'mood-line' }, el('strong', {}, tr('Zadowolenie')), this.mood, this.target),
+      this.bar,
+      el(
+        'div',
+        { class: 'perks' },
+        stat('peasant', tr('Napływ ludzi'), this.arrivals),
+        stat('apples', tr('Dieta'), this.diet),
+        stat('ale', tr('Piwo'), this.ale)
+      ),
       row('tax', tr('Podatki')),
       row('ration', tr('Racje')),
       this.stores,
       this.upgrade,
-      this.hint,
-      el('header', {}, ROLE.market, this.wait),
-      this.market
+      this.hint
+    );
+    this.ledger.append(el('div', { class: 'treasury' }, stat('gold', GOODS.gold[0], this.purse), this.wait), this.market);
+    this.root.append(
+      el(
+        'header',
+        {},
+        el('div', { class: 'standard' }, crest()),
+        el('div', {}, this.tier, this.title),
+        el('button', { type: 'button', 'aria-label': tr('Zamknij'), onclick: () => this.close() }, '×')
+      ),
+      el('div', { class: 'council-tabs' }, ...this.tabs),
+      this.orders,
+      this.ledger
     );
     this.open(false);
   }
 
+  private page(trading: boolean) {
+    this.orders.hidden = trading;
+    this.ledger.hidden = !trading;
+    this.tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(trading === (i === 1))));
+    (trading ? this.ledger : this.orders).scrollTop = 0;
+  }
+  close() {
+    if (this.root.hidden) return false;
+    this.open(false);
+    return true;
+  }
   bind(send: ((o: Order) => void) | null) {
+    this.latest = undefined;
     this.gameSend = send;
     this.toggle.hidden = !send;
     this.open(false);
   }
-  open(on = true) {
+  open(on = true, trading = false) {
+    if (on) this.page(trading);
     this.root.hidden = !on;
     this.toggle.setAttribute('aria-expanded', String(on));
+    if (on && this.latest) this.update(this.latest);
   }
   update(s: Snapshot) {
     const m = s.council;
     if (!m) return;
+    this.latest = s;
     write(this.status, names[s.castle] + ' · ' + m.mood + '/100');
     write(this.coins, String(s.stock.gold ?? 0));
     if (this.root.hidden) return;
     write(this.title, names[s.castle]);
-    write(this.summary, tr('Zadowolenie {m} → {t}  ·  Napływ ludzi {rate}%', { m: m.mood, t: m.target, rate: Math.round(100 * arrivalRate(m)) }));
-    write(
-      this.effect,
-      tr('Podatki {g}/min  ·  Racje {r}%  ·  Dieta +{a}  ·  Piwo +{b}', {
-        g: m.target === 0 && !s.stock.food && !s.stock.apples ? 0 : Math.round((s.people ?? 0) * c.tax[m.tax]),
-        r: Math.round(100 * c.rations[m.ration]),
-        a: m.varied ? c.variety : 0,
-        b: m.served ? c.tavern : 0,
-      })
-    );
+    write(this.mood, String(m.mood));
+    write(this.target, m.target === m.mood ? '/ 100' : '→ ' + m.target);
+    if (this.bar.style.getPropertyValue('--mood') !== m.mood + '%') this.bar.style.setProperty('--mood', m.mood + '%');
+    if (this.bar.style.getPropertyValue('--target') !== m.target + '%') this.bar.style.setProperty('--target', m.target + '%');
+    this.bar.classList.toggle('low', m.mood < c.base);
+    write(this.arrivals, Math.round(100 * arrivalRate(m)) + '%');
+    write(this.diet, m.varied ? '+' + c.variety : '–');
+    write(this.ale, m.served ? '+' + c.tavern : '–');
+    const income = m.target === 0 && !s.stock.food && !s.stock.apples ? 0 : Math.round((s.people ?? 0) * c.tax[m.tax]);
+    write(this.tax, '+' + income + '/min');
+    write(this.ration, Math.round(100 * c.rations[m.ration]) + '%');
+    write(this.purse, String(s.stock.gold ?? 0));
     for (const [b, key, i] of this.buttons)
       if (b.getAttribute('aria-pressed') !== String(m[key] === i)) b.setAttribute('aria-pressed', String(m[key] === i));
     if (this.level !== s.castle) {
       this.level = s.castle;
       const cost = c.upgrades[s.castle];
       this.upgrade.hidden = !cost;
-      if (cost) this.upgrade.replaceChildren(names[s.castle + 1], price(cost));
+      write(this.tier, tr('Poziom {n}', { n: ['I', 'II', 'III'][s.castle] }));
+      if (cost) {
+        this.upgrade.replaceChildren(image('fort'), names[s.castle + 1], price(cost));
+        this.upgrade.setAttribute('aria-label', tr('Rozbuduj do poziomu {name}', { name: names[s.castle + 1] }));
+      }
+      this.hint.hidden = !cost;
       write(this.hint, unlocks[s.castle] ?? '');
-      this.stores.replaceChildren(...(['apples', 'hops', 'ale'] as const).map((k) => el('span', {}, image(k), GOODS[k][0], el('b'))));
     }
     const cost = c.upgrades[s.castle];
     if (cost) this.upgrade.disabled = Object.entries(cost).some(([k, n]) => (s.stock[k as keyof typeof s.stock] ?? 0) < n);
     (['apples', 'hops', 'ale'] as const).forEach((k, i) => write(this.stores.children[i].lastChild as HTMLElement, String(s.stock[k] ?? 0)));
     const ready = s.towers.some((t) => t.side === s.side && t.kind === 'market' && t.built === 1);
-    this.market.hidden = !ready;
-    write(this.wait, !ready ? tr('Zbuduj targowisko') : s.tradeWait ? tr('Za {n} s', { n: s.tradeWait }) : tr('W magazynie'));
-    if (ready)
-      for (const [k, [buy, sell]] of this.lots) {
-        const amount = s.stock[k] ?? 0;
-        write(this.stock.get(k)!, String(amount));
-        buy.disabled = !!s.tradeWait || (s.stock.gold ?? 0) < c.prices[k][1];
-        sell.disabled = !!s.tradeWait || amount < c.prices[k][0];
-      }
+    write(
+      this.wait,
+      !ready ? (s.castle ? tr('Zbuduj targowisko') : tr('Wymaga Warowni i targowiska')) : s.tradeWait ? tr('Za {n} s', { n: s.tradeWait }) : ''
+    );
+    for (const [k, [buy, sell]] of this.lots) {
+      const amount = s.stock[k] ?? 0;
+      write(this.stock.get(k)!, String(amount));
+      buy.disabled = !ready || !!s.tradeWait || (s.stock.gold ?? 0) < c.prices[k][1];
+      sell.disabled = !ready || !!s.tradeWait || amount < c.prices[k][0];
+    }
   }
 }
