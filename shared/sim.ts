@@ -2,13 +2,14 @@ import { CFG } from './config.ts';
 import { twins, useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R, W, WONDERS, HAMLETS, HOMES, FIELDS, SITES, bank, dist, inSite, roadDist, solid, forestAt, fromCastle, anyCastle, isHome, onBridge, HOME_FIELD, type Site } from './map.ts';
 import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
 import { Sight } from './sight.ts';
-import { KINDS_OF_GOODS } from './types.ts';
+import { ARSENAL, type Equipment, KINDS_OF_GOODS } from './types.ts';
 import type { GardenCrop, Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stance, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
   crop?: GardenCrop;
   tempered?: boolean;
+  kit?: Equipment;
   id: number; side: Side; role: Role; alive: boolean; lostAt: number | null; hp: number;
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
@@ -37,9 +38,9 @@ interface Trace extends P { a: number; king: boolean; born: number; side: Side; 
 /** Beasts belong to a third party that never gets a view. */
 export const WILD = 9 as unknown as Side;
 const F = CFG.fort, BEAST = new Set<Role>(['wolf', 'troll']);
-export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market']);
+export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL]);
 /** Nobody attacks these on their own; it takes an order. */
-export const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market']);
+export const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL]);
 const PEOPLE: ReadonlySet<Role> = new Set((Object.keys(CFG.hp) as Role[]).filter((r) => !BUILT.has(r) && !BEAST.has(r)));
 export const isPerson = (r: Role) => PEOPLE.has(r);
 export type Work = TowerView['kind'];
@@ -69,7 +70,7 @@ export class Sim {
   captures: (Capture | null)[];
   traces: Trace[] = [];
   felled: number[];
-  queue: { role: Role; left: number }[][];
+  queue: { role: Role; left: number; kit?: Equipment }[][];
   over: Summary | null = null;
   /** Castle levels, blessings, chests and shrines. */
   forts: number[]; boons: ({ kind: Boon; until: number } | null)[]; chests: P[] = []; chestAt = Infinity; shrines: { ready: number; side: Side; k: number }[];
@@ -107,7 +108,7 @@ export class Sim {
   constructor(seed = 1, start: readonly Role[] = CFG.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
     const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap(map ?? (this.constructor as typeof Sim).lands(n)); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.sworn = [...this.teams]; this.out = per(() => false);
     this.stock = per(() => ({ ...CFG.startStock })); this.earned = per(() => 0); this.owners = HAMLETS.map(() => null); this.captures = HAMLETS.map(() => null); this.felled = FORESTS.map(() => 0); this.queue = per(() => []); this.forts = per(() => 0); this.boons = per(() => null); this.shrines = SHRINES.map(() => ({ ready: 0, side: 0 as Side, k: 0 })); this.fence = newFence();
-    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
+    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0, bows: 0, armor: 0, shields: 0, gears: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
     this.randomState = seed >>> 0;
@@ -757,7 +758,7 @@ export class Sim {
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
   view(side: Side): Snapshot {
     useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
-      id: u.id, role: u.role, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
+      id: u.id, role: u.role, ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
       ...(u.stance ? { stance: u.stance } : {}),
       crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,
       aim: u.target ? { x: round(u.target.x), z: round(u.target.z), foe: true } : u.path.length ? { x: round(u.path[u.path.length - 1].x), z: round(u.path[u.path.length - 1].z), foe: false } : null,
@@ -793,7 +794,7 @@ export class Sim {
     const events = this.events[side]; this.events[side] = [];
     return {
       time: this.time, side, stock: { food: Math.floor(this.stock[side].food), wood: Math.floor(this.stock[side].wood) },
-      queue: this.queue[side].map((q) => ({ role: q.role, left: round(q.left) })), units, foes, mates, towers, out: [...this.out], weather: this.weather,
+      queue: this.queue[side].map((q) => ({ role: q.role, left: round(q.left), ...(q.kit ? {kit:q.kit} : {}) })), units, foes, mates, towers, out: [...this.out], weather: this.weather,
       chests: this.chests.filter((c) => this.sees(side, c)).map((c) => ({ x: round(c.x), z: round(c.z) })), shrines: this.shrines.map((q, i) => ({ rest: Math.ceil(Math.max(0, q.ready - this.time)), k: this.sees(side, SHRINES[i]) ? round(q.k) : 0 })),
       boon: this.boons[side] && this.boons[side]!.until > this.time ? { kind: this.boons[side]!.kind, left: Math.ceil(this.boons[side]!.until - this.time) } : null, castle: this.forts[side], castles: this.sides.map((s) => (this.sees(side, HOMES[s]) ? this.forts[s] : null)), limit: this.limit(side),
       hamlets: HAMLETS.map((h, i) => {

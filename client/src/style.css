@@ -327,33 +327,33 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .manor .send-watch { margin-top:8px; width:100%; background:#735034; justify-content:center; padding:8px; border:1px solid #a87d45 }
 
 /* ---------- The stronghold board ----------
-   One wooden board along the bottom holds everything a ruler looks at: the map, what can be built, and the state of the realm.
-   What is read or pressed lies on parchment, dark on light. Only the stores stay at the top. */
+   As much of the screen as can be is left to the valley: the map stands in its corner, and the building bar on the bottom edge
+   is only as large as its cards. What is pressed is parchment, dark on light. */
 .wares,.realm-line { display:flex; align-items:center; gap:9px; }
-.purse .name,.do { display:none; }
+.do { display:none; } .glyph { filter:drop-shadow(0 1px 1px #1c0d0499); overflow:visible; }
 .stronghold {
-  --board:152px; --paper:#f3dcae;
+  --bar:116px; --paper:linear-gradient(#f8e7c0,#e9cd97); --leaf:linear-gradient(#fdf1d2,#e6c88f);
   --sepia:#42250f; --panel:#2f2019f2; --line:#cfa96c62; --soft:#e1c49d; --ink:#ffedc8;
 }
-.stronghold .base { left:0; right:0; bottom:0; height:var(--board); padding:9px 10px 8px; box-sizing:border-box; display:flex; align-items:flex-end; gap:10px; pointer-events:auto; background:var(--oak); border-top:2px solid #2e1d15; box-shadow:inset 0 1px 0 #b98b4c; }
-.stronghold .dock { flex:none; } .stronghold .map { padding:3px; } .stronghold .map canvas { width:clamp(140px,14vw,220px); }
-.stronghold .mid { position:relative; flex:1; min-width:0; height:100%; display:flex; justify-content:center; }
-.stronghold .chosen { position:absolute; left:0; right:0; bottom:calc(100% + 18px); width:auto; }
-.stronghold .forge { width:min(100%,1180px); height:100%; box-sizing:border-box; display:flex; flex-direction:column; padding:0; background:var(--paper); color:var(--sepia); border:2px solid #2e1d15; border-radius:6px; box-shadow:none; }
-.stronghold .tabs { flex:none; background:#2e1d14; border:0; } .stronghold .tab { font-size:13px; padding-block:4px; color:#e9cc97; }
-.stronghold .page { flex:1; min-width:0; min-height:0; gap:5px; padding:4px 6px; } .stronghold .page[hidden] { display:none; }
+.stronghold .base { left:0; right:0; bottom:0; display:flex; align-items:flex-end; gap:8px; }
+.stronghold .dock { flex:none; gap:6px; } .stronghold .map { padding:2px; border-radius:0 8px 0 0; } .stronghold .map canvas { width:clamp(140px,13vw,210px); display:block; border-radius:0 5px 0 0; }
+.stronghold .mid { position:relative; flex:1; min-width:0; display:flex; justify-content:center; }
+.stronghold .chosen { position:absolute; left:0; right:0; bottom:calc(100% + 7px); width:auto; }
+.stronghold .forge { width:min(100%,940px); height:var(--bar); box-sizing:border-box; display:flex; flex-direction:column; padding:0; pointer-events:auto; border-bottom:0; border-radius:8px 8px 0 0; overflow:hidden; }
+.stronghold .tabs { flex:none; background:#1c110b8c; border:0; } .stronghold .tab { font-size:12.5px; line-height:1; padding-block:5px; color:#e9cc97; }
+.stronghold .page { flex:1; min-width:0; min-height:0; gap:4px; padding:3px 4px; } .stronghold .page[hidden] { display:none; }
 .stronghold .page hr,.stronghold .tab i { display:none; }
-.stronghold .card { flex:1 1 0; min-width:0; max-width:124px; height:100%; align-content:center; padding:0 2px 1px; border-radius:5px; color:var(--sepia); background:#fbeac6; border:1px solid #c79f66; box-shadow:none; }
-.stronghold .card > i { width:42px; height:42px; }
-.stronghold .card > span { font-size:clamp(10.5px,.95vw,12.5px); font-weight:750; } .stronghold .card > em { font-size:13px; font-weight:800; color:var(--sepia); }
+.stronghold .card { flex:1 1 0; min-width:0; max-width:124px; height:100%; box-sizing:border-box; grid-template-columns:100%; align-content:center; padding:0 2px; border-radius:4px; color:var(--sepia); background:var(--leaf); border:1px solid #2a170c; box-shadow:inset 0 1px 0 #fffbe9,inset 0 0 0 1px #c89a5870; }
+.stronghold .card > i { width:34px; height:34px; } .stronghold .page > .card > i { width:44px; height:44px; }
+.stronghold .card > span { max-width:100%; font-size:12px; font-weight:750; line-height:1.05; white-space:normal; text-align:center; }
+.stronghold .card > em { flex-wrap:wrap; justify-content:center; line-height:1.05; font-size:12.5px; font-weight:800; color:var(--sepia); }
 .stronghold .card kbd { display:none; } .stronghold .card:hover kbd { display:block; z-index:1; color:#fff0c4; background:#42250f; border-radius:3px; }
 .stronghold .card .n { color:#8a2d1a; text-shadow:none; font-weight:800; }
-.stronghold .card:hover,.stronghold .card.on,.stronghold .card.glow { background:#fff7e0; border-color:#7c3d17; } .stronghold .card.on { box-shadow:0 0 0 2px #ac4332; }
-.stronghold .card.next { animation:none; border-color:#3f7a4c; box-shadow:0 0 0 2px #3f7a4c; } .stronghold .tab.next:not(.on)::after { animation:none; }
+.stronghold .card:hover,.stronghold .card.glow { filter:brightness(1.07); border-color:#f2bd5a; } .stronghold .card.on { box-shadow:0 0 0 2px #c94a33; }
+.stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .tab.next:not(.on)::after { animation:none; }
 .stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#b3261a; }
-.stronghold .card.locked { background:#a88257; border-style:dashed; border-color:#5d3d20; box-shadow:none; } .stronghold .card.locked > i { filter:grayscale(1); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#4f3118; }
-.stronghold .card { grid-template-columns:100%; } .stronghold .card > span { max-width:100%; white-space:normal; text-align:center; line-height:1.1; }
-.stronghold .card > em { flex-wrap:wrap; justify-content:center; line-height:1.1; } .stronghold .card:has(em bdi:nth-of-type(3)) > i { width:38px; height:38px; } .stronghold .card:has(em bdi:nth-of-type(3)) > em { font-size:12px; } .stronghold .card:has(em bdi:nth-of-type(3)) em u { width:13px; height:13px; }
+.stronghold .card.locked { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.locked > i { filter:grayscale(.85); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#b89a70; }
+.stronghold .card.fitted { box-shadow:inset 0 0 0 2px #4f9048; }
 bdi { display:inline-flex; align-items:center; }
 
 /* Two strips at the top, read the same way: the state of the realm, then the stores. The name of each figure is in its hint. */
@@ -369,17 +369,17 @@ bdi { display:inline-flex; align-items:center; }
 .stronghold .low b { animation:none; color:#ff9a8c; } .stronghold .wares .falls b::after { content:'▼'; margin-left:3px; font-size:9px; vertical-align:2px; color:#ff8a78; }
 
 /* A chain of production: one frame under the name of what it gives, and arrows with what goes from house to house. */
-.prod-line { flex:var(--n) 1 0; max-width:calc(var(--n) * 128px); min-width:0; height:100%; display:flex; flex-direction:column; border-radius:6px; background:#ffdf9714; box-shadow:inset 0 0 0 1px #cea96855; }
-.prod-name { flex:none; display:flex; align-items:center; justify-content:center; gap:4px; height:19px; font-size:12px; font-weight:800; white-space:nowrap; color:#f5ddae; } .prod-name i { width:16px; height:16px; }
-.prod-houses { flex:1; min-height:0; display:flex; align-items:center; gap:3px; padding:0 3px 3px; }
+.prod-line { flex:var(--n) 1 0; max-width:calc(var(--n) * 132px); min-width:0; height:100%; display:flex; flex-direction:column; border-radius:6px; background:#ffdf9717; }
+.prod-name { flex:none; display:flex; align-items:center; justify-content:center; gap:4px; height:16px; font-size:11.5px; line-height:1; font-weight:750; white-space:nowrap; color:#f5ddae; } .prod-name i { width:14px; height:14px; } .prod-name b { margin-left:4px; color:#ffdc84; }
+.prod-houses { flex:1; min-height:0; display:flex; align-items:center; gap:2px; padding:0 2px 2px; justify-content:center; }
 .stronghold .link { flex:none; display:grid; justify-items:center; margin:0; } .stronghold .link i { width:18px; height:18px; } .stronghold .link::after { content:'➜'; font-size:13px; line-height:1; color:#ffcf6b; }
 
 /* What is selected stands on its own sheet above the board. */
-.stronghold :is(.keep,.pick .orders) { background:var(--paper); color:var(--sepia); border:2px solid #2e1d15; border-radius:7px; box-shadow:0 3px 9px #160c0952; --soft:#754524; --gold:#9a5a12; }
+.stronghold :is(.keep,.pick .orders) { background:var(--paper); color:var(--sepia); border:2px solid #2e1d15; border-radius:7px; padding-block:4px; box-shadow:0 2px 7px #160c0952; --soft:#754524; --gold:#9a5a12; }
 .stronghold .keep strong { font:700 16px var(--head); } .stronghold .stars span { color:#7545244d; } .stronghold .state.good { color:#2f6a34; } .stronghold .state.bad { color:#b3261a; }
-.stronghold :is(.better,.trick) { width:auto; min-width:58px; height:auto; display:grid; justify-items:center; align-content:center; gap:2px; padding:3px 8px 4px; color:var(--sepia); background:#fbeac6; border:1px solid #c79f66; border-radius:5px; }
+.stronghold :is(.better,.trick) { width:auto; min-width:56px; height:auto; display:grid; justify-items:center; align-content:center; gap:1px; padding:2px 7px 3px; color:var(--sepia); background:var(--leaf); box-shadow:inset 0 1px 0 #fffbe9; border:1px solid #a87840; border-radius:5px; }
 .stronghold :is(.better,.trick) > i { width:32px; height:32px; } .stronghold .cross { font:700 30px/32px Georgia,serif; text-align:center; color:#a3331f; }
-.stronghold .do { display:block; font-size:11.5px; line-height:1.1; font-weight:750; white-space:nowrap; } .stronghold :is(.better,.trick):hover:not(:disabled) { background:#fff7e0; } .stronghold .trick.on { background:var(--garnet); color:#fff1b9; }
+.stronghold .do { display:block; font-size:11.5px; line-height:1.1; font-weight:750; white-space:nowrap; } .stronghold :is(.better,.trick):hover:not(:disabled) { filter:brightness(1.06); border-color:#6d3a16; } .stronghold .trick.on { background:var(--garnet); color:#fff1b9; }
 .stronghold .trick[hidden],.stronghold .better[hidden] { display:none; }
 .stronghold .keep .production .btn { color:var(--sepia); }
 
@@ -389,8 +389,8 @@ bdi { display:inline-flex; align-items:center; }
 /* The village ledger is on parchment like the council. */
 .stronghold .manor { color:var(--sepia); background:var(--paper); border:2px solid #301b0c; border-radius:7px; box-shadow:var(--gilt),0 10px 24px #24100854; }
 .stronghold .manor small { color:#754524; } .stronghold .manor header { border-color:#94633263; } .stronghold .manor header button { color:#8a2d1a; } .stronghold .manor .plots button { border-color:#94633240; } .stronghold .manor .plots button:enabled:hover { background:#fff3cf; color:inherit; } .stronghold .manor button.owned { color:#2f6a34; background:#8bba5438; } .stronghold .manor .send-watch { color:#fff0c4; }
-@media (max-width:1240px) { .boards { gap:5px; } .stronghold .top { padding-inline:4px; } .stronghold .purse { gap:3px; padding-inline:2px 4px; } .stronghold .purse > i { width:24px; height:24px; } .stronghold .purse b { font-size:15px; } .stronghold .gold b { font-size:17px; } .stronghold .page { gap:4px; padding-inline:4px; } .stronghold .card { padding-inline:1px; } .stronghold .card > span { font-size:10.5px; letter-spacing:-.2px; } .stronghold .card > em { font-size:12px; } .stronghold .base { gap:7px; padding-inline:7px; } .stronghold .link i { width:15px; height:15px; } .prod-houses { gap:1px; padding-inline:2px; } }
-@media (max-width:1000px) { .stronghold { --board:128px; } .stronghold .map canvas { width:112px; } .stronghold .card > i { width:32px; height:32px; } }
+@media (max-width:1240px) { .boards { gap:5px; } .stronghold .top { padding-inline:4px; } .stronghold .purse { gap:3px; padding-inline:2px 4px; } .stronghold .purse > i { width:24px; height:24px; } .stronghold .purse b { font-size:15px; } .stronghold .gold b { font-size:17px; } .stronghold .page { gap:3px; padding-inline:3px; } .stronghold .card { padding-inline:1px; } .stronghold .card > span { font-size:10.5px; letter-spacing:-.2px; } .stronghold .card > em { font-size:12px; } .stronghold .base { gap:5px; } .stronghold .link i { width:15px; height:15px; } .prod-houses { gap:1px; padding-inline:2px; } }
+@media (max-width:1000px) { .stronghold .map canvas { width:112px; } .stronghold .card > i { width:30px; height:30px; } }
 
 .stronghold .goal > div { display:grid; gap:1px; } .stronghold .goal small { font-size:12.5px; font-weight:500; color:var(--soft); } .stronghold .goal small:empty { display:none; }
 .stronghold .goal i { width:30px; height:30px; }

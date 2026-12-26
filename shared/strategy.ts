@@ -9,7 +9,7 @@ const C = CFG.bots.strategy;
 type Report = P & { kind: 'loss'|'tower'|'force'|'supply'; side: Side; at: number; weight: number };
 export type Reports = Report[];
 export const supplyValue = (t:TowerView) => t.kind==='bakery' || t.kind==='mill' ? 3 :
-  t.kind==='smithy' || t.kind==='shaft' || t.kind==='farm' ? 2 : t.kind==='hut' || t.kind==='quarry' ? 1 : 0;
+  t.kind==='smithy' || t.kind==='armorer' || t.kind==='bowyer' || t.kind==='engineer' || t.kind==='shieldmaker' || t.kind==='shaft' || t.kind==='farm' ? 2 : t.kind==='hut' || t.kind==='quarry' ? 1 : 0;
 
 /** Only positions age in memory. An attack always needs a fresh target key. */
 export function observe(old: Reports, s: Snapshot, enemies: Side[]) {
@@ -134,8 +134,11 @@ export function approachPoint(home:P,keep:P,range:number,sign:number) {
  * Leave original plan indices intact for retries and mining quotas. */
 export function bottleneck(s:Snapshot,own:Snapshot['towers'],lord:Lord) {
   const rules=CFG.siege, st=s.stock;
-  if(s.time<C.opening || !own.some(t=>t.kind==='barracks') || st.wood<C.reserve) return;
+  if(s.time<C.opening || !own.some(t=>t.kind==='barracks')) return;
   const n=(kind:TowerView['kind'])=>own.filter(t=>t.kind===kind).length;
+  // Sacks of flour in the yard and nobody to bake them: an oven is the cheapest army there is.
+  if((st.flour??0)>=rules.jobs.bakery.take*rules.reserveBatches*2 && (st.bread??0)<C.food && n('bakery')<=n('mill')) return 'bakery';
+  if(st.wood<C.reserve) return;
   if(s.people>=s.limit-1 && s.limit<(s.out.length===2?rules.roomMax:rules.roomCrowd)) return 'cottage';
   if(!s.free || (st.bread??0)>=C.food || (lord!=='baron' && st.wood<C.surplus)) return;
   const mills=n('mill'),ovens=n('bakery');
