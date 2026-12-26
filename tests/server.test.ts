@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
+import { Unpacker } from '../shared/wire.ts';
 import type { ServerMsg } from '../shared/types.ts';
 
 const PORT = 3917;
@@ -10,8 +11,8 @@ before(async () => { proc = spawn(process.execPath, ['server/index.ts'], { env: 
 after(() => { proc.kill(); });
 
 class Client {
-  log: ServerMsg[] = []; ws = new WebSocket(`ws://localhost:${PORT}/ws`); open = new Promise((r) => this.ws.once('open', r));
-  constructor() { this.ws.on('message', (d) => this.log.push(JSON.parse(String(d)))); }
+  log: ServerMsg[] = []; wire = new Unpacker(); ws = new WebSocket(`ws://localhost:${PORT}/ws`); open = new Promise((r) => this.ws.once('open', r));
+  constructor() { this.ws.on('message', (d) => this.log.push(this.wire.open(JSON.parse(String(d)))!)); }
   send(m: unknown) { this.ws.send(typeof m === 'string' ? m : JSON.stringify(m)); }
   async wait<K extends ServerMsg['m']>(m: K, ok: (x: Extract<ServerMsg, { m: K }>) => boolean = () => true) {
     for (let i = 0; i < 300; i++) { const f = this.log.findLast((x) => x.m === m && ok(x as never)); if (f) return f as Extract<ServerMsg, { m: K }>; await new Promise((r) => setTimeout(r, 10)); }

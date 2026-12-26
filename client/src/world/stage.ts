@@ -215,6 +215,6 @@ export class Stage {
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, U.uTime.value); this.life.update(dt, this.folk, c, this.danger); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
   private nth = 0;
-  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : 2) === 0; // from far away nobody sees a shadow lag by three frames
+  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : 2) === 0; // from far away nobody sees a shadow lag by three frames
     if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }); }
 }

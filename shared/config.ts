@@ -155,8 +155,30 @@ export const CFG = {
      * the time before which they march without a ram, the share of losses that sends them home, the rest after that, and the part that stays to guard.
      */
     lords: {
-      baron: { first: 500, base: 8, per: 52, top: 30, bare: 0, quit: 0.3, rest: 60, guard: 0.25 },
-      gromislaw: { first: 300, base: 5, per: 75, top: 20, bare: 600, quit: 0.5, rest: 25, guard: 0.12 },
+      /** `crowd` is the same for three or four kingdoms. */
+      baron: { crowd: { first: 400, base: 6, per: 70, top: 24 }, first: 500, base: 8, per: 52, top: 30, bare: 0, quit: 0.3, rest: 60, guard: 0.25 },
+      gromislaw: { crowd: { first: 270, base: 5, per: 85, top: 18 }, first: 300, base: 5, per: 75, top: 20, bare: 600, quit: 0.5, rest: 25, guard: 0.12 },
+    },
+  },
+
+  /**
+   * How bots play. Nobody cheats: every level sees what a person would see and pays what a person would pay. `think` is the pause between
+   * two looks at the land, in seconds, and `army` the most soldiers he cares to lead in the stronghold mode, `towers` how many he builds, and `stone` whether he turns to stone walls and higher towers. `clever` bots fight by the rules of
+   * `tactics.ts` and keep two groups busy.
+   */
+  bots: {
+    skill: { easy: { think: 3, army: 14, towers: 2, stone: false, clever: false }, normal: { think: 1.15, army: 99, towers: 99, stone: true, clever: false }, hard: { think: 0.6, army: 99, towers: 99, stone: true, clever: true } },
+    /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
+    counter: { fell: 8, over: 80, part: 0.6 },
+    /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. */
+    tactics: { weak: 0.3, well: 0.85, nerve: 1.6, near: 26, run: 12, tower: 1.5, shield: 0.4, lesson: 5, pause: 75 },
+    /**
+     * The two lords in the hooded mode: soldiers for a raid on the rival castle, most towers, guards of the king, peasants, seconds before
+     * the first false crown and between two of them, the part of witches among soldiers, and how fresh a trail has to be.
+     */
+    hoods: {
+      baron: { raid: 14, towers: 5, walls: 7, guards: 0, hands: 12, crown: 90, crowns: 100, witch: 0.5, trail: 28 },
+      gromislaw: { raid: 8, towers: 1, walls: 0, guards: -1, hands: 10, crown: 260, crowns: 260, witch: 0.34, trail: 45 },
     },
   },
 

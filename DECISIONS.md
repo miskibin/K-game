@@ -112,3 +112,10 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **No roads painted across the stronghold lands.** They were taken out on purpose; people walk where they like.
 - **The barracks have a yard** (12 by 16 m, a house and fenced ground in front of it). The three recruits are scenery in `drill.ts`: always as many, so a rival learns nothing from them, and they run inside when enemies come close. They stop resting while soldiers are being trained.
 - **Workshops hum only for their own side.** A sound of a rival's mill would tell that somebody works there.
+- **The stronghold mode comes first.** It is the one being developed; the hooded mode only has to keep working.
+- **Room for hundreds of people.** Sight is kept in squares of 12 m, a group shares the way of its leaders instead of everybody looking for his own, and open land around a fence is remembered until the fence changes. `npm run bench` shows what a crowd costs.
+- **Snapshots travel as differences** (`shared/wire.ts`), one packer per connection, made only from what `view()` has let out. The first one after joining is whole.
+- **Shadows and silhouettes use rougher shapes, and so do people far away** (`client/src/world/coarse.ts`). The step comes when the difference is about one pixel. All figures go through the same function, so hooded ones stay alike.
+- **Three levels of bots, none of which cheats** (`CFG.bots.skill`). Easy looks at the land rarely, leads a small army and builds in wood only. Hard looks often, strikes the weakest, saves the wounded, leaves a lost fight and marches with more people after a march that failed.
+- **Two styles, chosen for each bot** (`CFG.siege.lords`): the patient baron and hasty Gromisław. Level and style are separate choices.
+- **A castle that has just lost its army is attacked at once** by normal and hard bots (`CFG.bots.counter`), and nobody waits for more soldiers when there is no room for them. Without this, matches of bots went on for forty minutes.

@@ -36,7 +36,7 @@ let quality: Prefs['quality'] = 'medium';
 const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(); };
 
 const screens = new Screens(ui, prefs, {
-  solo(k) { leave(); kind = k; link = new Local(k, prefs.name || tr('Ty'), receive, k === 'tutorial' ? 'hoods' : prefs.game); this.lord(prefs.lord); }, tell(msg) { link?.send(msg); }, lord(l) { if (link instanceof Local) link.lord = l; },
+  solo(k) { leave(); kind = k; link = new Local(k, prefs.name || tr('Ty'), receive, k === 'tutorial' ? 'hoods' : prefs.game, prefs.lord); }, tell(msg) { link?.send(msg); },
   host() { connect(null); }, join(code) { connect(code); }, quit() { home(); },
   ready(on) { link?.send({ m: 'ready', on }); }, surrender() { link?.send({ m: 'surrender' }); screens.close(); },
   look(l) { dress(); link?.send({ m: 'look', look: l }); }, show: parade, table() { if (room) screens.room(room, kind === 'solo'); else home(); },
@@ -77,8 +77,6 @@ function land(game: GameMode, many: boolean): boolean {
   held = []; veil.textContent = tr('Rysuję krainę…'); veil.classList.add('on'); screens.close();
   setTimeout(() => { stage.setMap(id); veil.classList.remove('on'); const q = held!; held = null; q.forEach(receive); }, 60); return true;
 }
-/** Only at the own table can the lord be chosen. */
-const lord = () => (kind === 'solo' ? prefs.lord : 'baron');
 function receive(m: ServerMsg) {
   if (held) { if (m.m !== 'snap') held.push(m); return; } if (m.m === 'start' && land(m.game, m.realms.length > 2)) { held!.push(m); return; }
   switch (m.m) {
@@ -88,8 +86,8 @@ function receive(m: ServerMsg) {
       if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(m, kind === 'solo'); if (m.phase === 'end') screens.rematch(m); break;
     }
     case 'start':
-      screens.close(); parade(false); stage.orbit = null; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[lord()].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
-      game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); }; if (m.game === 'siege' && realms.length === 2 && realms[1 - m.side].bot) game.rival = new Rival(lord(), m.side, sfx.voices, (n, t, s) => hud.speech(n, t, s), () => sfx.herald()); hud.bind(game); music = ''; play('match');
+      screens.close(); parade(false); stage.orbit = null; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
+      game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); }; if (m.game === 'siege' && realms.length === 2 && realms[1 - m.side].bot) game.rival = new Rival(realms[1 - m.side].lord, m.side, sfx.voices, (n, t, s) => hud.speech(n, t, s), () => sfx.herald()); hud.bind(game); music = ''; play('match');
       if (kind === 'tutorial') lesson(0); else hud.big(m.game === 'siege' ? tr('Zbuduj twierdzę') : realms.length > 2 ? tr('Znajdź wrogich władców') : realms[1 - m.side].look.queen ? tr('Znajdź wrogą królową') : tr('Znajdź wrogiego króla'), odds(realms, m.side)); break;
     case 'snap': game?.receive(m.s); if (kind === 'tutorial') teach(); break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
@@ -133,5 +131,5 @@ stage.look(0, 2, 215, true); stage.setTime(0.3); stage.orbit = 0; stage.setVisio
 { const c = invite(); let seat: string | null = null; try { seat = c && sessionStorage.getItem(`seat:${c}`); } catch { /* private mode */ } if (c && seat) connect(c); }
 const debug = new Debug(ui, stage, () => link);
 let last = performance.now(), heard = 0;
-stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; game?.update(dt); for (const f of line) f.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience({ ...soundscape(stage.cam, stage.cam.d), ...game?.workshops() }); } });
+stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; game?.update(dt); for (const f of line) f.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d)); } });
 if (import.meta.env.DEV) Object.assign(window, { dbg: { stage, hud, screens, sound, sfx, get game() { return game; }, get link() { return link; } } });

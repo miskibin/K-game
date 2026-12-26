@@ -52,7 +52,8 @@ export function parse(text: string): ClientMsg | null {
       ? { m: 'join', code: v.code, name: name(v.name), ...(typeof v.token === 'string' && v.token.length < 64 ? { token: v.token } : {}) } : null;
     case 'look': { const l = look(v.look); return l && { m: 'look', look: l }; }
     case 'team': return seat(v.seat) && upto(v.team, 4) ? { m: 'team', seat: v.seat, team: v.team } : null;
-    case 'chair': return seat(v.seat) && ['open', 'closed', 'easy', 'normal'].includes(v.kind) ? { m: 'chair', seat: v.seat, kind: v.kind } : null;
+    case 'chair': return seat(v.seat) && ['open', 'closed', 'easy', 'normal', 'hard'].includes(v.kind) ? { m: 'chair', seat: v.seat, kind: v.kind } : null;
+    case 'lord': return seat(v.seat) && (v.lord === 'baron' || v.lord === 'gromislaw') ? { m: 'lord', seat: v.seat, lord: v.lord } : null;
     case 'level': return seat(v.seat) && ['light', 'even', 'heavy'].includes(v.level) ? { m: 'level', seat: v.seat, level: v.level } : null;
     case 'game': return v.game === 'hoods' || v.game === 'siege' ? { m: 'game', game: v.game } : null;
     case 'ready': return { m: 'ready', on: v.on === true };

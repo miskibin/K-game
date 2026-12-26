@@ -1,6 +1,7 @@
 import type { Sim } from '../../shared/sim.ts';
 import { CFG } from '../../shared/config.ts';
 import { Room, type RoomKind } from '../../shared/room.ts';
+import { Unpacker, type WireMsg } from '../../shared/wire.ts';
 import type { ClientMsg, GameMode, Lord, ServerMsg } from '../../shared/types.ts';
 
 export interface Link { send(m: ClientMsg): void; close(): void; paused: boolean; readonly solo: boolean }
@@ -11,11 +12,9 @@ export class Local implements Link {
   paused = false; readonly solo = true;
   /** Speed of training, and a way into its rules, for the debug window. */
   speed = 1; tweak(f: (s: Sim) => void) { if (this.room.sim) f(this.room.sim); }
-  /** Who commands the bot; counts from the next match on. */
-  set lord(l: Lord) { this.room.lord = l; }
   private room: Room; private timer: number; private last = performance.now();
-  constructor(kind: Exclude<RoomKind, 'table'>, name: string, get: Get, game: GameMode = 'hoods') {
-    this.room = new Room('solo', kind); this.room.game = game;
+  constructor(kind: Exclude<RoomKind, 'table'>, name: string, get: Get, game: GameMode = 'hoods', lord: Lord = 'baron') {
+    this.room = new Room('solo', kind); this.room.game = game; this.room.seats[1].lord = lord;
     queueMicrotask(() => this.room.join(name, (m) => get(structuredClone(m)), 'me'));
     this.timer = window.setInterval(() => {
       const now = performance.now(), step = 1000 / CFG.tick / (this.speed || 1);
@@ -40,9 +39,9 @@ export class Online implements Link {
     this.open();
   }
   private open() {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${new URL('ws', location.href.split('?')[0]).pathname}`); this.ws = ws;
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${new URL('ws', location.href.split('?')[0]).pathname}`); this.ws = ws; const wire = new Unpacker();
     ws.onopen = () => { this.tries = 0; this.state('open'); ws.send(JSON.stringify(this.seat ? { m: 'join', name: this.name, ...this.seat } : this.first)); };
-    ws.onmessage = (e) => { const m = JSON.parse(e.data) as ServerMsg; if (m.m === 'room') { this.seat = { code: m.code, token: m.token }; try { sessionStorage.setItem(`seat:${m.code}`, m.token); } catch { /* private mode */ } } if (m.m === 'error' && m.code !== 'bad') this.closed = true; this.get(m); };
+    ws.onmessage = (e) => { const m = wire.open(JSON.parse(e.data) as WireMsg); if (!m) return; if (m.m === 'room') { this.seat = { code: m.code, token: m.token }; try { sessionStorage.setItem(`seat:${m.code}`, m.token); } catch { /* private mode */ } } if (m.m === 'error' && m.code !== 'bad') this.closed = true; this.get(m); };
     ws.onclose = () => { if (this.closed || this.ws !== ws) return; if (!this.seat && this.tries >= 1) { this.closed = true; this.state('failed'); return; } this.state('lost'); this.tries++; if (this.tries > 40) { this.state('failed'); return; } setTimeout(() => { if (!this.closed) this.open(); }, Math.min(3000, 400 * this.tries)); };
   }
   send(m: ClientMsg) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }

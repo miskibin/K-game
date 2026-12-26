@@ -1,6 +1,7 @@
 import { CFG } from './config.ts';
 import { useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R, W, WONDERS, HAMLETS, HOMES, FIELDS, SITES, bank, dist, inSite, roadDist, solid, forestAt, fromCastle, anyCastle, isHome, onBridge, HOME_FIELD, type Site } from './map.ts';
-import { HARD, blocked, cell, clear, findPath, nearestFree, newFence } from './path.ts';
+import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
+import { Sight } from './sight.ts';
 import type { Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
@@ -34,7 +35,8 @@ const F = CFG.fort, BEAST = new Set<Role>(['wolf', 'troll']);
 export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery']);
 /** Nobody attacks these on their own; it takes an order. */
 const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery']);
-export const isPerson = (r: Role) => !BUILT.has(r) && !BEAST.has(r);
+const PEOPLE: ReadonlySet<Role> = new Set((Object.keys(CFG.hp) as Role[]).filter((r) => !BUILT.has(r) && !BEAST.has(r)));
+export const isPerson = (r: Role) => PEOPLE.has(r);
 export type Work = TowerView['kind'];
 const T = CFG.tower;
 export const maxHp = (u: { role: Role; level: number; tough: number }) => (u.role === 'tower' ? T.hp[u.level] : u.role === 'wall' || u.role === 'gate' ? CFG.wall.hp[u.level] : CFG.hp[u.role]) * u.tough;
@@ -90,7 +92,7 @@ export class Sim {
   constructor(seed = 1, start: readonly Role[] = CFG.start, levels: Level[] = ['even', 'even'], teams?: readonly number[]) {
     const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap((this.constructor as typeof Sim).lands[n > 2 ? 1 : 0]); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.out = per(() => false);
     this.stock = per(() => ({ ...CFG.startStock })); this.earned = per(() => 0); this.owners = HAMLETS.map(() => null); this.captures = HAMLETS.map(() => null); this.felled = FORESTS.map(() => 0); this.queue = per(() => []); this.forts = per(() => 0); this.boons = per(() => null); this.shrines = SHRINES.map(() => ({ ready: 0, side: 0 as Side, k: 0 })); this.fence = newFence();
-    this.log.paths = per(() => []); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => null);
+    this.log.paths = per(() => []); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
     let a = seed >>> 0;
@@ -104,7 +106,7 @@ export class Sim {
   protected sortBits() { this.bits = this.sides.map((s) => this.sides.reduce<number>((b, q) => b | (this.friend(s, q) ? 16 << q : 1 << q), 0)); }
   /** Teams have changed: old friends may bar the way now, and new friends must not go on fighting each other. */
   protected realign() {
-    this.sortBits(); this.eyes.fill(null);
+    this.sortBits(); this.blink();
     for (const s of this.sides) for (const m of [this.names[s], this.spied[s], this.foundKing[s]]) for (const u of [...m.keys()]) if (this.friend(u.side, s)) m.delete(u);
     for (const u of this.units) if (u.target && this.friend(u.target.side, u.side)) { u.target = null; u.auto = false; if (u.mode === 'fight') u.mode = 'idle'; }
     this.hits = this.hits.filter((h) => !h.by || !this.friend(h.by.side, h.to.side)); this.swings = this.swings.filter((q) => !this.friend(q.by.side, q.to.side));
@@ -117,7 +119,7 @@ export class Sim {
       target: null, auto: false, post: null, swing: 0.2, repath: 0, hurt: -99, guard: false, site: null, work: 0, load: null, amount: 0, crown: 0, stride: 0, outside: 0, blows: 0, push: { x: 0, z: 0 }, level: 0, built: 1, up: 0, build: null, goal: null, after: null, rot: 0, kills: 0, den: -1, tough: 1, folk: -1,
     };
     if (!isPerson(role)) u.masked = false;
-    this.units.push(u); this.eyes.fill(null);
+    this.units.push(u); this.blink();
     return u;
   }
   /** Do these two stand together? Beasts are friends of nobody but beasts. */
@@ -161,18 +163,17 @@ export class Sim {
     if (o.t === 'move') {
       const c = nearestFree(o), cx = us.reduce((s, u) => s + u.x, 0) / us.length, cz = us.reduce((s, u) => s + u.z, 0) / us.length;
       const a = Math.atan2(c.x - cx, c.z - cz);
-      let lead: P[] = [];
+      // Whoever finds a way of his own leads: those who come after him join it as far along as they can see. A crowd that stands together needs one search.
+      const leads: { u: Unit; way: P[] }[] = [];
       us.forEach((u, i) => {
         const [f, r] = slot(i), sa = Math.sin(a), ca = Math.cos(a);
         u.goal = us.length === 1 ? c : { x: c.x + sa * f + ca * r, z: c.z + ca * f - sa * r };
-        // The first one finds the way. Whoever stands near him joins it as far along as he can see, instead of looking for a way of his own.
-        const g = nearestFree(u.goal), bit = this.bit(u); if (!i) { this.go(u, u.goal); lead = u.path.slice(); return; }
-        if (lead.length > 1 && dist(u, us[0]) < 45) {
-          let k = Math.min(3, lead.length - 1); while (k >= 0 && !clear(u, lead[k], this.fence, bit)) k--;
-          const way = k >= 0 ? lead.slice(k) : [...findPath(u, us[0], this.fence, bit), ...lead], last = way[way.length - 2] ?? u;
-          if (clear(last, g, this.fence, bit)) way[way.length - 1] = g; u.path = way; u.mode = 'walk'; return;
-        }
-        this.go(u, u.goal);
+        const g = nearestFree(u.goal), bit = this.bit(u), end = (way: P[]) => { if (clear(way[way.length - 2] ?? u, g, this.fence, bit)) way[way.length - 1] = g; u.path = way; u.mode = 'walk'; };
+        const close = leads.filter((q) => dist(u, q.u) < 45).sort((p, q) => dist(u, p.u) - dist(u, q.u));
+        for (const { way } of close) { let k = Math.min(3, way.length - 1); while (k >= 0 && !clear(u, way[k], this.fence, bit)) k--; if (k >= 0) return end(way.slice(k)); }
+        // Around a corner from everybody: first to the closest one who knows the way.
+        if (close.length) { const to = findPath(u, close[0].u, this.fence, bit); if (to.length && dist(to[to.length - 1], close[0].u) < 2) { const way = [...to, ...close[0].way]; leads.push({ u, way }); return end(way.slice()); } }
+        this.go(u, u.goal); if (u.path.length > 1) leads.push({ u, way: u.path.slice() });
       });
     } else if (o.t === 'gather') {
       if (!SITES[o.site]) return;
@@ -223,7 +224,7 @@ export class Sim {
     if (!first && bad) this.emit(side, { e: 'denied', why: 'place' }); this.refence(); return first;
   }
   protected refence() {
-    this.fence.fill(0);
+    this.fence.fill(0); refenced(this.fence);
     for (const u of this.units) if (u.alive && u.role === 'wall') for (let k = -4; k <= 4; k++) for (const o of [-0.35, 0.35]) this.fence[cell({ x: u.x + Math.sin(u.rot) * k * 0.5 + Math.cos(u.rot) * o, z: u.z + Math.cos(u.rot) * k * 0.5 - Math.sin(u.rot) * o })] |= 1 << u.side;
   }
   /** Which walls are in this unit's way: those of everybody else. */
@@ -266,20 +267,22 @@ export class Sim {
   }
 
   // ---------- perception ----------
-  /** Is this place in the side's sight? */
+  /** Is this place in the side's sight? With `more`, whoever sees farther than 20 m sees so much farther still. */
   sees(side: Side, p: P, more = 0): boolean {
     if (this.gone[side]) return true;
-    const e = this.eyes[side] ?? (this.eyes[side] = this.look(side));
-    for (let i = 0; i < e.length; i += 3) { const x = e[i] - p.x, z = e[i + 1] - p.z; const d = x * x + z * z; if (d < e[i + 2] || (more && e[i + 2] > 400 && d < (Math.sqrt(e[i + 2]) + more) ** 2)) return true; }
-    return false;
+    const e = more ? this.far[side] : this.eyes[side]; if (!e.fresh || (more && this.farBy !== more)) this.look(side, e, more);
+    return e.has(p);
   }
-  /** Circles of sight: x, z and squared radius of every one. Refreshed twice a step. */
-  protected eyes: (number[] | null)[] = [];
+  /** What every side sees, sorted by place, and the same for what shows from `farBy` metres farther. Refreshed twice a step. */
+  private eyes: Sight[] = []; private far: Sight[] = []; private farBy = 0;
+  /** People have moved: whoever asks next looks again. */
+  protected blink() { for (const e of this.eyes) e.fresh = false; for (const e of this.far) e.fresh = false; }
   /** Allies share what they see. */
-  protected look(side: Side) {
-    const out: number[] = [], r = this.sight(), ours = this.sides.filter((s) => this.friend(s, side) && !this.out[s]); for (const s of ours) out.push(HOMES[s].x, HOMES[s].z, this.homeSight() ** 2); HAMLETS.forEach((h, i) => { const o = this.owners[i]; if (o !== null && this.friend(o, side)) out.push(h.x, h.z, CFG.visionHamlet ** 2); });
-    for (const u of this.units) if (u.alive && u.side !== WILD && this.friend(u.side, side) && (u.role !== 'wall' || u.id % 2)) out.push(u.x, u.z, (u.role === 'tower' ? T.vision : BUILT.has(u.role) ? 7 : r) ** 2);
-    return out;
+  private look(side: Side, out: Sight, more: number) {
+    if (more && more !== this.farBy) { this.farBy = more; for (const e of this.far) e.fresh = false; }
+    const add = (p: P, r: number) => out.add(p.x, p.z, r > 20 ? r + more : r), r = this.sight(), home = this.homeSight(), ours = this.sides.map((s) => this.friend(s, side)); out.clear();
+    for (const s of this.sides) if (ours[s] && !this.out[s]) add(HOMES[s], home); HAMLETS.forEach((h, i) => { const o = this.owners[i]; if (o !== null && ours[o]) add(h, CFG.visionHamlet); });
+    for (const u of this.units) if (u.alive && ours[u.side] && (u.role !== 'wall' || u.id % 2)) add(u, u.role === 'tower' ? T.vision : BUILT.has(u.role) ? 7 : r);
   }
   protected homeSight(): number { return CFG.visionHome; }
   /** How far people see in this weather. */
@@ -309,7 +312,7 @@ export class Sim {
   step() {
     if (this.over) return; useMap(this.map);
     const dt = 1 / CFG.tick;
-    this.n++; this.time = this.n / CFG.tick; this.eyes.fill(null); this.spare = 2;
+    this.n++; this.time = this.n / CFG.tick; this.blink(); this.spare = 2;
     if (this.n % CFG.tick === 0 && this.units.some((u) => !u.alive)) { for (const u of this.units) if (!u.alive) { this.fallen.push(u); for (const s of this.sides) { this.names[s].delete(u); this.spied[s].delete(u); this.foundKing[s].delete(u); } } this.units = this.units.filter((u) => u.alive); }
     this.economy(dt); this.sky(); this.wonders(dt);
     if (this.n % 3 === 0) this.watch();
@@ -323,7 +326,7 @@ export class Sim {
     this.flags(dt);
     this.closing(dt);
     if (this.over) return;
-    this.eyes.fill(null); this.updateNames(dt);
+    this.blink(); this.updateNames(dt);
     if (this.n % (2 * CFG.tick) === 0) for (const s of this.sides) if (!this.out[s]) { const k = this.king(s); this.log.paths[s].push({ x: round(k.x), z: round(k.z) }); }
     if (this.n % CFG.tick === 0) this.traces = this.traces.filter((t) => this.time - t.born < CFG.printLife);
   }
@@ -436,11 +439,11 @@ export class Sim {
   /** Fighters without orders look after themselves and their king. */
   protected watch() {
     const on = new Map<Unit, number>(); for (const q of this.units) if (q.alive && q.target) on.set(q.target, (on.get(q.target) ?? 0) + 1);
+    const prey = this.sides.map((s) => this.units.filter((f) => f.alive && !this.friend(f.side, s) && !QUIET.has(f.role)));
     for (const u of this.units) {
       if (!u.alive || u.target || this.above(u) || !isFighter(u.role) || u.site !== null || u.build || (u.mode !== 'idle' && !u.guard)) continue;
       const king = this.king(u.side); let best: Unit | null = null, bd: number = CFG.aggro;
-      for (const f of this.units) {
-        if (!f.alive || this.friend(f.side, u.side) || QUIET.has(f.role)) continue;
+      for (const f of prey[u.side]) {
         if (!u.guard && Math.abs(f.x - u.x) > CFG.aggro + 6) continue;
         const d = Math.min(dist(u, f), u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0) + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0); if (d < bd && this.visibleTo(u.side, f)) { bd = d; best = f; }
       }
@@ -497,14 +500,18 @@ export class Sim {
   }
   /** Figures keep a little distance, so that a group never melts into one. */
   protected spread() {
-    const us = this.units.filter((u) => u.alive && u.mode !== 'work' && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u));
-    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
-      const a = us[i], b = us[j]; if (Math.abs(a.x - b.x) >= 3 || Math.abs(a.z - b.z) >= 3) continue; const wide = a.role === 'tower' || b.role === 'tower' ? 2.3 : a.mode === 'fight' || b.mode === 'fight' ? 3 : 1.5, d = dist(a, b); if (d >= wide) continue;
+    const us = this.units.filter((u) => u.alive && u.mode !== 'work' && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u)), n = us.length;
+    // Nearly every pair is far apart, so positions lie side by side in plain arrays and most pairs cost one comparison.
+    if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const ex = xs[i] - xs[j]; if (ex >= 3 || ex <= -3) continue; const ez = zs[i] - zs[j]; if (ez >= 3 || ez <= -3) continue;
+      const a = us[i], b = us[j], wide = a.role === 'tower' || b.role === 'tower' ? 2.3 : a.mode === 'fight' || b.mode === 'fight' ? 3 : 1.5, d = dist(a, b); if (d >= wide) continue;
       const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang) * k, dz = Math.sin(ang) * k;
       const p = { x: a.x - dx, z: a.z - dz }, q = { x: b.x + dx, z: b.z + dz };
-      if (a.role !== 'tower' && !this.shut(a, p)) { a.x = p.x; a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { b.x = q.x; b.z = q.z; }
+      if (a.role !== 'tower' && !this.shut(a, p)) { xs[i] = a.x = p.x; zs[i] = a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { xs[j] = b.x = q.x; zs[j] = b.z = q.z; }
     }
   }
+  private xs = new Float64Array(256); private zs = new Float64Array(256);
 
   /** Footprints appear only where the rival was not watching: tracks tell where someone went, not who walks right there. */
   protected walked(u: Unit, moved: number) {
@@ -602,8 +609,9 @@ export class Sim {
 
   /** A village goes to whoever stands in it unopposed. */
   protected flags(dt: number) {
+    const folk = this.sides.map((s) => this.alive(s));
     HAMLETS.forEach((h, i) => {
-      const at = this.sides.filter((s) => this.near(s, h, CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
+      const at = this.sides.filter((s) => folk[s].some((u) => dist(u, h) < CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
       if (at.some((s) => !this.friend(s, at[0]))) { if (c) c.paused = true; return; }
       if (!at.length || (o !== null && this.friend(o, at[0]))) { this.captures[i] = null; return; }
       const s = c && at.includes(c.side) ? c.side : at[0];
