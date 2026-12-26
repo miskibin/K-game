@@ -107,7 +107,9 @@ export class Wear {
     const fire = v.kind === 'smithy' || v.kind === 'bakery', dusty = v.kind === 'mill' || v.kind === 'hut';
     const cottage = v.kind === 'cottage';
     // The cottage facade sits well inside the eight-metre plot. Keep the pool against its windows.
-    const lamp = fire ? 156 : cottage ? 112 : v.kind === 'mill' ? 75 : 0;
+    const garden = v.kind === 'orchard' || v.kind === 'hopyard';
+    const yard = v.kind === 'inn' || v.kind === 'brewery' || v.kind === 'market';
+    const lamp = v.kind === 'inn' ? 164 : v.kind === 'brewery' ? 122 : fire ? 156 : cottage ? 112 : v.kind === 'mill' ? 75 : 0;
     const sideways = v.kind === 'gate' && d > w;
     for (let j = Math.max(0, Math.floor(v.z+H/2-d-4)); j < Math.min(H,v.z+H/2+d+4); j++) {
       for (let i = Math.max(0, Math.floor(v.x+W/2-w-4)); i < Math.min(W,v.x+W/2+w+4); i++) {
@@ -120,8 +122,18 @@ export class Wear {
         }
         const across = sideways ? z : x, front = sideways ? x-w : z-d;
         const step = falloff(across/3.6, front/3.6);
-        const light = cottage ? falloff((x+0.4)/3.8, (z-1.6)/3.2) : falloff(across/3.5, front/3.3);
-        a[k+1] = Math.max(a[k+1], Math.round(Math.max(rim*(wall ? 155 : 207), step*(v.kind === 'wall' ? 0 : 210))));
+        const light = v.kind === 'inn' ? falloff((x+1.1)/4.3, (z-1.6)/3.2)
+          : v.kind === 'brewery' ? falloff((x-1.8)/2.8, (z-1.6)/2.6) : cottage ? falloff((x+0.4)/3.8, (z-1.6)/3.2) : falloff(across/3.5, front/3.3);
+        // Use the land's own mottled soil. Keep grass between rows and wear paths at the entrances.
+        let worn = rim * (wall ? 155 : 207);
+        if (garden) {
+          worn = Math.max(146 * falloff(x / 4.95, (z - 2.55) / 1.65), 154 * falloff(x / 1.75, (z - 4.6) / 3.9));
+          if (v.kind === 'hopyard') worn = Math.max(worn, 148 * falloff(x / 6.1, (Math.abs(z + 1.35) - 2) / 1.45));
+        } else if (yard) {
+          worn = 213 * falloff(x / (w + 1.9), z / (d + 2.2));
+        }
+        const entrance = garden ? 0 : v.kind === 'wall' ? 0 : yard ? 165 : 210;
+        a[k+1] = Math.max(a[k+1], Math.round(Math.max(worn, step * entrance)));
         if (fire || dusty) {
           const dust = falloff((x-(fire ? 1.6 : -1.6))/3.4, (z-d+0.6)/3.2);
           const stain = Math.round(dust * (fire ? -120 : v.kind === 'mill' ? 115 : 64));

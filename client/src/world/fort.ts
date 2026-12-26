@@ -1,3 +1,4 @@
+import { civicModels } from './civic.ts';
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
 import type { Side, TowerView } from '../../../shared/types.ts';
@@ -37,7 +38,7 @@ export function trapGeo(side: Side) {
 type Kind = Exclude<TowerView['kind'], 'tower'>;
 /** What stands before a building is finished: a plot, poles and planks, in three storeys that go up one after another. */
 export function scaffoldGeo(kind: Kind, storey: number, land: Biome = 'meadow') {
-  const g = new Geo(400 + storey), r = rng(12 + storey), wall = kind === 'wall' || kind === 'gate', [W, D] = wall ? [2.6, 4.1] : kind === 'trap' ? [3.4, 3.4] : kind === 'barracks' ? [11.4, 7.4] : SIZE[kind as keyof typeof SIZE], w = W / 2 - 0.35, d = D / 2 - 0.35, low = kind === 'farm' || kind === 'trap', H = low ? 0 : 1.75, y0 = storey * H;
+  const g = new Geo(400 + storey), r = rng(12 + storey), wall = kind === 'wall' || kind === 'gate', [W, D] = wall ? [2.6, 4.1] : kind === 'trap' ? [3.4, 3.4] : kind === 'barracks' ? [11.4, 7.4] : SIZE[kind as keyof typeof SIZE], w = W / 2 - 0.35, d = D / 2 - 0.35, low = kind === 'orchard' || kind === 'hopyard' || kind === 'farm' || kind === 'trap', H = low ? 0 : 1.75, y0 = storey * H;
   if (storey === 0) {
     soil(g, r, W * 0.92, D * 0.92, ['#9a7a54', '#91714c', '#a4845e'], LAND[land].ground, 0.15); for (let i = 0; i < 10; i++) g.lump(0.2 + r() * 0.22, r() > 0.5 ? '#a88a62' : '#87694a', (r() - 0.5) * W * 0.8, 0.08, (r() - 0.5) * D * 0.8, 0.25, 0, 0.6);
     for (const x of [-1, 1]) for (const z of [-1, 1]) g.box(0.14, 0.75, 0.14, '#b08a5c', x * w, 0.35, z * d); for (const z of [-1, 1]) g.box(W * 0.86, 0.03, 0.03, '#efe6d2', 0, 0.62, z * d); for (const x of [-1, 1]) g.box(0.03, 0.03, D * 0.86, '#efe6d2', x * w, 0.62, 0);
@@ -61,7 +62,7 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: cottageGeo, hut: hutGeo, farm: (s, v, land) => farmGeo(s, v, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: millGeo, bakery: bakeryGeo, shaft: (s, _, land) => shaftGeo(s, land), smithy: smithyGeo };
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: cottageGeo, hut: hutGeo, farm: (s, v, land) => farmGeo(s, v, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: millGeo, bakery: bakeryGeo, shaft: (s, _, land) => shaftGeo(s, land), smithy: smithyGeo };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
   damage = 0;
@@ -81,7 +82,7 @@ export class Piece {
       this.root.rotation.y += (r() - 0.5) * 0.14;
       this.root.scale.y = 0.93 + r() * 0.14;
     }
-    this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7 }[kind]; crowd.people.add(this); }
+    this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5 }[kind]; crowd.people.add(this); }
   set(level: number, built: number, busy: boolean, damage = 0) {
     const v = this.kindOf || level, key = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}`; if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); } if (key !== this.shown) { this.shown = key; this.root.clear(); this.frame = []; this.hull = wildPart(wildGeo(key, () => (this.kind === 'farm' ? farmGeo(this.owner, v, 'yard', this.land) : MODEL[this.kind](this.owner, v, this.land))), this.root);
       if (OPEN && this.kind === 'wall' && level === 0) {
@@ -95,7 +96,7 @@ export class Piece {
       this.damage = damage;
     }
     // First the scaffolding, storey by storey; the whole building appears when the work is done.
-    if (built < 1 && !this.frame.length) this.frame = (this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}${this.land}`, () => scaffoldGeo(this.kind, i, this.land)), this.root, 0, 0, this.kind === 'barracks' ? -4.2 : 0)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;
+    if (built < 1 && !this.frame.length) this.frame = (this.kind === 'orchard' || this.kind === 'hopyard' || this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}${this.land}`, () => scaffoldGeo(this.kind, i, this.land)), this.root, 0, 0, this.kind === 'barracks' ? -4.2 : 0)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;
   }
   collapse() { this.fall = 0; }
   update(dt: number) {

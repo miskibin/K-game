@@ -104,7 +104,7 @@ test('a bot switches recruitment to spears when it actually sees a cavalry rush'
   const s=new Siege(1,['king']);
   s.add(0,'barracks',CASTLES[0]).built=1;
   const v=s.view(0);
-  v.free=1; v.stock={food:100,wood:150,bread:60,arms:5};
+  v.free=1; v.stock={food:100,wood:150,bread:60,arms:5,gold:10};
   const buy=()=>new Warlord(0,'normal',()=>0.5).think(v).find(o=>o.t==='buy')?.role;
   assert.equal(buy(),'knight');
   v.foes=Array.from({length:6},(_,i)=>({...CASTLES[0],x:CASTLES[0].x+55,id:String(i),side:1,role:'rider',masked:false,mode:'walk',hp:1,load:null}));

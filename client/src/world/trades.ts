@@ -7,7 +7,7 @@ import type { Woods } from './nature.ts';
 /** What somebody does, where exactly he stands for it, and which way he turns. */
 export interface Duty { task: Task | null; at: P | null; face: number | null; tree: number; key: string; /** When a job with several steps began. */ t0?: number }
 export interface Hand { fig: Figure; x: number; z: number; /** Where the rules see him. */ px: number; pz: number; id: number; duty: Duty | null }
-const TOOL: Partial<Record<Task, Tool>> = { chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none', pour: 'none', scoop: 'shovel', knead: 'none', bake: 'peel', lay: 'none', blow: 'none', forge: 'sledge', quench: 'tongs' };
+const TOOL: Partial<Record<Task, Tool>> = { serve:'none', stir:'none', chop: 'axe', saw: 'axe', scythe: 'scythe', mine: 'pick', build: 'hammer', pickup: 'none', reach: 'none', pour: 'none', scoop: 'shovel', knead: 'none', bake: 'peel', lay: 'none', blow: 'none', forge: 'sledge', quench: 'tongs' };
 const to = (a: P, b: P) => Math.atan2(b.x - a.x, b.z - a.z), NONE: Duty = { task: null, at: null, face: null, tree: -1, key: '' };
 
 /**
@@ -21,7 +21,7 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
     for (const { v } of keeps) if (v.side === side && v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'trap') {
       // A loaded woodcutter at the saw may be closer to a neighbouring field.
       if (f.load === 'wood' && v.kind === 'hut' && v.built >= 1 && dist(v, me) < 6) { own = v; break; }
-      const d = dist(v, me) - (v.kind === 'farm' ? 3 : 0);
+      const d = dist(v, me) - (v.kind === 'farm' || v.kind === 'orchard' || v.kind === 'hopyard' ? 3 : 0);
       if (d < od) { od = d; own = v; }
     }
     const wood = FORESTS.findIndex((q) => dist(q, me) < q.r + 1.5);
@@ -42,6 +42,16 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
       const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 });
       if (own.kind === 'mill') return t < 4.2 ? job('pour', 0.35, 2.95, Math.PI / 2) : job('scoop', 0.35, 3.6, -Math.PI / 2);
       return t < 4 ? job('knead', 3.05, 2.25, 0) : t < 8 ? job('bake', 2.55, 2.75, Math.PI) : job('lay', -2.5 + Math.min(2, (t - 8) * 0.6), 2.2, 0);
+    }
+    if (own?.kind === 'orchard' || own?.kind === 'hopyard') {
+      const row = me.z < own.z ? -3.35 : .65;
+      const x = Math.max(-1,Math.min(1,Math.round((me.x-own.x)/3.6)))*3.6;
+      return {task:'reach',at:{x:own.x+x,z:own.z+row+1.79},face:Math.PI,tree:-1,key:own.key+'pick'};
+    }
+    if (own?.kind === 'inn' || own?.kind === 'brewery') {
+      const t0 = h.duty?.t0 ?? time, t = time - t0;
+      if (own.kind === 'inn') return {task:'serve',at:{x:own.x+.86+Math.sin(t*.72)*.66,z:own.z+2.01},face:0,tree:-1,key:own.key+'tap',t0};
+      return {task:t<3.2?'pour':'stir',at:{x:own.x+.53,z:own.z+2.22},face:Math.PI/2,tree:-1,key:own.key+'brew',t0};
     }
     if (own?.kind === 'farm') {
       const v = look('farm', own.x, own.z), x = Math.max(-4.3, Math.min(4.3, me.x - own.x)), row = Math.max(0, Math.min(4, Math.round((me.z - own.z + 1.06) / 1.28))), z = -1.06 + row * 1.28;

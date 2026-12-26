@@ -23,6 +23,7 @@ test('buying checks the queue and live cap atomically, charges stone, and is for
   const site=s.works(0)[0];
   for (let i=0; i<30*CFG.tick && site.built<1; i++) s.step();
   assert.equal(site.built,1);
+  s.forts[0]=2;
   const buy=()=>s.order(0,{t:'buy',role:'catapult'});
   s.stock[0].wood=300; s.stock[0].stone=0;
   buy(); assert.equal(s.queue[0].length,0); assert.equal(s.stock[0].wood,300);
