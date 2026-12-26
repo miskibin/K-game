@@ -264,3 +264,16 @@ Drugi władca bota w Twierdzy. Huczy, sapie i nigdy nie przyznał się do poraż
 | `gromislaw-bored-2` | [booming] Cisza przed burzą! Burza to ja! [hurriedly] Zaraz wracam! |
 | `gromislaw-win-1` | [roaring] Zwycięstwo! [relieved, quieter] Nareszcie prawdziwe! |
 | `gromislaw-lose-1` | [flustered] Remis! [insistently] Zapisać: remis! |
+
+## Workshop sounds (placeholders)
+
+These are temporary and will be replaced. Keep the file name, put the new `.ogg` (mono) in its place and run `python3 scripts/levels.py`, which evens out the loudness. For more takes add `-2`, `-3` and list them in `TAKES` in `client/src/sfx.ts`.
+
+| File in `client/public/audio/` | When it is heard | Length |
+| --- | --- | --- |
+| `ambient/mill.ogg` | the mill is working, a loop | about 8 s |
+| `ambient/oven.ogg` | the bakery is working, a loop | about 8 s |
+| `sfx/grain-1.ogg` | the miller empties a sack; faster, when he shovels flour | about 1 s |
+| `sfx/dough-1.ogg` | the baker kneads | about 0.3 s |
+| `sfx/crane-1.ogg` | the crane of the quarry, every 6 to 13 s | about 2 s |
+| `sfx/clack-1.ogg`, `sfx/clack-2.ogg` | a wooden sword hits a straw man | about 0.3 s |

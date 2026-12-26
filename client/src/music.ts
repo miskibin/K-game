@@ -6,10 +6,10 @@ type Scene = 'menu' | 'match' | 'none';
 /** Every file is levelled by `level`, so the mix below is all that decides what is louder. */
 const TRACKS = {
   menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
-  forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
+  forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind', mill: 'ambient/mill', oven: 'ambient/oven',
 } as const;
 type Id = keyof typeof TRACKS;
-const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind'];
+const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind', 'mill', 'oven'];
 
 class Loop {
   gain: GainNode; private el: HTMLAudioElement | null = null; private want = 0; private busy = false;
@@ -71,5 +71,5 @@ export class Music {
     for (const id of Object.keys(TRACKS) as Id[]) if (!AMBIENT.includes(id)) this.loops[id].set(on[id] ?? 0, sec);
   }
   /** Sounds of the place the camera looks at, each from 0 to 1. */
-  ambience(a: { forest: number; water: number; castle: number; wind: number }) { for (const id of ['forest', 'water', 'castle', 'wind'] as const) this.loops[id].set(Math.round(a[id] * 20) / 20, 1.2); }
+  ambience(a: { forest: number; water: number; castle: number; wind: number; mill?: number; oven?: number }) { for (const id of ['forest', 'water', 'castle', 'wind', 'mill', 'oven'] as const) this.loops[id].set(Math.round((a[id] ?? 0) * 20) / 20, 1.2); }
 }

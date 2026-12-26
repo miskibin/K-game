@@ -11,35 +11,35 @@ type Plan = { kind: Build; x: number; z: number } | { kind: 'wall'; a: [number, 
 const at = (kind: Build, x: number, z: number): Plan => ({ kind, x, z }), wall = (ax: number, az: number, bx: number, bz: number): Plan => ({ kind: 'wall', a: [ax, az], b: [bx, bz] });
 export const LAYOUTS: Plan[][] = [
   // A square with towers on the corners that face the rival.
-  [at('barracks', 18, 16), at('cottage', -12, 20), at('gate', 10, 28), wall(-24, 28, 36, 28), at('gate', 36, 6), wall(36, 28, 36, -24), at('tower', 36, 28), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20), at('gate', -24, 6), wall(-24, 28, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 28), { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12), at('tower', -24, 28), at('tower', 20, 28)],
+  [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), wall(-24, 32, 36, 32), at('gate', 36, 6), wall(36, 32, 36, -24), at('tower', 36, 32), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 32), { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12), at('tower', -24, 32), at('tower', 20, 32)],
   // A recessed gate between two projecting wings. Keep the rear open for the lumber camps.
   [
-    at('cottage', -12, 16), at('barracks', 18, 16), at('gate', 2, 28),
-    wall(-12, 28, 12, 28), at('tower', -12, 36), wall(-12, 28, -12, 36), wall(-12, 36, -24, 36),
-    at('tower', 12, 36), wall(12, 28, 12, 36), wall(12, 36, 36, 36), at('cottage', -12, 4),
-    at('gate', 36, 2), wall(36, 36, 36, -20), at('tower', 36, 36),
+    at('cottage', -12, 16), at('barracks', 18, 20), at('gate', 2, 32),
+    wall(-8, 32, 8, 32), at('tower', -8, 40), wall(-8, 32, -8, 40), wall(-8, 40, -24, 40),
+    at('tower', 8, 40), wall(8, 32, 8, 40), wall(8, 40, 36, 40), at('cottage', -12, 4),
+    at('gate', 36, 2), wall(36, 40, 36, -20), at('tower', 36, 40),
     { kind: 'stone' }, at('cottage', 28, 4), at('tower', 36, 8),
-    at('gate', -24, 6), wall(-24, 36, -24, -20), at('cottage', 28, -16),
-    at('tower', -24, 36), at('cottage', 4, 20),
+    at('gate', -24, 6), wall(-24, 40, -24, -20), at('cottage', 28, -16),
+    at('tower', -24, 40), at('cottage', 4, 20),
   ],
   // A stepped curtain wraps the two barracks with a fortified corner facing the centre.
   [
-    at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8),
-    at('gate', 2, 28), wall(-24, 28, 12, 28), at('tower', 12, 28),
-    wall(12, 28, 12, 40), wall(12, 40, 28, 40), at('tower', 28, 40),
+    at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+    at('gate', 2, 32), wall(-24, 32, 8, 32), at('tower', 8, 32),
+    wall(8, 32, 8, 40), wall(8, 40, 28, 40), at('tower', 28, 40),
     at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
     at('gate', 40, -2), wall(40, 24, 40, -24), at('tower', 40, 24),
     { kind: 'stone' }, at('cottage', 28, 4), at('cottage', 28, -16),
-    at('gate', -24, 6), wall(-24, 28, -24, -24), at('gate', 10, -24),
-    wall(-24, -24, 40, -24), at('cottage', 4, 20), at('tower', -24, 28),
+    at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24),
+    wall(-24, -24, 40, -24), at('cottage', 4, 20), at('tower', -24, 32),
   ],
 ];
 /** An expeditionary camp. Two short independent barricades and a forward watch post. */
 const BOLD: Plan[] = [
-  at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8),
+  at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
   at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
-  at('gate', 2, 28), wall(-20, 28, 20, 28), at('cottage', 28, -16),
-  at('tower', 20, 28), at('gate', 36, 2), wall(36, 16, 36, -16),
+  at('gate', 2, 32), wall(-20, 32, 20, 32), at('cottage', 28, -16),
+  at('tower', 20, 32), at('gate', 36, 2), wall(36, 16, 36, -16),
   at('cottage', 4, 20), at('tower', 36, 16),
 ];
 /** What feeds each castle, and after how many steps of the plan above it comes. */

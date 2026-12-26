@@ -11,7 +11,7 @@ import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Off
 const S = CFG.siege, F = S.fate, G = S.cell, near = (v: number, off = 0) => Math.round((v - off) / G) * G + off;
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates lie along an edge of the grid. */
-export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 8], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], house: [7, 7], lair: [9, 9] };
+export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], house: [7, 7], lair: [9, 9] };
 /** Houses of the villages first, then the lairs. Orders and snapshots speak of them by their place in this list. */
 export const standing = (): Thing[] => [...HOUSES.map((h) => ({ x: h.x, z: h.z, kind: 'house' as const, rot: h.rot })), ...PACKS.map((p) => ({ ...p, kind: 'lair' as const, rot: 0 }))];
 export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k === 'gate';
@@ -269,7 +269,7 @@ export class Siege extends Sim {
       else if ((this.hungry[s] += dt) >= S.starve) { this.hungry[s] = 0; const u = this.idle(s)[0] ?? this.town(s)[0]; if (u) this.leave(u); }
       // Soldiers step out of the barracks one after another.
       const q = this.queue[s]; if (!q.length) continue; q[0].left -= dt; if (q[0].left > 0) continue;
-      const { role } = q.shift()!, b = this.barracks(s), at = b ? { x: b.x, z: b.z + 5.4 } : fromCastle(s, { x: 0, z: 3 }), u = this.add(s, role, at); this.evade(u); this.go(u, { x: at.x + (this.rnd() - 0.5) * 9, z: at.z + 3 + this.rnd() * 5 }); this.emit(s, { e: 'spawn', role });
+      const { role } = q.shift()!, b = this.barracks(s), at = b ? { x: b.x, z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 }), u = this.add(s, role, at); this.evade(u); this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) }); this.emit(s, { e: 'spawn', role });
     }
     if (this.n % 5 === 0) { this.villages(); if (this.n % CFG.tick === 0) this.fates(); this.pushOff(); for (const u of this.climbs.keys()) if (!u.alive) this.climbs.delete(u); for (const u of this.raising.keys()) if (!u.alive) this.raising.delete(u); } if (this.n % 10 === 0) this.hire(); for (const [u, j] of this.jobs) this.toil(u, j, dt);
   }
