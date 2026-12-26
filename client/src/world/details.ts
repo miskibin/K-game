@@ -8,7 +8,7 @@ import { gable } from './parts.ts';
 import { landmark, prop, themeOf } from './villages.ts';
 import { height } from './terrain.ts';
 
-import { ponds } from './ground.ts';
+import { ponds } from '../../../shared/relief.ts';
 export type Footprint = { x: number; z: number; r: number };
 
 const CLOTH = ['#c8574a', '#d9a441', '#5b86b5', '#6f9a58'];

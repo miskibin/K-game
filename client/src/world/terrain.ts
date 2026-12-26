@@ -1,36 +1,15 @@
 import * as THREE from 'three';
-import { OPEN, WONDERS, GRANARIES, ROCKS, BRIDGES, CASTLES, FIELDS, H, HAMLETS, HOMES, HOUSES, ROADS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
+import { OPEN, BRIDGES, H, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
-import { groundTexture, ponds } from './ground.ts';
+import { lift, noise, smooth } from '../../../shared/relief.ts';
+import { groundTexture } from './ground.ts';
 import { shore, steepness } from './coast.ts';
 import { LAND } from './theme.ts';
 
 const hash = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
-function noise(x: number, z: number) {
-  const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
-  return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
-}
-const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** How far roads and buildings are, on a coarse grid: the land is level around them. */
-const LV = 2; let LW = 0, LH = 0, LEVEL = new Float32Array(0);
-function settle() {
-  LW = Math.ceil((2 * GROUND.x) / LV) + 1; LH = Math.ceil((GROUND.n + GROUND.s) / LV) + 1; LEVEL = new Float32Array(LW * LH).fill(1);
-  const press = (x: number, z: number, r0: number, r1: number) => { for (let j = Math.max(0, Math.floor((z - r1 + GROUND.n) / LV)); j <= Math.min(LH - 1, (z + r1 + GROUND.n) / LV); j++) for (let i = Math.max(0, Math.floor((x - r1 + GROUND.x) / LV)); i <= Math.min(LW - 1, (x + r1 + GROUND.x) / LV); i++) { const v = smooth(r0, r1, Math.hypot(i * LV - GROUND.x - x, j * LV - GROUND.n - z)); if (v < LEVEL[j * LW + i]) LEVEL[j * LW + i] = v; } };
-  // Include the terrain mesh jitter and interpolation margin around doorsteps.
-  for (const p of WONDERS) press(p.x, p.z, 10, 18);
-  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
-}
-function level(x: number, z: number) {
-  const u = Math.max(0, Math.min(LW - 1.001, (x + GROUND.x) / LV)), v = Math.max(0, Math.min(LH - 1.001, (z + GROUND.n) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * LW + i;
-  return (LEVEL[a] * (1 - f) + LEVEL[a + 1] * f) * (1 - g) + (LEVEL[a + LW] * (1 - f) + LEVEL[a + LW + 1] * f) * g;
-}
-/** Hills are higher in the snow and flat in the swamp; the change is gradual. */
-function rough(x: number, z: number) { let s = 0; for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) s += LAND[biomeAt({ x: x + a, z: z + b })].hill; return s / 5; }
 /** Ground height: rolling land with level roads and yards, rock walls outside the valley. */
 export function height(x: number, z: number): number {
-  const p = { x, z }, k = level(x, z); let y = 0;
-  if (k > 0.01) { const n = noise(x * 0.042 + 5, z * 0.042), m = noise(x * 0.11, z * 0.11 + 9); y = k * rough(x, z) * (Math.max(0, n - 0.32) * 6.4 + (m - 0.5) * 1.3); }
+  const p = { x, z }; let y = lift(x, z);
   // The land ends in beaches, and here and there in cliffs that fall straight into the sea.
   const s = shore(x, z); if (s < 13) {
     const cut = steepness(x, z), up = y + cut * (0.8 + noise(x * 0.09, z * 0.09) * 2.2) * smooth(13, 7, s), beach = s > 0 ? THREE.MathUtils.lerp(-1.32, y + 0.15, smooth(0, 11, s)) : -1.32 - Math.min(3.4, -s * 0.3), edge = s > 1.6 + noise(x * 0.3, z * 0.3) * 2.4 ? up : -4.2;
@@ -62,7 +41,7 @@ function facets(mat: THREE.MeshLambertMaterial) {
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }
 export function buildTerrain(): THREE.Object3D {
-  settle(); const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
+  const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
   const X = GROUND.x, N = GROUND.n, S = GROUND.s;
   const nx = Math.round((2 * X) / step), nz = Math.round((N + S) / step);
   const px = new Float32Array((nx + 1) * (nz + 1)), py = new Float32Array(px.length), pz = new Float32Array(px.length);

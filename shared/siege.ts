@@ -1,5 +1,6 @@
 import { CFG } from './config.ts';
 import { HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
+import { lift } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
@@ -34,7 +35,7 @@ export function snap(kind: Build, p: P, all: readonly Thing[] = []): Thing {
     const a = { x: near(p.x), z: near(p.z, G / 2), kind, rot: 0 }, b = { x: near(p.x, G / 2), z: near(p.z), kind, rot: Math.PI / 2 }; return dist(b, p) <= dist(a, p) ? b : a;
   }
   if (kind === 'trap') return { x: round(p.x), z: round(p.z), kind, rot: 0 };
-  if (kind === 'quarry') { const q = ROCKS.find((v) => dist(v, p) < 16); if (q) return { x: q.x, z: q.z, kind, rot: 0 }; }
+  if (kind === 'quarry') { const q = ROCKS.find((v) => dist(v, p) < ROCK_R + 2); if (q) return { x: q.x, z: q.z, kind, rot: 0 }; }
   const [w, d] = SIZE[kind], odd = (v: number) => ((v / G) % 2 ? G / 2 : 0); return { x: near(p.x, kind === 'tower' ? 0 : odd(w)), z: near(p.z, kind === 'tower' ? 0 : odd(d)), kind, rot: 0 };
 }
 export const corner = (p: P): P => ({ x: near(p.x), z: near(p.z) });
@@ -44,14 +45,22 @@ export function course(a: P, b: P): Thing[] {
   const alongX = () => { for (let i = 0; i < n; i++) out.push({ x: a.x + Math.sign(dx) * G * (i + 0.5), z: zx, kind: 'wall', rot: Math.PI / 2 }); }, alongZ = () => { for (let i = 0; i < m; i++) out.push({ x: xz, z: a.z + Math.sign(dz) * G * (i + 0.5), kind: 'wall', rot: 0 }); };
   if (wide) { alongX(); alongZ(); } else { alongZ(); alongX(); } return out;
 }
+/** Would it stand on a slope? The larger it is, the more the ground under it may differ; a wall follows the land a little. */
+export function steep(t: Thing): boolean {
+  const [w, d] = half(t); let low = Infinity, high = -Infinity;
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const y = lift(t.x + (w * i) / 2, t.z + (d * j) / 2); if (y < low) low = y; if (y > high) high = y; }
+  return high - low > (isWall(t.kind) ? S.slope.wall : S.slope.base + S.slope.size * 2 * Math.max(w, d));
+}
+/** Does this quarry stand on an outcrop, where the work is quick? */
+export const onRock = (p: P) => ROCKS.some((q) => dist(q, p) < 1);
 /** Is the ground itself fit for this? */
 export function fits(t: Thing): boolean {
-  const [w, d] = half(t); if (HOMES.some((h) => gap(t, h) < 6) || (t.kind === 'quarry' && !ROCKS.some((q) => dist(q, t) < 1)) || GRANARIES.some((h) => gap(t, h) < 7.6)) return false;
+  const [w, d] = half(t), rock = t.kind === 'quarry' && onRock(t); if (HOMES.some((h) => gap(t, h) < 6) || GRANARIES.some((h) => gap(t, h) < 7.6)) return false;
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
     const p = { x: t.x + w * (i / 2 - 1) * 0.97, z: t.z + d * (j / 2 - 1) * 0.97 };
-    if (solid(p) || blocked(p) || bank(p) < 1.6 || (t.kind !== 'quarry' && ROCKS.some((q) => dist(q, p) < ROCK_R)) || FIELDS.some((q) => inSite(q, p, 0.6)) || FORESTS.some((q) => dist(q, p) < q.r + 0.5) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k])) return false;
+    if (solid(p) || blocked(p) || bank(p) < 1.6 || (!rock && ROCKS.some((q) => dist(q, p) < ROCK_R)) || FIELDS.some((q) => inSite(q, p, 0.6)) || FORESTS.some((q) => dist(q, p) < q.r + 0.5) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k])) return false;
   }
-  return true;
+  return !steep(t);
 }
 /** Does it clash with something that stands already? Walls may run into towers, and a gate may take the place of a wall. */
 export function clash(t: Thing, q: Thing): boolean {
@@ -79,6 +88,8 @@ export function allies(a: Side, b: Side, teams: readonly number[], out: readonly
 }
 /** These fight from afar. */
 const SHOOTS: ReadonlySet<Role> = new Set<Role>(['archer', 'bomber']);
+/** How much higher `a` stands than `b`: from -1 to 1, and 0 where it makes no difference. */
+export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z); return Math.abs(d) < S.hill.least ? 0 : Math.max(-1, Math.min(1, d / S.hill.full)); };
 export const isShop = (r: string): r is Shop => r in S.jobs;
 export class Siege extends Sim {
   static override lands: readonly [MapId, MapId] = ['realm', 'crown'];
@@ -253,7 +264,7 @@ export class Siege extends Sim {
     if (!t) { u.mode = 'idle'; return; } u.mode = 'fight'; if (u.swing <= 0) this.begin(u, t);
   }
   protected override reach(u: Unit, t: Unit) {
-    const far = SHOOTS.has(u.role), up = this.above(u); if (far) return CFG.reach[u.role] + (up ? S.highReach : 0);
+    const far = SHOOTS.has(u.role), up = this.above(u); if (far) return CFG.reach[u.role] + (up ? S.highReach : 0) + S.hill.reach * Math.max(0, uphill(u, t));
     // Swords do not reach from the ground to the top of a wall, nor back, except at a ladder.
     return !BUILT.has(t.role) && up !== this.above(t) && !this.atLadder(t) && !this.atLadder(u) ? 0 : CFG.reach[u.role];
   }
@@ -316,7 +327,7 @@ export class Siege extends Sim {
 
   // ---------- fighting ----------
   protected override scale(h: Hit) {
-    const by = h.by?.role, t = h.to.role; if (t === 'ram') return h.kind === 'arrow' ? S.arrowOnRam : 1; const high = this.above(h.to) && !(h.by && this.above(h.by)) && (h.kind === 'arrow' || h.kind === 'magic' || h.kind === 'bomb') ? S.highShield : 1; if (!BUILT.has(t)) return by === 'ram' ? 0 : high; if (by === 'archer') return 0.12;
+    const by = h.by?.role, t = h.to.role; if (t === 'ram') return h.kind === 'arrow' ? S.arrowOnRam : 1; const high = this.above(h.to) && !(h.by && this.above(h.by)) && (h.kind === 'arrow' || h.kind === 'magic' || h.kind === 'bomb') ? S.highShield : 1; if (!BUILT.has(t)) return by === 'ram' ? 0 : high * (h.by ? 1 + S.hill.deal * uphill(h.from, h.to) : 1); if (by === 'archer') return 0.12;
     const k = isWall(t) || t === 'tower' ? S.onWall : S.onHouse; return by === 'ram' ? k.ram : h.kind === 'bomb' ? k.bomb : k.other;
   }
   /** Several archers in the keep, each with a target of his own while there are enough. */
@@ -409,7 +420,7 @@ export class Siege extends Sim {
     if (j.stage === 'fetch' && j.at.role === 'hut' && (j.wood < 0 || this.felled[j.wood] >= CFG.trees)) { j.dry = j.wood < 0; if ((j.t += dt) > 3) this.fetch(u, j); return; }
     // A harvest goes along the rows, not all in one place.
     if (j.at.role === 'farm' && j.t > w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = j.at; j.aim = { x: Math.max(b.x - 4.6, Math.min(b.x + 4.6, u.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), z: Math.max(b.z - 1.4, Math.min(b.z + 4.6, u.z + 1.4)) }; this.go(u, j.aim); if (u.path.length) return; }
-    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load;
+    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : j.at.role === 'quarry' && !onRock(j.at) ? w.sec * S.bare : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load;
     if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     u.load = w.makes; j.stage = 'home'; this.carry(u); j.aim = u.path[u.path.length - 1] ?? this.by(u, j.at);
   }

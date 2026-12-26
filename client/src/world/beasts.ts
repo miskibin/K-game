@@ -5,7 +5,7 @@ import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
 export { WILD };
 import { C, Geo, rng } from './geo.ts';
-import { ponds, type Pond } from './ground.ts';
+import { ponds, type Pond } from '../../../shared/relief.ts';
 import { height } from './terrain.ts';
 
 /** Creatures that belong to nobody. `crowd` draws them with its third, neutral material. */

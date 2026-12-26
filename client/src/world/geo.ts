@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { H, W, onMap } from '../../../shared/map.ts';
+import { rng } from '../../../shared/relief.ts';
 import { PLAIN, SKINS, type Skin } from '../skins.ts';
 
 export const C = {
@@ -26,10 +27,7 @@ export function wear(skins: Skin[]) {
   for (const q of PAINTED) { for (const [from, to, side] of q.marks) for (let i = from; i < to; i += 3) { q.col.array[i] = q.base[i] * c[side].r; q.col.array[i + 1] = q.base[i + 1] * c[side].g; q.col.array[i + 2] = q.base[i + 2] * c[side].b; } q.col.needsUpdate = true; }
 }
 
-export function rng(seed: number) {
-  let a = seed;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export { rng };
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
 export type Rot = [number, number, number];

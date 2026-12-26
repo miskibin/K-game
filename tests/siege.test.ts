@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
+import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
 import { findPath } from '../shared/path.ts';
 import { Room } from '../shared/room.ts';
-import { Siege, beds, clash, course, fits, siteOf, snap, standing } from '../shared/siege.ts';
+import { lift } from '../shared/relief.ts';
+import { Siege, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
 import { Tension } from '../client/src/tension.ts';
@@ -41,7 +42,7 @@ test('gates never move, whoever crowds around them', () => {
 
 test('buildings keep off fields, villages, water and each other', () => {
   const s = world(), ids: number[] = [], n = () => s.works(0).length, build = (what: 'barracks' | 'cottage' | 'tower', x: number, z: number) => s.order(0, { t: 'build', what, ids, x, z });
-  build('cottage', FIELDS[0].x, FIELDS[0].z); build('cottage', ROCKS[0].x, ROCKS[0].z); build('cottage', GRANARIES[0].x, GRANARIES[0].z); build('tower', HOMES[1].x + 8, HOMES[1].z); assert.equal(n(), 0); build('barracks', -122, -80); assert.equal(n(), 1); build('cottage', -124, -78); assert.equal(n(), 1); build('cottage', -108, -80); assert.equal(n(), 2); s.order(0, { t: 'build', what: 'quarry', ids, x: -160, z: -120 }); assert.equal(n(), 2); s.order(0, { t: 'build', what: 'quarry', ids, x: ROCKS[0].x + 5, z: ROCKS[0].z }); assert.equal(n(), 3); s.add(1, 'knight', { x: -150, z: -130 }); build('tower', -156, -132); assert.equal(n(), 3);
+  build('cottage', FIELDS[0].x, FIELDS[0].z); build('cottage', ROCKS[0].x, ROCKS[0].z); build('cottage', GRANARIES[0].x, GRANARIES[0].z); build('tower', HOMES[1].x + 8, HOMES[1].z); assert.equal(n(), 0); build('barracks', -122, -80); assert.equal(n(), 1); build('cottage', -124, -78); assert.equal(n(), 1); build('cottage', -108, -80); assert.equal(n(), 2); s.order(0, { t: 'build', what: 'quarry', ids, x: HOMES[1].x + 40, z: HOMES[1].z }); assert.equal(n(), 2, 'not on the land of a rival'); s.order(0, { t: 'build', what: 'quarry', ids, x: ROCKS[0].x + 5, z: ROCKS[0].z }); assert.equal(n(), 3); s.add(1, 'knight', { x: -150, z: -130 }); build('tower', -156, -132); assert.equal(n(), 3);
   assert.equal(clash(snap('tower', { x: -104, z: -68 }), course({ x: -104, z: -68 }, { x: -100, z: -68 })[0]), false);
 });
 
@@ -91,6 +92,26 @@ test('a taken village works on its own, changes its master, and loses a worker w
   const food = s.stock[0].food; run(s, 75); assert.ok(s.stock[0].food > food + 12, `only ${s.stock[0].food - food}`);
   const h = s.stands[1], foe = [0, 1, 2].map((i) => s.add(1, 'knight', { x: h.x + 7, z: h.z + i * 2 })); s.order(1, { t: 'attack', ids: foe.map((u) => u.id), target: 's1' }); run(s, 40); assert.equal(h.alive, false); assert.ok(folk(0).length <= 3); assert.ok(s.view(0).standing.some(([i, hp]) => i === 1 && hp === 0));
   k.alive = false; for (const u of foe) { u.x = v.x; u.z = v.z; u.path = []; } run(s, 12); assert.equal(s.owners[0], 1); assert.equal(folk(0).length, 0); assert.equal(folk(1).length, 3);
+});
+
+test('hills are the same for everybody, and nothing stands on their slopes', () => {
+  for (const id of ['realm', 'crown'] as const) {
+    useMap(id); let top = 0, slopes = 0; for (let x = -W / 2 + 10; x < W / 2 - 10; x += 7) for (let z = -H / 2 + 10; z < H / 2 - 10; z += 7) { const y = lift(x, z); top = Math.max(top, y); assert.ok(Math.abs(y - lift(-x, -z)) < 1e-4); if (id === 'crown') assert.ok(Math.abs(y - lift(-x, z)) < 1e-4); const t = { x, z, kind: 'cottage' as const, rot: 0 }; if (steep(t)) { slopes++; assert.equal(fits(t), false); } }
+    assert.ok(top > 3 && slopes > 50); for (const c of CASTLES) for (let x = -48; x <= 48; x += 8) for (let z = -40; z <= 40; z += 8) assert.equal(steep({ x: c.x + x, z: c.z + z, kind: 'barracks', rot: 0 }), false, 'a yard is level');
+  }
+});
+
+/** The highest place of the realm away from everything, and a lower one a few steps from it. */
+const brow = () => { let best = [{ x: 0, z: 0 }, { x: 0, z: 0 }], most = 0; for (let x = -220; x < 220; x += 3) for (let z = -160; z < 160; z += 3) for (const [a, b] of [[2, 0], [0, 2]]) { const p = { x, z }, q = { x: x + a, z: z + b }, d = lift(p.x, p.z) - lift(q.x, q.z); if (d > most && [...CASTLES, ...PACKS, ...HAMLETS].every((c) => dist(c, p) > 50)) { most = d; best = [p, q]; } } return best; };
+test('whoever stands higher strikes harder and shoots farther', () => {
+  useMap('realm'); const [up, low] = brow(); assert.ok(uphill(up, low) > 0); assert.equal(uphill(low, up), -uphill(up, low));
+  const lost = (a: typeof up, b: typeof up) => { const s = world(), me = s.add(0, 'knight', a), foe = s.add(1, 'knight', b); Object.assign(me, a); Object.assign(foe, b); foe.hp = 1e5; me.hp = 1e5; for (let i = 0; i < 40 && foe.hp === 1e5; i++) s.step(); return 1e5 - foe.hp; };
+  const down = lost(up, low), against = lost(low, up); assert.ok(against > 0 && down > against, `${down} from above, ${against} from below`);
+});
+
+test('a quarry stands anywhere, but works faster on an outcrop', () => {
+  const made = (at: { x: number; z: number }) => { const s = world(['king', 'peasant', 'peasant']); s.stock[0].stone = 0; s.order(0, { t: 'build', what: 'quarry', ids: [], ...at }); assert.equal(s.works(0).length, 1); s.step(); run(s, 240); return s.stock[0].stone!; };
+  useMap('realm'); assert.ok(onRock(snap('quarry', ROCKS[0]))); const rock = made(ROCKS[0]), field = made({ x: -188, z: -108 }); assert.ok(field > 0); assert.ok(rock > field, `${rock} on rocks, ${field} elsewhere`);
 });
 
 test('a den torn down stays empty and leaves goods', () => {

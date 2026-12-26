@@ -69,7 +69,9 @@
 - **Bread is what soldiers cost.** Grain used to pile up by the thousand. Now a mill turns it into flour and a bakery turns that into bread, so the surplus becomes an army and there are two more buildings worth burning. The mill always leaves some grain for the people to eat.
 - **Huts get dearer one by one, forests grow back slowly.** A hard limit on huts was reached in every match. Now the price and the forests set the limit, and a forest feeds about one hut.
 - **Buildings go up on their own** within seconds, on any free squares in sight, but not close to rival soldiers. Workplaces matter by distance: a woodcutter walks to the forest, to his hut and to the granary.
-- **Stone** comes only from quarries on pale outcrops and pays for strong walls and better towers.
+- **Stone** comes from quarries and pays for strong walls and better towers. A quarry stands anywhere but on the land of a rival castle; on a pale outcrop it works 1.6 times faster, so the outcrops stay worth a fight.
+- **The height of the land is a rule** (`shared/relief.ts`). It used to live in the page only. Hills are symmetric, nothing stands on a steep slope, and whoever is higher strikes up to a quarter harder and shoots up to 4 m farther (`CFG.siege.slope`, `CFG.siege.hill`). Walls bear steeper ground than houses. The yard of a castle is always level, so every plan of a castle still fits.
+- **Bots look for a level place for their extra cottages.** With fixed places half of them fell on slopes; the castle stopped at 60 people, and hard Gromisław won 3 of 16 matches against an easy one instead of all.
 - **Losses hurt.** New people come every nine seconds. When they came every five, most sieges between bots never ended.
 - **Faint tracks, no roads.** Players build where they like, so the realm shows only trodden grass between villages, and no lamps.
 - **Left for later:** people on top of walls, a moat, mills and bakeries, gold and weapons, rebuilding of village houses.

@@ -15,7 +15,7 @@ import { Beast } from './world/beasts.ts';
 import { Drill } from './world/drill.ts';
 import { MODEL, Piece, look } from './world/fort.ts';
 import { CHIMNEY, OVEN, Ram, WALK, farmGeo } from './world/strong.ts';
-import { SIZE, beds, populationCap, clash, corner, course, fits, isWall, priceOf, snap, standing, type Thing } from '../../shared/siege.ts';
+import { SIZE, beds, populationCap, clash, corner, course, fits, isWall, priceOf, snap, standing, steep, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Stage } from './world/stage.ts';
@@ -559,7 +559,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) {
       const p = this.stage.pick(x, y), what = this.placing; if (!p || !what) { this.setPlacing(null); return; } const ids: number[] = [];
       if (what === 'wall') { const a = this.anchor, b = corner(p); if (!a || dist(a, b) < 1) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); this.anchor = more ? b : null; this.pressed = this.lineCost = null; return; }
-      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); if (!this.room(t, all)) { this.hud.toast(T.DENIED.place); this.sfx.no(); return; } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; return; // the choice stays, so that ten cottages take ten clicks
+      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); if (!this.room(t, all)) { this.hud.toast(steep(t) ? tr('Tu jest za stromo') : T.DENIED.place); this.sfx.no(); return; } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; return; // the choice stays, so that ten cottages take ten clicks
     }
     const p = this.stage.pick(x, y), ids = [...this.selected], what = this.placing; if (!p || !ids.length || !what) { this.setPlacing(null); return; }
     if (what === 'wall') { const a = this.anchor, b = this.snapEnd(p); if (!a) return; if (dist(a, b) < 1.5) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); const end = this.pieces(a, b).pop()!; if (more) { this.anchor = { x: end.x + Math.sin(end.rot) * 2, z: end.z + Math.cos(end.rot) * 2 }; this.pressed = null; } else this.setPlacing(null); return; }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, borderAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
+import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
 import { SAND, noise2, shore } from './coast.ts';
@@ -9,18 +10,6 @@ import { themeOf } from './villages.ts';
 /** The painted ground: soft grass, winding paths and shade under everything that stands on it. */
 export const groundTexture: { value: THREE.Texture | null } = { value: null };
 
-/** Small still waters of the open lands, most of them in the swamp. The land is level around them. */
-export interface Pond extends P { r: number; /** Has it given way to a building? */ dry?: () => boolean }
-const pools = new Map<string, Pond[]>();
-export function ponds(): Pond[] {
-  if (!OPEN) return []; let all = pools.get(MAP); if (all) return all; pools.set(MAP, (all = [])); const r = rng(515); let wet = 0, dry = 0;
-  for (let i = 0; i < 6000 && wet + dry < 10; i++) {
-    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || (marsh ? wet > 5 : dry > 3)) continue;
-    if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || ROCKS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
-    all.push({ ...p, r: R }); if (marsh) wet++; else dry++;
-  }
-  return all;
-}
 const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `#${p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 
 /** Two lands grow into each other over this many metres on either side of the border. */

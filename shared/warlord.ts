@@ -196,8 +196,13 @@ export class Warlord {
       if (s.stock.wood < need + (!this.duo && s.time > 400 ? 46 : 0)) return; this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
     }
     // Soldiers need beds: another cottage whenever the castle is full.
-    if (s.people >= s.limit - 1 && s.limit < (this.duo ? CFG.siege.roomMax : CFG.siege.roomCrowd) && s.stock.wood >= 15) { const n = own.filter((t) => t.kind === 'cottage').length, p = this.to(-44 - (n % 2) * 8, -48 - Math.floor((n % 6) / 2) * 8); out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; }
+    if (s.people >= s.limit - 1 && s.limit < (this.duo ? CFG.siege.roomMax : CFG.siege.roomCrowd) && s.stock.wood >= 15) { const p = this.plot(things); if (p) { out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; } }
     if (!skill.stone) return; const up = own.find((t) => t.kind === 'tower' && t.level < 2 && t.up === null), c = up && CFG.siege.towerUp[up.level]; if (up && c && up.id !== null && s.time > 300 && s.stock.wood > c.wood + 20 && (s.stock.stone ?? 0) >= c.stone) out.push({ t: 'upgrade', id: up.id });
+  }
+  /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
+  private plot(things: Thing[]): P | null {
+    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
+    const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, lads: number, own: Snapshot['towers'], out: Order[]) {
     const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', buy = (role: Buyable) => { const c = CFG.siege.hire[role as 'knight']; if (s.stock.food < 12 || (s.stock.bread ?? 0) < (c.bread ?? 0) || s.stock.wood < c.wood!) return; out.push({ t: 'buy', role }); };

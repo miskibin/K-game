@@ -1,12 +1,13 @@
 import { OPEN, ISLE, ROCKS, GRANARIES, PACKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
 
+import { lift } from '../../shared/relief.ts';
 /** Paints the static valley, for the small map and the end screen. */
 import { WORN } from './world/geo.ts';
 import { LAND } from './world/theme.ts';
 export function drawValley(c: HTMLCanvasElement, w: number) {
   c.width = w; c.height = Math.round((w * H) / W); const x = c.getContext('2d')!, k = w / W, X = (v: number) => (v + W / 2) * k, Z = (v: number) => (v + H / 2) * k;
   x.fillStyle = '#6d8a50'; x.fillRect(0, 0, c.width, c.height);
-  for (let j = 0; j < H / 3; j++) for (let i = 0; i < W / 3; i++) { x.fillStyle = LAND[biomeAt({ x: i * 3 + 1.5 - W / 2, z: j * 3 + 1.5 - H / 2 })].ground; x.fillRect(i * 3 * k, j * 3 * k, 3 * k + 1, 3 * k + 1); }
+  for (let j = 0; j < H / 3; j++) for (let i = 0; i < W / 3; i++) { x.fillStyle = LAND[biomeAt({ x: i * 3 + 1.5 - W / 2, z: j * 3 + 1.5 - H / 2 })].ground; x.fillRect(i * 3 * k, j * 3 * k, 3 * k + 1, 3 * k + 1); if (OPEN) { const y = lift(i * 3 + 1.5 - W / 2, j * 3 + 1.5 - H / 2), d = lift(i * 3 + 4.5 - W / 2, j * 3 + 4.5 - H / 2) - y; x.fillStyle = d > 0 ? `rgba(255,252,230,${Math.min(0.4, y * 0.04 + d * 0.16)})` : `rgba(38,30,52,${Math.max(0, Math.min(0.34, -d * 0.16 - y * 0.02))})`; x.fillRect(i * 3 * k, j * 3 * k, 3 * k + 1, 3 * k + 1); } }
   const tone = { oak: '#4f7a3c', autumn: '#c08040', birch: '#b09a3c', blossom: '#dca0b8', snow: '#5f8a86', palm: '#7f9a48', dead: '#48583c', pine: '#3f6650' }; for (const f of FORESTS) { x.fillStyle = tone[f.grove]; x.beginPath(); x.arc(X(f.x), Z(f.z), f.r * k, 0, 7); x.fill(); }
   const img = x.getImageData(0, 0, c.width, c.height); for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const p = { x: i / k - W / 2, z: j / k - H / 2 }; if (bank(p) < 0) { const n = (j * c.width + i) * 4, b = onBridge(p); img.data.set(b ? [122, 88, 64, 255] : [66, 134, 172, 255], n); } } x.putImageData(img, 0, 0);
   HAMLETS.forEach((h, i) => { x.fillStyle = '#a8986a'; x.beginPath(); x.arc(X(h.x), Z(h.z), (VILLAGE_R[i] - (i === ISLE ? 3 : 0)) * k, 0, 7); x.fill(); });
