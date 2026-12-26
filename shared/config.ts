@@ -157,6 +157,7 @@ export const CFG = {
     truce: [30, 75],
     /** Diplomacy: an offer stands this long. Whoever betrays an ally loses his soldiers, who hesitate for `shock` seconds before the first blow. */
     offer: 45, shock: 4,
+    diplomacy: { pressure: 3, vicinity: 30, answer: 18, tribute: 30, protection: 90, cooldown: 180, march: 20, campaign: 150 },
     /**
      * Questions of the advisor. The first comes after `first` seconds, the next ones every `every`; each stands for `stand` seconds, and never during a fight.
      * For both answers: what it costs and what it brings at once. The rest of what they do is in `Siege.settle`.
@@ -225,6 +226,10 @@ export const CFG = {
       stance: { baron: { wait: 150, memory: 1 }, gromislaw: { wait: 90, memory: 0.75 }, hrabina: { wait: 240, memory: 1.5 } },
     },
     // Send a detachment for flags, regroup after a failed assault and avoid chasing decoys.
+    // Distances are in metres. Only known village owners and visible defences count.
+    negotiation: { first: 180, reserve: 65, force: 8, ratio: 2, recover: 0.6, nearby: 70, decide: 3 },
+    fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
+    siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36 },
     counter: { fell: 8, over: 80, part: 0.6 },
     /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. */

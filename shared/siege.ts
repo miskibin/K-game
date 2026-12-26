@@ -4,7 +4,7 @@ import { lift } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
-import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock } from './types.ts';
+import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
 import { KINDS_OF_GOODS } from './types.ts';
 
 /*
@@ -210,7 +210,8 @@ export class Siege extends Sim {
     }
     // Everything goes up on its own, and people find their work themselves.
     if (o.t === 'build' || o.t === 'wall') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'build') this.found(side, o, o.what); else this.raise(side, { x: o.ax, z: o.az }, { x: o.bx, z: o.bz }); return; }
-    if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes); else this.betray(side); return; }
+    if (o.t === 'propose') return this.proposeTerms(side,o.to,o.terms);
+    if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes, o.tribute); else this.betray(side); return; }
     if (o.t === 'choose') { const c = this.asked[side]; if (this.over || this.out[side] || !c || c.id !== o.id) return; useMap(this.map); const lack = this.short(side, F.cards[c.kind][o.pick].cost); if (lack) return this.emit(side, { e: 'denied', why: lack }); this.choose(side, o.pick); return; }
     if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) {
       if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target && BUILT.has(u.target.role)) this.calm(u);
@@ -529,6 +530,7 @@ export class Siege extends Sim {
   protected override economy(dt: number) {
     const fade = Math.exp(-dt / S.flowOver); for (const f of this.flow) for (const k in f) f[k as Goods] *= fade;
     if (this.n % (S.regrow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
+    if (this.agreements.length || this.offers.some(o=>o.terms)) this.pruneTerms();
     if (this.offers.length) this.offers = this.offers.filter((q) => q.until > this.time && !this.out[q.from] && !this.out[q.to]);
     for (const s of this.sides) {
       if (this.out[s]) continue; const g = (CFG.handicap[this.levels[s]].gain * dt) / CFG.castleEvery, st = this.stock[s], n = this.people(s); st.food += g; st.wood += g; this.earned[s] += 2 * g; this.made[s].food += g; this.made[s].wood += g; st.food = Math.max(0, st.food - (n * dt) / S.eat); this.flow[s].food += g - (n * dt) / S.eat; this.flow[s].wood += g;
@@ -656,6 +658,80 @@ export class Siege extends Sim {
   }
 
   // ---------- diplomacy ----------
+  // Only the two signatories see the terms. A village changes hands in public.
+  private nextProposal = this.sides.map(() => 0);
+  private agreements: { from: Side; to: Side; terms: Terms; protected: number[]; until: number; march: number }[] = [];
+  private active(from: Side, to: Side, terms: Terms) {
+    if (from === to || !this.sides.includes(to) || this.out[from] || this.out[to]) return false;
+    if (terms.kind === 'joint') {
+      return this.friend(from,to) && this.sides.includes(terms.target) && !this.out[terms.target] &&
+        !this.friend(from,terms.target);
+    }
+    return !this.friend(from,to) && this.owners[terms.hamlet] === to;
+  }
+  private credible(from: Side, to: Side, terms: Terms) {
+    if (!this.active(from,to,terms)) return false;
+    const d = S.diplomacy;
+    if (terms.kind === 'joint') return this.alive(from).filter(u => isFighter(u.role)).length >= CFG.bots.negotiation.force;
+    const at = HAMLETS[terms.hamlet];
+    const force = this.alive(from).filter(u => isFighter(u.role) && !this.above(u) && dist(u,at) < d.vicinity && this.visibleTo(to,u));
+    return force.length >= d.pressure && force.some(u => dist(u,at) < CFG.captureRadius);
+  }
+  private proposeTerms(from: Side, to: Side, terms: Terms) {
+    if (this.shun[from] > this.time) return this.emit(from,{e:'denied',why:'shunned'});
+    if (this.nextProposal[from] > this.time || !this.credible(from,to,terms)) return;
+    if (this.offers.some(o => o.terms && (o.from===from || o.to===to || (o.from===to && o.to===from)))) return;
+    if (this.agreements.some(a => a.until>this.time && (a.terms.kind==='joint' && terms.kind==='joint'
+      ? [a.from,a.to].some(q => q===from || q===to)
+      : [a.from,a.to].includes(from) && [a.from,a.to].includes(to)))) return;
+    this.nextProposal[from]=this.time+S.diplomacy.cooldown;
+    this.offers.push({id:this.nextId++,from,to,kind:terms.kind,terms:{...terms},give:{},want:{},until:this.time+S.diplomacy.answer});
+    this.emit(to,{e:'offer',from,kind:terms.kind});
+  }
+  private acceptTerms(from: Side, to: Side, terms: Terms, tribute: boolean) {
+    const d = S.diplomacy, joint = terms.kind==='joint';
+    if (terms.kind==='demand') {
+      if (tribute) {
+        this.hand(to,from,{wood:d.tribute});
+      } else {
+        this.capture(from,terms.hamlet);
+        // A negotiated transfer cannot be used to settle the advisor's conquest wager.
+        if (this.wager) this.wager.held[terms.hamlet]=from;
+      }
+    }
+    const held = joint ? [] : this.owners.flatMap((owner,i) => owner===to ? [i] : []);
+    if (!joint && !tribute) held.push(terms.hamlet);
+    for (const i of held) {
+      const by=this.captures[i]?.side;
+      if (by===from || by===to) this.captures[i]=null;
+    }
+    this.agreements.push({from,to,terms,protected:held,until:this.time+(joint?d.campaign:d.protection),march:this.time+(joint?d.march:0)});
+    const result = joint ? 'joint' : tribute ? 'tribute' : 'cession';
+    this.emit(from,{e:'agreed',with:to,result});
+    this.emit(to,{e:'agreed',with:from,result});
+    this.pruneTerms();
+  }
+  private pruneTerms() {
+    this.agreements=this.agreements.filter(a => {
+      if (a.until<=this.time || this.out[a.from] || this.out[a.to]) return false;
+      if (a.terms.kind==='joint') return this.active(a.from,a.to,a.terms);
+      const village = a.terms.hamlet;
+      a.protected=a.protected.filter(i=> this.owners[i]===a.to || (i===village && this.owners[i]===a.from));
+      return a.protected.length>0;
+    });
+    this.offers=this.offers.filter(o => {
+      if (!o.terms) return true;
+      if (o.until<=this.time || !this.credible(o.from,o.to,o.terms)) return false;
+      return o.kind!=='joint' || !this.agreements.some(a => a.terms.kind==='joint' &&
+        (a.from===o.from || a.from===o.to || a.to===o.from || a.to===o.to));
+    });
+  }
+  protected override canClaim(side: Side, i: number) {
+    if (this.offers.some(o=>o.from===side && o.terms?.kind==='demand' && o.terms.hamlet===i)) return false;
+    return !this.agreements.some(a=>a.until>this.time && a.protected.includes(i) &&
+      ((side===a.from && this.owners[i]===a.to) || (side===a.to && this.owners[i]===a.from)));
+  }
+
   private offers: (Omit<Offer, 'left'> & { until: number })[] = []; private traitors: Side[] = [];
   private afford(side: Side, b: Bag) { const s = this.stock[side]; return (Object.keys(b) as Goods[]).every((k) => Math.floor(s[k] ?? 0) >= b[k]!); }
   private hand(from: Side, to: Side, b: Bag) { for (const k of Object.keys(b) as Goods[]) { this.stock[from][k] = (this.stock[from][k] ?? 0) - b[k]!; this.stock[to][k] = (this.stock[to][k] ?? 0) + b[k]!; } }
@@ -669,23 +745,32 @@ export class Siege extends Sim {
   /** Two kingdoms may join forces while somebody is left to fight, and only when one of them stands alone. */
   mayAlly(a: Side, b: Side) { return allies(a, b, this.teams, this.out); }
   private propose(side: Side, to: Side) { if (!this.mayAlly(side, to)) return; this.put(side, to, 'pact', {}, {}); }
-  private reply(side: Side, id: number, yes: boolean) {
+  private reply(side: Side, id: number, yes: boolean, tribute=false) {
     const o = this.offers.find((q) => q.id === id && q.to === side); if (!o || this.out[o.from]) return; const no = () => { this.offers = this.offers.filter((q) => q !== o); this.emit(o.from, { e: 'refused', by: side, kind: o.kind }); };
-    if (!yes) return no(); if (o.kind === 'pact') { if (!this.mayAlly(o.from, side)) return no(); this.offers = this.offers.filter((q) => q !== o); this.ally(o.from, side); return; }
+    if (o.until<=this.time || (tribute && o.kind!=='demand')) return;
+    if (!yes) return no();
+    if (o.terms) {
+      if (!this.credible(o.from,side,o.terms)) return no();
+      if (tribute && this.stock[side].wood < S.diplomacy.tribute) return this.emit(side,{e:'denied',why:'wood'});
+      this.offers=this.offers.filter(q=>q!==o);
+      this.acceptTerms(o.from,side,o.terms,tribute);
+      return;
+    }
+    if (o.kind === 'pact') { if (!this.mayAlly(o.from, side)) return no(); this.offers = this.offers.filter((q) => q !== o); this.ally(o.from, side); return; }
     if (!this.afford(side, o.want)) return this.emit(side, { e: 'denied', why: (Object.keys(o.want) as Goods[]).find((k) => (this.stock[side][k] ?? 0) < o.want[k]!)! }); if (!this.afford(o.from, o.give)) return no();
     this.offers = this.offers.filter((q) => q !== o); this.hand(o.from, side, o.give); this.hand(side, o.from, o.want); this.emit(o.from, { e: 'deal', with: side, gave: o.give, got: o.want, asked: true }); this.emit(side, { e: 'deal', with: o.from, gave: o.want, got: o.give, asked: false });
   }
   private ally(a: Side, b: Side) {
     const alone = (s: Side) => !this.sides.some((q) => q !== s && !this.out[q] && this.friend(q, s)), [one, all] = alone(a) ? [a, b] : [b, a], old = this.teams[one], next = this.teams[all];
-    this.teams = this.teams.map((t) => (t === old ? next : t)); this.realign(); this.refence(); this.offers = this.offers.filter((q) => q.kind === 'trade' || this.mayAlly(q.from, q.to)); this.emit('both', { e: 'pact', a, b });
+    this.teams = this.teams.map((t) => (t === old ? next : t)); this.realign(); this.refence(); this.offers = this.offers.filter((q) => q.kind !== 'pact' || this.mayAlly(q.from, q.to)); this.pruneTerms(); this.emit('both', { e: 'pact', a, b });
   }
   /** Only friends are left, but not all of them sat down as one team: such a peace ends one day. */
   truce() { const live = this.sides.filter((s) => !this.out[s]); return live.every((s) => this.friend(s, live[0])) && live.some((s) => this.sworn[s] !== this.sworn[live[0]]); }
-  override defeat(lost: Side[], reason: 'king' | 'zone' | 'left' | 'surrender') { const before = this.truce(); super.defeat(lost, reason); if (!this.over && !before && this.truce()) this.emit('both', { e: 'truce' }); }
+  override defeat(lost: Side[], reason: 'king' | 'zone' | 'left' | 'surrender') { const before = this.truce(); super.defeat(lost, reason); this.pruneTerms(); if (!this.over && !before && this.truce()) this.emit('both', { e: 'truce' }); }
   /** With no common rival the pact is fulfilled. Whoever ends it goes with his own team, keeps his soldiers and is no traitor. */
   private part(side: Side) {
     const own = this.sides.filter((q) => this.sworn[q] === this.sworn[side] && this.friend(q, side)), was = this.sides.filter((q) => !this.out[q] && this.friend(q, side) && !own.includes(q)), next = Math.max(...this.teams, ...this.sworn) + 1;
-    for (const q of own) this.teams[q] = next; this.realign(); this.refence(); for (const u of this.units) if (u.alive) u.swing = Math.max(u.swing, S.shock); this.emit('both', { e: 'betrayed', by: side, heir: was[0], n: 0, was, fair: true });
+    for (const q of own) this.teams[q] = next; this.realign(); this.refence(); for (const u of this.units) if (u.alive) u.swing = Math.max(u.swing, S.shock); this.pruneTerms(); this.emit('both', { e: 'betrayed', by: side, heir: was[0], n: 0, was, fair: true });
   }
   /** Leaving one's friends is easy. The soldiers, however, have seen it, and they go over to the one who was betrayed. */
   private betray(side: Side) {
@@ -693,7 +778,7 @@ export class Siege extends Sim {
     this.teams[side] = this.sworn[side] = Math.max(...this.teams, ...this.sworn) + 1; if (!this.traitors.includes(side)) this.traitors.push(side); this.queue[side] = []; this.offers = this.offers.filter((q) => q.from !== side && q.to !== side);
     for (const u of men) { this.routes.delete(u); this.climbs.delete(u); this.drop(u); u.guard = false; u.load = null; u.site = null; u.side = heir; u.mode = 'idle'; u.path = []; u.swing = S.shock; }
     this.realign(); this.refence(); for (const u of men) { this.evade(u); if (king && u.role !== 'ram' && u.role !== 'catapult') { u.target = king; u.repath = 0; u.mode = 'walk'; } }
-    this.emit('both', { e: 'betrayed', by: side, heir, n: men.length, was });
+    this.pruneTerms(); this.emit('both', { e: 'betrayed', by: side, heir, n: men.length, was });
   }
 
   // ---------- questions of the advisor ----------
@@ -763,11 +848,15 @@ export class Siege extends Sim {
   protected override closing() { /* nothing */ }
   protected override more(side: Side) {
     const folk: Folk[] = []; for (const u of this.units) if (u.alive && u.side === side && u.folk >= 0) folk.push({ id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load });
-    const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people: this.people(side), free: this.idle(side).length, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0) }, card: ((c) => c && { id: c.id, kind: c.kind, who: c.who, left: Math.max(0, Math.ceil(c.until - this.time)) })(this.asked[side]), flow: Object.fromEntries(Object.entries(this.flow[side]).map(([k, q]) => [k, Math.round((q * 60) / S.flowOver)])) as Record<Goods, number>, teams: [...this.teams], traitors: [...this.traitors], offers: this.offers.filter((q) => q.from === side || q.to === side).map(({ until, ...q }) => ({ ...q, left: Math.max(0, Math.ceil(until - this.time)) })) };
+    const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people: this.people(side), free: this.idle(side).length, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0) }, card: ((c) => c && { id: c.id, kind: c.kind, who: c.who, left: Math.max(0, Math.ceil(c.until - this.time)) })(this.asked[side]), flow: Object.fromEntries(Object.entries(this.flow[side]).map(([k, q]) => [k, Math.round((q * 60) / S.flowOver)])) as Record<Goods, number>, teams: [...this.teams], traitors: [...this.traitors], offers: this.offers.filter((q) => q.from === side || q.to === side).map(({ until, ...q }) => ({ ...q, ...(q.terms ? { terms:{...q.terms} } : {}), left: Math.max(0, Math.ceil(until - this.time)) })) };
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const v = super.view(side), rally = this.rallies.get(side);
+    if (this.nextProposal[side]>this.time) v.proposalWait=Math.ceil(this.nextProposal[side]-this.time);
+    const signed = this.agreements.filter(a=>a.from===side || a.to===side);
+    if (signed.length) v.accords=signed.map(a=>({from:a.from,to:a.to,terms:{...a.terms},protected:[...a.protected],
+      left:Math.ceil(a.until-this.time), marchIn:Math.max(0,Math.ceil(a.march-this.time))}));
     if (rally && this.barracks(side)) v.rally = { ...rally };
     if (this.routes.size) {
       const owned = new Map(v.units.map(u => [u.id, u]));
