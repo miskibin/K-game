@@ -35,9 +35,9 @@ interface Trace extends P { a: number; king: boolean; born: number; side: Side; 
 /** Beasts belong to a third party that never gets a view. */
 export const WILD = 9 as unknown as Side;
 const F = CFG.fort, BEAST = new Set<Role>(['wolf', 'troll']);
-export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
+export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market']);
 /** Nobody attacks these on their own; it takes an order. */
-const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
+const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market']);
 const PEOPLE: ReadonlySet<Role> = new Set((Object.keys(CFG.hp) as Role[]).filter((r) => !BUILT.has(r) && !BEAST.has(r)));
 export const isPerson = (r: Role) => PEOPLE.has(r);
 export type Work = TowerView['kind'];
@@ -105,7 +105,7 @@ export class Sim {
   constructor(seed = 1, start: readonly Role[] = CFG.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
     const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap(map ?? (this.constructor as typeof Sim).lands(n)); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.sworn = [...this.teams]; this.out = per(() => false);
     this.stock = per(() => ({ ...CFG.startStock })); this.earned = per(() => 0); this.owners = HAMLETS.map(() => null); this.captures = HAMLETS.map(() => null); this.felled = FORESTS.map(() => 0); this.queue = per(() => []); this.forts = per(() => 0); this.boons = per(() => null); this.shrines = SHRINES.map(() => ({ ready: 0, side: 0 as Side, k: 0 })); this.fence = newFence();
-    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
+    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
     this.randomState = seed >>> 0;
@@ -171,7 +171,7 @@ export class Sim {
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
-    if (o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (o.t === 'policy' || o.t === 'trade' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {
@@ -180,6 +180,7 @@ export class Sim {
       for (const u of us) { this.drop(u); u.target = t; u.repath = 0; u.mode = 'walk'; }
       return;
     }
+    if (o.t === 'build' && o.what !== 'tower' && o.what !== 'trap') return;
     if (o.t === 'build' || o.t === 'help' || o.t === 'wall') {
       const t = o.t === 'help' ? this.works(side).find((q) => q.id === o.id) : o.t === 'wall' ? this.raise(side, { x: o.ax, z: o.az }, { x: o.bx, z: o.bz }) : this.found(side, o, o.what as 'tower' | 'trap'); if (!t) return;
       for (const u of us) { const site = u.site; this.drop(u); u.build = t; u.site = site; this.go(u, this.by(u, t)); }

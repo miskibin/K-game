@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { EN } from '../client/src/en.ts';
 
-const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/, SCREENS = ['game', 'hud', 'screens', 'main', 'debug', 'skins', 'parley', 'forge'];
+const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/, SCREENS = ['game', 'hud', 'screens', 'main', 'debug', 'skins', 'parley', 'forge', 'council'];
 const read = (f: string) => readFileSync(new URL(`../client/src/${f}.ts`, import.meta.url), 'utf8').replace(/^\s*(\/\/|\/?\*).*$/gm, '');
 const names = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
 

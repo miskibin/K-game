@@ -48,8 +48,9 @@ test('one templar costs four knights and trains only in a completed stronghold b
   s.order(0, o);
   assert.equal(s.queue[0].length, 0);
   finish();
+  s.forts[0] = 2;
   const { bread, arms } = CFG.siege.hire.knight;
-  s.stock[0] = { food: 200, bread: 4 * bread! - 1, wood: 0, arms: 4 * arms! };
+  s.stock[0] = { food: 200, bread: 4 * bread! - 1, wood: 0, arms: 4 * arms!, gold: CFG.siege.hire.templar.gold };
   s.order(0, o);
   assert.equal(s.queue[0].length, 0);
   s.stock[0].bread!++;

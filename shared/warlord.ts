@@ -406,7 +406,7 @@ export class Warlord {
     const usual = CFG.siege.lords[this.lord], K = CFG.siege.close, way = tight() ? { ...usual, first: usual.first * K.first, base: Math.min(usual.base, K.base), bare: Math.max(usual.bare, K.bare) } : usual, home = HOMES[this.side], yard = CASTLES[this.side], bows = s.units.filter((u) => u.role === 'archer'); let spare = bows.slice(6), men = [...s.units.filter((u) => FIGHT.includes(u.role)), ...(this.war ? spare : bows.slice(way.bows))]; const rams = s.units.filter((u) => u.role === 'ram'), foes = s.foes.filter((f) => f.role !== 'wolf' && f.role !== 'troll'), own = s.towers.filter((t) => t.side === this.side);
     // Allied buildings also occupy land, but are never targets.
     this.workforce(s,own,out);
-    this.build(s, own, out);
+    if (!this.govern(s, own, out)) this.build(s, own, out);
     const visible = s;
     s = { ...s, towers: s.towers.filter((t) => t.side === this.side || this.foes.includes(t.side)) };
     for (const f of foes) if (f.role) this.met.set(f.id, { role: f.role, at: s.time }); for (const [k, q] of this.met) if (s.time - q.at > 150) this.met.delete(k);
@@ -621,7 +621,7 @@ export class Warlord {
       if (k === 'quarry' || k === 'shaft') {
         const enough = k === 'quarry' ? (s.stock.stone ?? 0) >= c.stone*c.reopen : (s.stock.iron ?? 0) >= c.iron*c.reopen;
         if (enough) continue;
-      } else if (k === 'mill' || k === 'smithy' || k === 'bakery') {
+      } else if (k === 'mill' || k === 'smithy' || k === 'bakery' || k === 'inn' || k === 'brewery') {
         const job = rules.jobs[k], available = (s.stock[job.from!] ?? 0) - (k === 'mill' ? rules.spare : 0);
         if (available < job.take || s.stock.wood < (job.also?.wood ?? 0)) continue;
         if (k === 'smithy' && (s.stock.arms ?? 0) >= rules.plenty) continue;
@@ -783,6 +783,42 @@ export class Warlord {
     return best;
   }
 
+  private reviewCouncil = 0;
+  private govern(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    if (!s.council || s.time < this.reviewCouncil) return false;
+    const c = CFG.siege.civic, plan = c.bot, st = s.stock, gold = st.gold ?? 0;
+    this.reviewCouncil = s.time + plan.review;
+    const ration = st.food < plan.low ? 0 : st.food > plan.high ? 2 : 1;
+    const tax = gold < plan.reserve && s.council.mood >= c.base ? 2 : gold > plan.target && s.castle === 2 ? 0 : 1;
+    if (s.council.ration !== ration) out.push({t:'policy',key:'ration',value:ration});
+    if (s.council.tax !== tax) out.push({t:'policy',key:'tax',value:tax});
+    const has = (kind:Build) => own.some(t=>t.kind===kind && t.built===1);
+    if (!has('barracks')) return false;
+    const cost = c.upgrades[s.castle];
+    if (cost && s.time >= (s.castle ? plan.second : plan.first) &&
+        KINDS_OF_GOODS.every(k => (st[k] ?? 0) >= (cost[k] ?? 0))) {
+      out.push({t:'fort'});
+      return true;
+    }
+    if (!s.tradeWait && has('market')) {
+      const need = st.food < plan.low ? 'food' : cost && (st.stone ?? 0) < cost.stone! ? 'stone' :
+        (st.bread ?? 0) < plan.bread ? 'bread' : null;
+      if (need && gold >= c.prices[need][1] + (need === 'food' ? 0 : (cost?.gold ?? plan.reserve))) out.push({t:'trade',good:need,buy:true});
+      else if (st.wood > plan.wood && gold < plan.target) out.push({t:'trade',good:'wood',buy:false});
+    }
+    if (s.time < plan.start || !has('bakery') || own.some(t=>t.built<1 && !isWall(t.kind))) return false;
+    for (const kind of ['orchard','market','hopyard','brewery','inn'] as const) {
+      if (has(kind)) continue;
+      if (s.castle < (c.requires[kind] ?? 0) || st.wood < priceOf(kind,0).wood! + plan.reserve) break;
+      const at = this.replacement(kind,this.to(-16,-26),s);
+      if (at) {
+        out.push({t:'build',ids:[],what:kind,x:at.x,z:at.z});
+        return true;
+      }
+    }
+    return false;
+  }
+
   private build(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
     if (own.some((t) => t.built < 1 && !isWall(t.kind))) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
     const skill = CFG.bots.skill[this.level], towers = own.filter((t) => t.kind === 'tower').length;
@@ -791,7 +827,7 @@ export class Warlord {
     if(urgent) indices.sort((a,b)=>Number(this.plan[b].kind===urgent)-Number(this.plan[a].kind===urgent));
     for (const i of indices) {
       const p = this.plan[i]; if ((this.tries.get(i) ?? 0) > 3 || (p.kind === 'farm' && s.stock.food > 260) || (p.kind === 'stone' && !skill.stone) || (p.kind === 'tower' && towers >= skill.towers)) continue; let need: number, order: Order | null = null;
-      if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60) continue; order = { t: 'upgrade', id: soft.id }; }
+      if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60 || (s.castle<2 && s.time >= CFG.siege.civic.bot.start && (s.stock.stone ?? 0) < CFG.siege.civic.upgrades[s.castle].stone! + CFG.bots.workforce.stone)) continue; order = { t: 'upgrade', id: soft.id }; }
       else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t) && !things.some((q) => clash(t, q))); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
       else if (p.kind === 'ore') {
         const yard = CASTLES[this.side], deposits = ORES.filter(v => v.rich === p.rich);
@@ -831,7 +867,7 @@ export class Warlord {
     }
     // Soldiers need beds: another cottage whenever the castle is full.
     if (s.people >= s.limit - 1 && s.limit < (this.duo ? CFG.siege.roomMax : CFG.siege.roomCrowd) && s.stock.wood >= 15) { const p = this.plot(things); if (p) { out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; } }
-    if (!skill.stone) return; const up = own.find((t) => t.kind === 'tower' && t.level < 2 && t.up === null), c = up && CFG.siege.towerUp[up.level]; if (up && c && up.id !== null && s.time > 300 && s.stock.wood > c.wood + 20 && (s.stock.stone ?? 0) >= c.stone) out.push({ t: 'upgrade', id: up.id });
+    if (!skill.stone) return; const up = own.find((t) => t.kind === 'tower' && t.level < (s.castle >= CFG.siege.civic.finalTower ? 3 : 2) && t.up === null), c = up && CFG.siege.towerUp[up.level]; if (up && c && up.id !== null && s.time > 300 && s.stock.wood > c.wood + 20 && (s.stock.stone ?? 0) >= c.stone) out.push({ t: 'upgrade', id: up.id });
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
   private plot(things: Thing[]): P | null {
@@ -846,7 +882,7 @@ export class Warlord {
     return this.duo && s.hamlets.length>2 && s.hamlets.filter(h=>h.owner!==this.side).length<=1;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, own: Snapshot['towers'], out: Order[]) {
-    const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', can = (role: Buyable) => { const c = CFG.siege.hire[role as 'knight']; return s.stock.food >= 12 + (c.food ?? 0) && KINDS_OF_GOODS.every((k) => (s.stock[k] ?? 0) >= (c[k] ?? 0)); }, buy = (role: Buyable) => { if (can(role)) out.push({ t: 'buy', role }); };
+    const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', can = (role: Buyable) => { const c = CFG.siege.hire[role as 'knight']; return (CFG.siege.civic.requires[role] ?? 0) <= s.castle && s.stock.food >= 12 + (c.food ?? 0) && KINDS_OF_GOODS.every((k) => (s.stock[k] ?? 0) >= (c[k] ?? 0)); }, buy = (role: Buyable) => { if (can(role)) out.push({ t: 'buy', role }); };
     // Workplaces are filled first; whoever is left becomes a soldier.
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; const poor = s.stock.wood < 45 && men >= 9;
     // A builder is counted as free. At the housing cap recruiting even the
@@ -864,7 +900,7 @@ export class Warlord {
       dist(r,CASTLES[this.foe])<CFG.bots.siegePlan.stand);
     const battery = this.prepareBattery(s);
     const artillery = s.units.filter(u=>u.role==='catapult').length + s.queue.filter(q=>q.role==='catapult').length;
-    if (!easy && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
+    if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= cost.gold! && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
         s.stock.wood + (s.flow?.wood ?? 0) >= cost.wood! &&
         !s.foes.some(f => dist(f,CASTLES[this.side]) < way.meet) &&
         (s.stock.stone ?? 0) >= cost.stone! && artillery < (battery ? CFG.siege.catapult.limit : 1)) {
@@ -881,7 +917,7 @@ export class Warlord {
     if (!poor && bows < way.bows && bows * way.mix < men && own.filter((t) => isWall(t.kind)).length > 10) { buy('archer'); return; }
     const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, met = new Map<Role, number>(); for (const q of this.met.values()) met.set(q.role, (met.get(q.role) ?? 0) + 1);
     const { knightsPerTemplar, hire } = CFG.siege;
-    if (!easy && n('knight') >= (n('templar') + 1) * knightsPerTemplar && KINDS_OF_GOODS.every(k => (s.stock[k] ?? 0) >= (hire.templar[k] ?? 0) + (hire.knight[k] ?? 0))) {
+    if (!easy && can('templar') && n('knight') >= (n('templar') + 1) * knightsPerTemplar && KINDS_OF_GOODS.every(k => (s.stock[k] ?? 0) >= (hire.templar[k] ?? 0) + (hire.knight[k] ?? 0))) {
       buy('templar'); return;
     }
     // A mixed troop that leans against what the rival has shown lately. Without arms from the smithy it does with spears and bombs.
@@ -890,7 +926,7 @@ export class Warlord {
     const next=FIGHT.filter(r=>r!=='templar')
       .filter(r=>!hire[r as 'knight'].arms || (s.stock.arms??0)>=1)
       .filter(r=>!poor || (hire[r as 'knight'].wood??0)<10)
-      .filter(r=>easy || can(r as Buyable))
+      .filter(r=>can(r as Buyable))
       .sort((a,b)=>(n(a)+1)/wish[a]!-(n(b)+1)/wish[b]!)[0];
     if(next) buy(next as Buyable);
   }

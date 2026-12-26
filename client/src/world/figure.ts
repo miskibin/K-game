@@ -336,8 +336,18 @@ export function off(role: Who, s: Skin, part: Part = 'both') {
 }
 
 /** What working people hold. The grip is the origin and the shaft runs along y, as with the pitchfork. */
-export type Tool = 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'peel' | 'shovel' | 'sledge' | 'tongs' | 'sword' | 'arrow' | 'none';
+export type Tool = 'paddle' | 'mug' | 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'peel' | 'shovel' | 'sledge' | 'tongs' | 'sword' | 'arrow' | 'none';
 const tools: Record<Tool, (g: Geo) => void> = {
+  paddle: g => {
+    g.cyl(.044,.045,1.22,7,'#ad733e',0,-.26,0);
+    g.box(.22,.37,.075,'#e6b365',0,-.76,0);
+    g.ball(.067,'#efc173',0,.35,0);
+  },
+  mug: g => {
+    g.cyl(.146,.13,.31,8,'#ce7f29',0,.02,.15);
+    g.lump(.16,'#ffe8b5',0,.19,.15,.1,0,.45);
+    for(const y of [-.08,.12]) g.cyl(.15,.15,.033,8,'#613a2c',0,y,.15);
+  },
   none: () => {}, fork: () => {},
   axe: (g) => { g.loft([[0, -0.5, 0, 0.045], [0, 0.1, 0.015, 0.04], [0, 0.92, 0, 0.045]], 7, '#8a6343'); g.box(0.09, 0.24, 0.2, '#6d7384', 0, 0.86, 0.02); g.loft([[0, 0.86, 0.1, 0.035, 0.1], [0, 0.86, 0.24, 0.03, 0.15], [0, 0.87, 0.36, 0.008, 0.24]], 6, '#c3c9d8'); g.box(0.07, 0.16, 0.1, '#8a90a2', 0, 0.86, -0.1); },
   saw: (g) => { g.box(0.045, 0.16, 0.22, '#8a6343', 0, 0, 0); g.box(0.02, 0.2, 1.25, '#c3c9d8', 0, -0.03, 0.72); for (let i = 0; i < 9; i++) g.box(0.022, 0.07, 0.07, '#9aa0b0', 0, -0.14, 0.18 + i * 0.13, [0.785, 0, 0]); },
@@ -357,6 +367,19 @@ const tools: Record<Tool, (g: Geo) => void> = {
 };
 /** Sawn boards, and a basket with whatever has been picked. */
 const boards = () => { const g = new Geo(9); for (let i = 0; i < 5; i++) g.box(0.3, 0.09, 2.3, ['#d8b283', '#c99f6c', '#e0bd90'][i % 3], (i % 2) * 0.2 - 0.1, Math.floor(i / 2) * 0.1 - 0.05 + (i === 4 ? 0.02 : 0), (i % 3) * 0.06, [0, (i % 2) * 0.03, 0]); return g.build(); };
+const harvest = (tone:string) => {
+  const g = new Geo(32);
+  g.cyl(.48,.36,.38,10,'#b9763a');
+  for(const h of [-.11,.04,.2])g.cyl(.465+h*.25,.465+h*.25,.045,10,'#edb75c',0,h,0);
+  for(let i=0;i<9;i++)g.lump(.137,tone,i?.33*Math.cos(i*.785):0,i?.23:.33,i?.33*Math.sin(i*.785):0,.12,0);
+  return g.build();
+};
+const smallKeg = () => {
+  const g=new Geo(61);
+  g.loft([[0,-.42,0,.31],[0,0,0,.39],[0,.42,0,.31]],10,'#ac6638');
+  for(const y of [-.27,.27])g.cyl(.36,.36,.075,10,'#464056',0,y,0);
+  return g.build();
+};
 const loaves = () => { const g = new Geo(9); g.cyl(0.5, 0.38, 0.34, 10, '#b98f4c', 0, 0, 0, undefined, 0.04); g.cyl(0.53, 0.53, 0.08, 10, '#d0a860', 0, 0.17, 0); for (let i = 0; i < 7; i++) { const a = i * 1.05, d = i < 6 ? 0.28 : 0; g.lump(0.2, ['#d0893c', '#c47a30', '#dd9c4e'][i % 3], Math.cos(a) * d, i < 6 ? 0.26 : 0.42, Math.sin(a) * d, 0.05, 1, 0.75); } return g.build(); };
 const basket = () => { const g = new Geo(9); g.cyl(0.46, 0.34, 0.42, 10, '#b98f4c', 0, 0, 0, undefined, 0.04); g.cyl(0.49, 0.49, 0.08, 10, '#d0a860', 0, 0.21, 0); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 0.1 + (i / 9) * 0.26; g.ball(0.13, ['#d0402f', '#e08a35', '#8fb45a'][i % 3], Math.cos(a) * d, 0.26 + (i < 4 ? 0.08 : 0), Math.sin(a) * d, 1); } return g.build(); };
 
@@ -411,7 +434,7 @@ const SNAP = 0.09, HOLD = 0.07, BACK_TO = 0.34;
 const itemGeo = (s: Skin, drawn: boolean) => item('archer', s, drawn).build(), armGeo = (role: Who, s: Skin) => arm(role, s, 'tool');
 
 /** Everyday work. Each is a loop of poses; the tool meets its target at `beat`. */
-export type Task = 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'blow' | 'forge' | 'quench' | 'bow' | 'stroke' | 'drill' | 'slash' | 'shoot';
+export type Task = 'serve' | 'stir' | 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'blow' | 'forge' | 'quench' | 'bow' | 'stroke' | 'drill' | 'slash' | 'shoot';
 interface Loop { sec: number; beat: number | null; tool: Tool | null; keys: [at: number, pose: Pose, snap?: boolean][] }
 const LOOPS: Record<Task, Loop> = {
   chop: { sec: 1.25, beat: 0.5, tool: 'axe', keys: [[0.06, [-1.25, 0.1, -0.3, 2.5, -1.2, 0, 0.35, 0.45, 0.2, -0.04, 0.2, 0.13, 0.35, 0.3]], [0.4, [-1.55, 0.25, 0.85, 1.05, -1.55, -0.6, 0.35, -0.95, -0.08, 0.07, -0.14, 0.05, -0.55, -0.35]], [0.5, [-1.25, 0.1, -0.35, 2.55, -1.2, 0, 0.35, 0.55, 0.24, -0.05, 0.24, 0.15, 0.4, 0.3], true], [0.62, [-1.2, 0.1, -0.3, 2.45, -1.15, 0, 0.35, 0.5, 0.22, -0.05, 0.22, 0.14, 0.35, 0.3]]] },
@@ -426,6 +449,19 @@ const LOOPS: Record<Task, Loop> = {
   // Flour from the bin into the sack beside him.
   scoop: { sec: 1.8, beat: 0.34, tool: 'shovel', keys: [[0, [-0.75, 0, 0, 2.1, -1, 0, 0.1, 0.15, 0.2, 0, 0, 0.06, -0.2, -0.2]], [0.32, [-0.95, 0, -0.1, 2.25, -1.05, 0, 0.25, 0.3, 0.55, 0, 0.26, 0.26, 0.1, 0.1]], [0.52, [-1.15, 0, 0, 1.75, -1.3, 0, 0.2, 0.05, 0.18, 0, 0.05, 0.06, -0.3, -0.3]], [0.74, [-1, 0.3, 0.45, 2.3, -1.1, 0.3, 0.25, -0.85, 0.26, 0, 0.1, 0.08, -0.1, -0.2]]] },
   // First one hand and then the other sinks into the dough, with the whole back behind it.
+  // One hand turns the tap, the other draws the mug towards the counter.
+  serve: { sec: 2.8, beat: .58, tool: 'mug', keys: [
+    [0,[-.65,0,-.12,0,-.8,0,.24,-.26,.14,0,0,.02,-.58,-.58]],
+    [.24,[-1.28,0,-.18,0,-.76,0,.18,-.34,.26,0,.08,.08,-.42,-.8]],
+    [.56,[-.86,0,-.15,0,-1.23,0,.22,.24,.31,0,-.06,.08,-.72,-.16]],
+    [.78,[-.64,0,-.2,0,-.97,0,.35,.3,.2,0,-.1,.03,-.57,-.56]],
+    [1,[-.65,0,-.12,0,-.8,0,.24,-.26,.14,0,0,.02,-.58,-.58]] ] },
+  stir: { sec: 1.94, beat: .5, tool: 'paddle', keys: [
+    [0,[-.98,0,-.21,0,-.84,0,.28,-.35,.17,0,.12,.02,-.65,-.42]],
+    [.25,[-1.26,0,-.21,0,-1.05,0,.22,0,.33,0,.12,.04,-.3,-.24]],
+    [.5,[-1.05,0,-.34,0,-.85,0,.24,.35,.19,0,-.12,.02,-.62,-.51]],
+    [.75,[-.76,0,-.28,0,-.63,0,.21,0,.1,0,0,.01,-1.03,-.87]],
+    [1,[-.98,0,-.21,0,-.84,0,.28,-.35,.17,0,.12,.02,-.65,-.42]] ] },
   knead: { sec: 1.5, beat: 0.25, tool: 'none', keys: [[0, [-0.75, 0, -0.18, 0, -0.95, 0, 0.18, -0.12, 0.2, 0, 0, 0.04, -0.75, -0.25]], [0.25, [-0.98, 0, -0.24, 0, -0.72, 0, 0.2, 0.2, 0.44, 0, 0.12, 0.1, 0.05, -0.85]], [0.5, [-0.95, 0, -0.18, 0, -0.75, 0, 0.18, 0.12, 0.2, 0, 0, 0.04, -0.25, -0.75]], [0.75, [-0.72, 0, -0.2, 0, -0.98, 0, 0.24, -0.2, 0.44, 0, 0.12, 0.1, -0.85, 0.05]]] },
   // The long shovel goes deep into the oven, waits, and comes back.
   bake: { sec: 3.8, beat: 0.42, tool: 'peel', keys: [[0, [0.35, 0, 0.12, 1.35, -0.85, 0.2, 0.05, -0.45, 0.06, 0, -0.25, 0.06, -0.15, -0.35]], [0.34, [-1.05, 0, -0.1, 2.35, -1.15, 0, 0.05, 0.4, 0.24, 0, 0.55, 0.14, 0.05, 0]], [0.58, [-1, 0, -0.1, 2.4, -1.1, 0, 0.05, 0.36, 0.22, 0, 0.5, 0.13, 0, 0]], [0.86, [0.4, 0, 0.12, 1.4, -0.85, 0.2, 0.05, -0.5, 0.02, 0, -0.3, 0.05, -0.2, -0.35]]] },
@@ -554,6 +590,21 @@ export class Figure {
       if (role === 'archer') tool.userData.geo = arrow && w > 0.5 ? (this.arrowShape ??= geo(`t${this.skin.name}archer`, () => armGeo('archer', this.skin))) : undefined;
       return;
     }
+    if (task === 'stir') {
+      // Keep the paddle in the mash. Both hands follow the same shaft.
+      const turn = this.clock * 2 * Math.PI / LOOPS.stir.sec;
+      const dir = V[6].set(.24 * Math.sin(turn), .89, -.54 + .14 * Math.cos(turn)).normalize();
+      const p = V[5].set(.21 + .12 * Math.sin(turn),1.72,.69 + .14 * Math.cos(turn));
+      reach(1,arm,fore,p,.7,-1,0);
+      const left = grip(1,arm,fore,V[5]).addScaledVector(dir,.25);
+      reach(0,arm2,fore2,left,-.7,-1,0);
+      steady(tool,arm,fore,Q[2].setFromUnitVectors(Y,dir));
+      return;
+    }
+    if (task === 'serve') {
+      steady(tool,arm,fore,Q[2].setFromAxisAngle(V[6].set(1,0,0),-q[8]));
+      return;
+    }
     const reachOf = role === 'peasant' && this.held !== 'fork' ? undefined : LONG[role]; if (!reachOf || (task && role === 'peasant')) return;
     // Upright blades lean outwards a little, away from the own head.
     const all = Q[2].copy(arm.quaternion).multiply(fore.quaternion).multiply(tool.quaternion); all.premultiply(Q[3].setFromAxisAngle(V[0].set(0, 0, 1), -this.cant)); const p = grip(1, arm, fore, V[5]), a = V[6].copy(Y).applyQuaternion(all);
@@ -594,7 +645,7 @@ export class Figure {
     this.phase += run ? (Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
     const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
     if (this.had && !load) this.give = 0.55; this.had = load; this.give = Math.max(0, this.give - dt);
-    const hold = !load ? null : load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
+    const hold = !load ? null : load === 'apples' || load === 'ale' || load === 'hops' || load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
     // Between blows: arms swing with the steps, or the guard is up and the weight shifts from foot to foot.
     if (run) { const a = (0.3 + pace * 0.42) * (robe ? 0.7 : 1); q0.fill(0); q0[0] = c * a - 0.1; q0[2] = 0.1; q0[3] = role === 'peasant' ? 0.3 : 0.45; q0[4] = -c * a - 0.1; q0[6] = -0.1; q0[7] = c * 0.09 * (0.4 + pace); q0[9] = -s * 0.03; q0[12] = -pace * 0.35 - 0.1; q0[13] = -pace * 0.5 - 0.1; rate = 20; }
     else if (busy && ready) { this.blend(ready, ready, 0); q0[0] += s * 0.05; q0[4] -= s * 0.05; q0[8] += c * 0.02; q0[9] += s * 0.025; }
@@ -657,9 +708,9 @@ export class Figure {
       this.cant += ((b || role === 'rider' || role === 'witch' || role === 'peasant' ? 0 : 0.2) - this.cant) * Math.min(1, dt * 12); this.grasp(role as Who, task, busy, run);
     }
 
-    const cargo = load ? (load === 'stone' ? 'stone' : load === 'iron' ? 'ore' : load === 'arms' ? 'arms' : load === 'wood' ? (this.sawn ? 'boards' : 'logs') : load === 'bread' ? 'loaves' : load === 'flour' ? 'flour' : hold === 'front' ? 'basket' : 'sack') : (task === 'pickup' || task === 'reach') ? 'basket' : task === 'lay' ? 'loaves' : task === 'pour' ? 'sack' : null;
+    const cargo = load ? (load === 'apples' || load === 'hops' || load === 'ale' ? load : load === 'stone' ? 'stone' : load === 'iron' ? 'ore' : load === 'arms' ? 'arms' : load === 'wood' ? (this.sawn ? 'boards' : 'logs') : load === 'bread' ? 'loaves' : load === 'flour' ? 'flour' : hold === 'front' ? 'basket' : 'sack') : (task === 'pickup' || task === 'reach') ? 'basket' : task === 'lay' ? 'loaves' : task === 'pour' ? 'sack' : null;
     if (cargo && cargo !== this.carries) {
-      if (this.sack) this.hull.remove(this.sack); this.carries = cargo; this.sack = this.part(geo(cargo, { stone: blocks, ore: oreLoad, arms: armsLoad, boards, logs, basket, sack, flour, loaves }[cargo]), this.hull);
+      if (this.sack) this.hull.remove(this.sack); this.carries = cargo; this.sack = this.part(geo(cargo, { stone: blocks, ore: oreLoad, arms: armsLoad, apples:()=>harvest('#e33321'), hops:()=>harvest('#b5cc48'), ale:smallKeg, boards, logs, basket, sack, flour, loaves }[cargo]), this.hull);
       if (cargo === 'logs' || cargo === 'boards' || cargo === 'arms') { this.sack.position.set(0.52, 2.2, -0.1); this.sack.rotation.x = -0.06; } else if (cargo === 'sack' || cargo === 'flour') this.sack.position.set(0.1, 1.55, -0.76); else this.sack.position.set(0, 1.12, 0.74);
     }
     // A sack that is being emptied lies in both hands and tips over with them.
