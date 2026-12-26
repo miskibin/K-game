@@ -266,9 +266,9 @@ export class Warlord {
     const live = s.out.filter(q => !q).length;
     const friends = s.out.filter((lost, i) => !lost && this.ours(i as Side)).length;
     const share = Math.ceil(s.hamlets.length * friends / live);
-    // Raid beyond the frontier only when supplies are running low, not every time a flag changes.
+    // In a stalemated duel, let the small detachment cut enemy supplies while the army regroups.
     const short = s.stock.food < CFG.siege.spare || s.stock.wood < CFG.siege.hire.ram.wood!;
-    const lands = easy || s.time < policy.muster ? way.lands : Math.min(way.lands, share + (short ? 1 : 0));
+    const lands = easy || (this.duo && this.failed > 0) || s.time < policy.muster ? way.lands : Math.min(way.lands, share + (short ? 1 : 0));
     if (men.length >= 3 && s.hamlets.filter((h) => this.ours(h.owner)).length < lands) {
       if (!this.goal || s.time > this.goal.until || !available(this.goal.hamlet)) { const n = HAMLETS.map((h, i) => ({ i, d: dist(h, yard) })).filter((q) => available(q.i) && q.d < (this.duo ? 270 : 210)).sort((a, b) => a.d - b.d)[0]; this.goal = n ? { hamlet: n.i, until: s.time + 90 } : null; }
       if (this.goal) {

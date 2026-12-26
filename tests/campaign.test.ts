@@ -154,3 +154,16 @@ test('a queued engine counts against the number the field army can escort', () =
   const next=hire();
   assert.ok(next && !['ram','ladder','catapult'].includes(next));
 });
+
+test('after a failed push only the raiding party can cut supplies beyond a fair share of villages', () => {
+  function party(failed:number) {
+    const {v,bot,near}=front();
+    v.stock.food=v.stock.wood=300;
+    const held=new Set(v.hamlets.map((_,i)=>i).filter(i=>i!==near).slice(0,Math.ceil(v.hamlets.length/2)));
+    v.hamlets.forEach((h,i)=>h.owner=held.has(i)?0:1);
+    bot.restore({...bot.checkpoint(),mineAt:v.time+60,failed});
+    return bot.think(v).flatMap(o=>o.t==='move' && dist(o,HAMLETS[near])<1?o.ids:[]);
+  }
+  assert.equal(party(0).length,0);
+  assert.equal(party(1).length,CFG.bots.campaign.raid);
+});
