@@ -423,8 +423,9 @@ export class Figure {
         const now = grip(0, arm2, fore2, V[6]), way = V[7].set(0, 0, 1).applyQuaternion(bow); G.lerp(now, 1 - w); reach(0, arm2, fore2, G, -0.5, -1, 0); grip(0, arm2, fore2, V[6]);
         const back = V[6].addScaledVector(way, -(0.24 + (PULL - 0.24) * pull + (loose ? 0.1 * pull : 0))); V[5].copy(back); const free = grip(1, arm, fore, V[6]); V[5].lerp(free, 1 - w); reach(1, arm, fore, V[5], 0.7, -0.5 + pull * 0.5, -0.5); steady(tool, arm, fore, bow);
       }
-      steady(item, arm2, fore2, bow); const drawn = pull > 0.5 && !loose && w > 0.5; item.userData.geo = geo(`i${this.skin.name}bow${drawn}`, () => itemGeo(this.skin, drawn));
-      if (role === 'archer') tool.userData.geo = arrow && w > 0.5 ? geo(`t${this.skin.name}archer`, () => armGeo('archer', this.skin)) : undefined;
+      steady(item, arm2, fore2, bow); const drawn = pull > 0.5 && !loose && w > 0.5; this.bowShapes ??= [];
+      item.userData.geo = this.bowShapes[+drawn] ??= geo(`i${this.skin.name}bow${drawn}`, () => itemGeo(this.skin, drawn));
+      if (role === 'archer') tool.userData.geo = arrow && w > 0.5 ? (this.arrowShape ??= geo(`t${this.skin.name}archer`, () => armGeo('archer', this.skin))) : undefined;
       return;
     }
     const reachOf = role === 'peasant' && this.held !== 'fork' ? undefined : LONG[role]; if (!reachOf || (task && role === 'peasant')) return;
@@ -442,6 +443,11 @@ export class Figure {
   /** Moves the pose towards `to`; `k` runs from 0 to 1. */
   /** On a wall nobody is drawn through what stands in front of him. */
   plain = false;
+  recruit = false;
+  poseDirty = true;
+  private legRole: Who | null = null;
+  private bowShapes?: THREE.BufferGeometry[];
+  private arrowShape?: THREE.BufferGeometry;
   private blend(from: Pose, to: Pose, k: number) { for (let i = 0; i < JOINTS; i++) this.goal[i] = at(from, i) + (at(to, i) - at(from, i)) * k; }
   /** Plays a loop at its present moment and reports the beat. */
   private playing: Task | null = null;
@@ -454,6 +460,7 @@ export class Figure {
   }
 
   update(dt: number) {
+    this.poseDirty = true;
     const run = this.moving > 0.4, bare = this.own || !this.masked, role = (this.role === 'ladder' ? 'peasant' : this.role) as Who | null, busy = this.mode === 'fight' && !run, face = this.own || this.open > 0.5;
     const robe = !(bare && (role === 'knight' || role === 'thief' || role === 'peasant' || role === 'archer' || role === 'bomber')), wide = robe ? 0.6 : 1, v = this.moving / (1.12 * this.size), S = Math.min(0.66, 0.24 + v * 0.075) * wide, pace = Math.min(1, v / 5);
     this.lean += ((run ? 0.05 + pace * 0.11 : 0) - this.lean) * Math.min(1, dt * 8); this.stance += ((busy ? 1 : 0) - this.stance) * Math.min(1, dt * 7);
@@ -490,19 +497,25 @@ export class Figure {
     // A long robe must not dip into the ground, so its wearer bends and crouches less.
     const low = robe ? q[11] * 0.1 : q[11], bow = robe ? q[8] * 0.45 : q[8], bob = run ? (0.02 + pace * 0.045) * (1 + Math.cos(this.phase * 2)) * (robe ? 0.6 : 1) : 0, breath = run ? 0 : Math.sin(this.clock * 1.9) * 0.006;
     this.hull.position.set(run ? 0 : -q[9] * 0.5, breath - low - bob + (robe ? Math.abs(bow) * 0.3 : 0), q[10]); this.hull.rotation.set(this.lean + bow - jolt * 0.32, q[7] + spin, q[9] + jolt * 0.08);
-    let d = this.heading - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.root.rotation.y += d * Math.min(1, dt * 9);
+    const d = this.heading - this.root.rotation.y; if (d) this.root.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 9);
 
     if (role && bare && this.shown !== role) this.clothe(role);
     this.open += ((bare && role ? 1 : 0) - this.open) * Math.min(1, dt * 9); const o = this.own ? 1 : this.open;
     this.dress.visible = face; this.hooded.visible = !face; const pop = 1 - Math.sin(Math.min(1, Math.max(0, o)) * Math.PI) * 0.35; this.hull.scale.set(pop, 1, pop); this.root.scale.setScalar(1.12 * this.size);
     // Legs with knees: each foot stays where it stands until it is lifted. In a fight the feet stand apart and follow the lunge.
-    const hipY = HIP - 0.012 - low - bob, A = HIP - KNEE, B = KNEE, up = face && role ? `h${role}` : 'thigh', down = face && role ? `g${role}` : 'shin'; const T = geo(up, () => leg(face ? role : null, true)), D = geo(down, () => leg(face ? role : null, false));
+    const hipY = HIP - 0.012 - low - bob, A = HIP - KNEE, B = KNEE, legRole = face ? role : null;
+    if (legRole !== this.legRole) {
+      this.legRole = legRole;
+      const T = geo(legRole ? `h${legRole}` : 'thigh', () => leg(legRole, true));
+      const D = geo(legRole ? `g${legRole}` : 'shin', () => leg(legRole, false));
+      for (const { thigh, shin } of this.legs) { thigh.userData.geo = T; shin.userData.geo = D; }
+    }
     for (let i = 0; i < 2; i++) {
       const { thigh, shin } = this.legs[i], k = i ? 1 : -1; let fz: number, fy = 0;
       if (run) { const p = (((this.phase + (i ? 0 : Math.PI)) % 6.2832) + 6.2832) % 6.2832; if (p < Math.PI) { fz = S * (1 - (2 * p) / Math.PI); fy = Math.max(0, -fz / S) * 0.06; } else { const w = (p - Math.PI) / Math.PI; fz = -S * Math.cos(w * Math.PI); fy = Math.sin(w * Math.PI) * (0.08 + pace * 0.2) * wide; } fz -= S * 0.08; }
       else fz = this.stance * (i ? -0.22 : 0.3) * wide + q[10] * (i ? 0.15 : 1.25) * wide + sit * 0.42 + (task && !sit ? (i ? -0.12 : 0.14) : 0);
       const hz = q[10] * (robe ? 1 : 0.9), dz = fz - hz, dy = hipY - fy, L = Math.min(A + B - 0.002, Math.max(0.2, Math.hypot(dz, dy))), turn = Math.atan2(dz, dy), a1 = Math.acos(Math.max(-1, Math.min(1, (A * A + L * L - B * B) / (2 * A * L)))), a2 = Math.PI - Math.acos(Math.max(-1, Math.min(1, (A * A + B * B - L * L) / (2 * A * B))));
-      thigh.userData.geo = T; shin.userData.geo = D; thigh.position.set(k * (0.2 + this.stance * 0.06), hipY, hz); thigh.rotation.set(-(turn + a1), this.stance * k * 0.22 + (task ? k * 0.1 : 0), 0, 'YXZ'); shin.rotation.x = a2;
+      thigh.position.set(k * (0.2 + this.stance * 0.06), hipY, hz); thigh.rotation.set(-(turn + a1), this.stance * k * 0.22 + (task ? k * 0.1 : 0), 0, 'YXZ'); if (shin.rotation.x !== a2) shin.rotation.x = a2;
     }
     if (this.hand && this.tool && this.other && this.fore && this.fore2 && this.head && face) {
       this.hand.rotation.set(q[0], q[1], q[2]); this.fore.rotation.x = q[12]; this.tool.rotation.set(q[3], 0, 0); this.other.rotation.set(q[4], q[5], q[6]); this.fore2.rotation.x = q[13];

@@ -116,7 +116,9 @@ export let BRIDGES: Bridge[] = [];
 /** Position along (l) and across (c) a bridge. */
 export function onBridge(p: P, pad = 0): { b: Bridge; l: number; c: number } | null {
   for (const b of BRIDGES) {
-    const dx = p.x - b.x, dz = p.z - b.z, s = Math.sin(b.rot), k = Math.cos(b.rot), l = dx * s + dz * k, c = dx * k - dz * s;
+    const dx = p.x - b.x, dz = p.z - b.z, reach = (b.len + b.w) / 2 + 2 * pad;
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+    const s = Math.sin(b.rot), k = Math.cos(b.rot), l = dx * s + dz * k, c = dx * k - dz * s;
     if (Math.abs(l) < b.len / 2 + pad && Math.abs(c) < b.w / 2 + pad) return { b, l, c };
   }
   return null;

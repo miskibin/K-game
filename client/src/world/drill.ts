@@ -1,4 +1,5 @@
 import type { P, Side } from '../../../shared/types.ts';
+import { drillVisibility } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
 import type { Piece } from './fort.ts';
 import { height } from './terrain.ts';
@@ -21,13 +22,13 @@ export class Drill {
   constructor(home: Piece, side: Side, at: P, onHit: (task: Task, p: P) => void) {
     this.side = side; this.at = at; this.home = home;
     this.men = POSTS.map((q, i) => {
-      const fig = new Figure(this.side); fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { home.stroke(t, q.mark); onHit(t, { x: at.x + q.x, z: at.z + q.z }); }; fig.show();
+      const fig = new Figure(this.side); fig.recruit = true; fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { home.stroke(t, q.mark); onHit(t, { x: at.x + q.x, z: at.z + q.z }); }; fig.show();
       return { fig, x: DOOR.x, z: DOOR.z, t: i * 5.3 };
     });
   }
   /** `keen`: soldiers are being trained right now, so nobody rests. */
   update(dt: number, view: { x: number; z: number; d: number }, danger: boolean, keen: boolean) {
-    const seen = view.d < 135 && Math.hypot(this.at.x - view.x, this.at.z - view.z) < 40 + view.d * 0.9;
+    const seen = drillVisibility(view.d) > 0 && Math.hypot(this.at.x - view.x, this.at.z - view.z) < 40 + view.d * 0.9;
     this.men.forEach((m, i) => {
       const q = POSTS[i], f = m.fig, to = danger ? DOOR : q, dx = to.x - m.x, dz = to.z - m.z, d = Math.hypot(dx, dz), sp = d > 0.08 ? Math.min(danger ? 5 : 2.4, d * 4 + 0.4) : 0, step = Math.min(d, sp * dt);
       m.t += dt; if (d > 0.08) { m.x += (dx / d) * step; m.z += (dz / d) * step; f.heading = Math.atan2(dx, dz); } else if (!danger) f.heading = q.face;

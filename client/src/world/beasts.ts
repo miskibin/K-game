@@ -268,7 +268,19 @@ export class Fauna {
   update(dt: number, folk: Iterable<P>, view: { x: number; z: number; d: number }, time = 0) {
     const near = [...folk];
     // Nobody stands inside a neighbour.
-    if (view.d < 150) for (let i = 0; i < this.all.length; i++) { const a = this.all[i]; if (!a.root.visible || a.fly || a.lead) continue; for (let j = i + 1; j < this.all.length; j++) { const b = this.all[j]; if (!b.root.visible || b.fly || b.lead || a.swims !== b.swims) continue; const A = a.root.position, B = b.root.position, x = A.x - B.x, z = A.z - B.z, R = (girth(a) + girth(b)); if (Math.abs(x) > R || Math.abs(z) > R) continue; const d = Math.hypot(x, z) || 0.01, m = Math.min((R - d) / 2, dt * 1.5); if (m > 0) { A.x += (x / d) * m; A.z += (z / d) * m; B.x -= (x / d) * m; B.z -= (z / d) * m; } } }
+    if (view.d < 150) {
+      const walking = this.all.filter((a) => a.root.visible && !a.fly && !a.lead);
+      for (let i = 0; i < walking.length; i++) {
+        const a = walking[i], A = a.root.position, ra = girth(a);
+        for (let j = i + 1; j < walking.length; j++) {
+          const b = walking[j]; if (a.swims !== b.swims) continue;
+          const B = b.root.position, x = A.x - B.x, z = A.z - B.z, R = ra + girth(b);
+          if (Math.abs(x) > R || Math.abs(z) > R) continue;
+          const d = Math.hypot(x, z) || 0.01, m = Math.min((R - d) / 2, dt * 1.5);
+          if (m > 0) { A.x += (x / d) * m; A.z += (z / d) * m; B.x -= (x / d) * m; B.z -= (z / d) * m; }
+        }
+      }
+    }
     for (const a of this.all) {
       const p = a.root.position; a.root.visible = Math.hypot(p.x - view.x, p.z - view.z) < 45 + view.d * 0.9; if (!a.root.visible) continue;
       if (a.scare < 0.5) { const f = near.find((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 42); if (f) { if (a.kind === 'hedgehog') a.gape = 2.5; else this.startle(a, f); } }
@@ -278,11 +290,11 @@ export class Fauna {
     }
     this.leap(dt, view);
     // Pairwise separation keeps grazing herd members from walking into each other.
-    for (let i = 0; i < this.all.length; i++) {
-      const a = this.all[i]; if (!a.root.visible || apart(a)) continue;
-      const ra = SEP[a.kind] ?? 0.9, A = a.root.position;
-      for (let j = i + 1; j < this.all.length; j++) {
-        const b = this.all[j]; if (!b.root.visible || apart(b)) continue;
+    const herd = this.all.filter((a) => a.root.visible && !apart(a));
+    for (let i = 0; i < herd.length; i++) {
+      const a = herd[i], ra = SEP[a.kind] ?? 0.9, A = a.root.position;
+      for (let j = i + 1; j < herd.length; j++) {
+        const b = herd[j];
         const B = b.root.position, minD = ra + (SEP[b.kind] ?? 0.9);
         const dx = A.x - B.x, dz = A.z - B.z;
         if (Math.abs(dx) > minD || Math.abs(dz) > minD) continue;

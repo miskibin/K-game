@@ -11,45 +11,115 @@ const ROUGH = 0.13, FINE = 0.065;
 /** Which of the three shapes fits when a metre takes `dots` pixels: `was` keeps it from flickering between two. */
 const fit = (dots: number, was: number) => { const px = (cell: number, k: number) => dots * cell < (was >= k ? 1.4 : 1.25); return px(ROUGH, 2) ? 2 : px(FINE, 1) ? 1 : 0; };
 interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; tints: Float32Array; dirty: boolean; shapes: THREE.BufferGeometry[] }
+interface Batch { shapes: THREE.BufferGeometry[]; parts: Part[] }
+
+/** Keep the depth buffer and the post-process alpha channel intact as the recruits fade. */
+export const drillVisibility = (distance: number) => 1 - THREE.MathUtils.smoothstep(distance, 120, 195);
+const visibility = { value: 1 };
+function fading(mat: THREE.Material) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => key + '-drill';
+  mat.onBeforeCompile = (shader, renderer) => {
+    base.call(mat, shader, renderer);
+    shader.uniforms.uDrill = visibility;
+    // The same screen-door coverage for each layer of a figure, including its shadow.
+    shader.fragmentShader = 'uniform float uDrill;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+      #include <clipping_planes_fragment>
+      if (uDrill < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uDrill) discard;`);
+  };
+  return mat;
+}
 /**
  * Draws everybody at once. A figure is a skeleton of plain objects; each frame the visible parts are sorted into
  * instanced meshes by shape, so forty people cost about as many draw calls as three did before.
  */
 class Crowd {
   group = new THREE.Group();
-  readonly people = new Set<{ root: THREE.Object3D; side: Side; tint: number; ring: { size: number; color: THREE.Color; on?: boolean } | null; plain?: boolean }>();
-  private sets = new Map<THREE.BufferGeometry, Part[]>(); private parts: Part[] = []; private level = 0; private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
+  readonly people = new Set<{ root: THREE.Object3D; side: Side; tint: number; ring: { size: number; color: THREE.Color; on?: boolean } | null; plain?: boolean; recruit?: boolean; poseDirty?: boolean }>();
+  private sets = new Map<THREE.BufferGeometry, Batch>(); private parts: Part[] = []; private level = 0; private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
   private rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.98, 1.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 600);
   private c = new THREE.Color(); private m = new THREE.Matrix4();
-  setup(mats: THREE.Material[], ghosts: THREE.Material[]) { this.mats = mats; this.ghosts = ghosts; this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0; this.group.add(this.rings); }
-  /** Forgets shapes of skins that nobody wears any more. */
-  clear() { for (const q of this.parts) { this.group.remove(q.m); q.m.dispose(); for (const g of q.shapes.slice(1)) g.dispose(); if (q.ghost) { this.group.remove(q.ghost); q.ghost.dispose(); } } this.sets.clear(); this.parts = []; }
-  private set(geo: THREE.BufferGeometry, side: Side, plain = false): Part {
-    let row = this.sets.get(geo); if (!row) this.sets.set(geo, (row = [])); const at = side * 2 + (plain ? 1 : 0); if (row[at]) return row[at];
+  private trainees: THREE.Material[] = [];
+  private depth = fading(new THREE.MeshDepthMaterial());
+  setup(mats: THREE.Material[], ghosts: THREE.Material[]) {
+    this.mats = mats; this.ghosts = ghosts;
+    this.trainees = mats.map((m) => {
+      const copy = m.clone();
+      copy.onBeforeCompile = m.onBeforeCompile; copy.customProgramCacheKey = m.customProgramCacheKey;
+      return fading(copy);
+    });
+    this.group.matrixAutoUpdate = this.rings.matrixAutoUpdate = false;
+    this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0; this.group.add(this.rings);
+  }
+  /** Each source shape owns its two simplified meshes, shared by every side and pass. */
+  clear() {
+    for (const q of this.parts) {
+      this.group.remove(q.m); q.m.dispose();
+      if (q.ghost) { this.group.remove(q.ghost); q.ghost.dispose(); }
+    }
+    for (const { shapes } of this.sets.values()) { shapes[1].dispose(); shapes[2].dispose(); }
+    this.sets.clear(); this.parts = [];
+  }
+  private create(geo: THREE.BufferGeometry): Part {
+    let batch = this.sets.get(geo);
+    if (!batch) {
+      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH)], parts: [] };
+      this.sets.set(geo, batch);
+    }
+    const { shapes } = batch, side = this.side, plain = this.plain;
+    const m = new THREE.InstancedMesh(shapes[this.level], this.recruit ? this.trainees[side] : this.mats[side], CAP);
+    if (this.recruit) m.customDepthMaterial = this.depth;
+    m.frustumCulled = m.matrixAutoUpdate = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
-    const shapes = [geo, coarse(geo, FINE), coarse(geo, ROUGH)], m = new THREE.InstancedMesh(shapes[this.level], this.mats[side], CAP), ghost = plain ? null : new THREE.InstancedMesh(shapes[2], this.ghosts[side], CAP); m.frustumCulled = false; m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3; if (ghost) { ghost.frustumCulled = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
-    m.setColorAt(0, this.c.set('#ffffff')); this.group.add(m); if (ghost) this.group.add(ghost); const q = (row[at] = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes }); this.parts.push(q); return q;
+    const ghost = plain ? null : new THREE.InstancedMesh(shapes[2], this.ghosts[side], CAP);
+    if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
+    m.setColorAt(0, this.c); this.group.add(m); if (ghost) this.group.add(ghost);
+    const q = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes };
+    batch.parts[this.slot] = q; this.parts.push(q); return q;
   }
   private grow(q: Part) {
     const n = q.tints.length * 2, at = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), tone = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3), tints = new Float32Array(n).fill(-1); at.setUsage(THREE.DynamicDrawUsage);
     at.array.set(q.m.instanceMatrix.array); tone.array.set(q.m.instanceColor!.array); tints.set(q.tints); q.m.dispose(); q.ghost?.dispose(); q.m.instanceMatrix = at; q.m.instanceColor = tone; if (q.ghost) q.ghost.instanceMatrix = at; q.tints = tints; q.dirty = true;
   }
-  private tiny = false; private side: Side = WILD; private plain = false; private tint = 0;
+  private tiny = false; private side: Side = WILD; private plain = false; private recruit = false; private slot = 0; private tint = 0;
   /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
-  private visit(o: THREE.Object3D, up: THREE.Matrix4 | null) {
-    if (!o.visible || (this.tiny && o.userData.small)) return; o.updateMatrix(); if (up) o.matrixWorld.multiplyMatrices(up, o.matrix); else o.matrixWorld.copy(o.matrix);
-    const g = o.userData.geo as THREE.BufferGeometry | undefined; if (g) { const q = this.set(g, this.side, this.plain); { if (q.n === q.tints.length) this.grow(q); const i = q.n++, t = this.tint, tone = q.m.instanceColor!.array; o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16); if (q.tints[i] !== t) { q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true; } } }
-    for (const k of o.children) this.visit(k, o.matrixWorld);
+  private visit(o: THREE.Object3D, up: THREE.Matrix4 | null, poseChanged: boolean) {
+    if (!o.visible || (this.tiny && o.userData.small)) return;
+    if (poseChanged) {
+      o.matrix.compose(o.position, o.quaternion, o.scale);
+      if (up) o.matrixWorld.multiplyMatrices(up, o.matrix); else o.matrixWorld.copy(o.matrix);
+    }
+    const g = o.userData.geo as THREE.BufferGeometry | undefined;
+    if (g) {
+      const q = this.sets.get(g)?.parts[this.slot] ?? this.create(g);
+      if (q.n === q.tints.length) this.grow(q);
+      const i = q.n++, t = this.tint;
+      o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16);
+      if (q.tints[i] !== t) {
+        const tone = q.m.instanceColor!.array;
+        q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
+      }
+    }
+    for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
   }
   private frustum = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
+    visibility.value = drillVisibility(d);
     const tiny = (this.tiny = d > 210), level = fit(dots, this.level); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = q.shapes[level]; }
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const q of this.parts) { q.n = 0; q.dirty = false; } let rings = 0;
     for (const p of this.people) {
       if (!p.root.visible) continue; this.ball.center.copy(p.root.position); this.ball.radius = 11; if (!this.frustum.intersectsSphere(this.ball)) continue;
-      const t = (this.tint = p.tint); this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.plain = !!p.plain; this.visit(p.root, null);
+      const t = (this.tint = p.tint); this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.recruit = !!p.recruit; this.plain = this.recruit || !!p.plain;
+      this.slot = p.side * 3 + (this.recruit ? 2 : this.plain ? 1 : 0);
+      // A distant actor can still move between poses. Reuse world matrices only while stationary.
+      const pos = p.root.position, last = p.root.matrixWorld.elements;
+      this.visit(p.root, null, p.poseDirty !== false || last[12] !== pos.x || last[13] !== pos.y || last[14] !== pos.z);
+      // Tiny figures skip some children, so their cached pose is incomplete.
+      if (p.poseDirty !== undefined) p.poseDirty = tiny;
       if (p.ring?.on && rings < 600) { const e = p.root.position; this.m.makeScale(p.ring.size, 1, p.ring.size).setPosition(e.x, e.y + 0.14, e.z); this.rings.setMatrixAt(rings, this.m); this.rings.setColorAt(rings, p.ring.color); rings++; }
     }
     for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny; q.ghost.count = q.n; } if (q.n) { const c = q.m.instanceColor!; q.m.instanceMatrix.clearUpdateRanges(); q.m.instanceMatrix.addUpdateRange(0, q.n * 16); q.m.instanceMatrix.needsUpdate = true; if (q.dirty) { c.clearUpdateRanges(); c.addUpdateRange(0, q.n * 3); c.needsUpdate = true; } } }

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { boundScenery } from '../client/src/world/bounds.ts';
+import { crowd, drillVisibility } from '../client/src/world/crowd.ts';
+import { Drill } from '../client/src/world/drill.ts';
+import { Figure } from '../client/src/world/figure.ts';
+import type { Piece } from '../client/src/world/fort.ts';
+import { coarse } from '../client/src/world/coarse.ts';
+
+test('drill fades through the old threshold and returns on zoom-in, except during danger', () => {
+  const pos = { x: 0, z: 0 };
+  const home = { root: new THREE.Group(), stroke() {} } as unknown as Piece;
+  const drill = new Drill(home, 0, pos, () => {});
+  try {
+    assert.equal(drillVisibility(120), 1);
+    assert.ok(drillVisibility(135) > 0.8);
+    assert.equal(drillVisibility(195), 0);
+    for (let d = 121; d <= 195; d++) {
+      const drop = drillVisibility(d - 1) - drillVisibility(d);
+      assert.ok(drop > 0 && drop <= 0.021);
+    }
+    const visible = (d: number, danger = false) => {
+      drill.update(1 / 30, { ...pos, d }, danger, true);
+      return [...crowd.people].filter((p) => p.recruit && p.root.visible).length;
+    };
+    for (let i = 0; i < 100; i++) visible(80);
+    assert.equal(visible(135), 3);
+    assert.equal(visible(210), 0);
+    assert.equal(visible(168), 3);
+    for (let i = 0; i < 100; i++) visible(80, true);
+    assert.equal(visible(80, true), 0);
+  } finally { drill.dispose(); }
+  assert.equal(crowd.people.size, 0);
+});
+
+test('a cached pose follows movement and is invalidated even if the actor animated off screen', () => {
+  const actor = new Figure(0); actor.role = 'knight'; actor.own = true; actor.show();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.z = 20; camera.updateMatrixWorld();
+  try {
+    actor.update(0.1); crowd.draw(camera);
+    const leg = actor.root.children[0], before = leg.matrixWorld.clone();
+    actor.root.position.x += 2; crowd.draw(camera);
+    assert.equal(leg.matrixWorld.elements[12], before.elements[12] + 2);
+    actor.root.position.x = 100; actor.moving = 3; actor.update(0.2); crowd.draw(camera);
+    actor.root.position.x = 0; crowd.draw(camera);
+    const after = leg.matrixWorld.clone();
+    assert.ok(!before.equals(after));
+    actor.root.updateMatrixWorld(true);
+    assert.ok(after.equals(leg.matrixWorld));
+  } finally { actor.hide(); crowd.clear(); }
+});
+
+test('both tree shapes and the tip of a falling tree stay inside the world bounds', () => {
+  const tree = new THREE.BoxGeometry(1, 4, 1).translate(0, 2, 0);
+  const far = new THREE.BoxGeometry(1, 6, 1).translate(0, 3, 0);
+  const mesh = new THREE.InstancedMesh(tree, new THREE.MeshBasicMaterial(), 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(1, 1.5, 1).setPosition(10, 0, 0));
+  boundScenery(mesh, far);
+  const sees = (x: number, y: number) => {
+    const cam = new THREE.OrthographicCamera(-0.2, 0.2, 0.2, -0.2, 1, 100);
+    cam.position.set(x, y, 10); cam.updateMatrixWorld();
+    return mesh.intersectsFrustum(new THREE.Frustum().setFromProjectionMatrix(
+      cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse)));
+  };
+  assert.ok(sees(10, 9));
+  assert.ok(sees(1, 0));
+  assert.ok(!sees(-10, 0));
+});
+
+test('simplification preserves winding and distinct cells beyond packed coordinate limits', () => {
+  const g = new THREE.BufferGeometry();
+  const a = [0, 0, 0], b = [0, 0, 131072], c = [0, 1, 0];
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...c, ...a, ...b, ...a, ...c, ...b], 3));
+  assert.deepEqual([...coarse(g, 1).attributes.position.array], [...a, ...b, ...c, ...a, ...c, ...b]);
+});
+
+test('overlapping buildings clear adjacent patches and restore displaced props once on reset', async () => {
+  const { Woods } = await import('../client/src/world/nature.ts');
+  const woods = new Woods();
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
+  mesh.castShadow = true;
+  const props = [[-16.1, -0.5, 0], [-12, 0, 4], [-17, 0, 0], [30, 0, 0]];
+  props.forEach(([x, z, r], i) => {
+    mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1, z));
+    woods.scatter({ x, z, m: mesh, i, r });
+  });
+  const full = mesh.instanceMatrix.array.slice();
+  assert.ok(woods.occupied(-15.5, 0));
+  assert.ok(!woods.occupied(-12, 0));
+  woods.tidy(-16, 0, 1, 1);
+  woods.tidy(-16, 0, 1, 1);
+  assert.deepEqual(props.map((_, i) => woods.has(mesh, i)), [false, false, true, true]);
+  woods.reset();
+  assert.deepEqual(mesh.instanceMatrix.array, full);
+});
