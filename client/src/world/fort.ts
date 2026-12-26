@@ -1,4 +1,5 @@
 import { bedModel, isField, joinedWidth, layouts, rail, sections, single, type Layout, type Plot } from './fields.ts';
+import { militaryModels } from './military.ts';
 import { garden, civicModels } from './civic.ts';
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
@@ -63,7 +64,7 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s) };
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s) };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
   damage = 0;
@@ -84,7 +85,7 @@ export class Piece {
       this.root.rotation.y += (r() - 0.5) * 0.14;
       this.root.scale.y = 0.93 + r() * 0.14;
     }
-    this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5 }[kind]; crowd.people.add(this); }
+    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5 }[kind]; crowd.people.add(this); }
   private field = single;
   setField(plan: Layout) {
     if (this.field.style === plan.style && this.field.fence === plan.fence) return;

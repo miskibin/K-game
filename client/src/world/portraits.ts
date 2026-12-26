@@ -9,6 +9,8 @@ import { Rider } from './rider.ts';
 import { Beast } from './beasts.ts';
 import { trapGeo, wallGeo } from './fort.ts';
 import { barnGeo } from './stores.ts';
+import { militaryModels, equipmentModel } from './military.ts';
+import { EQUIPMENT, ARSENAL } from '../../../shared/types.ts';
 import { civicModels } from './civic.ts';
 import { Ram, bakeryGeo, barracksGeo, cottageGeo, farmGeo, gateGeo, hutGeo, millGeo, MOVING, quarryGeo, shaftGeo, smithyGeo, lairGeo, leafGeo } from './strong.ts';
 import { chestGeo } from './wonders.ts';
@@ -46,6 +48,14 @@ function things(side: Side): Record<string, Shot> {
   { const g = new Geo(4); g.box(0.62, 1, 0.55, '#9a5f34', -0.15, 0.2, 0); g.box(0.62, 0.3, 1.25, '#9a5f34', -0.15, -0.42, 0.3); g.lump(0.33, '#a86c3e', -0.15, -0.35, 0.85, 0.03, 1, 0.8); g.box(0.7, 0.13, 1.45, '#4b352e', -0.15, -0.62, 0.32); g.box(0.75, 0.24, 0.68, '#ffd23f', -0.15, 0.66, 0); for (let i = 0; i < 3; i++) g.box(0.09, 0.24, 0.95 - i * 0.24, i % 2 ? '#dff4ff' : '#ffffff', 0.25, 0.42 - i * 0.26, -0.72 + i * 0.09, [0.35 + i * 0.12, 0, 0]); out.swift = one(g, 0.02, 1.12, 1.15, 0.1); }
   { const g = new Geo(5); g.lump(0.8, '#fff7dc', 0, 0, 0, 0.02, 2, 0.62, 0.02); g.ball(0.38, '#ffb52e', 0, 0, 0.5, 2); g.ball(0.18, '#141225', 0, 0, 0.8, 1); for (let i = 0; i < 9; i++) { const a = -1.4 + i * 0.35; g.cone(0.09, 0.4, 4, '#ffd23f', Math.sin(a) * 1.05, Math.cos(a) * 0.9, 0, [0, 0, -a]); } out.sight = one(g, 0.15, 1.2, 0.08, 0.02); }
   out.gate = { parts: [{ g: gateGeo(side, 1).build() }, { g: leafGeo(1).build() }], y: 3.7, r: 4.4, yaw: 1.1, pitch: 0.25 }; out.barracks = one(barracksGeo(side), 3.1, 5.8, 0.5, 0.35); out.cottage = one(cottageGeo(side), 2.8, 4.4, 0.5, 0.35); out.hut = one(hutGeo(side), 2.1, 4, 0.45, 0.35); out.farm = one(farmGeo(side), 1.3, 5.7, 0.5, 0.5); out.quarry = one(quarryGeo(side), 2, 4.2, 0.4, 0.35); { const g = new Geo(17); g.box(1.25, 0.72, 0.85, '#a8abb8', -0.35, -0.35, 0, [0, 0.2, 0], 0.05); g.box(1, 0.66, 0.8, '#8f93a2', 0.72, -0.38, 0.15, [0, -0.3, 0], 0.05); g.box(1.05, 0.66, 0.8, '#c6c9d4', 0.1, 0.34, 0.05, [0, 0.5, 0], 0.05); out.stone = one(g, 0, 1.3, 0.4, 0.35); }
+  if(OPEN){
+    for(const name of ARSENAL){
+      const shot=one(militaryModels[name](side),3.1,name==='engineer'?6.65:5.09,.34,.41);
+      for(const m of MOVING[name]??[]) shot.parts.push({g:m.geo(side).build().rotateY(m.turn),at:m.at});
+      out[name]=shot;
+    }
+    for(const kit of EQUIPMENT)out[kit]=one(equipmentModel(kit,side),0,1.14,.28,.2);
+  }
   if (OPEN) for(const [name,make] of Object.entries(civicModels)) {
     const shot = one(make(side),name==='inn'||name==='brewery'?3.5:2,7.15,.42,.49);
     for(const m of MOVING[name] ?? []) shot.parts.push({g:m.geo(side).build(),at:m.at});
@@ -96,6 +106,6 @@ const made = new Map<string, string>(); let sheet: HTMLStyleElement | null = nul
 export function drawIcons(r: THREE.WebGLRenderer, mine: Side) {
   const css: string[] = [], rule = (sel: string, k: string, url: string) => css.push(`${sel}.ic.${k}{background-image:url(${url})}`), get = (key: string, q: () => Shot) => { let u = made.get(key); if (!u) made.set(key, (u = shoot(r, q()))); return u; };
   for (const side of WORN.keys()) { if (WORN[side] === PLAIN) continue; const s = WORN[side], all = people(s); for (const k of Object.keys(all)) { const u = get(`${s.name}${k}`, () => all[k]); if (side === mine) rule('', k, u); if (side === mine) rule('.ours ', k, u); rule(`.${CORNER[side]} `, k, u); } }
-  const s = WORN[mine], t = things(mine); for (const k of Object.keys(t)) rule('', k, get(['tower', 'up', 'shield', 'wall', 'trap', 'fort', 'might', 'gate', 'barracks', 'cottage', 'ram', 'catapult', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'orchard','hopyard','brewery','inn','market','shaft', 'smithy', 'rider', 'arms'].includes(k) ? `${OPEN}/${mine}/${s.name}${k}` : k, () => t[k])); for (const side of WORN.keys()) if (side !== mine && WORN[side] !== PLAIN) { let all: Record<string, Shot> | null = null; for (const k of ['tower', 'rider']) rule(`.${CORNER[side]} `, k, get(`${OPEN}/${side}/${WORN[side].name}${k}`, () => (all ??= things(side as Side))[k])); }
+  const s = WORN[mine], t = things(mine); for (const k of Object.keys(t)) rule('', k, get(['tower', 'up', 'shield', 'wall', 'trap', 'fort', 'might', 'gate', 'barracks', 'cottage', 'ram', 'catapult', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'orchard','hopyard','brewery','inn','market',...ARSENAL,...EQUIPMENT,'shaft', 'smithy', 'rider', 'arms'].includes(k) ? `${OPEN}/${mine}/${s.name}${k}` : k, () => t[k])); for (const side of WORN.keys()) if (side !== mine && WORN[side] !== PLAIN) { let all: Record<string, Shot> | null = null; for (const k of ['tower', 'rider']) rule(`.${CORNER[side]} `, k, get(`${OPEN}/${side}/${WORN[side].name}${k}`, () => (all ??= things(side as Side))[k])); }
   if (!sheet) document.head.append((sheet = document.createElement('style'))); sheet.textContent = css.join('\n');
 }

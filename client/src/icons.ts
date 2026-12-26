@@ -2,6 +2,7 @@ import type { Goods, Role } from '../../shared/types.ts';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ic = (k: string) => `<b class="ic ${k}" aria-hidden="true"></b>`;
 /** Coloured icons are drawn by `world/portraits.ts` from the models of the game; here is only their markup. */
 export const ICON: Record<Goods | Role | 'unknown' | 'food' | 'wood' | 'crown' | 'shield' | 'up' | 'fight' | 'eye' | 'flag' | 'sun' | 'rain' | 'fog' | 'storm' | 'pennant' | 'pause' | 'play' | 'menu' | 'chest' | 'fort' | 'might' | 'swift' | 'sight' | 'full' | 'flee' | 'raze' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'scroll', string> = {
+  bowyer:ic('bowyer'), shieldmaker:ic('shieldmaker'), armorer:ic('armorer'), engineer:ic('engineer'), bows:ic('bows'), shields:ic('shields'), armor:ic('armor'), gears:ic('gears'),
   orchard:ic('orchard'),hopyard:ic('hopyard'),brewery:ic('brewery'),inn:ic('inn'),market:ic('market'),
   gold:svg('<circle cx="12" cy="12" r="10" fill="#db8531"/><circle cx="12" cy="11" r="8" fill="#ffdb63" stroke="#fff195"/><path d="M12 5l4 6-4 6-4-6z" fill="#cb7223"/>'),
   apples:svg('<path fill="#f06439" d="M12 7C1 1 1 19 9 22l3-1 3 1c8-3 8-21-3-15"/><path fill="#9abb40" d="M12 7Q11 1 19 1Q18 7 12 7"/><path stroke="#ffb584" stroke-width="2" d="M7 10l-1 4"/>'),

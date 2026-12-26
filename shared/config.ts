@@ -10,12 +10,12 @@ export const CFG = {
    * Knight: each fourth blow sweeps everyone around the target. Witch: fire falls on a spot and burns all who stand there.
    * Spy: double damage to anyone who is busy with somebody else.
    */
-  strike: { king: 1.3, knight: 1.3, templar: 1.3, thief: 0.95, witch: 2.8, peasant: 1.4, tower: 1, wall: 1, trap: 1, wolf: 1.1, troll: 2.6, gate: 1, barracks: 1, cottage: 1, house: 1, lair: 1, catapult: 5.5, ram: 2.4, hut: 1, farm: 1, quarry: 1, mill: 1, bakery: 1, archer: 1.7, bomber: 2.2, spear: 1.35, rider: 1.35, shaft: 1, smithy: 1, orchard: 1, hopyard: 1, brewery: 1, inn: 1, market: 1 },
-  wind: { king: 0.4, knight: 0.4, templar: 0.4, thief: 0.25, witch: 0.9, peasant: 0.4, tower: 0.8, wall: 0, trap: 0, wolf: 0.3, troll: 0.8, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 1.8, ram: 0.7, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 0.55, bomber: 0.8, spear: 0.4, rider: 0.42, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0 },
+  strike: { king: 1.3, knight: 1.3, templar: 1.3, thief: 0.95, witch: 2.8, peasant: 1.4, tower: 1, wall: 1, trap: 1, wolf: 1.1, troll: 2.6, gate: 1, barracks: 1, cottage: 1, house: 1, lair: 1, catapult: 5.5, ram: 2.4, hut: 1, farm: 1, quarry: 1, mill: 1, bakery: 1, archer: 1.7, bomber: 2.2, spear: 1.35, rider: 1.35, shaft: 1, smithy: 1, orchard: 1, hopyard: 1, brewery: 1, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1 },
+  wind: { king: 0.4, knight: 0.4, templar: 0.4, thief: 0.25, witch: 0.9, peasant: 0.4, tower: 0.8, wall: 0, trap: 0, wolf: 0.3, troll: 0.8, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 1.8, ram: 0.7, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 0.55, bomber: 0.8, spear: 0.4, rider: 0.42, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0 },
   sweepEvery: 4, sweepRadius: 4.4, sweepPush: 2.2, fireRadius: 3.4, stab: 2,
-  hp: { king: 320, knight: 175, templar: 320, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350 },
-  dmg: { king: 17, knight: 20, templar: 36, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0 },
-  reach: { king: 3.3, knight: 3.3, templar: 3.3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 42, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0 },
+  hp: { king: 320, knight: 175, templar: 320, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350, bowyer: 310, shieldmaker: 310, armorer: 310, engineer: 310 },
+  dmg: { king: 17, knight: 20, templar: 36, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0 },
+  reach: { king: 3.3, knight: 3.3, templar: 3.3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 42, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0 },
   /** Idle fighters attack rivals this close, and give up this far from their post. */
   aggro: 12,
   leash: 20,
@@ -116,7 +116,7 @@ export const CFG = {
       serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, cooldown: 5,
       upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 80, gold: 95 }] as Bag[],
       finalTower: 2,
-      requires: { hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
+      requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
       // Units in one lot, price to buy, proceeds when sold.
       prices: { food:[30,12,5], wood:[40,13,4], stone:[20,15,6], flour:[16,14,6],
         bread:[22,24,10], iron:[10,16,6], arms:[3,24,10], apples:[20,10,4],
@@ -125,12 +125,20 @@ export const CFG = {
     start: ['king', 'knight', 'knight', 'bomber', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50, arms: 3 },
     /** Everything is built on a grid of this many metres. */
     cell: 4,
-    cost: { wall: { wood: 3 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 } },
+    cost: { wall: { wood: 3 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 } },
     /** Every further building of a kind costs this much more wood. */ dearer: { hut: 3 } as Partial<Record<string, number>>,
     /** Soldiers march on bread; siege gear takes timber or timber and stone. Knights and riders also need arms from the smithy, and a horse eats grain. */
+    arsenal: {
+      training: .75, arrow: 1.2, protection: .84, block: .65, siege: 1.25,
+      // Reserve supplies when the order is placed, including in the second training slot.
+      classes: { archer: 'bows', spear: 'shields', knight: 'armor', templar: 'armor', rider: 'armor', ram: 'gears', catapult: 'gears' } as Partial<Record<Role,import('./types.ts').Equipment>>,
+      storage: { bows: 6, shields: 6, armor: 4, gears: 2 },
+      partsSaving: 25,
+      bot: { first: 155, review: 12, interval: 90, reserve: 16, iron: 4, siege: 340, preference: 1.35 },
+    },
     hire: { knight: { bread: 12, arms: 1, gold: 2 }, templar: { bread: 48, arms: 4, gold: 8 }, spear: { bread: 7, wood: 6 }, rider: { bread: 14, food: 15, arms: 1, gold: 4 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 40, gold: 12 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
     /** Peasants walk to a site and build it. Seconds of work for one of them. */
-    sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 10, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1 },
+    sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 10, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */
     slope: { base: 0.5, size: 0.08, wall: 1.3 },
     /** High ground: from `least` metres up to `full` metres the higher one deals up to `deal` more and the lower one as much less, and archers and bombers above shoot up to `reach` metres farther. */
@@ -143,6 +151,10 @@ export const CFG = {
      * The mill and the bakery take `take` of `from` out of the granary first: wheat becomes flour, flour becomes bread. The smith takes iron and, `also`, wood for hafts and coal.
      */
     jobs: {
+      bowyer: { crew: 1, sec: 13, load: 2, makes: 'bows', from: 'wood', take: 16 },
+      shieldmaker: { crew: 1, sec: 11, load: 2, makes: 'shields', from: 'wood', take: 10 },
+      armorer: { crew: 1, sec: 15, load: 1, makes: 'armor', from: 'iron', take: 4, also: { wood: 3 } },
+      engineer: { crew: 1, sec: 20, load: 1, makes: 'gears', from: 'wood', take: 20, also: { iron: 3 } },
       orchard: { crew: 1, sec: 8, load: 7, makes: 'apples', from: null, take: 0 },
       hopyard: { crew: 1, sec: 11, load: 3, makes: 'hops', from: null, take: 0 },
       brewery: { crew: 1, sec: 14, load: 4, makes: 'ale', from: 'hops', take: 3, also: { wood: 4 } },
@@ -150,7 +162,7 @@ export const CFG = {
       hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
-    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | 'hops' | 'ale' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
+    } as Record<import('./types.ts').ArsenalShop | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn', { crew: number; sec: number; load: number; makes: Goods; from: 'wood' | 'food' | 'flour' | 'iron' | 'hops' | 'ale' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
     /** Grain above the minimum in batches, emergency food horizon in seconds and a timber surplus. */
     reserveBatches: 3, foodHorizon: 40, timberSurplus: 400, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
@@ -267,7 +279,7 @@ export const CFG = {
     relations: {
       goodwill: 180, grudge: 240, pause: 75, gift: 35, trade: 30,
       // Price in units of wheat. Honoured trades help, but never buy goods below cost.
-      value: { gold: 3, apples: 1, hops: 2, ale: 3, food: 1, wood: 1.4, stone: 1.7, flour: 1.6, bread: 2.2, iron: 2, arms: 5 },
+      value: { gold: 3, apples: 1, hops: 2, ale: 3, food: 1, wood: 1.4, stone: 1.7, flour: 1.6, bread: 2.2, iron: 2, arms: 5, bows: 10, armor: 14, shields: 7, gears: 34 },
       price: { ally: 1, rival: 1.25, partner: 1.1, offended: 1.55, traitor: 1.8 },
       stance: { baron: { wait: 150, memory: 1 }, gromislaw: { wait: 90, memory: 0.75 }, hrabina: { wait: 240, memory: 1.5 } },
     },

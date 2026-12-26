@@ -1,4 +1,5 @@
 import { joinedWidth, type FieldStyle } from './fields.ts';
+import { militaryMotion } from './military.ts';
 import { civicMotion, crate } from './civic.ts';
 import * as THREE from 'three';
 import { HOMES, HOUSES, PACKS, type Biome, biomeAt } from '../../../shared/map.ts';
@@ -435,6 +436,7 @@ export interface Moving { geo: (side: Side) => Geo; at: [number, number, number]
 /** Where the cart is: `p` runs from 0 to 1 over a round. It only turns back when the round is done. */
 const trolley = (o: THREE.Object3D, t: number, busy: boolean) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.p ??= 0; if (busy || d.p > 0) d.p += k / 15; if (d.p >= 1) d.p = 0; const s = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }, p = d.p; return 2.7 - 3.5 * (s((p - 0.18) / 0.22) - s((p - 0.6) / 0.24)); };
 export const MOVING: Partial<Record<string, Moving[]>> = {
+  ...militaryMotion,
   ...civicMotion,
   mill: [{ geo: sails, at: [0, 5.75, 1.72], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 1.15 : 0.16) - (d.v ?? 0)) * Math.min(1, k * 0.8); o.rotation.z -= d.v * k; } },
     // The upper stone turns with the sails, and flour piles up in the bin.

@@ -31,6 +31,7 @@ import { Tower, shape as towerShape } from './world/tower.ts';
 import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
 import { height, standY } from './world/terrain.ts';
+import { isArsenal } from '../../shared/siege.ts';
 import { villagePlots } from '../../shared/plots.ts';
 
 type Place = Build | 'wall';
@@ -49,7 +50,7 @@ export const CASTLE = -1;
 /** Work behind a counter or in front of an oven: nobody shines through the furniture. */
 const INDOORS = new Set<string | null>(['serve','stir','pour', 'scoop', 'knead', 'bake', 'lay', 'stroke', 'blow', 'forge', 'quench']);
 /** What flies up when a building is touched. */
-const PUFF: Partial<Record<string, [string, number]>> = { orchard:['#b8d648',6], hopyard:['#cfdd68',6], brewery:['#ffce65',6], inn:['#ffc26b',6], market:['#ffca50',5], mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
+const PUFF: Partial<Record<string, [string, number]>> = { bowyer:['#ce955c',6], shieldmaker:['#c89252',6], armorer:['#fdb645',9], engineer:['#d4a467',6], orchard:['#b8d648',6], hopyard:['#cfdd68',6], brewery:['#ffce65',6], inn:['#ffc26b',6], market:['#ffca50',5], mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
 interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number; key: string; /** Smoothed speed, so that a shove does not turn anybody. */ wx: number; wz: number; /** Whom the last blow in this fight was meant for. */ aim: { x: number; z: number; who: Actor | null; key: string } | null }
 /** Numbers over a fight: blows on one person within `gather` ms add up, each number stays for `stay` ms, and there are at most `most` of them, or `few` once more than `fray` people fight, `apart` metres from each other. */
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
@@ -165,7 +166,8 @@ export class Game {
     w.shine(s.shrines); this.stage.setFort(s.side, s.castle); s.castles.forEach((c, q) => { if (c !== null && q !== s.side) this.stage.setFort(q as Side, c); });
     // Towers stay on the map once seen, until somebody can see that they are gone.
     for (const k of this.keeps.values()) k.seen = false;
-    this.stage.fx.hearths = this.siege ? s.towers.filter((t) => (t.kind === 'cottage' || ((t.kind === 'bakery' || t.kind === 'smithy') && (!t.crew || (t.crew[0] > 0 && !t.lack && !t.full && !t.paused)))) && t.built === 1).flatMap((t) => {
+    this.stage.fx.hearths = this.siege ? s.towers.filter((t) => (t.kind === 'cottage' || ((t.kind === 'bakery' || t.kind === 'smithy' || t.kind==='armorer') && (!t.crew || (t.crew[0] > 0 && !t.lack && !t.full && !t.paused)))) && t.built === 1).flatMap((t) => {
+      if(t.kind==='armorer')return new THREE.Vector3(t.x+1.94,standY(t.x,t.z)+8.39,t.z-1.64);
       if(t.kind==='bakery' && t.level)return OVENS.map(x=>new THREE.Vector3(t.x+x,standY(t.x,t.z)+OVEN[1],t.z+OVEN[2]));
       if (t.kind === 'bakery' || t.kind === 'smithy') { const o = t.kind === 'bakery' ? OVEN : FLUE; return new THREE.Vector3(t.x + o[0], standY(t.x, t.z) + o[1] + (t.kind==='smithy' && t.level ? 2 : 0), t.z + o[2]); } const c = CHIMNEY[look('cottage', t.x, t.z, t.side)]; return new THREE.Vector3(t.x + c[0], standY(t.x, t.z) + c[1] + (t.level ? 2.45 : 0), t.z + c[2]); }) : [];
 for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 && Math.random() < 0.2) { const w = t.kind === 'wall' || t.kind === 'gate' ? [2, 2] : SIZE[t.kind as Build].map((q) => q / 2); this.stage.fx.puff(t.x, t.z, w[0], w[1], 1, 0.4, 0.7); }
@@ -398,6 +400,20 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** The tool meets wood, straw or stone. */
   private beat(a: Actor, t: string) {
     const n = this.near(a), f = a.fig, x = a.x + Math.sin(f.heading) * 1.3, z = a.z + Math.cos(f.heading) * 1.3, fx = this.stage.fx, close = this.stage.cam.d < 110;
+    if(a.duty?.key.startsWith('work')){
+      const place=this.keeps.get(a.duty.key.slice(4));
+      if(place?.t instanceof Piece && isArsenal(place.v.kind)){
+        place.t.stroke(t);
+        if(t==='forge'){
+          this.sfx.anvil(n);
+          if(close)fx.burst(x,z,'#ffc35d',5,4.2);
+        }else if(t==='quench')this.sfx.quench(n);
+        else if(t==='blow' && place.v.kind==='armorer')this.sfx.bellows(n);
+        else if(t==='build')this.sfx.nail(n);
+        else if(t==='knead' && close)fx.burst(x,z,'#dfba78',2,1.6);
+        return;
+      }
+    }
     // In the mill and the bakery the work leaves its mark on things.
     if (t === 'pour' || t === 'scoop' || t === 'knead' || t === 'bake' || t === 'lay') { for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'mill' || v.kind === 'bakery') && p instanceof Piece && dist(v, a) < 6) { p.stroke(t); break; } if (t === 'bake') { if (close) fx.burst(x, z, '#ffb45a', 5, 3); this.sfx.pluck(n * 0.6); } else if (t !== 'lay') { if (close) fx.burst(x, z, t === 'pour' ? '#e6c878' : '#f6f1e6', t === 'knead' ? 2 : 5, 2); if (t === 'pour') this.sfx.grain(n); else if (t === 'scoop') this.sfx.scoop(n); else this.sfx.dough(n); } return; }
     // The smith: a breath for the coals, sparks from the anvil, steam from the barrel.
@@ -418,7 +434,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (a.aim) f.heading = Math.atan2(a.aim.x - x, a.aim.z - z); else if (pace > (f.mode === 'walk' || f.mode === 'work' ? 0.6 : 1.5)) f.heading = Math.atan2(a.wx, a.wz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
     if (f instanceof Figure) f.astern = !!a.aim && Math.sin(f.heading) * a.wx + Math.cos(f.heading) * a.wz < 0;
     if (vx || vz) a.ground = standY(x, z);
-    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && INDOORS.has(f.task)); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
+    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && (INDOORS.has(f.task) || !!a.duty?.key.startsWith('work'))); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
     if (f instanceof Rider) f.couch = this.runs(a, f);
     const c = this.stage.cam, far = c.d > 150 || Math.hypot(x - c.x, z - c.z) > c.d * 1.1 + 15; if (!far || ++a.nap > 2) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
@@ -782,7 +798,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     let best: TowerView | null = null, bd = Infinity;
     const r = Math.max(30, 3600 / this.stage.cam.d);
     for (const { v, t } of this.keeps.values()) {
-      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill' || v.kind === 'smithy';
+      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill' || v.kind === 'smithy' || isArsenal(v.kind);
       // The barracks spans three cells. Its roof and both wings should be clickable up close.
       const offsets = selecting && v.side === this.side && v.kind === 'barracks' ? [-4, 0, 3.2] : [0];
       const depths = v.kind !== 'barracks' ? [0] : selecting && v.side === this.side ? [-4.6, 0, 4.5] : [-4.6, 0];
@@ -938,6 +954,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** One-click orders for everyone selected. */
   quick(what: 'fury' | 'hold' | 'food' | 'wood' | 'guard' | 'crown' | Place) {
+    if (this.siege && isArsenal(what)) {
+      const shop=this.snap?.towers.find(t=>t.side===this.side && t.kind===what);
+      if (shop) {
+        this.setPlacing(null);
+        this.hud.villages.close();
+        this.selected.clear();
+        this.tower=shop.id;
+        this.lookAt(shop.x,shop.z);
+        this.sfx.click();
+        this.refresh();
+        return;
+      }
+    }
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
@@ -970,6 +999,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.mouse.in || this.hud.modal() || this.drag?.on || this.pan?.moved) return this.hud.tip(null);
     if (document.elementFromPoint(this.mouse.x, this.mouse.y) !== this.stage.renderer.domElement) return this.hud.tip(null);
     const a = this.actorAt(this.mouse.x, this.mouse.y), u = this.primary(), act = (t: string) => (u ? `<em>${tr('Prawy: {what}', { what: t })}</em>` : ''), m = this.mouse; this.hot = a;
+    if(a?.mine?.kit){
+      const kit=a.mine.kit;
+      return this.hud.tip(`<b>${T.ROLE[a.mine.role]} · ${T.GOODS[kit][0]}</b>${T.equipmentTip(kit)}`,m);
+    }
     if (a?.mine) return this.hud.tip(u && a.mine.role === 'king' && u.role !== 'king' ? act(this.queen ? tr('strzeż królowej') : tr('strzeż króla')) : null, m);
     if (a?.foe) { const r = a.foe.role; return this.hud.tip(`<b>${isBeast(r) ? T.ROLE[r!] : r ? `${r === 'king' ? T.ruler(this.realms[a.foe.side]?.look.queen) : T.ROLE[r]}: ${this.label(a.foe.side)}` : tr('Kto to?')}</b>${isBeast(r) ? T.SKILL[r!] : ''}${act(tr('atakuj'))}`, m); }
     if (a?.mate) return this.hud.tip(`<b>${T.ROLE[a.mate.role!]}: ${this.label(a.mate.side)}</b>${tr('Sojusznik')}`, m);

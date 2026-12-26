@@ -333,3 +333,25 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .manor button.owned { color:#c8e797; background:#8bba5421; opacity:1 }
 .manor .owned em,.manor .send-watch[hidden],.manor[hidden] { display:none }
 .manor .send-watch { margin-top:8px; width:100%; background:#735034; justify-content:center; padding:8px; border:1px solid #a87d45 }
+
+.stronghold .arsenal { gap: 6px; padding: 6px; align-items:stretch; }
+.arsenal .artisan { flex:1; display:grid; border:1px solid #bc92534f; border-radius:4px; background:#1b100d80; }
+.stronghold .artisan .card { display:grid; grid-template-columns:46px 1fr; text-align:left; align-items:center; justify-items:start; column-gap:3px; padding:2px 6px 3px 1px; border-radius:3px 3px 0 0; box-shadow:none; }
+.stronghold .artisan .card > i { grid-row:1/3; width:46px; height:48px }
+.stronghold .artisan .card > span { align-self:end; color:#f8dfaf; }
+.stronghold .artisan .card > em { align-self:start; }
+.stronghold .artisan .card .n { display:none; }
+.stronghold .artisan .owned > em { display:none; }
+.stronghold .artisan .owned > span { grid-row:1/3; align-self:center; }
+.ready-kit { display:flex; align-items:center; gap:4px; padding:3px 7px; color:#e7cca3; font-size:11px; white-space:nowrap; border-top:1px solid #93683a7a; }
+.ready-kit i { width:20px; height:20px; }
+.ready-kit b { margin-left:auto; color:#ffdf91; font-variant-numeric:tabular-nums }
+.stronghold .card.fitted { box-shadow:inset 0 0 0 1px #e6ad58, inset 0 -12px 25px #af7c292e; }
+.stronghold .card.fitted em { gap:1px; }
+@media(max-width:1050px) {
+  .stronghold .tab { padding-inline:5px }
+  .stronghold .tab i { display:none }
+  .stronghold .arsenal { gap:3px; }
+  .stronghold .artisan .card { grid-template-columns:39px 1fr; }
+  .stronghold .artisan .card > i { width:39px }
+}
