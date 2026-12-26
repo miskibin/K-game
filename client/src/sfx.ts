@@ -5,13 +5,14 @@ const TAKES = {
   click: ['menu-select'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
   swing: ['sword-swing'], hit: ['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], stab: ['stab-1', 'stab-2', 'stab-3'], bow: ['bow-1', 'bow-2', 'bow-3', 'bow-4'], fire: ['fire-1', 'fire-2'], boom: ['boom-1', 'boom-2'], heavy: ['body-thud-heavy-1', 'body-thud-heavy-2'],
   axe: ['axe-1', 'axe-2', 'axe-3', 'axe-4'], pick: ['pick-1', 'pick-2', 'pick-3'], nail: ['nail-1', 'nail-2', 'nail-3'], saw: ['saw-1', 'saw-2', 'saw-3'], mow: ['mow-1', 'mow-2'], pluck: ['pluck-1', 'pluck-2', 'pluck-3'],
+  crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
   beam: ['beam-1', 'beam-2', 'beam-3'], treefall: ['tree-fall-1', 'tree-fall-2'], collapse: ['collapse-1', 'collapse-2', 'collapse-3'],
   crit: ['crit-hit'], bell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
   grass: ['step-grass-1', 'step-grass-2', 'step-grass-3', 'step-grass-4'], dirt: ['step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4'], mud: ['step-mud-1', 'step-mud-2', 'step-mud-3', 'step-mud-4'],
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { hit: 0.11, bow: 0.1, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, heavy: 0.15, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { hit: 0.11, bow: 0.1, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, heavy: 0.15, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
 const STEP_GAP = 0.17;
 type Name = keyof typeof TAKES;
 export type Surface = 'grass' | 'dirt' | 'mud' | 'wood' | 'stone';
@@ -62,6 +63,13 @@ export class Sfx {
   mine(vol: number) { this.play('pick', vol * 0.075); }
   nail(vol: number) { this.play('nail', vol * 0.075); }
   pluck(vol: number) { this.play('pluck', vol * 0.05); }
+  crane(vol: number) { this.play('crane', vol * 0.05); }
+  grain(vol: number) { this.play('grain', vol * 0.09); }
+  scoop(vol: number) { this.play('grain', vol * 0.05, 1.45); }
+  dough(vol: number) { this.play('dough', vol * 0.08, 1, 0.12); }
+  clack(vol: number) { this.play('clack', vol * 0.07, 1, 0.1); }
+  /** A blunt arrow: the string, and a moment later the straw. */
+  practise(vol: number) { this.play('bow', vol * 0.06, 1.05); this.play('stab', vol * 0.05, 0.8, 0.05, 0.24); }
   build(vol: number) { this.play('beam', vol * 0.28); }
   found() { this.play('bell', 0.4, 1, 0); }
   flag(mine: boolean) { if (mine) this.play('flourish', 0.28, 1, 0.01); else this.play('horn', 0.3, 1.1, 0); }

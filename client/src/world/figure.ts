@@ -229,7 +229,7 @@ export function off(role: Who, s: Skin, part: Part = 'both') {
 }
 
 /** What working people hold. The grip is the origin and the shaft runs along y, as with the pitchfork. */
-export type Tool = 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'peel' | 'shovel' | 'none';
+export type Tool = 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'peel' | 'shovel' | 'sword' | 'arrow' | 'none';
 const tools: Record<Tool, (g: Geo) => void> = {
   none: () => {}, fork: () => {},
   axe: (g) => { g.loft([[0, -0.5, 0, 0.045], [0, 0.1, 0.015, 0.04], [0, 0.92, 0, 0.045]], 7, '#8a6343'); g.box(0.09, 0.24, 0.2, '#6d7384', 0, 0.86, 0.02); g.loft([[0, 0.86, 0.1, 0.035, 0.1], [0, 0.86, 0.24, 0.03, 0.15], [0, 0.87, 0.36, 0.008, 0.24]], 6, '#c3c9d8'); g.box(0.07, 0.16, 0.1, '#8a90a2', 0, 0.86, -0.1); },
@@ -240,6 +240,9 @@ const tools: Record<Tool, (g: Geo) => void> = {
   // The flat shovel of a baker with two loaves on it, and a wooden scoop for flour.
   peel: (g) => { g.cyl(0.035, 0.04, 2.6, 6, '#a07a50', 0, 0.35, 0); g.box(0.62, 0.72, 0.05, '#c9a274', 0, 1.95, 0); for (const [x, y] of [[-0.15, 1.8], [0.14, 2.08]]) g.ball(0.17, '#d99448', x, y, -0.13, 1, 1); },
   shovel: (g) => { g.cyl(0.035, 0.035, 1.5, 6, '#a07a50', 0, 0.2, 0); g.box(0.4, 0.5, 0.05, '#b98f5c', 0, 1.1, 0); for (const k of [-1, 1]) g.box(0.05, 0.5, 0.14, '#a87c4a', k * 0.2, 1.1, 0.05); g.ball(0.17, '#f6f1e6', 0, 1.12, 0.1, 1, 0.8); },
+  // For the recruits: a sword of wood, and an arrow that lies along the hand.
+  sword: (g) => { g.cyl(0.045, 0.045, 0.34, 7, '#6a4c3e', 0, 0, 0); g.ball(0.07, '#8a6343', 0, -0.2, 0, 1); g.box(0.42, 0.08, 0.1, '#8a6343', 0, 0.2, 0); g.loft([[0, 0.24, 0, 0.075, 0.035], [0, 1.1, 0, 0.065, 0.03], [0, 1.3, 0, 0.01]], 6, '#cfa873'); },
+  arrow: (g) => { g.cyl(0.016, 0.016, 1.1, 5, '#d2b184', 0, 0, 0.35, [Math.PI / 2, 0, 0]); g.ball(0.045, '#8a6343', 0, 0, 0.92, 1); for (const a of [0, 1.57]) g.box(0.13, 0.015, 0.2, '#efe6d2', 0, 0, -0.14, [0, 0, a]); },
   broom: (g) => { g.cyl(0.035, 0.035, 2, 6, '#a07a50', 0, 0.35, 0); for (let i = 0; i < 9; i++) { const a = i * 0.7; g.loft([[Math.sin(a) * 0.05, 1.2, Math.cos(a) * 0.05, 0.03], [Math.sin(a) * 0.2, 1.8, Math.cos(a) * 0.12, 0.035]], 4, i % 2 ? '#c9a24a' : '#b08c40'); } g.cyl(0.09, 0.07, 0.12, 7, '#8a5a34', 0, 1.24, 0); },
 };
 /** Sawn boards, and a basket with whatever has been picked. */
@@ -280,7 +283,7 @@ const READY: Record<Who, Pose> = {
 const SNAP = 0.09, HOLD = 0.07, BACK_TO = 0.34;
 
 /** Everyday work. Each is a loop of poses; the tool meets its target at `beat`. */
-export type Task = 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'bow' | 'stroke';
+export type Task = 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'bow' | 'stroke' | 'drill' | 'slash' | 'shoot';
 interface Loop { sec: number; beat: number | null; tool: Tool | null; keys: [at: number, pose: Pose, snap?: boolean][] }
 const LOOPS: Record<Task, Loop> = {
   chop: { sec: 1.25, beat: 0.5, tool: 'axe', keys: [[0.06, [-1.25, 0.1, -0.3, 2.5, -1.2, 0, 0.35, 0.45, 0.2, -0.04, 0.2, 0.13, 0.35, 0.3]], [0.4, [-1.55, 0.25, 0.85, 1.05, -1.55, -0.6, 0.35, -0.95, -0.08, 0.07, -0.14, 0.05, -0.55, -0.35]], [0.5, [-1.25, 0.1, -0.35, 2.55, -1.2, 0, 0.35, 0.55, 0.24, -0.05, 0.24, 0.15, 0.4, 0.3], true], [0.62, [-1.2, 0.1, -0.3, 2.45, -1.15, 0, 0.35, 0.5, 0.22, -0.05, 0.22, 0.14, 0.35, 0.3]]] },
@@ -302,6 +305,10 @@ const LOOPS: Record<Task, Loop> = {
   lay: { sec: 1.35, beat: 0.5, tool: 'none', keys: [[0, [-0.95, 0, -0.75, 0, -0.95, 0, 0.3, -0.4, 0.1, 0, 0, 0.03, -0.6, -0.35]], [0.45, [-1.2, 0, 0.1, 0, -0.95, 0, 0.3, 0.3, 0.4, 0, 0.15, 0.08, -0.05, -0.35]], [0.62, [-1.1, 0, 0.12, 0, -0.95, 0, 0.3, 0.22, 0.34, 0, 0.12, 0.07, -0.15, -0.35]]] },
   bow: { sec: 2.6, beat: null, tool: 'none', keys: [[0, [0, 0, 0.05, 0, 0, 0, -0.05, 0, 0, 0, 0, 0, 0, 0]], [0.3, [-0.35, 0.3, -0.5, 0, 0.35, 0, -0.35, 0, 0.85, 0, -0.1, 0.1, -1.1, 0]], [0.65, [-0.35, 0.3, -0.5, 0, 0.35, 0, -0.35, 0, 0.8, 0, -0.1, 0.1, -1.1, 0]]] },
   stroke: { sec: 1.2, beat: null, tool: 'none', keys: [[0, [-1.05, 0, 0.1, 0, -0.5, 0, 0.2, 0.2, 0.62, 0, 0.1, 0.5, -0.1, -1.2]], [0.5, [-0.8, 0, -0.15, 0, -0.5, 0, 0.2, 0.05, 0.66, 0, 0.1, 0.5, -0.35, -1.2]]] },
+  // Recruits: down from above, across from the side, and a calm shot with the bow.
+  drill: { sec: 1.7, beat: 0.5, tool: 'sword', keys: [[0, [-0.85, 0, 0.25, 1.3, -0.85, 0.35, 0.05, -0.3, 0.06, 0, 0, 0.1]], [0.36, [-2.7, 0, 0.25, 1.7, -0.8, 0.3, 0, -0.35, -0.2, 0.05, -0.2, 0]], [0.5, [-0.95, 0, -0.15, 2.3, -0.2, 0, -0.3, 0.35, 0.3, -0.05, 0.42, 0.12], true], [0.62, [-0.9, 0, -0.12, 2.2, -0.25, 0, -0.3, 0.3, 0.26, -0.05, 0.38, 0.12]]] },
+  slash: { sec: 1.5, beat: 0.5, tool: 'sword', keys: [[0, [-0.85, 0, 0.25, 1.3, -0.85, 0.35, 0.05, -0.3, 0.06, 0, 0, 0.1]], [0.34, [-0.25, 0.7, 1.3, 2.3, -0.9, 0.3, 0, -0.75, -0.05, 0.08, -0.15, 0.06]], [0.5, [-0.25, -1.5, 1.25, 2.5, 0.3, 0, -0.4, 0.5, 0.16, -0.08, 0.36, 0.1], true], [0.64, [-0.25, -1.6, 1.2, 2.5, 0.25, 0, -0.4, 0.55, 0.14, -0.08, 0.32, 0.1]]] },
+  shoot: { sec: 3.6, beat: 0.62, tool: 'arrow', keys: [[0, [-0.7, 0.2, 0.1, 1.4, -1.1, 0.1, 0.05, 0.5, 0, 0, 0, 0.05]], [0.34, [-1.62, 0.55, 0.2, 2.1, -1.5, 0.12, 0.1, 0.75, -0.04, 0, -0.12, 0.06]], [0.6, [-1.62, 0.6, 0.24, 2.1, -1.5, 0.12, 0.1, 0.77, -0.05, 0, -0.13, 0.06]], [0.63, [-1.2, 1.1, 0.75, 2.2, -1.56, 0.1, 0.06, 0.8, -0.1, 0, -0.05, 0.05], true], [0.78, [-1.15, 1, 0.7, 2.2, -1.5, 0.1, 0.06, 0.76, -0.06, 0, -0.03, 0.05]]] },
   sweep: { sec: 1.3, beat: null, tool: 'broom', keys: [[0, [-0.7, 0, 0.15, 2.42, -1, 0, 0.1, 0.4, 0.2, 0, 0, 0.05, 0.1, 0]], [0.45, [-0.75, 0, -0.1, 2.42, -0.95, 0, -0.1, -0.4, 0.24, 0, 0.05, 0.07, 0.2, 0.1]]] },
   warm: { sec: 3.4, beat: null, tool: null, keys: [[0, [-1.2, 0, -0.18, 0, -1.2, 0, 0.18, 0, 0.13, 0, 0, 0.03, 0.1, 0.1]], [0.5, [-1.3, 0, -0.26, 0, -1.12, 0, 0.26, 0.05, 0.15, 0.02, 0, 0.04, 0.02, 0.15]]] },
   sit: { sec: 5, beat: null, tool: null, keys: [[0, [-0.85, 0, -0.12, 0, -0.85, 0, 0.12, 0, 0.22, 0, -0.1, 0.56, -0.1, -0.1]], [0.5, [-0.88, 0, -0.12, 0, -0.82, 0, 0.12, 0.03, 0.27, 0.01, -0.1, 0.57, -0.1, -0.15]]] },
@@ -320,7 +327,7 @@ export class Figure {
   private hull = new THREE.Group(); private hooded = new THREE.Group(); private dress = new THREE.Group();
   private legs: { thigh: THREE.Object3D; shin: THREE.Object3D }[] = []; private hand: THREE.Object3D | null = null; private fore: THREE.Object3D | null = null; private tool: THREE.Object3D | null = null; private other: THREE.Object3D | null = null; private fore2: THREE.Object3D | null = null; private head: THREE.Object3D | null = null; private shown: Who | null = null;
   /** What this person does right now, and the tool of the trade that comes along on the way there. */
-  task: Task | null = null; trade: Tool | null = null; /** Called whenever the tool meets its target. */ onBeat: ((t: Task) => void) | null = null; /** Direction worth looking at. */ look: number | null = null;
+  task: Task | null = null; trade: Tool | null = null; /** Carries a bow in the left hand. */ bow = false; /** Called whenever the tool meets its target. */ onBeat: ((t: Task) => void) | null = null; /** Direction worth looking at. */ look: number | null = null;
   /** Wood that has been through the saw. */ sawn = false; /** One of the four kinds of common people. */ kind = 0; private clock = Math.random() * 3; private was = 0; private give = 0; private had: Goods | null = null; private habit = { t: 3 + Math.random() * 12, i: 0, k: 0 }; private gaze = { yaw: 0, nod: 0, t: 0, now: 0, dip: 0 }; private held: Tool | null = null; private size = 1;
   private phase = Math.random() * 6; private open = 0; private lean = 0; private pose: number[] = Array(JOINTS).fill(0); private goal: number[] = Array(JOINTS).fill(0); private turn = Math.floor(Math.random() * 4); private stance = 0;
   heading = 0; moving = 0; mode: Mode = 'idle'; masked = true; role: Role | null = null; fall = -1;
@@ -353,6 +360,7 @@ export class Figure {
     this.hand = this.part(geo(`a${k}`, () => arm(role, this.skin, 'up')), this.dress); this.hand.position.set(0.56, 1.86, 0); this.fore = this.part(geo(`b${k}`, () => arm(role, this.skin, 'low')), this.hand); this.fore.position.set(...E);
     this.tool = this.part(geo(`t${k}`, () => arm(role, this.skin, 'tool')), this.fore); this.tool.position.set(GRIP[0] - E[0], GRIP[1] - E[1], GRIP[2] - E[2]); this.tool.userData.small = true;
     this.other = this.part(geo(`o${k}`, () => off(role, this.skin, 'up')), this.dress); this.other.position.set(-0.56, 1.86, 0); this.fore2 = this.part(geo(`p${k}`, () => off(role, this.skin, 'low')), this.other); this.fore2.position.set(-E[0], E[1], E[2]);
+    if (this.bow) this.part(geo('drillbow', () => { const g = new Geo(6); g.loft([[0, -1.02, -0.3, 0.02], [0, -0.78, -0.12, 0.034], [0, -0.35, 0.05, 0.045], [0, 0, 0.09, 0.05], [0, 0.35, 0.05, 0.045], [0, 0.78, -0.12, 0.034], [0, 1.02, -0.3, 0.02]], 6, '#a07a50'); g.box(0.012, 2.04, 0.012, '#efe6d2', 0, 0, -0.3); return g.build(); }), this.fore2).position.set(-0.13 + E[0], -0.8 - E[1], 0.42 - E[2]);
   }
   /** Farther away, small things are left out: see `Crowd`. */
   /** Moves the pose towards `to`; `k` runs from 0 to 1. */

@@ -110,3 +110,5 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Small things answer a touch.** Hens, the cat by the granary, wild animals, buildings and the doors of the store react to a click. They change nothing in the rules. New ones should be few, quiet and cheap.
 - **The camera stops at 210.** Seeing the whole land at once was slow and pointless; the small map does that.
 - **No roads painted across the stronghold lands.** They were taken out on purpose; people walk where they like.
+- **The barracks have a yard** (12 by 16 m, a house and fenced ground in front of it). The three recruits are scenery in `drill.ts`: always as many, so a rival learns nothing from them, and they run inside when enemies come close. They stop resting while soldiers are being trained.
+- **Workshops hum only for their own side.** A sound of a rival's mill would tell that somebody works there.
