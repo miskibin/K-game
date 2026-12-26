@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../shared/bot.ts';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, HAMLETS, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
+import { CASTLES, HAMLETS, FIELDS, H, HOMES, SITES, W, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { Sim } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
@@ -263,4 +263,21 @@ test('equipment on a visible soldier, reserves and queued kits stay private',()=
   assert.equal('kit' in visible,false);
   assert.equal(rival.stock.bows,0);
   assert.equal(rival.queue.length,0);
+});
+
+test('the bell of the ship tells one place at one moment and nothing else about a hidden king',()=>{
+  const s=new Siege(7,['king'],['even','even','even'],[0,1,2]), k=s.king(1); s.n=CFG.siege.ship.start*CFG.tick;
+  // The far rim, out of sight of everybody.
+  const rim=[]; for(let x=-W/2+20;x<W/2;x+=10) rim.push({x,z:-H/2+20},{x,z:H/2-20});
+  const p=rim.sort((a,b)=>Math.min(...CASTLES.map(c=>dist(b,c)))-Math.min(...CASTLES.map(c=>dist(a,c))))[0]; Object.assign(k,p,{path:[]});
+  let rung=0;
+  for(let i=0;i<CFG.siege.ship.lap*CFG.tick;i++) {
+    s.step();
+    for(const q of [0,2] as Side[]) {
+      const v=s.view(q);
+      assert.ok(!v.foes.some(f=>f.role==='king' && f.side===1),'he stays out of sight');
+      for(const e of v.events) if(e.e==='bell') { rung++; assert.deepEqual(Object.keys(e).sort(),['e','side','x','z']); assert.equal(e.side,1); }
+    }
+  }
+  assert.equal(rung,2,'once for each rival');
 });

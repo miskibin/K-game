@@ -106,6 +106,8 @@ export class Game {
   rivals(): Side[] { const h = HOMES[this.side], all = this.realms.map((_, s) => s as Side).filter((s) => !this.friend(s)), left = all.filter((s) => !this.snap?.out[s]); return (left.length ? left : all).sort((a, b) => dist(HOMES[a], h) - dist(HOMES[b], h)); }
   /** A name for a hint, which is written as markup. */
   private label(s: number) { return this.nameOf(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); }
+  /** Rulers the ship has rung for. */
+  bells: (P & { side: Side; time: number })[] = [];
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
@@ -161,7 +163,7 @@ export class Game {
       } else woods.set(i, n, []);
     }
     for (const q of s.prints) if (q.king && q.age < 50 && (!this.crownAt || s.time - q.age > this.crownAt.time)) { if (!this.crownAt || s.time - this.crownAt.time > 45) { this.hud.toast(tr('Złote ślady!'), 'good'); this.hud.ping(q, '#ffd15c'); } this.crownAt = { at: { x: q.x, z: q.z }, time: s.time - q.age }; }
-    this.stage.fx.addPrints(s.prints); this.stage.weather = s.weather;
+    this.stage.fx.addPrints(s.prints); this.stage.weather = s.weather; this.stage.sail(this.siege ? s.time : null);
     const w = this.stage.wonders, there = w.setChests(s.chests); for (const k of w.chestKeys()) if (!there.has(k)) { const [x, z] = k.split(',').map(Number), taken = s.events.some((e) => e.e === 'chest' && Math.abs(e.x - x) + Math.abs(e.z - z) < 0.1); if (taken || s.units.some((u) => dist(u, { x, z }) < 14)) w.drop(k, taken); }
     w.shine(s.shrines); this.stage.setFort(s.side, s.castle); s.castles.forEach((c, q) => { if (c !== null && q !== s.side) this.stage.setFort(q as Side, c); });
     // Towers stay on the map once seen, until somebody can see that they are gone.
@@ -295,6 +297,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         h.ping(e, '#72efff'); fx.pulse(e.x, e.z, 1, 7, 1.4, '#72efff'); this.lastEvent = e;
         if (e.side !== this.side) h.toast(tr('{name} wskazuje miejsce na mapie', { name:this.nameOf(e.side) }));
         break;
+      case 'bell': {
+        const own = e.side === this.side, friend = this.friend(e.side); this.bells = [...this.bells.filter((q) => q.side !== e.side), { x: e.x, z: e.z, side: e.side, time: this.snap!.time }];
+        this.sfx.found(); this.lastEvent = e; h.ping(e, friend ? '#ff6a70' : '#ffd15c'); fx.pulse(e.x, e.z, 1, 14, 1.6, '#ffd15c');
+        h.big(tr('Dzwon na statku'), own ? tr('Załoga wypatrzyła Twojego władcę. Wszyscy wiedzą, gdzie jest.') : tr('Załoga widzi władcę na brzegu: {name}', { name: this.nameOf(e.side) })); break;
+      }
       case 'raid': this.advise('news-raid', 45); h.toast(`${T.hamlet(e.hamlet)}: ${tr('atak!')}`, 'bad'); h.ping(HAMLETS[e.hamlet], '#ff6a70'); this.lastEvent = HAMLETS[e.hamlet]; break;
       case 'captured': {
         const was = this.held[e.hamlet], mine = e.side === this.side;

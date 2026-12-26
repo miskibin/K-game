@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
 import { GROUND, Geo, duskify, rng, solidMat } from './geo.ts';
 import { noise2 as noise, shore, steepness } from './coast.ts';
+import { CFG } from '../../../shared/config.ts';
+import { shipAt } from '../../../shared/ship.ts';
 import { TREES } from './nature.ts';
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -57,8 +59,17 @@ export class Sea {
     this.gulls = new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: '#f4f1ea', side: THREE.DoubleSide }), this.flock.length); this.gulls.frustumCulled = false; this.group.add(this.gulls);
     for (let i = 0; i < 9000 && this.nests.length < 6; i++) { const x = (r() - 0.5) * 2 * GROUND.x, z = r() * (GROUND.n + GROUND.s) - GROUND.n, d = shore(x, z); if (d < 3 && d > -4 && this.nests.every((q) => Math.hypot(q.x - x, q.z - z) > 150)) this.nests.push({ x, z }); }
   }
+  /** The time of a stronghold match: the first ship then sails where the rules say. */
+  clock: number | null = null; private sailed = 0;
   update(dt: number, t: number, view: { x: number; z: number; d: number }) {
-    for (const s of this.ships) { s.a += s.v * dt; const X = GROUND.x + s.r, Z = (GROUND.n + GROUND.s) / 2 + s.r, z0 = (GROUND.s - GROUND.n) / 2, p = (a: number) => { const c = Math.cos(a), q = Math.sin(a), k = 1 / (Math.abs(c) ** 6 + Math.abs(q) ** 6) ** (1 / 6); return [c * k * X, q * k * Z + z0]; }, [x, z] = p(s.a), [x1, z1] = p(s.a + 0.01); s.m.position.set(x, -1.1 + Math.sin(t * 0.9 + s.r) * 0.14, z); s.m.rotation.set(Math.sin(t * 0.8 + s.r) * 0.03, Math.atan2(x1 - x, z1 - z), Math.sin(t * 0.6 + s.r) * 0.05); }
+    for (const s of this.ships) {
+      if (this.clock !== null && s === this.ships[0]) {
+        // Snapshots come ten times a second; the ship glides between them.
+        this.sailed = Math.abs(this.clock - this.sailed) > 3 ? this.clock : this.sailed + (this.clock - this.sailed) * Math.min(1, dt * 4);
+        const p = shipAt(this.sailed), q = shipAt(Math.max(this.sailed, CFG.siege.ship.start) + 1); s.m.scale.setScalar(1.7);
+        s.m.position.set(p.x, -1.1 + Math.sin(t * 0.9) * 0.14, p.z); s.m.rotation.set(Math.sin(t * 0.8) * 0.03, Math.atan2(q.x - p.x, q.z - p.z), Math.sin(t * 0.6) * 0.05); continue;
+      }
+      s.a += s.v * dt; const X = GROUND.x + s.r, Z = (GROUND.n + GROUND.s) / 2 + s.r, z0 = (GROUND.s - GROUND.n) / 2, p = (a: number) => { const c = Math.cos(a), q = Math.sin(a), k = 1 / (Math.abs(c) ** 6 + Math.abs(q) ** 6) ** (1 / 6); return [c * k * X, q * k * Z + z0]; }, [x, z] = p(s.a), [x1, z1] = p(s.a + 0.01); s.m.position.set(x, -1.1 + Math.sin(t * 0.9 + s.r) * 0.14, z); s.m.rotation.set(Math.sin(t * 0.8 + s.r) * 0.03, Math.atan2(x1 - x, z1 - z), Math.sin(t * 0.6 + s.r) * 0.05); }
     this.gulls.visible = view.d < 260; if (!this.gulls.visible) return;
     this.flock.forEach((b, i) => { const n = this.nests[b.c % Math.max(1, this.nests.length)] ?? { x: 0, z: 9999 }, a = b.a + t * b.v; this.o.position.set(n.x + Math.cos(a) * b.r, b.h + Math.sin(t * 0.5 + b.k) * 1.6, n.z + Math.sin(a) * b.r); this.o.rotation.set(0, -a, 0.35, 'YXZ'); const flap = Math.sin(t * 7 + b.k) * Math.max(0, Math.sin(t * 0.6 + b.k * 2)); this.o.scale.set(1.25, 1.25 * (1 + flap * 2.2), 1.25); this.o.updateMatrix(); this.gulls.setMatrixAt(i, this.o.matrix); }); this.gulls.instanceMatrix.needsUpdate = true;
   }

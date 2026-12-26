@@ -127,6 +127,8 @@ export type GameEvent =
   | { e: 'fallen'; side: Side }
   | { e: 'tree'; x: number; z: number; forest: number }
   | { e: 'ping'; side: Side; x: number; z: number }
+  /** The ship has seen the king of `side` hiding by the sea. Everybody hears its bell. */
+  | { e: 'bell'; side: Side; x: number; z: number }
   | { e: 'raid'; hamlet: number }
   | { e: 'captured'; hamlet: number; side: Side }
   | { e: 'spawn'; role: Role }

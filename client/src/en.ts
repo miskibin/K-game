@@ -1,5 +1,9 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Statek kupiecki opływa kraj co cztery minuty. Gdy zobaczy władcę na brzegu, z dala od jego zamku, dzwoni i zdradza to miejsce wszystkim.': 'A merchant ship sails around the land every four minutes. When it sees a ruler by the shore, away from the castle, it rings a bell and gives the place away to everybody.',
+  'Dzwon na statku': 'A bell at sea',
+  'Załoga wypatrzyła Twojego władcę. Wszyscy wiedzą, gdzie jest.': 'The crew has spotted your ruler. Everybody knows where to look.',
+  'Załoga widzi władcę na brzegu: {name}': 'The crew sees a ruler by the shore: {name}',
   'Łuczarnia': 'Bowyer',
   'Tarczownia': 'Shieldwright',
   'Płatnerz': 'Armorer',

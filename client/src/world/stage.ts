@@ -85,6 +85,8 @@ export class Stage {
     this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
+  /** The time of a stronghold match, by which the ship sails, or null. */
+  sail(time: number | null) { this.sea.clock = time; }
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Object3D[][]; folk: Iterable<P> = [];
   /** Shows the additions of a castle up to its level. */
   setFort(side: Side, level: number) { this.forts[side]?.forEach((t, i) => { t.visible = i < level; }); }

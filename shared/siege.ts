@@ -3,6 +3,7 @@ import { CFG } from './config.ts';
 import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
+import { shipAt, spotted } from './ship.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { ArsenalShop, Equipment, Council, Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
@@ -1238,7 +1239,19 @@ export class Siege extends Sim {
   protected override eye() { return S.eyes; }
   override zone() { return null; }
   /** There is no closing fog: a siege lasts until a king falls. */
-  protected override closing() { /* nothing */ }
+  protected override closing() { if (this.n % CFG.tick === 0) this.lookout(); }
+  /** By side: when the ship last rang for its king. */
+  private rung: number[] = [];
+  /** A king who hides by the sea, away from his own land, is given away by the ship that passes. */
+  private lookout() {
+    if (this.time < S.ship.start) return;
+    const ship = shipAt(this.time);
+    for (const s of this.sides) {
+      const k = this.out[s] ? null : this.king(s);
+      if (!k?.alive || this.time < (this.rung[s] ?? -Infinity) + S.ship.rest || dist(k, CASTLES[s]) <= S.land || !spotted(ship, k)) continue;
+      this.rung[s] = this.time; this.emit('both', { e: 'bell', side: s, x: round(k.x), z: round(k.z) });
+    }
+  }
   protected override more(side: Side) {
     const folk: Folk[] = []; for (const u of this.units) if (u.alive && u.side === side && u.folk >= 0) folk.push({ id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load });
     const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people: this.people(side), free: this.idle(side).length, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0),

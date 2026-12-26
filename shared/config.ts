@@ -228,6 +228,11 @@ export const CFG = {
      * Whoever is more than `join` metres from his place walks alone until he catches up. All go at the pace of the slowest, so rams are never left alone;
      * they roll behind the ranks, `gear` metres from each other. While a third of the people fight, the others nearly stop (`busy`). On the way home nobody waits for anybody: that is where the column is `home` metres or closer to the castle.
      */
+    /**
+     * A merchant ship sails around the land, once in `lap` seconds, from `start` on, `off` metres beyond the edge. It rings its bell for a king closer than `shore` metres
+     * to the edge and `sight` metres to the ship, unless he is on his own land. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
+     */
+    ship: { start: 300, lap: 240, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
     commands: { waypoints: 8, pingEvery: 3, minPatrol: 6 },
     march: { men: 5, far: 30, files: 9, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
@@ -272,6 +277,8 @@ export const CFG = {
    */
   bots: {
     skill: { easy: { think: 3, army: 14, towers: 2, stone: false, clever: false }, normal: { think: 1.15, army: 99, towers: 99, stone: true, clever: false }, hard: { think: 0.6, army: 99, towers: 99, stone: true, clever: true } },
+    /** The ship has rung for a rival king: so many riders and others look for him, for `search` seconds, and for `chase` more after they last saw him. */
+    hunt: { least: 3, most: 6, search: 90, chase: 25, arrive: 9 },
     /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
     // Review one workshop at a time. Leave a buffer between standing down and reopening.
     workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },

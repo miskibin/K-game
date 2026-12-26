@@ -288,6 +288,28 @@ export class Warlord {
   private raid: { ids:number[]; foe:Side; point:P; until:number } | null = null;
   private scoutAt = 0;
   private raidAt = 0;
+  /** The bell of the ship gave a rival king away. A small troop looks for him there. */
+  private hunt: { ids: number[]; side: Side; point: P; until: number } | null = null;
+  private chase(s: Snapshot, men: MyUnit[], out: Order[]) {
+    const h = this.hunt, c = CFG.bots.hunt; if (!h) return men;
+    if (!h.ids.length) {
+      const fit = men.filter(u => !u.high && !u.guard && u.mode !== 'fight' && u.hp > CFG.bots.strategy.safe && (this.busy.get(u.id) ?? 0) <= s.time);
+      // Horsemen first: the king does not wait.
+      h.ids = fit.sort((a,b) => Number(b.role === 'rider') - Number(a.role === 'rider') || dist(a,h.point) - dist(b,h.point))
+        .slice(0, Math.min(c.most, Math.floor(men.length / 2))).map(u => u.id);
+      if (h.ids.length < c.least) { h.ids = []; if (s.time >= h.until) this.hunt = null; return men; }
+    }
+    const squad = men.filter(u => h.ids.includes(u.id)), rest = men.filter(u => !h.ids.includes(u.id));
+    const prey = s.foes.find(f => f.role === 'king' && f.side === h.side);
+    if (prey) { h.point = { x: prey.x, z: prey.z }; h.until = Math.max(h.until, s.time + c.chase); }
+    const home = prey && dist(prey, CASTLES[h.side]) < CFG.siege.land, there = !prey && squad.some(u => dist(u, h.point) < c.arrive);
+    if (squad.length < c.least || s.time >= h.until || home || there || !this.foes.includes(h.side) || this.guarded(s, h.point)) {
+      this.send(s, squad, out, { t: 'move', ids: [], ...this.to(18,20) }, 0); this.hunt = null; return rest;
+    }
+    const idle = squad.filter(u => !u.aim || u.aim.foe !== !!prey || dist(u.aim, h.point) > c.arrive);
+    this.send(s, idle, out, prey ? { t: 'attack', ids: [], target: prey.id } : { t: 'move', ids: [], ...h.point }, 0);
+    return rest;
+  }
   private operations(s:Snapshot, men:MyUnit[], out:Order[]) {
     const c=CFG.bots.strategy, style=c.style[this.lord], yard=CASTLES[this.side], keep=CASTLES[this.foe];
     const available=men.filter(u=>!u.high && !u.guard && u.mode!=='fight' && u.hp>c.safe &&
@@ -468,6 +490,8 @@ export class Warlord {
         this.send(s, scouts(hit,policy.bait), out, { t:'move', ids:[], ...p }, 10);
       }
     }
+    if (!easy) for (const e of s.events) if (e.e === 'bell' && this.foes.includes(e.side))
+      this.hunt = { ids: [], side: e.side, point: { x: e.x, z: e.z }, until: s.time + CFG.bots.hunt.search };
     // Guests who leave in a hurry are seen home, before they can gather again.
     if (s.time > this.siege.till) this.siege.most = 0; if (close.length && close.length >= this.siege.most) this.siege = { most: close.length, till: s.time + 60 };
     if (way.riposte && !this.war && this.siege.most >= way.riposte && close.length <= this.siege.most * 0.3) { this.siege.most = 0; const fit = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.5).length; if (rams.length && fit >= way.riposte + (easy ? 3 : 0)) this.war = { since: s.time, force: fit, on: 0, walls: 0 }; }
@@ -513,7 +537,7 @@ export class Warlord {
     if (!this.war && (awaitingAlly || joint?.marchIn)) { this.scout=this.raid=null; return out; }
     if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0 };
     if (this.war) {
-      this.scout=this.raid=null;
+      this.scout=this.raid=this.hunt=null;
       // Use the nearest part of the existing reserve as the royal escort.
       // Keep the rest free to answer a sortie on the other side of the keep.
       const keepReserve=this.duo || (!lastDuel && this.foes.filter(q=>!s.out[q]).length>1) || s.time<1200;
@@ -535,8 +559,8 @@ export class Warlord {
 
     if(vanguard.size) men=men.filter(u=>!vanguard.has(u));
     if (!easy && !close.length && !joint && parleyAt===undefined && !this.mine && s.time>=this.rest) {
-      men=this.operations(s,men,out);
-    } else this.scout=this.raid=null;
+      men=this.operations(s,this.chase(s,men,out),out);
+    } else this.scout=this.raid=this.hunt=null;
     // Keep the bulk near home so it can leave as one column with its siege engines.
     if (!easy && s.time > policy.muster && men.length > policy.raid) {
       const detach = Math.min(policy.raid, Math.ceil(men.length * policy.reserve));
