@@ -1,3 +1,5 @@
+import { Workshops, workshopMix } from './workshops.ts';
+import type { TowerView, P, Side } from '../../shared/types.ts';
 import { level } from './levels.ts';
 /** Music and ambience: long loops that fade in and out. Audio elements keep them compressed in memory. */
 type Level = 0 | 1 | 2; // 0 calm, 1 someone is near, 2 fight
@@ -6,10 +8,10 @@ type Scene = 'menu' | 'match' | 'none';
 /** Every file is levelled by `level`, so the mix below is all that decides what is louder. */
 const TRACKS = {
   menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
-  forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind', mill: 'ambient/mill', oven: 'ambient/oven',
+  forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
 } as const;
 type Id = keyof typeof TRACKS;
-const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind', 'mill', 'oven'];
+const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind'];
 
 class Loop {
   gain: GainNode; private el: HTMLAudioElement | null = null; private want = 0; private busy = false;
@@ -39,10 +41,12 @@ class Loop {
 
 export class Music {
   private ctx = new AudioContext(); private master = this.ctx.createGain(); private nature = this.ctx.createGain();
+  private shops: Workshops;
   private loops = {} as Record<Id, Loop>;
   private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm = 0;
 
   constructor(base = '/audio/') {
+    this.shops = new Workshops(this.ctx, this.nature, base);
     this.master.connect(this.ctx.destination); this.nature.connect(this.ctx.destination);
     for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, AMBIENT.includes(id) ? this.nature : this.master, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm() : null);
   }
@@ -61,7 +65,12 @@ export class Music {
     const t = this.ctx.currentTime; if (this.scene !== 'match' || this.closing || this.level === 2 || t < this.turn) return; this.resting = !this.resting;
     if (!this.resting) { this.calm = (this.calm + 1) % CALM.length; this.loops[CALM[this.calm]].rewind(); } this.turn = t + (this.resting ? 45 + Math.random() * 50 : 85 + Math.random() * 60); this.mix(this.resting ? 11 : 8);
   }
+  sawPlaying() { return this.shops.sawPlaying(); }
+  workplaces(towers: readonly TowerView[], cam: P & { d: number }, friendly: (side: Side) => boolean = () => true) {
+    if (this.scene === 'match') this.shops.update(workshopMix(towers, cam, friendly));
+  }
   private mix(sec: number) {
+    if (this.scene !== 'match') this.shops.update(new Map());
     const on: Partial<Record<Id, number>> = {};
     if (this.scene === 'menu') on.menu = 1;
     if (this.scene === 'match') {
@@ -71,5 +80,5 @@ export class Music {
     for (const id of Object.keys(TRACKS) as Id[]) if (!AMBIENT.includes(id)) this.loops[id].set(on[id] ?? 0, sec);
   }
   /** Sounds of the place the camera looks at, each from 0 to 1. */
-  ambience(a: { forest: number; water: number; castle: number; wind: number; mill?: number; oven?: number }) { for (const id of ['forest', 'water', 'castle', 'wind', 'mill', 'oven'] as const) this.loops[id].set(Math.round((a[id] ?? 0) * 20) / 20, 1.2); }
+  ambience(a: { forest: number; water: number; castle: number; wind: number }) { for (const id of ['forest', 'water', 'castle', 'wind'] as const) this.loops[id].set(Math.round(a[id] * 20) / 20, 1.2); }
 }

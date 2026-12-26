@@ -83,7 +83,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); if (this.grid) { this.stage.scene.remove(this.grid); this.grid.geometry.dispose(); } if (this.shape) this.stage.scene.remove(this.shape); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.music.workplaces([], this.stage.cam); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); if (this.grid) { this.stage.scene.remove(this.grid); this.grid.geometry.dispose(); } if (this.shape) this.stage.scene.remove(this.shape); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -246,8 +246,6 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.selected.size && Math.abs(p.x - g.x) < 8 && p.z - g.z > -3.5 && p.z - g.z < 5) { this.stage.stores?.knock(this.side, p.x < g.x); this.sfx.build(0.35); return true; }
     return false;
   }
-  /** The hum of the own mill and oven nearest to the middle of the picture, from 0 to 1. Those of others stay out of it: a sound must not tell who is at work. */
-  workshops() { const near = (kind: string) => { let best = 0; for (const { t, v } of this.keeps.values()) if (v.kind === kind && t instanceof Piece && t.busy && !v.lack && this.friend(v.side)) best = Math.max(best, 1 - dist(v, this.stage.cam) / 24); return this.siege ? Math.max(0, best) * Math.max(0, 1 - Math.max(0, this.stage.cam.d - 30) / 90) : 0; }; return { mill: near('mill') * 0.8, oven: near('bakery') * 0.8 }; }
   private drills = new Map<Piece, Drill>(); private creak = 4;
   /** Recruits in the yards of the barracks, and the crane of the quarry that creaks now and then. */
   private yards(dt: number) {
@@ -268,7 +266,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (t === 'pour' || t === 'scoop' || t === 'knead' || t === 'bake' || t === 'lay') { for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'mill' || v.kind === 'bakery') && p instanceof Piece && dist(v, a) < 6) { p.stroke(t); break; } if (t === 'bake') { if (close) fx.burst(x, z, '#ffb45a', 5, 3); this.sfx.pluck(n * 0.6); } else if (t !== 'lay') { if (close) fx.burst(x, z, t === 'pour' ? '#e6c878' : '#f6f1e6', t === 'knead' ? 2 : 5, 2); if (t === 'pour') this.sfx.grain(n); else if (t === 'scoop') this.sfx.scoop(n); else this.sfx.dough(n); } return; }
     // Every stroke of the scythe and every reach of the hand takes the very patch in front.
     if (t === 'scythe' || t === 'pickup' || t === 'reach') for (const { t: p, v } of this.keeps.values()) if (v.kind === 'farm' && p instanceof Piece && Math.abs(v.x - a.x) < 6.5 && Math.abs(v.z + 1.5 - a.z) < 5.5) { p.reap(x, z, t === 'reach'); break; }
-    if (t === 'chop') { this.sfx.chop(n); if (a.duty) this.stage.woods.hit(a.duty.tree); if (close) fx.burst(x, z, '#e0bd90', 3, 3); } else if (t === 'mine') { this.sfx.mine(n); if (close) fx.burst(x, z, '#c9cbd4', 3, 3.5); } else if (t === 'saw') { this.sfx.saw(n); if (close) fx.burst(x, z, '#e0bd90', 1, 1); } else if (t === 'scythe') { this.sfx.mow(n); if (close) fx.burst(x, z, '#e6c878', 2, 2.5); } else if (t === 'build') this.sfx.nail(n); else this.sfx.pluck(n);
+    if (t === 'chop') { this.sfx.chop(n); if (a.duty) this.stage.woods.hit(a.duty.tree); if (close) fx.burst(x, z, '#e0bd90', 3, 3); } else if (t === 'mine') { this.sfx.mine(n); if (close) fx.burst(x, z, '#c9cbd4', 3, 3.5); } else if (t === 'saw') { if (!this.music.sawPlaying()) this.sfx.saw(n); if (close) fx.burst(x, z, '#e0bd90', 1, 1); } else if (t === 'scythe') { this.sfx.mow(n); if (close) fx.burst(x, z, '#e6c878', 2, 2.5); } else if (t === 'build') this.sfx.nail(n); else this.sfx.pluck(n);
   }
   private animate(a: Actor, dt: number) {
     const b = a.buf, t = this.clock; let i = b.length - 1; while (i > 0 && b[i - 1].t > t) i--;
@@ -561,10 +559,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const w = s.towers.filter((t) => t.side === this.side && t.crew && dist(t, a) < 10).sort((p, q) => dist(p, a) - dist(q, a))[0]?.kind; return w === 'mill' || w === 'bakery' || w === 'quarry' ? `folk-${w}` : w === 'hut' ? 'peasant-wood' : w === 'farm' || a.fig.load === 'food' ? 'peasant-food' : 'peasant-pick';
   }
   private worker(a: Actor | null) { return !!a && this.siege && a.fig.role === 'peasant' && !a.mine && !a.foe && !a.mate; }
+  private audibleSide = (side: Side) => this.friend(side);
+  private workshopTimer = 0;
   private gossip = 20;
   /** Now and then the world makes itself heard: village talk and animals close to the middle of the picture. */
   private murmur = 6;
   private overhear(dt: number) {
+    if (this.siege && (this.workshopTimer -= dt) <= 0) {
+      this.workshopTimer = 0.1;
+      this.music.workplaces(this.snap!.towers, this.stage.cam, this.audibleSide);
+    }
     if (this.siege && (this.gossip -= dt) < 0) {
       this.gossip = 24 + Math.random() * 18; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30), a = near[Math.floor(Math.random() * near.length)];
       if (a && c.d < 120 && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.42 * Math.max(0.4, 1 - c.d / 170), 20); this.murmur = Math.max(this.murmur, 9); }
