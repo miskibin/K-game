@@ -82,7 +82,7 @@ export class Screens {
         c.kind === 'human' ? el('div', { class: 'who' }, el('b', {}, called(c.name), c.look.queen ? el('u', {}, tr('królowa')) : null), state ? el('span', { class: c.ready ? 'yes' : '' }, state) : null) : el('div', { class: 'botpick' }, pick(tr('Miejsce {n}', { n: i + 1 }), c.kind, SEATS, (v) => tell({ m: 'chair', seat: i, kind: v as 'open' }), host),
           unseen(pick(tr('Władca'), c.lord, LORD_LIST.map((l) => [l, T.LORDS[l].name.split(' ')[0]]), (v) => { if (i === 1) { this.p.lord = v as Lord; this.a.prefs(this.p); } tell({ m: 'lord', seat: i, lord: v as Lord }); }, host), off || c.kind === 'open')),
         unseen(pick(tr('Drużyna'), String(c.team), [0, 1, 2, 3].map((t) => [String(t), tr('Drużyna {n}', { n: t + 1 })]), (v) => tell({ m: 'team', seat: i, team: Number(v) }), host || own), off),
-        unseen(pick(tr('Trudność'), c.level, (['light', 'even', 'heavy'] as const).map((l) => [l, T.LEVEL[l]]), (v) => tell({ m: 'level', seat: i, level: v as Level }), host || own), off));
+        unseen(pick(tr('Trudność'), c.level, (['light', 'even', 'heavy'] as const).map((l) => [l, T.LEVEL[l]]), (v) => tell({ m: 'level', seat: i, level: v as Level }), host || own), off || (c.kind !== 'human' && c.kind !== 'open')));
     };
     /** Common ways to sit down, in one click. */
     const plan = (kinds: (string | null)[], sides: number[]) => () => { kinds.forEach((k, i) => { if (k && i !== me && m.chairs[i].kind !== 'human') tell({ m: 'chair', seat: i, kind: k as 'open' }); }); sides.forEach((t, i) => tell({ m: 'team', seat: i, team: t })); }, free = solo ? 'easy' : 'open';
