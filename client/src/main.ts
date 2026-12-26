@@ -99,6 +99,8 @@ function menu() {
   if (link.solo) {
     link.paused = true;
     sfx.battle(null, stage.cam);
+    sound.dialogue(false);
+    sound.quietTown();
     if (game.rival) game.rival.paused = true;
   }
   screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo', link.hosting);
