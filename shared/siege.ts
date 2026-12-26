@@ -204,6 +204,14 @@ export class Siege extends Sim {
       return;
     }
     if (o.t === 'patrol' || (o.t === 'move' && o.append)) return this.route(side, o);
+    if (o.t === 'production') {
+      // Derive the type from a live workplace owned by the sender. A late click
+      // on rubble cannot switch a replacement or somebody else's production.
+      const id = o.id, mine = this.works(side), shop = mine.find(b => b.id === id);
+      if (!shop || shop.built < 1 || !isShop(shop.role)) return;
+      for (const b of mine) if (b === shop || (o.all && b.role === shop.role && b.built >= 1)) b.paused = o.paused;
+      return;
+    }
     if (o.t === 'raze') {
       const id = o.id, t = this.works(side).find((q) => q.id === id); if (!t || this.over || this.out[side]) return; const n = Math.floor(S.cost[t.role as Work].wood * (t.built === 0 ? 1 : S.back * (t.built < 1 ? 1 : share(t))));
       this.kill(t); this.refence(); if (n) this.pay(side, 'wood', n, t, false); return;
@@ -553,7 +561,7 @@ export class Siege extends Sim {
   /** Whoever has no place yet lends a hand at a building site or mends what was damaged; the others sit by the fire or stroll about. */
   private helps = new Map<Unit, Unit>(); private whims = new Map<Unit, { at: P; until: number }>();
   /** Sites first, in the order they were asked for, one builder each before anybody gets a second one. Takes those people out of `free`. */
-  private build(s: Side, free: Unit[]) {
+  private build(s: Side, free: Unit[], protectedWorker?: Unit) {
     const all = this.works(s).filter((b) => b.built < 1), foes = all.length ? this.menace(s) : []; for (const b of this.scared) if (!b.alive || b.side === s) this.scared.delete(b); for (const [b, t] of this.lost) if (!b.alive || t < this.time) this.lost.delete(b);
     for (const b of all) if (this.lost.has(b) || foes.some((f) => dist(f, b) < S.foeGap)) this.scared.add(b);
     for (const [u, b] of this.helps) if (u.side === s && (!u.alive || u.folk !== TOWN || !b.alive || this.jobs.has(u) || u.target || !this.needs(b))) { this.helps.delete(u); if (u.alive && u.mode === 'work') u.mode = 'idle'; }
@@ -562,7 +570,7 @@ export class Siege extends Sim {
     for (let k = 0; k < S.hands; k++) for (const b of sites) { if (!left.length) break; if ((n.get(b) ?? 0) > k || (k && isWall(b.role))) continue; let i = 0; for (let q = 1; q < left.length; q++) if (dist(left[q], b) < dist(left[i], b)) i = q; give(left.splice(i, 1)[0], b); }
     // Nobody is free: a few leave their work, those with empty hands first.
     let busy = 0; for (const [u, b] of this.helps) if (u.side === s && b.built < 1) busy++;
-    for (const b of sites) { if (busy >= S.draft) break; if (n.get(b)) continue; const u = this.town(s).filter((q) => this.jobs.has(q) && !q.target).sort((p, q) => dist(p, b) + (p.load ? 40 : 0) - dist(q, b) - (q.load ? 40 : 0))[0]; if (!u) break; this.jobs.delete(u); u.load = null; give(u, b); busy++; }
+    for (const b of sites) { if (busy >= S.draft) break; if (n.get(b)) continue; const u = this.town(s).filter((q) => q !== protectedWorker && this.jobs.has(q) && !q.target && !this.committed(q, this.jobs.get(q)!)).sort((p, q) => dist(p, b) + (p.load ? 40 : 0) - dist(q, b) - (q.load ? 40 : 0))[0]; if (!u) break; this.jobs.delete(u); u.load = null; give(u, b); busy++; }
     for (let i = free.length - 1; i >= 0; i--) if ((this.helps.get(free[i])?.built ?? 1) < 1) free.splice(i, 1);
   }
   /** Where to stand while building. At a wall that is the side of the castle, so that nobody shuts himself out. */
@@ -592,10 +600,76 @@ export class Siege extends Sim {
   private scared = new Set<Unit>(); private lost = new Map<Unit, number>();
   /** A place right beside a building, another one for every helper. */
   private side4(b: Unit, k: number): P { const [w, d] = half(this.thing(b)), i = k % 4, o = 1.1; return i === 0 ? { x: b.x - w * 0.4, z: b.z + d + o } : i === 1 ? { x: b.x + w * 0.4, z: b.z + d + o } : i === 2 ? { x: b.x + w + o, z: b.z + d * 0.3 } : { x: b.x - w - o, z: b.z + d * 0.3 }; }
+  private assign(u: Unit, b: Unit) {
+    const j: Job = { at: b, stage: 'fetch', aim: b, t: 0, wood: -1, row: 0 };
+    this.jobs.set(u,j);
+    this.helps.delete(u);
+    this.whims.delete(u);
+    u.load = null;
+    this.fetch(u,j);
+  }
+
+  /** Reserve a small working food chain, even if the lumber camps were built
+   * first. A lone worker can harvest, mill and bake in turn. Never take two
+   * workers for a single available batch. */
+  private priorities(s: Side, shops: Unit[]) {
+    const st = this.stock[s], food = st.food, list: Unit[] = [];
+    const first = (role: Shop) => {
+      const shop = shops.find(b => b.role === role);
+      if (shop) list.push(shop);
+    };
+    if (food <= S.spare) first('farm');
+    if ((st.bread ?? 0) < S.stock.bread) {
+      if ((st.flour ?? 0) >= S.jobs.bakery.take) first('bakery');
+      if (food >= S.spare + S.jobs.mill.take) first('mill');
+    }
+    const lowGrain = food < S.spare + S.jobs.mill.take * S.reserveBatches;
+    if (food > S.spare && lowGrain) first('farm');
+    // One farmhand is not enough for a large kingdom living off its reserves.
+    if (food <= S.spare && (this.flow[s].food ?? 0) <= 0) {
+      const fields = shops.filter(b => b.role === 'farm');
+      const hands = Math.ceil(this.people(s) * S.foodHorizon / (S.eat * S.jobs.farm.load));
+      const slots = fields.flatMap(b => Array<Unit>(S.jobs.farm.crew).fill(b));
+      list.push(...slots.slice(1,hands));
+    }
+    const surplus = st.wood >= S.timberSurplus && food > S.spare && lowGrain && (st.bread ?? 0) < S.stock.bread;
+    if (st.wood < S.stock.wood || surplus) first('hut');
+    // Keep one woodcutter. A second pair of hands in the fields is more
+    // useful than another pile of logs while the bakery is short of food.
+    if (surplus && S.jobs.farm.crew > 1) first('farm');
+    return list;
+  }
+
   private hire() {
     for (const s of this.sides) {
-      if (this.out[s]) continue; const free = this.idle(s); this.build(s, free); const busy = new Map<Unit, number>(); for (const j of this.jobs.values()) busy.set(j.at, (busy.get(j.at) ?? 0) + 1);
-      for (const b of this.works(s)) if (isShop(b.role) && b.built >= 1) for (let n = busy.get(b) ?? 0; n < S.jobs[b.role].crew && free.length; n++) { free.sort((p, q) => dist(p, b) - dist(q, b)); const u = free.shift()!, j: Job = { at: b, stage: 'fetch', aim: b, t: 0, wood: -1, row: 0 }; this.jobs.set(u, j); u.load = null; this.fetch(u, j); }
+      if (this.out[s]) continue;
+      const shops = this.works(s).filter(b => isShop(b.role) && !b.paused && b.built >= 1);
+      const workers = this.town(s), free = workers.filter(u => !this.jobs.has(u) && !u.target);
+      const priority = this.priorities(s,shops), reserved = new Set<Unit>();
+      const fill = (b: Unit) => {
+        const staffed = workers.find(u => !reserved.has(u) && this.jobs.get(u)?.at === b);
+        if (staffed) { reserved.add(staffed); return staffed; }
+        const available = free.length ? free : workers.filter(u => {
+          const j = this.jobs.get(u);
+          return j && !reserved.has(u) && !u.target && !this.committed(u,j);
+        });
+        const u = available.sort((p,q) => dist(p,b)-dist(q,b))[0];
+        if (!u) return;
+        if (free.length) free.shift();
+        this.assign(u,b);
+        reserved.add(u);
+        return u;
+      };
+      // Even a long wall project must leave a farmer during a grain shortage.
+      const farmer = this.stock[s].food <= S.spare && priority[0]?.role === 'farm' ? fill(priority.shift()!) : undefined;
+      this.build(s,free,farmer);
+      for (const b of priority) fill(b);
+      const busy = new Map<Unit, number>();
+      for (const j of this.jobs.values()) busy.set(j.at, (busy.get(j.at) ?? 0) + 1);
+      for (const b of shops) for (let n = busy.get(b) ?? 0; n < S.jobs[b.role as Shop].crew && free.length; n++) {
+        free.sort((p,q) => dist(p,b)-dist(q,b));
+        this.assign(free.shift()!,b);
+      }
       this.lend(s, free);
     }
   }
@@ -608,9 +682,21 @@ export class Siege extends Sim {
     else j.aim = b.role === 'farm' ? { x: b.x + (this.rnd() - 0.5) * 8, z: b.z + (this.rnd() - 0.2) * 5.6 } : this.by(u, b);
     this.go(u, j.aim);
   }
+  /** Never discard a paid batch, felled tree or delivery when changing jobs. */
+  private committed(u: Unit, j: Job) {
+    return j.stage === 'saw' || (j.stage === 'home' && !!u.load) ||
+      (j.stage === 'fetch' && !!S.jobs[j.at.role as Shop].from);
+  }
   private toil(u: Unit, j: Job, dt: number) {
     if (!u.alive || !j.at.alive) { this.jobs.delete(u); if (u.alive) { u.load = null; u.mode = 'idle'; } return; }
-    if (u.target) return; if (j.stage === 'home' && !u.load) { this.fetch(u, j); return; } if (u.path.length) return;
+    if (u.target) return;
+    if (j.at.paused && !this.committed(u,j)) {
+      this.jobs.delete(u);
+      u.path = [];
+      u.mode = 'idle';
+      return;
+    }
+    if (j.stage === 'home' && !u.load) { this.fetch(u, j); return; } if (u.path.length) return;
     if (j.stage === 'get' && this.store(u)) { const w = S.jobs[j.at.role as Shop], st = this.stock[u.side]; if ((j.t -= dt) > 0) return; const need: Bag = { [w.from!]: w.take, ...w.also }, full = w.makes === 'arms' && (st.arms ?? 0) >= S.plenty, lack = (Object.keys(need) as Goods[]).find((k) => (st[k] ?? 0) < need[k]! + (k === 'food' ? S.spare : 0)); j.full = full; if (lack || full) { u.mode = 'idle'; j.t = 1; j.dry = !full; j.lack = lack; return; } j.dry = false; for (const k of Object.keys(need) as Goods[]) { st[k]! -= need[k]!; this.flow[u.side][k] -= need[k]!; } u.load = w.from; u.amount = w.take; j.stage = 'fetch'; j.t = 0; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (dist(u, j.aim) > 2.4) { if ((u.repath -= dt) > 0) return; this.go(u, j.aim); u.repath = u.path.length ? 0.2 : 3; return; }
     const w = S.jobs[j.at.role as Shop]; if (j.stage === 'home' || j.stage === 'get') { this.carry(u); j.aim = u.path[u.path.length - 1] ?? j.aim; return; }
@@ -625,7 +711,10 @@ export class Siege extends Sim {
   /** The yard in front of a workplace. */
   private door(u: Unit, b: Unit): P { const p = { x: b.x - 0.15, z: b.z + 3.95 }; return blocked(p) || this.fence[cell(p)] & this.bit(u) ? this.by(u, b) : p; }
   /** Wheat on its way to the mill is not handed in again. */
-  protected override deliver(u: Unit) { if (this.jobs.get(u)?.stage !== 'fetch') super.deliver(u); }
+  protected override deliver(u: Unit) {
+    const job = this.jobs.get(u);
+    if (!job || job.stage === 'home') super.deliver(u);
+  }
   private evade(u: Unit) { if (this.fence[cell(u)] & this.bit(u) & HARD) this.refence(); }
   private barracks(side: Side) { return this.works(side).find((u) => u.role === 'barracks' && u.built >= 1); }
   protected override buy(side: Side, role: Buyable) {
@@ -871,7 +960,8 @@ export class Siege extends Sim {
     if (this.fires.size) for (const t of v.towers) {
       for (const u of this.fires.keys()) if (u.side === t.side && u.role === t.kind && dist(t,u) < 0.1) t.burning = true;
     }
-    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
+    const paused = new Set(this.works(side).filter(b => b.paused).map(b => b.id));
+    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; if (paused.has(t.id)) { t.paused = true; continue; } const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
   }
   /** For tests and bots. */
   static price(kind: Work): Partial<Stock> { return S.cost[kind]; }

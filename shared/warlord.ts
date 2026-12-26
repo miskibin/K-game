@@ -303,7 +303,9 @@ export class Warlord {
     const king = s.units.find((u) => u.role === 'king'); if (!king) return out;
     const usual = CFG.siege.lords[this.lord], K = CFG.siege.close, way = tight() ? { ...usual, first: usual.first * K.first, base: Math.min(usual.base, K.base), bare: Math.max(usual.bare, K.bare) } : usual, home = HOMES[this.side], yard = CASTLES[this.side], bows = s.units.filter((u) => u.role === 'archer'); let spare = bows.slice(6), men = [...s.units.filter((u) => FIGHT.includes(u.role)), ...(this.war ? spare : bows.slice(way.bows))]; const rams = s.units.filter((u) => u.role === 'ram'), foes = s.foes.filter((f) => f.role !== 'wolf' && f.role !== 'troll'), own = s.towers.filter((t) => t.side === this.side);
     // Allied buildings also occupy land, but are never targets.
+    this.workforce(s,own,out);
     this.build(s, own, out);
+    const visible = s;
     s = { ...s, towers: s.towers.filter((t) => t.side === this.side || this.foes.includes(t.side)) };
     for (const f of foes) if (f.role) this.met.set(f.id, { role: f.role, at: s.time }); for (const [k, q] of this.met) if (s.time - q.at > 150) this.met.delete(k);
     this.buy(s, men.length, rams.length, bows.length, own, out); this.garrison(s, bows.slice(0, this.war ? 6 : way.bows), own, foes, out);
@@ -401,7 +403,7 @@ export class Warlord {
       men = field;
     }
     // Rich iron lies between the kingdoms. Now and then the troop goes there and stays until the mine stands.
-    if (men.length >= (easy ? 9 : 6) && s.time > 330 && this.dig(s, men, yard, out)) return out;
+    if (men.length >= (easy ? 9 : 6) && s.time > 330 && this.dig(visible, men, yard, out)) return out;
     const available = (i: number) => !s.accords?.some(a=>a.protected.includes(i)) &&
       !s.offers?.some(o=>o.from===this.side && o.terms?.kind==='demand' && o.terms.hamlet===i) && !this.ours(s.hamlets[i].owner) && (this.retake.get(i) ?? 0) <= s.time;
     const live = s.out.filter(q => !q).length;
@@ -426,15 +428,69 @@ export class Warlord {
   }
   /** Rivals met lately, by their name: who they are decides whom to hire. */
   private met = new Map<string, { role: Role; at: number }>();
+  /** A stopped shop keeps no workers on standby. Use the same order as the
+   * player, and check supplies again even when nobody happens to be free. */
+  private reviewJobs = 0;
+  private workforce(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    if (s.time < this.reviewJobs) return;
+    const c = CFG.bots.workforce, rules = CFG.siege;
+    this.reviewJobs = s.time + c.review;
+    const shops = own.filter(t => t.id !== null && t.crew && t.built === 1);
+    const switchShop = (t: typeof shops[number], paused: boolean) =>
+      out.push({t:'production',id:t.id!,paused,all:false});
+    // Restart processing when the entire recipe is available, not just the first missing ingredient.
+    for (const t of shops) if (t.paused) {
+      const k = t.kind;
+      if (k === 'quarry' || k === 'shaft') {
+        const enough = k === 'quarry' ? (s.stock.stone ?? 0) >= c.stone*c.reopen : (s.stock.iron ?? 0) >= c.iron*c.reopen;
+        if (enough) continue;
+      } else if (k === 'mill' || k === 'smithy' || k === 'bakery') {
+        const job = rules.jobs[k], available = (s.stock[job.from!] ?? 0) - (k === 'mill' ? rules.spare : 0);
+        if (available < job.take || s.stock.wood < (job.also?.wood ?? 0)) continue;
+        if (k === 'smithy' && (s.stock.arms ?? 0) >= rules.plenty) continue;
+        if (k === 'mill' && (s.stock.flour ?? 0) >= rules.jobs.bakery.take * rules.reserveBatches) continue;
+        if (k === 'bakery' && (s.stock.bread ?? 0) >= rules.stock.bread) continue;
+      } else continue;
+      return switchShop(t,false);
+    }
+    if (s.free) return;
+    const busy = shops.filter(t => !t.paused && t.crew![0]);
+    const stalled = busy.find(t => t.full || (t.lack && t.kind !== 'hut'));
+    if (stalled) return switchShop(stalled,true);
+    // Spare a miner when an essential post is vacant. Prefer the less productive
+    // shaft, and never close the food or timber supply to fill another post.
+    const short = shops.some(t => !t.paused && t.kind !== 'quarry' && t.kind !== 'shaft' && t.crew![0] < t.crew![1]);
+    if (!short || this.level === 'easy') return;
+    const spare = busy.find(t => t.kind === 'quarry' && (s.stock.stone ?? 0) >= c.stone)
+      ?? busy.find(t => t.kind === 'shaft' && (s.stock.iron ?? 0) >= c.iron && !ORES.some(q=>q.rich && dist(q,t)<2));
+    if (spare) switchShop(spare,true);
+  }
+
+  private guarded(s: Snapshot, p: P) {
+    const c = CFG.bots.prospect;
+    return s.foes.filter(u => u.role && FALLS.has(u.role) && dist(u,p) < c.guard).length >= c.force ||
+      s.towers.some(t => this.foes.includes(t.side) && t.kind === 'tower' && t.built === 1 && dist(t,p) < CFG.tower.range[t.level]);
+  }
+
   /** The walk to a rich deposit: where to, until when, and not before when the next one. */
   private mine: { x: number; z: number; till: number } | null = null; private mineAt = 0;
   private dig(s: Snapshot, men: MyUnit[], yard: P, out: Order[]) {
-    const on = (p: P) => s.towers.find((t) => t.kind === 'shaft' && dist(t, p) < 2), held = (p: P) => { const t = on(p); return !!t && t.side === this.side; };
+    const c = CFG.bots.prospect;
+    const on = (p: P) => s.towers.find(t => t.kind === 'shaft' && dist(t,p) < 2);
+    const taken = (p: P) => { const t = on(p); return !!t && this.ours(t.side); };
     if (!this.mine) {
-      if (s.time < this.mineAt) return false; this.mineAt = s.time + 240; const q = ORES.filter((v) => v.rich && !held(v) && dist(v, yard) < 215).sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (!q || s.towers.some((t) => t.side === this.side && t.kind === 'shaft' && ORES.some((v) => v.rich && dist(v, t) < 2))) return false;
-      this.mine = { x: q.x, z: q.z, till: s.time + 85 };
+      if (s.time < this.mineAt || ORES.some(v => v.rich && on(v)?.side === this.side)) return false;
+      const options = ORES.filter(v => v.rich && !taken(v) && dist(v,yard) < c.range && !this.guarded(s,v));
+      const q = options.sort((a,b) => Number(!!on(a))-Number(!!on(b)) || dist(a,yard)-dist(b,yard))[0];
+      if (!q) return false;
+      this.mineAt = s.time + c.revisit;
+      this.mine = { x: q.x, z: q.z, till: s.time + c.stay };
     }
-    const at = this.mine, t = on(at); if (s.time > at.till || (t && t.side === this.side && t.built >= 1)) { this.mine = null; return false; }
+    const at = this.mine, t = on(at);
+    if (s.time > at.till || (t && this.ours(t.side) && (t.side !== this.side || t.built >= 1)) || this.guarded(s,at)) {
+      this.mine = null;
+      return false;
+    }
     if (t && t.side !== this.side && men.some((u) => dist(u, at) < 40)) this.send(s, men.filter((u) => u.mode !== 'fight'), out, { t: 'attack', ids: [], target: t.key }, 5);
     // Beside the deposit, not on it, or nobody could build there.
     else this.send(s, men.filter((u) => u.mode !== 'fight' && dist(u, { x: at.x, z: at.z + 9 }) > 9), out, { t: 'move', ids: [], x: at.x, z: at.z + 9 }, 7);
@@ -560,7 +616,15 @@ export class Warlord {
       if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60) continue; order = { t: 'upgrade', id: soft.id }; }
       else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t) && !things.some((q) => clash(t, q))); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
       else if (p.kind === 'ore') {
-        const yard = CASTLES[this.side], q = ORES.filter((v) => v.rich === p.rich).sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (!q || dist(q, yard) > 215 || things.some((t) => t.kind === 'shaft' && dist(t, q) < 3) || !(s.units.some((u) => dist(u, q) < 24) || own.some((t) => dist(t, q) < 20))) continue;
+        const yard = CASTLES[this.side], deposits = ORES.filter(v => v.rich === p.rich);
+        if (deposits.some(v => own.some(t => t.kind === 'shaft' && dist(t,v) < 3))) continue;
+        // The expedition may have chosen the second deposit. Build where the escort actually is.
+        const q = deposits.filter(v => dist(v,yard) <= CFG.bots.prospect.range &&
+          (s.units.some(u => dist(u,v)<24) || own.some(t => dist(t,v)<20)) &&
+          !s.towers.some(t => t.kind === 'shaft' && dist(t,v)<3) && !this.guarded(s,v) &&
+          !s.foes.some(u => u.role !== 'peasant' && u.role !== 'troll' && u.role !== 'wolf' && dist(u,v)<CFG.siege.foeGap))
+          .sort((a,b) => dist(a,this.mine ?? yard)-dist(b,this.mine ?? yard))[0];
+        if (!q) continue;
         const have = own.filter((t) => t.kind === 'shaft').length; if (p.rich && have && !own.some((t) => t.kind === 'smithy')) continue; need = priceOf('shaft', have).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: 'shaft' };
       }
       else if (p.kind === 'rock') {
@@ -607,6 +671,13 @@ export class Warlord {
     const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', can = (role: Buyable) => { const c = CFG.siege.hire[role as 'knight']; return s.stock.food >= 12 + (c.food ?? 0) && KINDS_OF_GOODS.every((k) => (s.stock[k] ?? 0) >= (c[k] ?? 0)); }, buy = (role: Buyable) => { if (can(role)) out.push({ t: 'buy', role }); };
     // Workplaces are filled first; whoever is left becomes a soldier.
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; const poor = s.stock.wood < 45 && men >= 9;
+    // A builder is counted as free. At the housing cap recruiting even the
+    // last one would strand every site, including the next cottage.
+    const trades = ['farm','mill','bakery','hut'] as const;
+    const posts = trades.reduce((n,k) => n + own.filter(t => t.kind === k && !t.paused).length * CFG.siege.jobs[k].crew, 1);
+    const reserve = Math.min(posts, Math.floor(s.limit * CFG.bots.workforce.share));
+    // Existing workers still count when destroyed cottages put the town over its limit.
+    if (Math.max(s.people,s.limit) - s.units.length - s.queue.length <= reserve) return;
     const cost = CFG.siege.hire.catapult;
     // Save for an engine after a failed push, or a battery when the valley is ours.
     const battery = this.prepareBattery(s);

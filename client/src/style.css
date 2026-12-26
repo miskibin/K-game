@@ -150,6 +150,13 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .purse div { display: grid; } .purse small { font-size: 10px; line-height: 1; font-weight: 700; color: #7fe08f; min-height: 10px; } .purse small:empty { display: none; } .purse small.down { color: #ff9ba0; } .purse.low b { color: #ff8a90; animation: blink .6s infinite alternate; } .chain { display: flex; gap: 3px; } .chain .purse:not(:first-child)::before { content: '→'; color: var(--gold); font-size: 11px; } .flags .ham { width: 16px; height: 16px; } .flags b { font-size: 14px; } .top { gap: 9px; }
 .tip b + em, .tip .why { display: block; } .tip .why { color: #ff9ba0; margin-top: 3px; } .recipe { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-weight: 700; } .recipe > span:not(.good) { color: var(--gold); } .tip .good > b { display: inline; }
 .keep { pointer-events: auto; } .keep strong { display: block; font-size: 14px; white-space: nowrap; } .lvl { width: auto; min-width: 104px; } .lvl s { margin: 4px 0; } .state { font-size: 12px; font-weight: 700; } .state.good { color: #7fe08f; display: inline; } .state.bad { color: #ff9ba0; } .shopfloor { display: grid; gap: 3px; justify-items: center; } .shopfloor .recipe { margin: 0; } .crew { display: flex; } .crew i { width: 26px; height: 26px; } .crew .none { opacity: .28; filter: grayscale(1); } .place.want { background: #b3303c; }
+.state.paused, .place.stopped { color: var(--gold); }
+.production { min-width: 168px; display: grid; gap: 4px; font-size: 12px; white-space: nowrap; }
+.production .btn { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 6px; }
+.production i { width: 16px; height: 16px; color: var(--gold); }
+.production > div { display: flex; gap: 4px; align-items: center; }
+.production span { flex: 1; color: var(--soft); }
+@media (max-width: 950px) { .keep:has(.production) { gap: 7px; } .keep:has(.production) .big { display: none; } }
 @media (max-width: 1000px) { .top { gap: 6px; } .purse i { width: 20px; height: 20px; } .purse b { font-size: 14px; min-width: 16px; } .page { gap: 2px; } }
 @media (max-width: 860px) { .sky { display: none; } }
 @media (max-width: 1000px) { .map canvas { width: 120px; } .card > span { display: none; } .card { min-width: 50px; } .page { min-width: 0; } }

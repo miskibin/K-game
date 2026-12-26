@@ -1,5 +1,11 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Wstrzymaj produkcję': 'Pause production', 'Wznów produkcję': 'Resume production',
+  'Wstrzymaj produkcję we wszystkich budynkach tego typu': 'Pause production in all buildings of this type',
+  'Wznów produkcję we wszystkich budynkach tego typu': 'Resume production in all buildings of this type',
+  'Wszystkie ({n})': 'All ({n})', 'Kończy partię': 'Finishing batch', 'Wstrzymano': 'Paused',
+  'Produkcja wstrzymana': 'Production paused',
+  'Załoga dokończy opłaconą partię i odda towar.': 'Workers finish any paid batch and deliver the goods.',
   '{who} · Wymarsz na {name} za {n} s': '{who} · March against {name} in {n} s',
   '{who} · Atak na {name} · {n} s': '{who} · Attack on {name} · {n} s',
   '{who} · Ochrona wsi · {n} s': '{who} · Village protection · {n} s',
