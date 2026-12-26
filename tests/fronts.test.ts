@@ -133,3 +133,45 @@ test('control of the valley buys a firing window, not an endless wait or a blind
   v.towers=[];
   assert.ok(!orders(2).some(o=>o.ids.includes(gun.id)));
 });
+
+test('Crown only delays the rush for artillery after two setbacks with just one rival left',()=>{
+  const teams=[0,1,2,3],s=new Siege(7,['king'],['even','even','even','even'],teams);
+  const at=(d:number)=>({x:CASTLES[1].x-d,z:CASTLES[1].z});
+  const ram=s.add(0,'ram',at(64)),gun=s.add(0,'catapult',at(66));
+  for(let i=0;i<16;i++)s.add(0,'knight',at(65));
+  const v=s.view(0);v.time=1000;
+  v.towers=[{...at(32),kind:'gate',key:'gate',id:null,level:0,up:null,side:1,rot:0,built:1,hp:1}];
+  const attacks=(failed:number,left:number,elapsed=5)=>{
+    const bot=new Warlord(0,'normal',()=>0.5,teams);
+    bot.restore({...bot.checkpoint(),failed,foe:1,war:{since:900,on:v.time-elapsed,walls:1,force:16}});
+    return bot.think({...v,out:teams.map(q=>q>=left)}).flatMap(o=>o.t==='attack'?o.ids:[]);
+  };
+  assert.ok(attacks(1,2).includes(ram.id));
+  assert.ok(attacks(2,3).includes(ram.id));
+  assert.ok(!attacks(2,2).includes(ram.id));
+  assert.ok(attacks(2,2).includes(gun.id));
+  assert.ok(attacks(2,2,CFG.bots.siegePlan.barrage).includes(ram.id));
+});
+
+test('two countesses whose armies passed each other can still breach the opposing gate',()=>{
+  const teams=[0,1,2,3],s=new Siege(4503,['king'],['even','even','even','even'],teams);
+  for (const [q,rival] of [[0,3],[3,0]] as const) {
+    const sign=q===0?1:-1, home=CASTLES[q], keep=CASTLES[rival];
+    const front=(d:number)=>({x:keep.x,z:keep.z-sign*d});
+    const ram=s.add(q,'ram',front(60)), guard=s.add(q,'spear',{x:home.x+sign*25,z:home.z});
+    for(let i=0;i<18;i++)s.add(q,'knight',front(57));
+    const v=s.view(q);v.time=720;
+    v.towers=[{...front(32),kind:'gate',side:rival,id:null,key:'gate',level:0,built:1,rot:0,up:null,hp:1}];
+    const orders=(d:number)=>{
+      const bot=new Warlord(q,'normal',()=>0.5,teams,'hrabina');
+      bot.restore({...bot.checkpoint(),foe:rival,war:{since:601,on:650,walls:1,force:18}});
+      v.foes=Array.from({length:8},(_,i)=>({x:home.x+i,z:home.z+sign*d,side:rival,id:String(i),role:'knight',mode:'walk',masked:false,load:null}));
+      return bot.think(v);
+    };
+    const crossed=orders(55);
+    assert.ok(crossed.some(o=>o.t==='attack' && o.target==='gate' && o.ids.includes(ram.id)));
+    assert.ok(crossed.some(o=>o.t==='move' && o.ids.includes(guard.id) && dist(o,home)<30));
+    const close=orders(20);
+    assert.ok(close.some(o=>o.t==='attack' && o.ids.includes(guard.id) && o.target==='0'));
+  }
+});

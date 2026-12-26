@@ -354,7 +354,18 @@ export class Warlord {
     if (!easy && close.length && close.length <= policy.bait && close.every(f => dist(f, yard) > policy.outer && f.role !== 'ram')) {
       const t = close[0], detail = army.filter(u => dist(u, yard) < way.meet).sort((a,b) => dist(a,t) - dist(b,t)).slice(0, close.length + 1);
       this.send(s, detail, out, { t: 'attack', ids: [], target: t.id }, 3);
-    } else if (close.length && (!this.war || close.length > 3)) { const t = close.sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (dist(t, yard) > way.meet) { this.send(s, army.filter((u) => dist(u, yard) < 150 && dist(u, this.to(14, 16)) > 12), out, { t: 'move', ids: [], ...this.to(14, 16) }, 5); return out; } this.send(s, army.filter((u) => dist(u, home) < 150), out, { t: 'attack', ids: [], target: t.id }, 3); return out; }
+    } else if (close.length && (!this.war || close.length > 3)) {
+      const t = close.sort((a,b) => dist(a,yard)-dist(b,yard))[0];
+      if (dist(t,yard) > way.meet) {
+        this.send(s, army.filter(u => dist(u,yard)<150 && dist(u,this.to(14,16))>12), out, { t:'move', ids:[], ...this.to(14,16) }, 5);
+        // On Crown keep the reserve inside. Armies that have crossed must
+        // still be able to finish their assaults outside the opposing gates.
+        if (!this.war || this.duo) return out;
+      } else {
+        this.send(s, army.filter(u => dist(u,home)<150), out, { t:'attack', ids:[], target:t.id }, 3);
+        return out;
+      }
+    }
 
     // March when strong enough, go home when beaten.
     const broken = !easy && this.toll.reduce((n, q) => n + q.n, 0) >= C.fell, full = !easy && s.people >= s.limit - 2 && s.limit > 60;
@@ -471,7 +482,7 @@ export class Warlord {
       }
       // A rival who leaves the valley undefended can still mass an army behind the gate.
       // Give the guns a bounded firing window before committing the column.
-      if (guns.length && this.controlsValley(s) && s.time-w.on < plan.barrage) {
+      if (guns.length && this.prepareBattery(s) && s.time-w.on < plan.barrage) {
         const point = nearestFree({x:keep.x + Math.cos(bearing)*plan.stand, z:keep.z + Math.sin(bearing)*plan.stand});
         this.send(s, [...army, ...rams].filter(u=>dist(u,point)>CFG.siege.catapult.min),out,{t:'move',ids:[],...point},5);
         for (const gun of guns) if (gun.mode!=='fight') {
@@ -534,7 +545,10 @@ export class Warlord {
     const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   // Owning nearly the entire valley gives time to bring artillery to a dug-in rival.
-  private controlsValley(s: Snapshot) {
+  private prepareBattery(s: Snapshot) {
+    // When just two of the original kingdoms survive, repeated repulses
+    // warrant a prepared assault too, even with no change of ownership.
+    if (!this.duo && s.time>CFG.bots.campaign.siege && this.failed>=CFG.bots.siegePlan.setbacks && s.out.filter(out=>!out).length===2) return true;
     return this.duo && s.hamlets.length>2 && s.hamlets.filter(h=>h.owner!==this.side).length<=1;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, lads: number, own: Snapshot['towers'], out: Order[]) {
@@ -543,12 +557,12 @@ export class Warlord {
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; const poor = s.stock.wood < 45 && men >= 9;
     const cost = CFG.siege.hire.catapult;
     // Save for an engine after a failed push, or a battery when the valley is ours.
-    const controls = this.controlsValley(s);
+    const battery = this.prepareBattery(s);
     const artillery = s.units.filter(u=>u.role==='catapult').length + s.queue.filter(q=>q.role==='catapult').length;
-    if (!easy && (this.failed || controls) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
+    if (!easy && (this.failed || battery) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
         s.stock.wood + (s.flow?.wood ?? 0) >= cost.wood! &&
         !s.foes.some(f => dist(f,CASTLES[this.side]) < way.meet) &&
-        (s.stock.stone ?? 0) >= cost.stone! && artillery < (controls ? CFG.siege.catapult.limit : 1)) {
+        (s.stock.stone ?? 0) >= cost.stone! && artillery < (battery ? CFG.siege.catapult.limit : 1)) {
       if (s.stock.wood >= cost.wood!) buy('catapult');
       return;
     }
