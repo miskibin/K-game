@@ -124,7 +124,14 @@ function receive(m: ServerMsg) {
         const pool = voiced.length ? voiced : bots;
         if (pool.length) {
           const foe = pool[Math.floor(Math.random() * pool.length)], lord = realms[foe].lord;
-          game.rival = new Rival(lord, m.side, foe, sfx.voices, (n, t, s) => hud.speech(n, t, s), () => sfx.herald(lord), realms.length > 2);
+          hud.portrait.prepare(lord);
+          game.rival = new Rival(lord, m.side, foe, sfx.voices,
+            (text, speech) => hud.portrait.show(lord, 0, text, prefs.mute || !prefs.sfx ? null : speech),
+            () => {
+              const lead = sfx.herald(lord);
+              hud.portrait.show(lord, lead + .45);
+              return lead;
+            }, realms.length > 2);
         }
       }
       hud.bind(game); music = ''; play('match');

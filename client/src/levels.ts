@@ -304,7 +304,7 @@ const DB: Record<string, number> = {
   'voice/gromislaw-lose-1': -2.9,
   'voice/gromislaw-lost-1': -3.6,
   'voice/gromislaw-lost-2': -5.3,
-  'voice/gromislaw-start-1': -4.2,
+  'voice/gromislaw-start-1': -4.7,
   'voice/gromislaw-start-2': -4.4,
   'voice/gromislaw-took-1': -3.1,
   'voice/gromislaw-took-2': -2.9,

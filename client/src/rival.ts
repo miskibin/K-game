@@ -1,7 +1,7 @@
 import type { Lord, P, Snapshot, Side } from '../../shared/types.ts';
 import { CASTLES, dist } from '../../shared/map.ts';
 import { LORDS } from './text.ts';
-import type { Voices } from './voices.ts';
+import type { Line, Speech, Voices } from './voices.ts';
 
 export type Cue = keyof typeof LORDS.hrabina.lines;
 /** Seconds of the match between two remarks, and how long the land must be calm before a lord gets bored. */
@@ -17,11 +17,11 @@ export class Rival {
   paused = false;
   private many: boolean;
   private spoke = -999; private calm = 0; private met = false; private owners: (Side | null)[] = []; private last = new Map<Cue, number>(); private wait = 0; private over = false;
-  private side: Side; private voices: Voices; private show: (name: string, text: string, sec: number) => void; private time = 0; readonly lord: Lord; private herald: () => number; private foe: Side;
+  private side: Side; private voices: Voices; private show: (text: string, speech: Speech | null) => void; private time = 0; readonly lord: Lord; private herald: () => number; private foe: Side;
   /** Own pits and people in the last two snapshots, and the largest own troop seen under his walls. */
   private pits: P[][] = [[], []]; private men: P[][] = [[], []]; private raid = { most: 0, all: 0 };
   /** `herald` sounds before he speaks and returns how long it takes. */
-  constructor(lord: Lord, side: Side, foe: Side, voices: Voices, show: (name: string, text: string, sec: number) => void, herald: () => number, many = false) { this.many = many; this.lord = lord; this.foe = foe; this.herald = herald; this.side = side; this.voices = voices; this.show = show; }
+  constructor(lord: Lord, side: Side, foe: Side, voices: Voices, show: (text: string, speech: Speech | null) => void, herald: () => number, many = false) { this.many = many; this.lord = lord; this.foe = foe; this.herald = herald; this.side = side; this.voices = voices; this.show = show; }
 
   resumeAt(time: number) {
     if (time >= 3) { this.met = true; this.spoke = this.calm = time; }
@@ -59,7 +59,7 @@ export class Rival {
     const prev = this.last.get(cue), pick = all.map((_, i) => i).filter((i) => all.length < 2 || i !== prev), n = pick[Math.floor(Math.random() * pick.length)]; this.last.set(cue, n);
     // The advisor has the first word. The lord waits for silence, and a remark that is late is worth nothing.
     clearTimeout(this.wait);
-    const line = `${this.lord}-${cue}` as 'hrabina-start';
+    const line = `${this.lord}-${cue}` as Line;
     let heralded = false, attempts = cue === 'start' ? 100 : 45;
     const go = () => {
       if (this.paused) { this.wait = window.setTimeout(go, 200); return; }
@@ -68,8 +68,7 @@ export class Rival {
         return;
       }
       if (!heralded) { heralded = true; this.wait = window.setTimeout(go, this.herald() * 1000); return; }
-      const sec = this.voices.exact(line, n + 1);
-      this.show(who.name, all[n], Math.max(3.5, sec + 0.8));
+      this.show(all[n], this.voices.exact(line, n + 1));
     };
     this.wait = window.setTimeout(go, now ? 2200 : 700);
   }
