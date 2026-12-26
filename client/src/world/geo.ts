@@ -34,6 +34,42 @@ export function rng(seed: number) {
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
 export type Rot = [number, number, number];
 
+/** Faces closer than this flicker: from far away the depth buffer cannot tell which one is in front. */
+const CLOSE = 0.009, LIFT = 0.012;
+/** Area that two flat triangles share. Both run counter-clockwise in the plane of the axes `u` and `w`. */
+function shared(p: number[], a: number, b: number, u: number, w: number, turn: number) {
+  let out: number[] = []; for (const k of turn > 0 ? [0, 3, 6] : [6, 3, 0]) out.push(p[a + k + u], p[a + k + w]);
+  const edge = turn > 0 ? [0, 3, 6, 0] : [6, 3, 0, 6];
+  for (let i = 0; i < 3 && out.length; i++) {
+    const x0 = p[b + edge[i] + u], y0 = p[b + edge[i] + w], ex = p[b + edge[i + 1] + u] - x0, ey = p[b + edge[i + 1] + w] - y0, next: number[] = [];
+    for (let k = 0; k < out.length; k += 2) { const m = (k + 2) % out.length, s = ex * (out[k + 1] - y0) - ey * (out[k] - x0), t = ex * (out[m + 1] - y0) - ey * (out[m] - x0); if (s >= 0) next.push(out[k], out[k + 1]); if (s * t < 0) { const q = s / (s - t); next.push(out[k] + (out[m] - out[k]) * q, out[k + 1] + (out[m + 1] - out[k + 1]) * q); } }
+    out = next;
+  }
+  let sum = 0; for (let k = 0; k < out.length; k += 2) { const m = (k + 2) % out.length; sum += out[k] * out[m + 1] - out[m] * out[k + 1]; } return sum / 2;
+}
+type Face = { i: number; x: number; y: number; z: number; d: number; u0: number; u1: number; w0: number; w1: number; seen: number };
+/** Where faces of a model lie in one plane and overlap, the later one is lifted a centimetre, so that they never flicker. */
+export function unfight(p: number[]) {
+  // Faces are kept by direction, place and distance from the middle of that place, so that each one meets only its own few neighbours.
+  const cells = new Map<number, Face[]>(), S = 2, near: Face[] = [], lo = [0, 0, 0], hi = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], way = [[0, 0], [0, 0], [0, 0]], many = [1, 1, 1], n = [0, 0, 0];
+  const id = (q: number, x: number, y: number, z: number, s: number) => ((((q * 256 + (x & 255)) * 64 + (y & 63)) * 256 + (z & 255)) * 64) + s + 32;
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.sqrt(x * x + y * y + z * z); if (l < 0.004) continue; x /= l; y /= l; z /= l;
+    // The camera never sees a face from below.
+    if (y < -0.5) continue;
+    n[0] = x; n[1] = y; n[2] = z; for (let k = 0; k < 3; k++) { const s = p[i + k], t = p[i + 3 + k], v = p[i + 6 + k]; lo[k] = Math.min(s, t, v); hi[k] = Math.max(s, t, v); a[k] = Math.floor((lo[k] - 0.02) / S); b[k] = Math.floor((hi[k] + 0.02) / S); const q = n[k] * 15 + 0.37, r = Math.round(q), o = q - r; way[k][0] = r + 16; way[k][1] = r + 16 + (o > 0 ? 1 : -1); many[k] = Math.abs(o) > 0.42 ? 2 : 1; }
+    const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z), axis = X >= Y && X >= Z ? 0 : Y >= Z ? 1 : 2, u = axis === 0 ? 1 : axis === 1 ? 2 : 0, w = axis === 0 ? 2 : axis === 1 ? 0 : 1, big = Math.max(X, Y, Z), mx = (p[i] + p[i + 3] + p[i + 6]) / 3, my = (p[i + 1] + p[i + 4] + p[i + 7]) / 3, mz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3, d = x * mx + y * my + z * mz, u0 = lo[u], u1 = hi[u], w0 = lo[w], w1 = hi[w]; near.length = 0;
+    const slot = (cx: number, cy: number, cz: number, d: number) => Math.floor((d - (x * (cx + 0.5) + y * (cy + 0.5) + z * (cz + 0.5)) * S) * 4);
+    for (let e = 0; e < many[0]; e++) for (let f = 0; f < many[1]; f++) for (let h = 0; h < many[2]; h++) { const q = (way[0][e] * 32 + way[1][f]) * 32 + way[2][h]; for (let cx = a[0]; cx <= b[0]; cx++) for (let cy = a[1]; cy <= b[1]; cy++) for (let cz = a[2]; cz <= b[2]; cz++) { const s1 = slot(cx, cy, cz, d + 0.06); for (let s = slot(cx, cy, cz, d - 0.06); s <= s1; s++) { const list = cells.get(id(q, cx, cy, cz, s)); if (list) for (const o of list) {
+      if (o.seen === i || o.u0 >= u1 || o.u1 <= u0 || o.w0 >= w1 || o.w1 <= w0) continue; o.seen = i;
+      if (Math.abs(o.x * mx + o.y * my + o.z * mz - o.d) < 0.05 && x * o.x + y * o.y + z * o.z > 0.9998 && shared(p, i, o.i, u, w, n[axis]) / big > 0.0015) near.push(o);
+    } } } }
+    let up = 0; for (let again = near.length > 0, k = 0; again && k < 6; k++) { again = false; for (const o of near) { const gap = o.x * mx + o.y * my + o.z * mz - o.d + up; if (Math.abs(gap) < CLOSE) { up += LIFT - gap; again = true; } } }
+    if (up) for (let k = i; k < i + 9; k += 3) { p[k] += x * up; p[k + 1] += y * up; p[k + 2] += z * up; }
+    const face: Face = { i, x, y, z, d: d + up, u0, u1, w0, w1, seen: -1 }, own = (way[0][0] * 32 + way[1][0]) * 32 + way[2][0]; for (let cx = a[0]; cx <= b[0]; cx++) for (let cy = a[1]; cy <= b[1]; cy++) for (let cz = a[2]; cz <= b[2]; cz++) { const k = id(own, cx, cy, cz, slot(cx, cy, cz, d + up)), list = cells.get(k); if (list) list.push(face); else cells.set(k, [face]); }
+  }
+}
+
 /** Collects flat shaded, vertex coloured primitives into a single geometry. */
 export class Geo {
   pos: number[] = []; col: number[] = [];
@@ -97,7 +133,7 @@ export class Geo {
   /** Darkens parts close to the ground: cheap ambient occlusion. */
   ground(low = 0.62, h = 3.2, y0 = 0) { for (let i = 0; i < this.pos.length; i += 3) { const t = Math.max(0, Math.min(1, (this.pos[i + 1] - y0) / h)), k = low + (1 - low) * t * (2 - t); this.col[i] *= k; this.col[i + 1] *= k + (1 - k) * 0.05; this.col[i + 2] *= k + (1 - k) * 0.18; } return this; }
   build() {
-    const g = new THREE.BufferGeometry();
+    unfight(this.pos); const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (this.marks.length) { PAINTED.push({ col: g.attributes.color as THREE.BufferAttribute, base: Float32Array.from(this.col), marks: this.marks }); const c = WORN.map((k) => new THREE.Color(k.roof)); for (const [f, t, k] of this.marks) for (let i = f; i < t; i += 3) { const a = g.attributes.color.array; a[i] *= c[k].r; a[i + 1] *= c[k].g; a[i + 2] *= c[k].b; } }
     g.computeVertexNormals(); g.computeBoundingSphere();

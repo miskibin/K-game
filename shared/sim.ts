@@ -2,6 +2,7 @@ import { CFG } from './config.ts';
 import { useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R, W, WONDERS, HAMLETS, HOMES, FIELDS, SITES, bank, dist, inSite, roadDist, solid, forestAt, fromCastle, anyCastle, isHome, onBridge, HOME_FIELD, type Site } from './map.ts';
 import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
 import { Sight } from './sight.ts';
+import { KINDS_OF_GOODS } from './types.ts';
 import type { Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
@@ -51,7 +52,7 @@ export class Sim {
   static lands: readonly [MapId, MapId] = ['valley', 'glen'];
   readonly map: MapId;
   /** Every kingdom, the team of each, and whose king has fallen. */
-  readonly sides: Side[]; teams: number[]; out: boolean[];
+  readonly sides: Side[]; teams: number[]; /** Teams of the table. Pacts made during the match change `teams`, never this: a shared victory needs a shared start. */ sworn: number[]; out: boolean[];
   /** Are people hidden under hoods, with footprints and spies? */
   get hoods() { return true; }
   time = 0;
@@ -71,7 +72,10 @@ export class Sim {
   weather: Weather = 'sun';
   /** When the weather turns next. */
   skyAt: number = CFG.weatherEvery[0];
-  readonly log: Pick<Summary, 'paths' | 'crowns' | 'captures' | 'kills'> = { paths: [], crowns: [], captures: [], kills: [] };
+  readonly log: Pick<Summary, 'paths' | 'crowns' | 'captures' | 'kills' | 'goods'> = { paths: [], crowns: [], captures: [], kills: [], goods: [] };
+  /** Everything gathered so far, side by side. Nobody sees it before the match is over. */
+  protected made: Record<Goods, number>[] = [];
+  private book() { for (const s of this.sides) this.log.goods[s].push(KINDS_OF_GOODS.map((k) => Math.round(this.made[s][k]))); }
 
   protected events: GameEvent[][];
   /** What each side currently calls the rival units it can see. */
@@ -90,9 +94,9 @@ export class Sim {
   readonly levels: Level[];
 
   constructor(seed = 1, start: readonly Role[] = CFG.start, levels: Level[] = ['even', 'even'], teams?: readonly number[]) {
-    const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap((this.constructor as typeof Sim).lands[n > 2 ? 1 : 0]); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.out = per(() => false);
+    const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap((this.constructor as typeof Sim).lands[n > 2 ? 1 : 0]); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.sworn = [...this.teams]; this.out = per(() => false);
     this.stock = per(() => ({ ...CFG.startStock })); this.earned = per(() => 0); this.owners = HAMLETS.map(() => null); this.captures = HAMLETS.map(() => null); this.felled = FORESTS.map(() => 0); this.queue = per(() => []); this.forts = per(() => 0); this.boons = per(() => null); this.shrines = SHRINES.map(() => ({ ready: 0, side: 0 as Side, k: 0 })); this.fence = newFence();
-    this.log.paths = per(() => []); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
+    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
     let a = seed >>> 0;
@@ -327,6 +331,7 @@ export class Sim {
     this.closing(dt);
     if (this.over) return;
     this.blink(); this.updateNames(dt);
+    if (this.n % (CFG.tally * CFG.tick) === 0) this.book();
     if (this.n % (2 * CFG.tick) === 0) for (const s of this.sides) if (!this.out[s]) { const k = this.king(s); this.log.paths[s].push({ x: round(k.x), z: round(k.z) }); }
     if (this.n % CFG.tick === 0) this.traces = this.traces.filter((t) => this.time - t.born < CFG.printLife);
   }
@@ -385,7 +390,7 @@ export class Sim {
   }
   protected open(side: Side, c: P) {
     const roll = this.rnd(), at = { x: round(c.x), z: round(c.z) };
-    if (roll < 0.6) { const kind: Goods = roll < 0.3 ? 'food' : 'wood'; this.stock[side][kind]! += CFG.chest.goods; this.earned[side] += CFG.chest.goods; this.emit(side, { e: 'chest', ...at, gift: kind, n: CFG.chest.goods }); }
+    if (roll < 0.6) { const kind: Goods = roll < 0.3 ? 'food' : 'wood'; this.stock[side][kind]! += CFG.chest.goods; this.earned[side] += CFG.chest.goods; this.made[side][kind] += CFG.chest.goods; this.emit(side, { e: 'chest', ...at, gift: kind, n: CFG.chest.goods }); }
     else if (roll < 0.75 && this.alive(side).length < this.limit(side)) { this.add(side, 'knight', { x: c.x + 1.8, z: c.z + 1.2 }); this.emit(side, { e: 'chest', ...at, gift: 'knight', n: 1 }); }
     else if (roll < 0.87) { this.emit(side, { e: 'chest', ...at, gift: 'boon', n: 1 }); this.bless(side); }
     else { for (const k of [-1, 1]) { const u = this.add(WILD, 'wolf', { x: c.x + k * 3.5, z: c.z + 1 }); u.post = { x: u.x, z: u.z }; } this.emit(side, { e: 'chest', ...at, gift: 'wolves', n: 2 }); }
@@ -428,7 +433,7 @@ export class Sim {
     if (this.n % (CFG.regrow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
     for (const s of this.sides) {
       if (this.out[s]) continue; const g = ((1 + this.forts[s] * F.income) / CFG.castleEvery + this.owners.filter((o) => o === s).length / CFG.hamletEvery) * CFG.handicap[this.levels[s]].gain * dt;
-      this.stock[s].food += g; this.stock[s].wood += g; this.earned[s] += 2 * g;
+      this.stock[s].food += g; this.stock[s].wood += g; this.earned[s] += 2 * g; this.made[s].food += g; this.made[s].wood += g;
       for (const q of this.queue[s]) q.left -= dt;
       while (this.queue[s][0]?.left <= 0) {
         const { role } = this.queue[s].shift()!;
@@ -558,7 +563,7 @@ export class Sim {
     this.pay(u.side, u.load, u.amount, u, false); u.load = null; u.amount = 0;
     if (u.site !== null && !u.target) this.go(u, spot(SITES[u.site], u.id));
   }
-  protected pay(side: Side, kind: Goods, n: number, p: P, loot: boolean) { this.stock[side][kind] = (this.stock[side][kind] ?? 0) + n; this.earned[side] += n; this.emit(side, { e: 'gain', x: round(p.x), z: round(p.z), n, kind, loot }); }
+  protected pay(side: Side, kind: Goods, n: number, p: P, loot: boolean) { this.stock[side][kind] = (this.stock[side][kind] ?? 0) + n; this.earned[side] += n; this.made[side][kind] += n; this.emit(side, { e: 'gain', x: round(p.x), z: round(p.z), n, kind, loot }); }
 
   // ---------- fighting ----------
   /** Archers on the castle walls shoot at rivals who come close. */
@@ -597,12 +602,12 @@ export class Sim {
   /** Kings have fallen, or players gave up. The match ends when one team is left; until then their kingdoms crumble and the others play on. */
   defeat(lost: Side[], reason: 'king' | 'zone' | 'left' | 'surrender') {
     if (this.over) return; useMap(this.map); lost = lost.filter((s) => !this.out[s]); if (!lost.length) return; for (const s of lost) this.out[s] = true;
-    const left = [...new Set(this.sides.filter((s) => !this.out[s]).map((s) => this.teams[s]))]; if (left.length < 2) return this.finish(left[0] ?? null, left.length ? reason : 'draw');
+    const live = this.sides.filter((s) => !this.out[s]), left = [...new Set(live.map((s) => this.sworn[s]))]; if (left.length < 2) return this.finish(left[0] ?? null, left.length ? reason : 'draw');
     for (const s of lost) {
       this.emit('both', { e: 'fallen', side: s }); this.queue[s] = []; this.owners = this.owners.map((o) => (o === s ? null : o)); this.captures = this.captures.map((c) => (c?.side === s ? null : c));
       for (const u of this.units) if (u.alive && u.side === s) this.kill(u);
     }
-    this.gone = this.sides.map((s) => !left.includes(this.teams[s])); for (const u of this.units) if (u.target && !u.target.alive) u.target = null; this.refence();
+    this.gone = this.sides.map((s) => !live.some((q) => this.friend(q, s))); for (const u of this.units) if (u.target && !u.target.alive) u.target = null; this.refence();
   }
   /** The last beast of a den leaves something behind. */
   protected tamed(t: Unit, by: Unit | null) {
@@ -669,9 +674,9 @@ export class Sim {
   protected spotted(u: Unit) { return this.sides.some((s) => !this.gone[s] && this.names[s].has(u)); }
   /** `winner` is a team. */
   finish(winner: number | null, reason: EndReason) {
-    if (this.over) return; useMap(this.map);
+    if (this.over) return; useMap(this.map); this.book();
     this.over = {
-      winner, teams: [...this.teams], reason, time: this.time, ...this.log,
+      winner, teams: [...this.sworn], reason, time: this.time, ...this.log,
       units: [...this.fallen, ...this.units].filter((u) => isPerson(u.role) && u.folk < 0).sort((a, b) => a.id - b.id).map((u) => ({ side: u.side, role: u.role, lostAt: u.lostAt })),
       earned: this.earned.map(Math.round),
     };

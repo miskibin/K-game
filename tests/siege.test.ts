@@ -198,3 +198,8 @@ test('every village has a plan of its own and is worth as much as the others', (
   }
   useMap('realm');
 });
+
+test('the books of the last screen add up to what was gathered', () => {
+  const s = new Siege(4); run(s, CFG.tally * 3 + 1); s.finish(null, 'draw'); const o = s.over!; assert.equal(o.goods.length, 2); assert.equal(o.goods[0].length, 4);
+  for (const q of s.sides) { const last = o.goods[q][3]; assert.equal(last.length, 5); assert.ok(Math.abs(last.reduce((a, b) => a + b, 0) - o.earned[q]) <= 3); o.goods[q].forEach((row, i) => row.forEach((n, k) => assert.ok(!i || n >= o.goods[q][i - 1][k]))); }
+});

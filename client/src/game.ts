@@ -52,6 +52,7 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
     water: near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
 }
 
+const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
 /** One match on the client: draws snapshots and turns clicks into orders. */
 export class Game {
   dawn = 0;
@@ -204,7 +205,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'fate': this.sfx.coin(); h.toast(T.FATE_NEWS[e.news].replace('{name}', this.nameOf(e.who)), /^(gift|captives|guests|loot|thanks|betWon|bidWon|cook|lent|repaid|paid|letter)$/.test(e.news) ? 'good' : /^(alone|betOn)$/.test(e.news) ? '' : 'bad'); break;
       case 'refused': this.sfx.no(); h.toast(tr('Odmowa: {name}', { name: this.nameOf(e.by) }), 'bad'); this.advise('news-refused', 40); break;
       case 'pact': { const own = e.a === this.side || e.b === this.side, names = { a: this.nameOf(e.a), b: this.nameOf(e.b) }; if (own) { this.sfx.flag(true); this.sfx.voices.news('news-pact'); h.big(tr('Sojusz'), tr('{a} i {b}', names)); } else h.toast(`${tr('Sojusz')}: ${tr('{a} i {b}', names)}`); break; }
+      case 'truce': this.sfx.horn(); h.big(tr('Został tylko sojusz'), tr('Wspólnych wrogów już nie ma. Wygra ten, kto zostanie ostatni.')); break;
       case 'betrayed': {
+        if (e.fair) { this.sfx.horn(); this.stage.shake(0.3); h.big(tr('Koniec sojuszu'), e.by === this.side ? tr('Dawni sojusznicy są teraz rywalami') : tr('{name} zrywa sojusz', { name: this.nameOf(e.by) })); break; }
         this.sfx.found(); const name = this.nameOf(e.by); if (e.by === this.side) { this.selected.clear(); this.stage.shake(0.5); this.sfx.horn(); h.big(tr('Zdrada'), e.n ? tr('Twoi żołnierze nie chcą służyć zdrajcy') : ''); this.sfx.voices.news('news-traitor'); if (e.n) setTimeout(() => this.sfx.voices.world('knight-mutiny', 0.9), 5200); }
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
@@ -372,12 +375,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     return { at: this.battleAt, rival, ours: us.length, theirs: them.length, share: a / (a + b || 1), ids: s.units.filter((u) => here(u)).map((u) => u.id), beast: them.every((f) => isBeast(f.role)) ? (them.some((f) => f.role === 'troll') ? 'troll' : 'wolf') : null };
   }
   retreat() { const b = this.battle(); if (!b?.ids.length) return; this.send({ t: 'move', ids: b.ids, ...HOMES[this.side] }); this.sfx.order(); }
-  /** Lines from the selected people to their goal: pale for a walk, red for a fight. */
-  private threads = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 8 * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 8 * 6), 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); m.frustumCulled = false; m.renderOrder = 6; return m; })();
+  /** Still marks where the selected people are to stand: pale for a walk, red for a fight. Nothing is drawn along the way. */
+  private threads = (() => { const ring = new THREE.RingGeometry(0.42, 0.6, 20).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false }), 80); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.renderOrder = 6; return m; })();
   private thread() {
-    const g = this.threads.geometry, p = g.attributes.position as THREE.BufferAttribute, c = g.attributes.color as THREE.BufferAttribute; let n = 0; const fresh = performance.now() - this.told.t < 1600; if (!this.threads.parent) this.stage.scene.add(this.threads);
-    for (const a of this.actors.values()) { const u = a.mine; if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id)))) continue; const hue = u.aim.foe ? [1, 0.28, 0.26] : [1, 0.94, 0.78], L = dist(a, u.aim), off = (performance.now() / 700) % 1; for (let k = 0; k < 8 && n < 80 * 16 - 1; k++) { const t0 = (k + off) / 8, t1 = Math.min(1, t0 + 0.07); if (t0 >= 1 || L < 1.5) continue; for (const t of [t0, t1]) { const x = a.x + (u.aim.x - a.x) * t, z = a.z + (u.aim.z - a.z) * t; p.setXYZ(n, x, standY(x, z) + 0.35 + Math.sin(t * Math.PI) * (u.aim.foe ? 1.2 : 0), z); c.setXYZ(n, hue[0], hue[1], hue[2]); n++; } } }
-    g.setDrawRange(0, n); p.needsUpdate = c.needsUpdate = true;
+    const m = this.threads, fresh = performance.now() - this.told.t < 1600, put: { x: number; z: number; foe: boolean }[] = []; if (!m.parent) this.stage.scene.add(m);
+    for (const a of this.actors.values()) {
+      const u = a.mine; if (put.length >= 80) break; if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id))) || dist(a, u.aim) < 1.5) continue;
+      const q = { x: u.aim.x, z: u.aim.z, foe: !!u.aim.foe }; if (put.some((o) => dist(o, q) < 0.7)) continue;
+      const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
+    }
+    m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
   labels() {

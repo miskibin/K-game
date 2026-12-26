@@ -50,7 +50,7 @@ export class Parley {
         btn(tr('Handel'), () => { this.with = this.with === q ? null : q; this.give = {}; this.want = {}; redo(); }, this.with === q ? 'on' : ''), can ? btn(tr('Sojusz'), () => g.send({ t: 'pact', to: q }), '', asked(q, 'pact') ? { disabled: '' } : {}) : null);
     }), this.with !== null && others.includes(this.with) ? this.scales(s, g, this.with, redo) : null,
     // The price of this stays a secret until it is paid.
-    pals ? btn(this.sure ? tr('Na pewno?') : tr('Zdradź sojuszników'), () => { if (!this.sure) { this.sure = 1; clearTimeout(this.sureT); this.sureT = window.setTimeout(() => { this.sure = 0; redo(); }, 4000); redo(); return; } this.sure = 0; g.send({ t: 'betray' }); this.sheet.hidden = true; }, `betray ${this.sure ? 'sure' : ''}`) : null].filter((e) => e !== null));
+    pals ? btn(this.sure ? tr('Na pewno?') : others.every((q) => g.friend(q)) ? tr('Zerwij sojusz') : tr('Zdradź sojuszników'), () => { if (!this.sure) { this.sure = 1; clearTimeout(this.sureT); this.sureT = window.setTimeout(() => { this.sure = 0; redo(); }, 4000); redo(); return; } this.sure = 0; g.send({ t: 'betray' }); this.sheet.hidden = true; }, `betray ${this.sure ? 'sure' : ''}`) : null].filter((e) => e !== null));
   }
 
   private scales(s: Snapshot, g: Game, to: Side, redo: () => void) {

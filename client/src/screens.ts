@@ -2,6 +2,7 @@ import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, S
 import { HAMLETS } from '../../shared/map.ts';
 import { btn, el } from './dom.ts';
 import { LANG, tr, type Lang } from './lang.ts';
+import { ledger } from './ledger.ts';
 import { ICON } from './icons.ts';
 import { drawValley } from './minimap.ts';
 import { EXTRAS, HAIRS, SKINS, TRIMS } from './skins.ts';
@@ -117,11 +118,21 @@ export class Screens {
   lessonDone() { this.show('done', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, tr('Król pokonany')), el('p', {}, tr('Znasz już wszystko, czego potrzeba. Reszta wyjdzie w grze.')), el('nav', {}, btn(tr('Zagraj z botem'), () => this.a.solo('solo'), 'main'), btn(tr('Wróć do menu'), () => this.a.quit())))); }
 
   end(s: Summary, side: Side, realms: Realm[], bot: boolean) {
-    const won = s.winner === s.teams[side], all = realms.map((_, q) => q as Side), list = [side, ...all.filter((q) => q !== side).sort((a, b) => Number(s.teams[b] === s.teams[side]) - Number(s.teams[a] === s.teams[side]))], name = (q: Side) => `${realms[q].name || (q === side ? tr('Ty') : tr('Rywal'))}${s.winner === s.teams[q] && realms.length > 2 ? ' 🏆' : ''}`;
+    const won = s.winner === s.teams[side], all = realms.map((_, q) => q as Side), list = [side, ...all.filter((q) => q !== side).sort((a, b) => Number(s.teams[b] === s.teams[side]) - Number(s.teams[a] === s.teams[side]))], name = (q: Side) => `${realms[q].name || (q === side ? tr('Ty') : tr('Rywal'))}`;
     const c = el('canvas'), bg = document.createElement('canvas'), { X, Z } = drawValley(bg, 720); c.width = bg.width; c.height = bg.height;
-    const team = (q: Side) => el('div', { class: `team ${CORNER[q]}` }, el('b', {}, name(q)), el('div', { class: 'ulist' }, ...s.units.filter((u) => u.side === q).map((u) => el('i', { class: u.lostAt === null ? '' : 'lost', title: u.lostAt === null ? T.ROLE[u.role] : tr('{role}, stracony w {time}', { role: T.ROLE[u.role], time: T.time(u.lostAt) }), html: ICON[u.role] }))), el('span', {}, tr('Zebrane dobra: {earned}. Pokonani rywale: {kills}. Zajęte wioski: {taken}.', { earned: s.earned[q], kills: s.kills[q], taken: s.captures.filter((t) => t.side === q).length })));
+    const count = (q: Side) => s.captures.filter((t) => t.side === q).length, stat = (label: string, n: number, best: number) => el('div', { class: `stat ${n > 0 && n === best ? 'best' : ''}` }, el('b', {}, n.toLocaleString(LANG)), el('span', {}, label)), top = (f: (q: Side) => number) => Math.max(...all.map(f));
+    // People of one kind share a chip: how many are still there, out of all that ever served.
+    const team = (q: Side) => {
+      const mine = s.units.filter((u) => u.side === q), king = mine.find((u) => u.role === 'king'), fell = king?.lostAt ?? null, first = s.winner === s.teams[q], kinds = [...new Set(mine.map((u) => u.role))].filter((k) => k !== 'king').sort((a, b) => mine.filter((u) => u.role === b).length - mine.filter((u) => u.role === a).length);
+      return el('div', { class: `team ${CORNER[q]} ${first ? 'first' : ''} ${fell === null ? '' : 'fell'}` }, el('i', { class: 'ruler', html: ICON.king }),
+        el('div', { class: 'who' }, el('b', {}, name(q)), el('span', {}, first ? tr('Zwycięzca') : fell === null ? '' : tr('Upadek w {time}', { time: T.time(fell) }))),
+        el('div', { class: 'stats' }, stat(tr('dobra'), s.earned[q], top((k) => s.earned[k])), stat(tr('pokonani'), s.kills[q], top((k) => s.kills[k])), stat(tr('wioski'), count(q), top(count))),
+        el('div', { class: 'ulist' }, ...kinds.map((k) => { const of = mine.filter((u) => u.role === k), n = of.filter((u) => u.lostAt === null).length; return el('span', { class: n ? '' : 'none', title: tr('{role}: zostało {n} z {all}', { role: T.ROLE[k], n, all: of.length }) }, el('i', { html: ICON[k] }), el('b', {}, String(n)), `/${of.length}`); })));
+    };
+    const goods = ledger(s, all.map(name), list); goods.hidden = true; let front: HTMLElement;
+    const page = (n: number) => { front.hidden = n === 1; goods.hidden = n === 0; [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === n)); }, tabs = el('div', { class: 'pages' }, el('button', { type: 'button', class: 'on', onclick: () => page(0) }, tr('Królestwa')), el('button', { type: 'button', onclick: () => page(1) }, tr('Surowce')));
     this.show('end', 'mid', el('div', { class: `panel sheet wide end ${s.winner === null ? '' : won ? 'won' : 'lost'}` }, el('h2', {}, s.winner === null ? tr('Remis') : won ? tr('Zwycięstwo') : tr('Porażka')), el('p', { class: 'lead' }, `${T.REASON[s.reason][won || s.winner === null ? 0 : 1]} ${tr('Partia trwała {time}.', { time: T.time(s.time) })}`),
-      el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, ...list.map(team))),
+      tabs, front = el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, el('h3', {}, tr('Królestwa')), ...list.map(team))), goods,
       el('div', { class: 'row' }, btn(tr('Wróć do menu'), () => this.a.quit()), btn(tr('Zmień graczy'), () => { this.open = ''; this.a.table(); }), btn(tr('Rewanż'), () => { this.a.ready(true); }, 'main', { id: 'again' }), bot ? null : el('span', { class: 'hint', id: 'again-hint' }, tr('Po rewanżu zmieniają się miejsca na mapie.')))));
     const x = c.getContext('2d')!, n = Math.max(...s.paths.map((p) => p.length)), col = [0, 1, 2, 3].map(uiOf), t0 = performance.now(), len = Math.min(14000, 5000 + n * 14);
     const draw = () => {

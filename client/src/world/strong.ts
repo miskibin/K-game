@@ -5,7 +5,7 @@ import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { house, type Built } from './buildings.ts';
 import { crowd } from './crowd.ts';
 import { C, Geo, WORN, glowMat, rng, solidMat } from './geo.ts';
-import { cloth, door, gable, ivy, masonry, pane, slit } from './parts.ts';
+import { cloth, door, gable, ivy, furrow, masonry, pane, slit, soil } from './parts.ts';
 import { height } from './terrain.ts';
 import { LAND } from './theme.ts';
 
@@ -44,7 +44,7 @@ export function gateGeo(side: Side, level: number) {
 export const leafGeo = (level: number) => { const g = new Geo(34); for (let i = 0; i < 7; i++) g.box(0.24, 3.9, 0.36, i % 2 ? '#7a553c' : '#8a6343', 0, 2, -1.14 + i * 0.38, undefined, 0.08); for (const y of [0.7, 2, 3.3]) g.box(0.34, 0.22, 2.7, level ? '#4a4d5a' : C.timberDark, 0, y, 0); for (const y of [0.7, 2, 3.3]) for (const z of [-1, -0.35, 0.35, 1]) g.ball(0.07, '#c3c9d8', 0.2, y, z).ball(0.07, '#c3c9d8', -0.2, y, z); return g; };
 
 /** The house, and with `yard` the fenced ground in front of it where recruits train. */
-export function barracksGeo(side: Side, yard = false) {
+export function barracksGeo(side: Side, yard = false, land: Biome = 'meadow') {
   const g = new Geo(51), r = rng(14), s = WORN[side], W = 9.4, D = 5.4, H = 3.7, Z = yard ? -4.4 : 0;
   g.at(0, 0, Z - 0.4, 0, () => {
     g.box(W + 0.5, 1, D + 0.5, C.stoneDark, 0, 0.4, 0); g.box(W, H, D, C.stone, 0, 0.7 + H / 2, 0); masonry(g, r, W + 0.05, D + 0.05, 1, H + 0.5, 30); g.box(W + 0.2, 0.26, D + 0.2, C.timber, 0, H + 0.65, 0);
@@ -54,10 +54,8 @@ export function barracksGeo(side: Side, yard = false) {
   });
   g.at(-3.5, 0, Z + 3.35, 0, () => { for (const x of [-1.1, 1.1]) g.box(0.15, 1.3, 0.15, C.timberDark, x, 0.65, 0); g.box(2.5, 0.12, 0.12, C.timber, 0, 1.15, 0); for (let i = 0; i < 6; i++) { g.cyl(0.04, 0.04, 2.4, 5, '#8a6b4c', -0.95 + i * 0.38, 1.15, 0.16, [-0.13, 0, 0]); g.cone(0.09, 0.36, 4, '#d3d9e6', -0.95 + i * 0.38, 2.45, 0, [-0.13, 0, 0]); } });
   g.at(3.1, 0, Z + 3.3, 0.1, () => { for (let i = 0; i < 3; i++) { g.cyl(0.5, 0.5, 0.1, 12, i % 2 ? s.trim : s.main, i * 0.72 - 0.7, 0.55, 0, [Math.PI / 2 - 0.3, 0, 0]); g.ball(0.12, C.gold, i * 0.72 - 0.7, 0.57, 0.1); } }); g.cyl(0.06, 0.09, 5.4, 6, C.timberDark, 5.5, 2.7, Z + 3.4); g.ball(0.13, C.gold, 5.5, 5.46, Z + 3.4); g.ground(0.62, 2.6); if (!yard) return g;
-  // Trodden sand in facets, with a low rail around it and a way in at the front.
-  const X = 5.85, A = -1.4, B = 7.85, nx = 7, nz = 6, px = (i: number, j: number) => (i === 0 || i === nx ? (i ? X : -X) + (r() - 0.5) * 0.25 : -X + ((i + (r() - 0.5) * 0.5) * 2 * X) / nx), pts = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => [px(i, j), 0.14, j === 0 || j === nz ? (j ? B : A) : A + ((j + (r() - 0.5) * 0.5) * (B - A)) / nz])), sand = ['#b3946a', '#bd9e73', '#a98a62', '#b89a70'];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i]; if ((i + j) % 2) { g.tri(a, d, c, sand[Math.floor(r() * 4)]); g.tri(a, c, b, sand[Math.floor(r() * 4)]); } else { g.tri(a, d, b, sand[Math.floor(r() * 4)]); g.tri(b, d, c, sand[Math.floor(r() * 4)]); } }
-  g.box(2 * X, 0.5, 0.1, '#8f7452', 0, -0.13, B); for (const k of [-1, 1]) g.box(0.1, 0.5, B - A, '#8f7452', k * X, -0.13, (A + B) / 2);
+  // Trodden sand, with a low rail around it and a way in at the front.
+  g.at(0, 0, 3.2, 0, () => soil(g, r, 11.6, 9.4, ['#b3946a', '#bd9e73', '#a98a62', '#b89a70'], LAND[land].ground, 0.16));
   const post = (x: number, z: number) => { g.box(0.2, 1.05, 0.2, C.timberDark, x, 0.55, z, [0, r() * 0.3, 0]); g.box(0.27, 0.09, 0.27, C.timber, x, 1.1, z); }, rail = (x0: number, z0: number, x1: number, z1: number) => g.box(Math.hypot(x1 - x0, z1 - z0), 0.11, 0.09, r() > 0.5 ? '#9a744c' : '#8f6b47', (x0 + x1) / 2, 0.82, (z0 + z1) / 2, [0, Math.atan2(z0 - z1, x1 - x0), 0]);
   for (const k of [-1, 1]) { const zs = [0.4, 2.8, 5.2, 7.6]; zs.forEach((z, i) => { post(k * 5.7, z); if (i) rail(k * 5.7, zs[i - 1], k * 5.7, z); }); for (const x of [3.6, 1.5]) post(k * x, 7.6); rail(k * 5.7, 7.6, k * 3.6, 7.6); rail(k * 3.6, 7.6, k * 1.5, 7.6); g.at(k * 1.5, 0, 7.6, 0, () => { g.cyl(0.04, 0.05, 1.6, 5, C.timberDark, 0, 1.7, 0); g.tri([0, 2.45, 0.02], [0, 1.9, 0.02], [k * 0.75, 2.17, 0.02], s.main); g.tri([0, 1.9, 0], [0, 2.45, 0], [k * 0.75, 2.17, 0], s.main); }); }
   // The butt for the archers: a round of straw on a stand.
@@ -115,10 +113,13 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
   const rise = snow ? 2.15 : dry ? 0.94 : 1.4;
   if (yard) {
     // The piece sinks 8 cm. Keep the bed above ground, the furrows above the bed.
-    g.box(11.2, 0.38, 8, snow ? '#d5e0ed' : dry ? '#be945a' : v === 2 ? '#76904c' : '#8f6d44', 0, -0.06, 1.5);
+    const bed = snow ? ['#d5e0ed', '#c6d2e0', '#b9b5ae'] : dry ? ['#be945a', '#b58a52', '#c89f66'] : v === 2 ? ['#6f8a49', '#7a9450', '#668044', '#857f4c'] : ['#8f6d44', '#86643e', '#98764c'];
+    g.at(0, 0, 1.5, 0, () => soil(g, r, 11, 7.8, bed, LAND[land].ground, 0.15));
+    // Windfall and tufts under the fruit trees.
+    if (v === 2 && !snow) for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 10.4, z = -2 + r() * 7; if (i % 6 === 0) g.ball(0.1, '#c8402f', x, 0.22, z); else { const q = 0.12 + r() * 0.14; for (let k = 0; k < 3; k++) g.cone(0.045, q * 2.2, 3, ['#7fa24e', '#8fb058', '#6a8c44'][k], x + (k - 1) * 0.09, 0.14 + q, z + (r() - 0.5) * 0.1, [(r() - 0.5) * 0.5, 0, (k - 1) * -0.35]); } }
     if (v !== 2) for (let i = 0; i < 6; i++) {
       const z = -1.7 + i * 1.28;
-      g.box(10.8, 0.16, 0.66, snow ? '#68503f' : v === 0 ? '#b98f50' : '#7d5b3c', 0, 0.11, z);
+      furrow(g, r, -5.4, 5.4, z, 0.35, snow ? '#68503f' : v === 0 ? '#b08a50' : '#7d5b3c');
       if (snow) for (const k of [-1, 1]) g.box(10.86, 0.18, 0.09, C.timber, 0, 0.2, z + k * 0.36);
       if (dry && i < 5) g.box(10.68, 0.08, 0.22, '#51939b', 0, 0.115, z + 0.64);
     }
@@ -142,8 +143,8 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
   for (const [x, z, q] of [[1.2, -4.2, 1], [2.9, -3.9, 0.8]] as const) { g.cyl(0.95 * q, 1.2 * q, 1.4 * q, 9, '#d9b45c', x, 0.7 * q, z); g.cone(1.05 * q, 1 * q, 9, snow ? '#eff6ff' : '#e6c878', x, 1.85 * q, z); } g.at(4.5, 0, -3.8, 0.4, () => { g.box(0.13, 2.3, 0.13, C.timberDark, 0, 1.1, 0); g.box(1.7, 0.12, 0.12, C.timberDark, 0, 1.6, 0); g.loft([[0, 0.8, 0, 0.3, 0.22], [0, 1.7, 0, 0.36, 0.26]], 7, s.main); g.ball(0.26, '#e6c878', 0, 2.05, 0, 1); g.cone(0.5, 0.5, 8, '#c9a45c', 0, 2.4, 0); }); return g;
 }
 /** A stone pit with a wooden crane. */
-export function quarryGeo(side: Side) {
-  const g = new Geo(57), r = rng(21), s = WORN[side], tone = ['#a8abb8', '#8f93a2', '#bcbec9', '#7c8090']; g.cyl(3.7, 3.9, 0.12, 11, '#8f897f', 0, 0.03, 0);
+export function quarryGeo(side: Side, land: Biome = 'meadow') {
+  const g = new Geo(57), r = rng(21), s = WORN[side], tone = ['#a8abb8', '#8f93a2', '#bcbec9', '#7c8090']; soil(g, r, 7.6, 7.4, ['#8f897f', '#98928a', '#868076'], LAND[land].ground, 0.13);
   for (const [x, z, h, w] of [[-2.2, -2.6, 2.3, 1.7], [-0.4, -3, 3, 1.9], [1.5, -2.7, 2.1, 1.6], [-3.1, -1, 1.5, 1.4], [2.9, -1.4, 1.3, 1.3]] as const) { g.box(w, h, w * 0.95, tone[Math.floor(r() * 4)], x, h / 2, z, [0, (r() - 0.5) * 0.4, 0], 0.07); g.box(w * 0.8, 0.35, w * 0.8, '#c9cbd4', x + 0.1, h + 0.12, z, [0, r(), 0], 0.06); }
   for (let y = 0; y < 2; y++) for (let i = 0; i < 3 - y; i++) for (let k = 0; k < 2; k++) g.box(0.82, 0.6, 0.72, tone[(i + k + y) % 3], 1.5 + i * 0.88 + y * 0.44, 0.35 + y * 0.62, 1.7 + k * 0.78, undefined, 0.06);
   g.at(-1.3, 0, 0.6, -0.5, () => { for (const k of [-1, 1]) { g.box(0.22, 4.4, 0.22, C.timber, k * 0.7, 2.1, 0, [0, 0, k * 0.16]); g.box(0.18, 3.6, 0.18, C.timberDark, k * 0.5, 1.8, -1, [0.55, 0, 0]); } g.box(1.7, 0.2, 0.2, C.timberDark, 0, 1.3, 0); g.box(0.26, 0.26, 4.4, C.timber, 0, 4.3, 0.9, [-0.24, 0, 0]); g.cyl(0.4, 0.4, 0.18, 10, C.timberDark, 0, 4.85, 2.9, [0, 0, Math.PI / 2]); g.at(0, 3.9, 0.15, 0, () => cloth(g, s, 0.7, 0.9)); });
