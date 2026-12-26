@@ -104,9 +104,16 @@ export function onBridge(p: P, pad = 0): { b: Bridge; l: number; c: number } | n
 export type Biome = 'meadow' | 'snow' | 'desert' | 'swamp' | 'autumn' | 'blossom' | 'heath';
 let LANDS: (P & { b: Biome })[] = [];
 /** The land at a point, with wavy borders. */
+const wavy = (p: P): P => ({ x: p.x + 9 * Math.sin(p.z * 0.085) + 3 * Math.sin(p.z * 0.31), z: p.z + 9 * Math.sin(p.x * 0.077 + 1) + 3 * Math.sin(p.x * 0.29) });
 export function biomeAt(p: P): Biome {
-  const q = { x: p.x + 9 * Math.sin(p.z * 0.085) + 3 * Math.sin(p.z * 0.31), z: p.z + 9 * Math.sin(p.x * 0.077 + 1) + 3 * Math.sin(p.x * 0.29) }; let best: Biome = 'meadow', d = Infinity;
+  const q = wavy(p); let best: Biome = 'meadow', d = Infinity;
   for (const l of LANDS) { const e = (l.x - q.x) ** 2 + (l.z - q.z) ** 2; if (e < d) { d = e; best = l.b; } } return best;
+}
+/** The land at a point, the nearest other land, and about how many metres it is to the border between them. */
+export function borderAt(p: P): { b: Biome; next: Biome; m: number } {
+  const q = wavy(p); if (!LANDS.length) return { b: 'meadow', next: 'meadow', m: Infinity }; let a = LANDS[0], o = a, d = Infinity, e = Infinity;
+  for (const l of LANDS) { const x = l.x - q.x, z = l.z - q.z, k = x * x + z * z; if (k < d) { if (a.b !== l.b) { o = a; e = d; } a = l; d = k; } else if (k < e && l.b !== a.b) { o = l; e = k; } }
+  return { b: a.b, next: o.b, m: e === Infinity ? e : (e - d) / (2 * dist(a, o)) };
 }
 export type Grove = 'oak' | 'autumn' | 'birch' | 'blossom' | 'snow' | 'palm' | 'dead' | 'pine';
 export interface Forest extends P { r: number; grove: Grove }

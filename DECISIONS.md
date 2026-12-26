@@ -21,6 +21,7 @@
 - **The battle bar** compares strength from what this player can see, so it never leaks who hides under a hood.
 - **Towers are units that cannot move.** They share health, sight and targeting with people. They do not count as presence in a village.
 - **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn. Two equal skins are never shown together.
+- **Lands of the stronghold mode grow into each other.** The painted border (`seam()` in `ground.ts`) wanders, leaves islands and mixes both colours over 13 m each way, and plants follow it through `landAt()`. `biomeAt()` stays the plain answer for everything else. Grass is muted, mottled and grows in drifts: bright even tufts looked like a cartoon.
 - **Weather is drawn from the match seed** and is the same for both: fog shortens sight, rain and storms wash footprints away.
 - **One depth buffer feeds the post-processing**: contact shadows, haze, soft focus (high quality only). Low quality skips all of it.
 

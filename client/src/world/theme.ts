@@ -17,12 +17,12 @@ export const LAND: Record<Biome, Land> = {
 
 /** The stronghold lands are bare, so their ground carries the picture: clear colours, and shapes cut as cleanly as the things that stand on them. */
 const BRIGHT: Record<Biome, Partial<Land>> = {
-  meadow: { ground: '#6c934c', spots: ['126,160,84', '92,132,72'], tuft: '#9cc05a', bush: '#86b84e' },
+  meadow: { ground: '#5f8a4c', spots: ['106,150,82', '76,118,70'], tuft: '#82a65c', bush: '#74a052' },
   autumn: { ground: '#b0894c', spots: ['192,154,90', '158,114,62'], tuft: '#e2ae48', bush: '#d2813a' },
-  blossom: { ground: '#7a9f5c', spots: ['148,176,110', '102,140,82'], tuft: '#a9c86c', bush: '#dc8fb2' },
+  blossom: { ground: '#6d965c', spots: ['130,166,106', '90,128,80'], tuft: '#92b26e', bush: '#dc8fb2' },
   snow: { ground: '#dde6f1', spots: ['248,251,255', '196,212,232'], tuft: '#c3d2d6' },
   desert: { ground: '#d3ac70', spots: ['228,196,140', '196,152,96'], tuft: '#cfae58' },
-  swamp: { ground: '#557a50', spots: ['110,146,90', '66,100,72'], tuft: '#86a854', bush: '#628a4c' },
+  swamp: { ground: '#50724e', spots: ['92,130,84', '60,92,68'], tuft: '#769658', bush: '#628a4c' },
   heath: { ground: '#87935c', spots: ['152,154,102', '138,122,122'], tuft: '#b996b0', bush: '#a5709c' },
 };
 const TAME = Object.fromEntries(Object.entries(LAND).map(([k, l]) => [k, { ...l }])) as Record<Biome, Land>;

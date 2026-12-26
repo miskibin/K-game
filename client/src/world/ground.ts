@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
+import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, borderAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
 import { SAND, noise2, shore } from './coast.ts';
@@ -22,35 +22,63 @@ export function ponds(): Pond[] {
 }
 const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * k)).join()})`; };
 
+/** Two lands grow into each other over this many metres on either side of the border. */
+const SEAM = 13, ORDER: Biome[] = ['swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'];
+/** Squares of land that lie wholly inside one region. Most of the land does, and there the border need not be measured. */
+const CELL = 4; let inner: (Biome | null | undefined)[] = [], innerOf = '';
+function deep(x: number, z: number): Biome | null {
+  if (innerOf !== MAP) { innerOf = MAP; inner = []; } const i = Math.floor((x + GROUND.x) / CELL), j = Math.floor((z + GROUND.n) / CELL), k = (j + 8) * 1024 + i + 8; let v = inner[k];
+  // Room to spare: the wavy border bends within a square.
+  if (v === undefined) { const e = borderAt({ x: (i + 0.5) * CELL - GROUND.x, z: (j + 0.5) * CELL - GROUND.n }); inner[k] = v = e.m > SEAM + 14 ? e.b : null; } return v;
+}
+/** The land as it is painted: tongues and islands of one in the other, and how much of the neighbour shows through (0 to 2). */
+function seam(x: number, z: number): { b: Biome; next: Biome; mix: number } {
+  const sure = deep(x, z); if (sure) return { b: sure, next: sure, mix: 0 }; const e = borderAt({ x, z }); if (e.m > SEAM) return { b: e.b, next: e.next, mix: 0 };
+  // Both sides must read the same noise the same way round, so it counts from the lower land to the higher.
+  const up = ORDER.indexOf(e.b) > ORDER.indexOf(e.next), share = 0.5 + ((up ? 1 : -1) * e.m) / (2 * SEAM), n = 0.5 + (noise2(x * 0.05 + 40, z * 0.05 + 11) * 0.45 + noise2(x * 0.15 + 7, z * 0.15 + 60) * 0.35 + noise2(x * 0.42 + 21, z * 0.42 + 33) * 0.2 - 0.5) * 1.7, over = share - n, high = up ? e.b : e.next, low = up ? e.next : e.b, d = Math.abs(over);
+  return { b: over > 0 ? high : low, next: over > 0 ? low : high, mix: d < 0.13 ? 2 : d < 0.3 ? 1 : 0 };
+}
+/** What grows at a point. In the open lands plants follow the painted border. */
+export const landAt = (p: P): Biome => (OPEN ? seam(p.x, p.z).b : biomeAt(p));
+/** Green lands have dry places. */
+const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biome, string>> = { meadow: '#8a9456', blossom: '#98a066', heath: '#8f8258', swamp: '#6b6c48' };
+
 /** What stands on the ground: its shade, and the colour of what it sheds. */
 export interface Shade { x: number; z: number; s: number; drop?: string }
 /** Ground of the open lands: a mosaic of small facets in a few clean tones, with cut edges between the regions instead of a blur. */
 function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
   const X = GROUND.x, N = GROUND.n, S = GROUND.s, step = 2.3, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
-  const shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); x.fillStyle = col; x.beginPath(); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; x.lineTo(px + u * c - v * s, pz + u * s + v * c); } x.fill(); };
-  const ground = (px: number, pz: number): string => { const s = shore(px, pz), b = biomeAt({ x: px, z: pz }); return s < 1 ? 'wet' : s < 7.5 ? `sand/${b}` : b; };
-  const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const l = LAND[k as Biome]; return [`rgb(${l.spots[1]})`, l.ground, `rgb(${l.spots[0]})`]; };
+  const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
+  const ground = (px: number, pz: number): string => { const s = shore(px, pz); if (s < 1) return 'wet'; const e = seam(px, pz); if (s + (noise2(px * 0.2 + 5, pz * 0.2) - 0.5) * 6 < 7.5) return `sand/${e.b}`;
+    if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4; return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
+  const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], hex = (c: string) => `#${c.split(',').map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`, all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
+    // Grass by the snow is withered first and white later.
+    const to = next === 'dry' ? DRY[own as Biome]! : next === 'snow' ? '#b3b49a' : LAND[next as Biome].ground, m = (own === 'snow' ? 0.14 : 0.21) * Number(n); return all.map((c) => blend(c, to, m)) as [string, string, string]; };
   const gx = new Float32Array((nx + 1) * (nz + 1)), gz = new Float32Array(gx.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { gx[j * (nx + 1) + i] = -X + (i + (r() - 0.5) * 0.75) * step; gz[j * (nx + 1) + i] = -N + (j + (r() - 0.5) * 0.75) * step; }
   // Paths stay small: a single one over the whole land takes seconds to fill.
-  const BLOCK = 12, tiles = new Map<string, Map<number, Path2D[]>>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+  const BLOCK = 12, tiles = new Map<string, Map<number, (Path2D | undefined)[]>>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; for (const t of (i + j) % 2 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) {
-      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); const at = Math.floor(j / BLOCK) * 1000 + Math.floor(i / BLOCK); let m = tiles.get(k); if (!m) tiles.set(k, (m = new Map())); let q = m.get(at); if (!q) m.set(at, (q = Array.from({ length: 7 }, () => new Path2D())));
+      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); const at = Math.floor(j / BLOCK) * 1000 + Math.floor(i / BLOCK); let m = tiles.get(k); if (!m) tiles.set(k, (m = new Map())); let q = m.get(at); if (!q) m.set(at, (q = Array.from({ length: 7 }, () => undefined)));
       // Broad patches of light and dark first, a little grain from facet to facet on top.
-      const v = (noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4 + (r() - 0.5) * 1.1, w = q[Math.max(0, Math.min(6, Math.round(3 + v)))]; w.moveTo(gx[t[0]], gz[t[0]]); w.lineTo(gx[t[1]], gz[t[1]]); w.lineTo(gx[t[2]], gz[t[2]]); w.closePath();
+      const v = (noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4 + (r() - 0.5) * 1.1, w = (q[Math.max(0, Math.min(6, Math.round(3 + v)))] ??= new Path2D()); w.moveTo(gx[t[0]], gz[t[0]]); w.lineTo(gx[t[1]], gz[t[1]]); w.lineTo(gx[t[2]], gz[t[2]]); w.closePath();
     }
   }
-  // Taller growth and snow lie over the lower and cast a thin edge on it.
-  const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split('/')[0]);
+  // Taller growth and snow lie over the lower. Only snow is thick enough to cast an edge.
+  const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split(/[/~]/)[0]); let shaded = false;
   for (const [k, blocks] of [...tiles].sort((a, b) => of(a[0]) - of(b[0]))) {
-    const [lo, mid, hi] = look(k), whole = [...blocks.values()].map((tones) => { const all = new Path2D(); for (const t of tones) all.addPath(t); return all; }); x.save(); x.translate(0.05, 0.42); x.fillStyle = k === 'snow' ? '#9db2cc' : 'rgba(38,48,34,.26)'; for (const all of whole) x.fill(all); x.restore(); x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; for (const all of whole) { x.fill(all); x.stroke(all); }
-    for (const tones of blocks.values()) tones.forEach((t, i) => { if (i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
+    const [lo, mid, hi] = look(k), whole = [...blocks.values()].map((tones) => { const all = new Path2D(); for (const t of tones) if (t) all.addPath(t); return all; }); if (k.startsWith('snow') && !shaded) { shaded = true; x.save(); x.translate(0.05, 0.3); x.fillStyle = '#a9b8c6'; for (const [q, m] of tiles) if (q.startsWith('snow~')) for (const tones of m.values()) for (const p of tones) if (p) x.fill(p); x.restore(); } x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; for (const all of whole) { x.fill(all); x.stroke(all); }
+    for (const tones of blocks.values()) tones.forEach((t, i) => { if (!t || i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
   }
-  // Stray clumps on both sides of every border, and loose dabs elsewhere.
-  for (let i = 0; i < AREA * 15000; i++) { const p = any(), a = r() * 6.283, d = 1 + r() * 2.6, k = ground(p.x, p.z), o = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); if (k === o || o === 'wet' || k === 'wet') continue; shard(p.x, p.z, 0.25 + r() * 0.6, look(o)[1]); }
-  for (let i = 0; i < AREA * 5200; i++) { const p = any(), k = ground(p.x, p.z); if (k === 'wet' || k.includes('/')) continue; x.globalAlpha = 0.3 + r() * 0.3; shard(p.x, p.z, 0.2 + r() * r() * 1.1, look(k)[r() > 0.45 ? 2 : 0], 0.6); } x.globalAlpha = 1;
+  // Clumps of one colour are filled together: tens of thousands of single fills choke the canvas.
+  const clumps = new Map<string, { col: string; path: Path2D }>(), clump = (p: P, k: string, tone: number, rad: number) => { const at = `${k}|${tone}|${Math.floor(p.x / 32)}|${Math.floor(p.z / 32)}`; let c = clumps.get(at); if (!c) clumps.set(at, (c = { col: look(k)[tone], path: new Path2D() })); trace(c.path, p.x, p.z, rad, 0.7); }, spread = (a: number) => { x.globalAlpha = a; for (const c of clumps.values()) { x.fillStyle = c.col; x.fill(c.path); } x.globalAlpha = 1; clumps.clear(); };
+  // Stray clumps on both sides of every change, and loose dabs elsewhere.
+  for (let i = 0; i < AREA * 15000; i++) { const p = any(), a = r() * 6.283, d = 1 + r() * 2.6, k = ground(p.x, p.z), o = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); if (k === o || o === 'wet' || k === 'wet' || o.includes('dry')) continue; clump(p, o, 1, 0.25 + r() * 0.6); } spread(1);
+  // Small clumps carried a little way over every seam, thicker towards its middle, break up the long edges of the facets.
+  for (let i = 0; i < AREA * 130000; i++) { const p = any(), near = seam(p.x, p.z).mix; if (!near || r() > near / 2) continue; const a = r() * 6.283, d = r() * 5.5, k = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), o = ground(p.x, p.z); if (k === o || k === 'wet' || o === 'wet' || k.includes('/') || o.includes('/')) continue; clump(p, k, Math.floor(r() * 3), 0.2 + r() * r() * 1.15); } spread(0.8);
+  for (let i = 0; i < AREA * 5200; i++) { const p = any(), k = ground(p.x, p.z); if (k === 'wet' || k.includes('/')) continue; clump(p, k, r() > 0.45 ? 2 : 0, 0.2 + r() * r() * 1.1); } spread(0.45);
   // Dunes and drifts: a lit back and a shaded lee side, in groups.
   const dune = (px: number, pz: number, l: number, hi: string, lo: string) => { const b = l * (0.16 + r() * 0.08), back = [[-0.28, -0.75], [-0.05, -1], [0.2, -0.7]], keel = [[0.2, -0.35], [-0.05, -0.5], [-0.28, -0.35]], lee = [[0.2, 0.3], [-0.05, 0.45], [-0.28, 0.3]]; x.save(); x.translate(px, pz); x.rotate(0.25 * Math.sin(px * 0.03) + (r() - 0.5) * 0.25); const shape = (col: string, pts: number[][]) => { x.fillStyle = col; x.beginPath(); for (const [u, v] of pts) x.lineTo(u * l, v * b); x.fill(); }; shape(lo, [[-0.5, 0], ...keel.slice().reverse(), [0.5, 0], ...lee]); shape(hi, [[-0.5, 0], ...back, [0.5, 0], ...keel]); x.restore(); };
-  for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
+  for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
   // The floor of a forest, gravel around the rocks, bare earth before a lair, mud around still water.
   const patch = (q: P, R: number, n: number, cols: string[]) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R; shard(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.7 + r() * 1.7, cols[i % cols.length], 0.75); } };
   for (const f of FORESTS) { const c = GROVE[f.grove].ground.split(',').map(Number), tone = (k: number) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join()})`; for (let i = 0; i < 46; i++) { const g = i * 2.4, d = Math.sqrt((i + 0.5) / 46) * f.r * 1.08; shard(f.x + Math.cos(g) * d, f.z + Math.sin(g) * d, 3.2, tone(1), 0.9); } patch(f, f.r * 1.1, 130, [tone(f.grove === 'snow' ? 0.94 : 0.88), tone(1.1)]); }
