@@ -132,6 +132,17 @@ export class Geo {
   soft(a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) {
     this.smooth.push(this.pos.length); this.tri(a, b, c, '#ffffff'); [ca, cb, cc].forEach((q, i) => q.toArray(this.col, this.col.length - 9 + i * 3));
   }
+  /** Bake cool shade on the vertices below an overhang, before leaving its local transform. */
+  underLedge(start: number, y: number, depth: number, strength: number) {
+    const m = this.stack[this.stack.length - 1].elements, top = m[13] + m[5] * y;
+    const span = m[5] * depth;
+    for (let i = start; i < this.pos.length; i += 3) {
+      const shade = strength * Math.max(0, Math.min(1, 1 + (this.pos[i + 1] - top) / span));
+      this.col[i] *= 1 - shade;
+      this.col[i + 1] *= 1 - shade * 0.94;
+      this.col[i + 2] *= 1 - shade * 0.74;
+    }
+  }
   /** Darkens parts close to the ground: cheap ambient occlusion. */
   ground(low = 0.62, h = 3.2, y0 = 0) { for (let i = 0; i < this.pos.length; i += 3) { const t = Math.max(0, Math.min(1, (this.pos[i + 1] - y0) / h)), k = low + (1 - low) * t * (2 - t); this.col[i] *= k; this.col[i + 1] *= k + (1 - k) * 0.05; this.col[i + 2] *= k + (1 - k) * 0.18; } return this; }
   build() {

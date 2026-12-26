@@ -31,7 +31,9 @@ function seam(x: number, z: number): { b: Biome; next: Biome; mix: number; off: 
 /** What grows at a point. In the open lands plants follow the painted border. */
 export const landAt = (p: P): Biome => (OPEN ? seam(p.x, p.z).b : biomeAt(p));
 /** Green lands have dry places. */
-const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biome, string>> = { meadow: '#8a9456', blossom: '#98a066', heath: '#8f8258', swamp: '#6b6c48' };
+/** Same dry patches for the painted turf and the blades standing on it. */
+export const dryness = (px: number, pz: number) => noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4;
+const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biome, string>> = { meadow: '#a59f62', blossom: '#98a066', heath: '#8f8258', swamp: '#6b6c48' };
 
 /** What stands on the ground: its shade, and the colour of what it sheds. */
 export interface Shade { x: number; z: number; s: number; drop?: string }
@@ -72,7 +74,6 @@ function villageGround(x: CanvasRenderingContext2D, r: () => number, h: P, k: nu
 function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
   const X = GROUND.x, N = GROUND.n, S = GROUND.s, any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
   const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
-  const dryness = (px: number, pz: number) => noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4;
   const ground = (px: number, pz: number): string => { const s = shore(px, pz); if (s < 1) return 'wet'; const e = seam(px, pz); if (s + (noise2(px * 0.2 + 5, pz * 0.2) - 0.5) * 6 < 7.5) return `sand/${e.b}`;
     if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = dryness(px, pz); return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
   const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
@@ -88,7 +89,7 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
       const e = seam(cx, cz);
       // Half of each colour right on the border. Grass by the snow is withered first and white later.
       if (e.off < 0.3) { const snow = e.b === 'snow' || e.next === 'snow'; to = rgb(e.next === 'snow' ? '#b3b49a' : LAND[e.next].ground); m = (snow ? 0.36 : 0.5) * (1 - e.off / 0.3); }
-      else if (DRY[own]) { to = rgb(DRY[own]!); m = 0.42 * ease(0.56, 0.78, dryness(cx, cz)); }
+      else if (DRY[own]) { to = rgb(DRY[own]!); m = own === 'meadow' ? 0.5 * ease(0.545, 0.81, dryness(cx, cz)) : 0.42 * ease(0.56, 0.78, dryness(cx, cz)); }
     }
     const at = (j * nx + i) * 4; for (let c = 0; c < 3; c++) { const q = mid[c] + (side[c] - mid[c]) * t; dots.data[at + c] = to ? q + (to[c] - q) * m : q; } dots.data[at + 3] = 255;
   }

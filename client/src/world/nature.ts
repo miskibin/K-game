@@ -1,3 +1,4 @@
+import type { P } from '../../../shared/types.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
@@ -8,7 +9,7 @@ import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
 import { C, Geo, duskify, glowMat, rng, solidMat } from './geo.ts';
-import { paintGround, groundTexture, landAt, type Shade } from './ground.ts';
+import { dryness, paintGround, groundTexture, landAt, type Shade } from './ground.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROVE, LAND } from './theme.ts';
 import { height } from './terrain.ts';
@@ -358,11 +359,16 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   // Thick in some places, sparse in others.
   const clearings = WONDERS.map((q) => ({ ...q, r: q.kind === 'oak' ? 5.3 : 4 }));
   const open = (p: { x: number; z: number }) => bank(p) > 1.1 && firm(p) && clearOf(clearings, p) && clearOf(footprints, p, 0.6) && roadDist(p) > (wide ? 0.5 : 2.6) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] - 6) && CASTLES.every((c) => dist(c, p) > 14) && GRANARIES.every((c) => dist(c, p) > 7) && FIELDS.every((q) => !inSite(q, p, 1)) && (!wide || (still(p.x, p.z) && taken.every((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 > q.r * q.r * 0.72)));
-  const wave = (x: number, z: number) => Math.sin(x * 0.13 + 1) + Math.sin(z * 0.17) + Math.sin((x + z) * 0.07), tall = tuft.build(), tone = (x: number, z: number) => LAND[landAt({ x, z })].tuft;
+  const wave = (x: number, z: number) => Math.sin(x * 0.13 + 1) + Math.sin(z * 0.17) + Math.sin((x + z) * 0.07), tall = tuft.build();
   const grassy = (x: number, z: number) => r() < LAND[landAt({ x, z })].tufts * (wide ? Math.min(1, 0.1 + Math.max(0, noise2(x * 0.11 + 3, z * 0.11 + 8) * 0.6 + noise2(x * 0.3, z * 0.3 + 5) * 0.4 - 0.4) * 5) : wave(x, z) > 0 ? 1 : 0.35) && open({ x, z });
   // Meadows are not one lawn: short turf, tall seeding grass in drifts, clover in the hollows, broad leaves here and there.
   const GREEN: Biome[] = wide ? ['meadow', 'blossom', 'heath'] : ['meadow', 'blossom', 'heath', 'autumn', 'swamp'], drift = (x: number, z: number, k: number) => Math.sin(x * 0.061 + k * 2.1) * Math.cos(z * 0.073 - k) + Math.sin((x + z * 0.6) * 0.041 + k * 3.7) * 0.6, lawn = (x: number, z: number, k: number, more: number) => GREEN.includes(landAt({ x, z })) && drift(x, z, k) > more && open({ x, z });
-  const mixed = (x: number, z: number) => { const c = new THREE.Color(tone(x, z)), k = drift(x, z, 5); return `#${c.offsetHSL(k * 0.022, k * 0.05, k * 0.035).getHexString()}`; };
+  const dryGrass = new THREE.Color('#d3ae56');
+  const mixed = (x: number, z: number) => {
+    const land = landAt({ x, z }), c = new THREE.Color(LAND[land].tuft), k = drift(x, z, 5);
+    if (wide && land === 'meadow') c.lerp(dryGrass, THREE.MathUtils.smoothstep(dryness(x, z), 0.55, 0.81) * 0.58);
+    return `#${c.offsetHSL(k * 0.022, k * 0.05, k * 0.035).getHexString()}`;
+  };
   place(tall, grassMat, scatter(13500 * AREA, grassy, () => (wide ? 0.45 + r() * 0.7 : 0.7 + r() * 0.9), mixed), false, false, group, 172, null, 0.04);
   // Stalks with seed heads that bow in the wind.
   const seeds = new Geo(56); { const q = rng(56); for (let i = 0; i < 7; i++) { const a = i * 2.4, d = 0.06 + q() * 0.3, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.85 + q() * 0.5, lx = Math.cos(a) * 0.16, lz = Math.sin(a) * 0.16, w = 0.022; seeds.tri([x - w, 0, z], [x + w, 0, z], [x + lx, h, z + lz], '#dfe3c4'); seeds.tri([x, 0, z - w], [x, 0, z + w], [x + lx, h, z + lz], '#c9cfaa'); const e = 0.05, t = [x + lx * 1.35, h + 0.26, z + lz * 1.35], b = [x + lx * 0.96, h - 0.06, z + lz * 0.96], m = (dx: number, dz: number) => [x + lx * 1.12 + dx, h + 0.07, z + lz * 1.12 + dz]; for (const [p1, p2] of [[m(e, 0), m(0, e)], [m(0, e), m(-e, 0)], [m(-e, 0), m(0, -e)], [m(0, -e), m(e, 0)]]) { seeds.tri(b, p1, p2, '#e8d9a0'); seeds.tri(p1, t, p2, '#f2e6b4'); } } for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.5, h = 0.4 + q() * 0.2; seeds.tri([Math.cos(a) * 0.1 - 0.05, 0, Math.sin(a) * 0.1], [Math.cos(a) * 0.1 + 0.05, 0, Math.sin(a) * 0.1], [Math.cos(a) * 0.34, h, Math.sin(a) * 0.34], '#ffffff'); } }
@@ -385,10 +391,39 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   // Flowers in the meadows and ripe wheat in the fields.
   const petal = (col: string, seed: number) => { const g = new Geo(seed); for (let i = 0; i < 4; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.9, h = 0.35 + r() * 0.3; g.box(0.03, h, 0.03, '#7f9d4c', x, h / 2, z); g.cone(0.13, 0.14, 5, col, x, h + 0.03, z, [Math.PI, r(), 0], 0.15); g.ball(0.045, '#ffe9a8', x, h + 0.1, z); } return g.build(); };
   const beds = new Map<string, { x: number; z: number; s: number }[]>();
-  for (let i = 0; i < 5800 * AREA; i++) { const x = (r() - 0.5) * (W - 8), z = (r() - 0.5) * (H - 8), p = { x, z }, l = LAND[landAt(p)]; if (!l.flowers.length || (wide && OUTCROPS.some((q) => dist(q, p) < 8.5)) || Math.sin(x * 0.11 + 2) * Math.cos(z * 0.13) + Math.sin((x - z) * 0.05) < 0.35 || !open(p) || roadDist(p) < 2.7 || bank(p) < 1.2 || HOUSES.some((h) => dist(h, p) < 5) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k] + 1) || FIELDS.some((q) => inSite(q, p, 1))) continue; const c = l.flowers[Math.sin(x * 0.7 + z * 0.4) > 0.1 ? 0 : 1]; if (!beds.has(c)) beds.set(c, []); beds.get(c)!.push({ x, z, s: 0.95 + r() * 0.6 }); }
+  const clearForFlowers = (p: P) => open(p) && roadDist(p) >= 2.7 && bank(p) >= 1.2
+    && (!wide || OUTCROPS.every(q => dist(q, p) >= 8.5))
+    && HOUSES.every(h => dist(h, p) >= 5) && HAMLETS.every((h, k) => dist(h, p) >= VILLAGE_R[k] + 1);
+  for (let i = 0; i < 5800 * AREA; i++) {
+    const x = (r() - 0.5) * (W - 8), z = (r() - 0.5) * (H - 8), p = { x, z }, l = LAND[landAt(p)];
+    if (!l.flowers.length || Math.sin(x * 0.11 + 2) * Math.cos(z * 0.13) + Math.sin((x - z) * 0.05) < 0.35 || !clearForFlowers(p)) continue;
+    const c = l.flowers[Math.sin(x * 0.7 + z * 0.4) > 0.1 ? 0 : 1];
+    if (!beds.has(c)) beds.set(c, []);
+    beds.get(c)!.push({ x, z, s: 0.95 + r() * 0.6 });
+  }
   // In the open lands: open blossoms on leafy stems, five to a bunch.
   const posy = (col: string, seed: number) => { const g = new Geo(seed), q = rng(seed); for (let i = 0; i < 5; i++) { const a = i * 2.4 + q(), d = 0.12 + i * 0.1, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.32 + q() * 0.3, t = 0.35 + q() * 0.3; g.quad([x - 0.022, 0, z], [x + 0.022, 0, z], [x + 0.022, h, z], [x - 0.022, h, z], '#6f9a48'); g.tri([x, h * 0.2, z], [x + 0.17, h * 0.55, z + 0.05], [x + 0.04, h * 0.5, z - 0.04], '#86b058'); g.tri([x, h * 0.1, z], [x - 0.16, h * 0.42, z + 0.06], [x - 0.05, h * 0.4, z - 0.03], '#7aa650'); for (let k = 0; k < 5; k++) { const b = k * 1.257 + a, u = [x + Math.cos(b) * 0.17, h + 0.07, z + Math.sin(b) * 0.17], e = 0.09; g.quad([x, h, z], [x + Math.cos(b - 0.5) * 0.12, h + 0.05 + e * t, z + Math.sin(b - 0.5) * 0.12], u, [x + Math.cos(b + 0.5) * 0.12, h + 0.05, z + Math.sin(b + 0.5) * 0.12], col, 0.92 + (k % 2) * 0.12); } for (let k = 0; k < 3; k++) { const b = k * 2.094, e = b + 2.094; g.tri([x, h + 0.09, z], [x + Math.cos(e) * 0.055, h + 0.03, z + Math.sin(e) * 0.055], [x + Math.cos(b) * 0.055, h + 0.03, z + Math.sin(b) * 0.055], '#f0b83c', 0.94 + k * 0.05); } } return g.build(); };
-  let n = 70; for (const [c, list] of beds) place(wide ? posy(c, n++) : petal(c, n++), bloom, wide ? list.filter((p, i) => i % 2 && still(p.x, p.z)) : list, false, false, group, 260, null, 0.04);
+  let n = 70;
+  for (const [c, list] of beds) {
+    const flowers = wide ? list.filter((p, i) => i % 2 && still(p.x, p.z)) : list;
+    // Pull existing posies towards a neighbour of their own colour, within the same culling cell.
+    // Keep the original site if the new one crosses a path, enters another biome or is occupied.
+    if (wide) {
+      const patches = new Map<number, P[]>();
+      for (const p of flowers) {
+        const key = Math.floor((p.x + 280) / 14) + 128 * Math.floor((p.z + 280) / 14);
+        const patch = patches.get(key);
+        if (!patch) { patches.set(key, [p]); continue; }
+        const centre = patch[0], q = { x: centre.x + (p.x - centre.x) * 0.36, z: centre.z + (p.z - centre.z) * 0.29 };
+        if (landAt(q) === landAt(p) && clearForFlowers(q) && patch.every(o => dist(o, q) > 1.25)) {
+          p.x = q.x;
+          p.z = q.z;
+        }
+        patch.push(p);
+      }
+    }
+    place(wide ? posy(c, n++) : petal(c, n++), bloom, flowers, false, false, group, 260, null, 0.04);
+  }
   if (wide) for (const q of plants((x, z) => open({ x, z }) && roadDist({ x, z }) > 2.6 && offTrees(x, z, 0.4) && OUTCROPS.every((o) => dist(o, { x, z }) > 8.5) && CASTLES.every((c) => dist(c, { x, z }) > 30) && HAMLETS.every((h, k) => dist(h, { x, z }) > VILLAGE_R[k] + 1))) place(q.geo, bloom, q.list, q.tall, false, group, q.tall ? 420 : 300, null, 0.04);
   const wheat = new Geo(80); for (let i = 0; i < 9; i++) { const x = (r() - 0.5) * 1.05, z = (r() - 0.5) * 0.5, h = 1.0 + r() * 0.35; wheat.box(0.04, h, 0.04, '#c9a04a', x, h / 2, z, [(r() - 0.5) * 0.16, 0, (r() - 0.5) * 0.16]); wheat.box(0.11, 0.34, 0.11, i % 2 ? '#f0cf72' : '#e2b954', x, h + 0.1, z); }
   const rows: { x: number; z: number; s: number; rot: number }[] = []; for (const q of FIELDS) { const winter = biomeAt(q) === 'snow', s = Math.sin(q.rot), k = Math.cos(q.rot); for (let i = 0; i * 1.0 < q.w - 0.6; i++) for (let j = 0; j * 1.25 < q.d - 0.4; j++) { if (r() < 0.06) continue; const a = -q.w / 2 + 0.6 + i, b = -q.d / 2 + 0.36 + j * 1.25; rows.push({ x: q.x + a * k + b * s, z: q.z - a * s + b * k, s: (winter ? 0.62 : 0.92) + r() * 0.24, rot: q.rot }); } }

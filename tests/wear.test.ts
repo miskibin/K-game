@@ -102,3 +102,19 @@ test('two walls share one batch and retain independent damage through repairs an
     a.dispose(); b.dispose(); crowd.clear();
   }
 });
+
+test('palisade variants share one shape and reset to the wall axis after upgrading', () => {
+  useMap('crown');
+  const walls = Array.from({ length: 10 }, (_, i) => new Piece(0, 'wall', i * 4, 0, 0, Math.PI / 2));
+  try {
+    for (const w of walls) w.set(0, 1, false);
+    const timber = walls.map(w => w.root.children[0]);
+    assert.equal(new Set(timber.map(m => m.userData.geo)).size, 1);
+    assert.deepEqual(new Set(timber.map(m => m.rotation.y)), new Set([0, Math.PI]));
+    for (const w of walls) {
+      w.set(1, 1, false);
+      assert.equal(w.root.rotation.y, Math.PI / 2);
+      assert.equal(w.root.children[0].rotation.y, 0);
+    }
+  } finally { walls.forEach(w => w.dispose()); }
+});
