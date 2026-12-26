@@ -19,7 +19,7 @@ function order(o: any): Order | null {
     case 'guard': return ids(o.ids) ? { t: 'guard', ids: o.ids } : null;
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
-    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'ram', 'archer', 'ladder', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
+    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'archer', 'ladder', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
     case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) ? { t: 'wall', ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz } : null;
     case 'fort': return { t: 'fort' };

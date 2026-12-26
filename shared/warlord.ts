@@ -25,9 +25,9 @@ export const LAYOUTS: Plan[][] = [
     at('gate', -24, 6), wall(-24, 40, -24, -20), at('cottage', 28, -16),
     at('tower', -24, 40), at('cottage', 4, 20),
   ],
-  // A stepped curtain wraps the two barracks with a fortified corner facing the centre.
+  // A stepped curtain wraps the barracks with a fortified corner facing the centre.
   [
-    at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+    at('barracks', 18, 20), at('cottage', -12, 8),
     at('gate', 2, 32), wall(-24, 32, 8, 32), at('tower', 8, 32),
     wall(8, 32, 8, 40), wall(8, 40, 28, 40), at('tower', 28, 40),
     at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
@@ -39,7 +39,7 @@ export const LAYOUTS: Plan[][] = [
 ];
 /** An expeditionary camp. Two short independent barricades and a forward watch post. */
 const BOLD: Plan[] = [
-  at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+  at('barracks', 18, 20), at('cottage', -12, 8),
   at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
   at('gate', 2, 32), wall(-20, 32, 20, 32), at('cottage', 28, -16),
   at('tower', 20, 32), at('gate', 36, 2), wall(36, 16, 36, -16),
@@ -67,7 +67,7 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
   });
   return [...out, ...todo.map((q) => q[1]), ...pits];
 }
-const FIGHT: Role[] = ['knight', 'spear', 'rider', 'bomber', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
+const FIGHT: Role[] = ['knight', 'templar', 'spear', 'rider', 'bomber', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
 /** The bot of the stronghold mode. It plays from the same snapshot as a human and never sees the simulation. */
 export class Warlord {
@@ -240,9 +240,13 @@ export class Warlord {
     if (rams < (easy ? 2 : Math.min(way.rams, 1 + Math.floor(s.time / 330))) && men >= 9 && s.time > (easy ? 480 : 240) && !(poor && (s.stock.arms ?? 0) >= 2)) { buy('ram'); return; } if (men >= CFG.bots.skill[this.level].army) return;
     if (!poor && lads < (s.time > 1200 ? 4 : 2) && rams > 0 && !easy && s.time > 480 && men > 12) { buy('ladder'); return; } if (!poor && bows < way.bows && bows * way.mix < men && own.filter((t) => isWall(t.kind)).length > 10) { buy('archer'); return; }
     const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, met = new Map<Role, number>(); for (const q of this.met.values()) met.set(q.role, (met.get(q.role) ?? 0) + 1);
+    const { knightsPerTemplar, hire } = CFG.siege;
+    if (!easy && n('knight') >= (n('templar') + 1) * knightsPerTemplar && KINDS_OF_GOODS.every(k => (s.stock[k] ?? 0) >= (hire.templar[k] ?? 0) + (hire.knight[k] ?? 0))) {
+      buy('templar'); return;
+    }
     // A mixed troop that leans against what the rival has shown lately. Without arms from the smithy it does with spears and bombs.
     const all = Math.max(1, FIGHT.reduce((q, r) => q + (met.get(r) ?? 0), met.get('archer') ?? 0)), part = (...r: Role[]) => (easy || this.met.size < 4 ? 0 : r.reduce((q, v) => q + (met.get(v) ?? 0), 0) / all);
     const wish: Partial<Record<Role, number>> = { knight: 4 * (1 + part('spear')), spear: 2.6 * (1 + 3 * part('rider')), rider: 1.6 * (1 + 2.5 * part('archer', 'bomber') - part('spear')), bomber: 2 * (1 - 0.5 * part('rider')), thief: 1 };
-    const next = FIGHT.filter((r) => !CFG.siege.hire[r as 'knight'].arms || (s.stock.arms ?? 0) >= 1).filter((r) => !poor || (CFG.siege.hire[r as 'knight'].wood ?? 0) < 10).sort((a, b) => (n(a) + 1) / wish[a]! - (n(b) + 1) / wish[b]!)[0]; if (next) buy(next as Buyable);
+    const next = FIGHT.filter((r) => r !== 'templar').filter((r) => !CFG.siege.hire[r as 'knight'].arms || (s.stock.arms ?? 0) >= 1).filter((r) => !poor || (CFG.siege.hire[r as 'knight'].wood ?? 0) < 10).sort((a, b) => (n(a) + 1) / wish[a]! - (n(b) + 1) / wish[b]!)[0]; if (next) buy(next as Buyable);
   }
 }

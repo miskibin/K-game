@@ -8,7 +8,7 @@ type Mix = { gain: number; pan: number };
 /** Use only the current snapshot, never remembered buildings under fog. */
 export function workshopMix(towers: readonly TowerView[], cam: P & { d: number }, friendly: (side: Side) => boolean = () => true) {
   const mix = new Map<Shop, Mix & { weight: number }>();
-  const zoom = Math.min(1, (74 - cam.d) / 50);
+  const zoom = Math.min(1, (120 - cam.d) / 96);
   if (zoom <= 0) return mix;
   for (const t of towers) {
     if (!isShop(t.kind) || !friendly(t.side) || t.built < 1 || t.hp <= 0 || t.lack || t.full || t.crew?.[0] === 0) continue;

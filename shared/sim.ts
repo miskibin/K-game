@@ -11,7 +11,7 @@ export interface Unit extends P {
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
   target: Unit | null; auto: boolean; post: P | null; swing: number; repath: number; hurt: number;
-  turnedAt?: number; stance?: Stance;
+  turnedAt?: number; stance?: Stance; struckAt?: number;
   guard: boolean;
   /** Gathering: which site, how long the current load has taken, and what is carried. */
   site: number | null; work: number; load: Goods | null; amount: number;
@@ -44,7 +44,7 @@ export type Work = TowerView['kind'];
 const T = CFG.tower;
 export const maxHp = (u: { role: Role; level: number; tough: number }) => (u.role === 'tower' ? T.hp[u.level] : u.role === 'wall' || u.role === 'gate' ? CFG.wall.hp[u.level] : CFG.hp[u.role]) * u.tough;
 const CALM = { aggro: CFG.aggro, leash: CFG.leash, crowd: true };
-export const isFighter = (r: Role) => r === 'knight' || r === 'thief' || r === 'witch' || r === 'archer' || r === 'bomber' || r === 'spear' || r === 'rider';
+export const isFighter = (r: Role) => r === 'knight' || r === 'templar' || r === 'thief' || r === 'witch' || r === 'archer' || r === 'bomber' || r === 'spear' || r === 'rider';
 
 /**
  * Authoritative game state. Knows everything; `view()` is the only way out to a player.
@@ -279,7 +279,7 @@ export class Sim {
     if (u.build) this.go(u, this.by(u, u.build)); else if (u.site !== null) { if (u.load) this.carry(u); else this.go(u, spot(SITES[u.site], u.id)); } else if (auto && post && !u.guard && dist(u, post) > 3) this.go(u, post);
   }
   protected buy(side: Side, role: Buyable) {
-    if (role === 'bomber' || role === 'spear' || role === 'rider') return; const cost = CFG.cost[role], s = this.stock[side];
+    if (role === 'bomber' || role === 'templar' || role === 'spear' || role === 'rider') return; const cost = CFG.cost[role], s = this.stock[side];
     if (cost === undefined) return;
     if (this.alive(side).length + this.queue[side].length >= this.limit(side)) return this.emit(side, { e: 'denied', why: 'limit' });
     for (const k of ['food', 'wood'] as const) if (s[k] < cost[k]) return this.emit(side, { e: 'denied', why: k });
@@ -372,6 +372,7 @@ export class Sim {
     this.weather = was === 'sun' ? (['fog', 'rain', 'fog', 'storm'] as const)[Math.floor(this.rnd() * 4)] : 'sun';
     this.skyAt = this.time + this.weatherDuration(); this.emit('both', { e: 'weather', kind: this.weather });
   }
+  protected towerAim(target: Unit): P { return { x: target.x, z: target.z }; }
   /** A tower grows, and shoots at the nearest rival once it stands. */
   protected stand(t: Unit, dt: number) {
     if (t.up > 0 && (t.up -= dt) <= 0) { const was = maxHp(t); t.up = 0; t.level++; t.hp += maxHp(t) - was; if (t.role === 'tower') this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: t.level, kind: 'tower' }); }
@@ -382,7 +383,8 @@ export class Sim {
     if (!best) return; const from = { x: t.x, z: t.z };
     if (!pot) { this.hits.push({ by: t, from, to: best, dmg: T.dmg[t.level], kind: 'arrow' }); return; }
     // The highest tower hurls pots of fire.
-    this.swings.push({ by: t, to: best, spot: { x: best.x, z: best.z }, kind: 'magic', at: this.time + CFG.wind.tower - 0.001 }); this.show(t, { e: 'wind', x: round(best.x), z: round(best.z), fx: round(t.x), fz: round(t.z), kind: 'magic', t: CFG.wind.tower, side: t.side });
+    const spot = this.towerAim(best);
+    this.swings.push({ by: t, to: best, spot, kind: 'magic', at: this.time + CFG.wind.tower - 0.001 }); this.show(t, { e: 'wind', x: round(spot.x), z: round(spot.z), fx: round(t.x), fz: round(t.z), kind: 'magic', t: CFG.wind.tower, side: t.side });
   }
   protected construct(u: Unit, dt: number) {
     const t = u.build!;
@@ -476,19 +478,35 @@ export class Sim {
   protected temper(_: Unit): { aggro: number; leash: number; crowd: boolean } { return CALM; }
   /** Does he leave the march for a fight? */
   protected eager(_: Unit) { return false; }
+  /** A stronghold assault can continue against buildings once the defenders are gone. */
+  protected raidTarget(_u: Unit): Unit | null { return null; }
   /** Fighters without orders look after themselves and their king. */
   protected watch() {
     const on = new Map<Unit, number>(); for (const q of this.units) if (q.alive && q.target) on.set(q.target, (on.get(q.target) ?? 0) + 1);
     const prey = this.sides.map((s) => this.units.filter((f) => f.alive && !this.friend(f.side, s) && !QUIET.has(f.role)));
     for (const u of this.units) {
-      if (!u.alive || u.target || this.above(u) || !isFighter(u.role) || u.site !== null || u.build || (u.mode !== 'idle' && !u.guard && !this.eager(u))) continue;
-      const king = this.king(u.side); const { aggro, crowd } = this.temper(u); let best: Unit | null = null, bd = crowd ? aggro : Infinity;
+      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build) continue;
+      const fury = !this.hoods && !u.guard && u.stance === 'fury';
+      const raiding = fury && u.auto && u.target && BUILT.has(u.target.role);
+      if (!raiding && (u.target || (u.mode !== 'idle' && !u.guard && !this.eager(u)))) continue;
+      const king = this.king(u.side), { aggro, crowd } = this.temper(u);
+      const bow = !this.hoods && u.role === 'archer';
+      const scan = bow ? Math.max(aggro + 6, CFG.reach.archer + CFG.siege.hill.reach) : aggro + 6;
+      let best: Unit | null = null, bd = Infinity;
       for (const f of prey[u.side]) {
-        if (!u.guard && Math.abs(f.x - u.x) > aggro + 6) continue;
-        const near = Math.min(dist(u, f), u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0); if (!crowd && near >= aggro) continue;
-        const d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0); if (d < bd && this.visibleTo(u.side, f)) { bd = d; best = f; }
+        if (fury && f.role === 'tower') continue; // ranked with the other buildings
+        if (!u.guard && Math.abs(f.x - u.x) > scan) continue;
+        const distance = dist(u, f);
+        const near = Math.min(distance, u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0);
+        const d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0);
+        if (d >= bd) continue;
+        // Crowd and pursuit limits still rank targets, but should never
+        // prevent a free shot at a visible unit from the archer's position.
+        if ((crowd ? d : near) >= aggro && !(bow && !BUILT.has(f.role) && distance <= scan && distance <= this.reach(u, f))) continue;
+        if (this.visibleTo(u.side, f)) { bd = d; best = f; }
       }
-      if (best) { u.target = best; u.auto = true; u.post = { x: u.x, z: u.z }; u.repath = 0; }
+      if (!best && fury && !raiding) best = this.raidTarget(u);
+      if (best) { u.target = best; u.auto = true; if (!raiding) u.post = { x: u.x, z: u.z }; u.repath = 0; }
     }
   }
 
@@ -523,7 +541,7 @@ export class Sim {
     if (dist(u, t) < 45 && clear(u, t, this.fence, bit)) u.path = [{ x: t.x, z: t.z }]; else if (this.spare-- > 0) { u.path = findPath(u, this.bulk(t) > 1.6 ? this.by(u, t) : t, this.fence, bit); if (!u.path.length) u.repath = 1.5; } else u.repath = 0.1;
   }
   /** What kind of blow comes next. */
-  protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : u.role === 'knight' && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
+  protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
   protected begin(u: Unit, t: Unit) {
     u.swing = CFG.strike[u.role]; u.blows++; const kind = this.manner(u, t), wind = CFG.wind[u.role];
     this.swings.push({ by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 });
@@ -617,6 +635,8 @@ export class Sim {
     for (const h of this.hits) {
       const t = h.to; if (!t.alive) continue;
       const n = h.dmg * this.scale(h) * (this.shielded(t) ? CFG.shield : 1) * (h.by && isPerson(h.by.role) ? CFG.handicap[this.levels[h.by.side]].deal : 1) * (isPerson(t.role) ? CFG.handicap[this.levels[t.side]].take : 1); t.hp -= n; t.hurt = this.time;
+      // hurt also tracks the attacker for visibility. Only the recipient loses pace.
+      if (!this.hoods && n > 0 && isFighter(t.role)) t.struckAt = this.n;
       for (const u of [h.by, t]) if (u && isPerson(u.role)) { u.masked = false; u.unseen = 0; u.hurt = this.time; }
       const e: GameEvent = { e: 'hit', x: round(t.x), z: round(t.z), fx: round(h.from.x), fz: round(h.from.z), kind: h.kind, n: Math.round(n), side: t.side, king: t.role === 'king' };
       this.show(t, e);

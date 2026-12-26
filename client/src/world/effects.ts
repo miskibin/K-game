@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { FORESTS } from '../../../shared/map.ts';
-import type { Print, Side } from '../../../shared/types.ts';
+import type { P, Print, Side } from '../../../shared/types.ts';
 import type { Built, Glow } from './buildings.ts';
 import { Geo, TEAM, U, duskify, radialTexture, rng } from './geo.ts';
 import { height, standY } from './terrain.ts';
 
+type Shot = { target?: P & { lift: number } | null; land?: () => void };
 const MAXP = 1400;
 /** A burning head with a tail of fire behind it, looking along +z. */
 function fireball() {
@@ -35,7 +36,7 @@ export class Effects {
   private built: Built;
   private d = new THREE.Object3D(); private c = new THREE.Color();
   mists: THREE.Sprite[] = [];
-  private foe = { value: new THREE.Color('#d8323c') }; private shots: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; arc: number }[] = [];
+  private foe = { value: new THREE.Color('#d8323c') }; private shots: (Shot & { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; arc: number })[] = [];
   /** Footprints wear the rival's colour; those of a king are golden. */
   setFoe(side: Side) { this.foe.value.set(TEAM[side]); }
 
@@ -136,9 +137,9 @@ export class Effects {
   }
   /** How high somebody stands above the ground here; the match knows. */
   lift: (x: number, z: number) => number = () => 0;
-  shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0) {
+  shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0, shot?: Shot) {
     const m = this.take(magic ? 'fire' : 'arrow', () => new THREE.Mesh(magic ? fireball() : new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: magic ? '#ffffff' : '#3a2a20', vertexColors: magic, toneMapped: false, side: THREE.DoubleSide }))), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
-    m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2 });
+    m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2, target: shot?.target, land: shot?.land });
   }
   /** A bomb flies high and tumbles; it lands when the blow does. */
   bomb(fx: number, fz: number, x: number, z: number, sec: number) {
@@ -183,7 +184,14 @@ export class Effects {
     this.list.forEach((q, i) => { d.position.set(q.p.x, height(q.p.x, q.p.z) + 0.1, q.p.z); d.rotation.set(0, q.p.a, 0); const s = (q.p.king ? 1.75 : 1.45) * big; d.scale.set(s, 1, s); d.updateMatrix(); this.prints.setMatrixAt(i, d.matrix); const f = 1 - (now - q.born) / 60; this.pInfo.setXY(i, (q.p.king ? 0.95 : 0.62) * Math.min(1, f * 1.5 + 0.1), q.p.king ? 1 : 0); });
     this.prints.count = this.list.length; this.prints.instanceMatrix.needsUpdate = true; this.pInfo.needsUpdate = true;
 
-    this.shots = this.shots.filter((q) => { q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) return this.put(q.m); return true; });
+    this.shots = this.shots.filter((q) => {
+      // The hit was already resolved. End the arrow on the rendered soldier
+      // instead of the old snapshot position left behind by a running target.
+      if (q.target) {
+        const { x, z, lift } = q.target;
+        q.b.set(x, standY(x, z) + 1.4 + lift, z);
+      }
+      q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) { q.land?.(); return this.put(q.m); } return true; });
     const gone = (m: THREE.Mesh) => this.put(m);
     this.slashes = this.slashes.filter((q) => { q.t += dt; const k = q.t / q.life; if (k >= 1) return gone(q.m); q.m.rotation.y -= q.turn * dt; q.m.scale.setScalar((q.size ?? 1) * (1 + k * q.grow)); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = k; return true; });
     this.marks = this.marks.filter((q) => { q.t += dt; if (q.t >= q.life) return gone(q.m); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = q.t / q.life; return true; });
