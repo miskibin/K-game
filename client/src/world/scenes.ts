@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAP, type Biome, type MapId } from '../../../shared/map.ts';
-import { C, Geo } from './geo.ts';
+import { C, Geo, rng } from './geo.ts';
+import { gable } from './parts.ts';
 
 /** Things that stand on one land only, so that a glance is enough to know where one is. `lit` parts glow. */
 export interface Scene { body: Geo; lit?: Geo; /** Lies along the slope. */ lean?: boolean; /** Stands by the water and faces it. */ shore?: boolean; /** Animals that live here, and how high. */ home?: { kind: string; y: number }; /** Has a front that players should see. */ front?: boolean }
@@ -53,11 +54,23 @@ function dates(): Scene {
 }
 /** The mound of a family of meerkats, with a way out on every side. */
 function burrow(): Scene { const g = new Geo(409), c = MAP === 'wells' ? '#c4824e' : '#cba268'; g.lump(1.5, c, 0, -0.1, 0, 0.07, 2, 0.42); g.lump(0.9, c, 1.3, -0.12, 0.5, 0.08, 1, 0.4); for (const [a, r] of [[0.9, 1.25], [2.7, 1.2], [4.6, 1.3]]) { const x = Math.cos(a) * r, z = Math.sin(a) * r; g.lump(0.3, '#4e3222', x, 0.2, z, 0.05, 1, 0.85); g.lump(0.34, c, x * 0.9, 0.4, z * 0.9, 0.1, 1, 0.5); } for (let i = 0; i < 6; i++) g.lump(0.12 + (i % 3) * 0.06, '#a8683c', Math.cos(i * 1.1) * 2, 0.03, Math.sin(i * 1.1) * 1.8, 0.2, 0, 0.7); return { body: g, home: { kind: 'meerkat', y: 0 }, lean: true }; }
-/** A deep well under a roof on four posts: the pride of the desert. */
+/** The deep well of the desert: worn stone, a windlass with a heavy rope, and thatch that keeps the sun off the water. */
 export function well(g: Geo, l: Geo) {
-  const s = '#d9bd8c', d = '#b9976a'; g.cyl(4.6, 5, 0.5, 14, d, 0, 0.1, 0); g.cyl(3.9, 4.1, 0.4, 14, s, 0, 0.45, 0); ring(14, (c, q, i, a) => g.box(1.05, 1.1, 0.6, i % 2 ? s : '#cbab78', c * 2.3, 1.1, q * 2.3, [0, -a + Math.PI / 2, 0])); g.cyl(2.1, 2.1, 0.1, 14, '#2c6f78', 0, 1.2, 0); l.cyl(1.2, 1.2, 0.04, 12, '#57c4c4', 0.2, 1.27, 0.2);
-  ring(4, (c, q) => { g.cyl(0.24, 0.32, 5, 7, '#7a4f33', c * 3.4, 2.9, q * 3.4); g.box(0.75, 0.3, 0.75, d, c * 3.4, 0.7, q * 3.4); l.box(0.3, 0.42, 0.3, '#ffcf7a', c * 3.1, 4.2, q * 3.1); }, Math.PI / 4); g.cone(4.6, 2.3, 4, '#3f8c90', 0, 6.4, 0, [0, Math.PI / 4, 0]); g.cone(2.4, 1.7, 4, '#4fa3a4', 0, 7.7, 0, [0, Math.PI / 4, 0]); g.ball(0.35, C.gold, 0, 8.8, 0, 1); g.cyl(0.16, 0.16, 4.8, 6, '#7a4f33', 0, 4.6, 0, [0, 0, Math.PI / 2]); g.cyl(0.03, 0.03, 2, 4, '#d8c9a4', 0, 3.5, 0); g.cyl(0.34, 0.26, 0.5, 8, '#8a5a34', 0, 2.4, 0);
-  for (const [x, z] of [[4.4, 1.6], [-4.2, 2.2], [3.6, -3]]) g.loft([[x, 0, z, 0.25], [x, 0.5, z, 0.46], [x, 1, z, 0.2], [x, 1.2, z, 0.28]], 8, '#b8683c');
+  const r = rng(411), s = ['#a89478', '#b8a486', '#94826a', '#c4b090', '#9d8a70'], t = ['#5f4230', '#6e4d38', '#7d5a42'], pick = (c: string[]) => c[Math.floor(r() * c.length)], rope = '#c4ad7e';
+  // Two rounds of slabs trodden hollow, some sunk and one gone.
+  g.cyl(4.7, 5.2, 0.34, 18, '#7f6d58', 0, 0, 0); for (const [n, R, wide, y] of [[19, 4.35, 1.05, 0.2], [13, 3.25, 1.05, 0.34]]) ring(n, (c, q, i, a) => { if (n === 19 && i === 6) return; g.box((R * 6.283) / n - 0.07, 0.3, wide, pick(s), c * R, y - r() * 0.08, q * R, [(r() - 0.5) * 0.06, -a + Math.PI / 2, (r() - 0.5) * 0.05], 0.1); });
+  // The shaft: three courses of blocks set like bricks and rounded capstones, one of them cut by the rope.
+  for (let k = 0; k < 3; k++) ring(13, (c, q, _, a) => g.box(0.96 + r() * 0.05, 0.4, 0.52 + r() * 0.1, pick(s), c * 2.05, 0.6 + k * 0.42, q * 2.05, [0, -a + Math.PI / 2, (r() - 0.5) * 0.03], 0.1), k * 0.24); ring(11, (c, q, i, a) => g.box(1.2, 0.24, 0.82, i % 3 ? s[1] : s[3], c * 2.05, 1.86 - (i === 3 ? 0.06 : 0), q * 2.05, [(r() - 0.5) * 0.05, -a + Math.PI / 2, 0], 0.08)); g.cyl(1.8, 1.8, 0.04, 16, '#15282c', 0, 1.12, 0); g.cyl(1.35, 1.5, 0.04, 14, '#1f474c', 0.12, 1.15, 0.12); l.loft([[-0.5, 1.19, 0.5, 0.05, 0.01], [0.1, 1.19, 0.72, 0.1, 0.01], [0.7, 1.19, 0.6, 0.04, 0.01]], 5, '#6fb3b0');
+  // Two pillars of stone and forked posts carry the roof.
+  for (const e of [-1, 1]) { for (let k = 0; k < 5; k++) g.box(0.92 - k * 0.05, 0.5, 0.92 - k * 0.05, pick(s), e * 2.95, 0.65 + k * 0.5, 0, [0, (r() - 0.5) * 0.14, 0], 0.1); for (const z of [-1, 1]) { g.cyl(0.13, 0.17, 4.5, 7, pick(t), e * 2.95, 2.5, z * 1.75, [z * -0.03, 0, e * 0.02], 0.1); g.box(0.5, 0.3, 0.5, pick(s), e * 2.95, 0.45, z * 1.75, undefined, 0.1); g.cyl(0.08, 0.09, 1.5, 6, t[0], e * 2.95, 4.2, z * 1.2, [z * 0.75, 0, 0]); } g.cyl(0.14, 0.14, 4.3, 7, t[1], e * 2.95, 4.72, 0, [Math.PI / 2, 0, 0], 0.1); g.cyl(0.12, 0.14, 3.3, 7, t[2], e * 2.95, 4.5, 0, undefined, 0.1); }
+  for (const z of [-1.75, 1.75]) g.cyl(0.13, 0.13, 6.8, 7, t[0], 0, 4.86, z, [0, 0, Math.PI / 2], 0.1); for (let k = 0; k < 6; k++) for (const e of [-1, 1]) g.cyl(0.06, 0.07, 2.7, 5, t[k % 3], -3.2 + k * 1.28, 5.42, e * 1.18, [e * -0.84, 0, 0]);
+  gable(g, r, 3.1, 1.75, 4.72, 1.75, ['#a08a5c', '#8f7a50', '#b09a6a', '#7f6c48'], true);
+  // The windlass: a drum, a crank at each end, rope in turns, a bucket with hoops.
+  g.cyl(0.11, 0.11, 6.6, 7, t[1], 0, 3.25, 0, [0, 0, Math.PI / 2]); g.cyl(0.33, 0.33, 2.3, 10, t[2], 0, 3.25, 0, [0, 0, Math.PI / 2], 0.1); for (const e of [-1, 1]) { g.cyl(0.5, 0.5, 0.12, 12, t[0], e * 1.2, 3.25, 0, [0, 0, Math.PI / 2]); g.box(0.1, 0.8, 0.14, t[0], e * 3.42, 2.92, 0); g.cyl(0.05, 0.05, 0.55, 6, t[2], e * 3.68, 2.58, 0, [0, 0, Math.PI / 2]); } for (let k = 0; k < 11; k++) g.cyl(0.39, 0.39, 0.09, 10, k % 2 ? rope : '#ab9468', -0.55 + k * 0.11, 3.25, 0, [0, 0, Math.PI / 2 + 0.04]); g.cyl(0.04, 0.04, 0.8, 5, rope, 0.3, 2.86, 0.38); 
+  const pail = (x: number, y: number, z: number, k: number, full: boolean) => { for (let i = 0; i < 11; i++) { const a = i * 0.571; g.box(0.2 * k, 0.62 * k, 0.05, t[i % 3], x + Math.sin(a) * 0.32 * k, y, z + Math.cos(a) * 0.32 * k, [0, a, 0], 0.08); } for (const u of [-0.18, 0.18]) g.cyl(0.36 * k, 0.36 * k, 0.05, 11, '#5b5c60', x, y + u * k, z); g.cyl(0.27 * k, 0.27 * k, 0.03, 10, full ? '#3a7478' : '#33251e', x, y + 0.24 * k, z); }; pail(0.3, 2.12, 0.38, 1, true); g.add(new THREE.TorusGeometry(0.33, 0.025, 4, 10, Math.PI), '#5b5c60', 0.3, 2.36, 0.38);
+  // What people leave behind: a pail, a trough hewn from a log, a coil of rope, jars; sand blown against the steps.
+  pail(2.9, 0.78, 3.1, 0.9, false); g.at(-3.1, 0.45, 3.2, 0.5, () => { g.box(2.3, 0.56, 0.85, t[1], 0, 0.28, 0, undefined, 0.1); g.box(2, 0.05, 0.56, '#3a7478', 0, 0.55, 0); for (const e of [-1, 1]) { g.box(2.3, 0.14, 0.14, t[2], 0, 0.6, e * 0.36, undefined, 0.1); g.box(0.16, 0.16, 0.86, t[0], e * 1.07, 0.6, 0); } }); for (let k = 0; k < 4; k++) g.add(new THREE.TorusGeometry(0.4 - k * 0.03, 0.055, 5, 12), k % 2 ? rope : '#ab9468', 3.75, 0.45 + k * 0.09, 1.3, [Math.PI / 2, 0, k]);
+  for (const [x, z, k, c] of [[-3.9, -1.7, 1, '#9c5f3e'], [-3.35, -2.4, 0.75, '#ad7450'], [3.5, -2.3, 0.9, '#8f5438']] as const) { g.loft([[x, 0.35, z, 0.22 * k], [x, 0.85 * k + 0.1, z, 0.44 * k], [x, 1.25 * k + 0.1, z, 0.2 * k], [x, 1.45 * k + 0.1, z, 0.27 * k]], 10, c); g.cyl(0.4 * k, 0.43 * k, 0.07, 10, '#cdb288', x, 0.95 * k + 0.1, z); } for (const [a, k] of [[0.5, 1], [2.4, 1.25], [4, 0.9], [5.4, 1.1]]) g.lump(1.25 * k, '#b9824f', Math.cos(a) * 4.9, -0.1, Math.sin(a) * 4.9, 0.07, 1, 0.3);
 }
 
 // ---------- the mire ----------
