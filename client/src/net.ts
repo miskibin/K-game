@@ -12,11 +12,9 @@ export class Local implements Link {
   paused = false; readonly solo = true;
   /** Speed of training, and a way into its rules, for the debug window. */
   speed = 1; tweak(f: (s: Sim) => void) { if (this.room.sim) f(this.room.sim); }
-  /** Who commands the bot; counts from the next match on. */
-  set lord(l: Lord) { this.room.lord = l; }
   private room: Room; private timer: number; private last = performance.now();
-  constructor(kind: Exclude<RoomKind, 'table'>, name: string, get: Get, game: GameMode = 'hoods') {
-    this.room = new Room('solo', kind); this.room.game = game;
+  constructor(kind: Exclude<RoomKind, 'table'>, name: string, get: Get, game: GameMode = 'hoods', lord: Lord = 'baron') {
+    this.room = new Room('solo', kind); this.room.game = game; this.room.seats[1].lord = lord;
     queueMicrotask(() => this.room.join(name, (m) => get(structuredClone(m)), 'me'));
     this.timer = window.setInterval(() => {
       const now = performance.now(), step = 1000 / CFG.tick / (this.speed || 1);

@@ -2,6 +2,7 @@
 
 Browser game for two to four players. Read README.md for commands and DECISIONS.md for the reasons behind the rules.
 
+- By default work only on the stronghold mode (`Siege`), unless the user says otherwise. See @AGENTS.md.
 - Secrecy comes first: `Sim.view()` in `shared/sim.ts` is the only way data reaches a player. Any new field needs a check in `tests/secrecy.test.ts`.
 - `shared/` and `server/` run directly in Node with type stripping: no enums, no parameter properties, and imports end in `.ts`.
 - Hooded figures must stay identical for every role, in mesh, movement, sound and data.

@@ -12,7 +12,8 @@
     "start": "node server/index.ts",
     "play": "npm run build && npm start",
     "test": "node --test \"tests/*.test.ts\"",
-    "balance": "node scripts/balance.ts"
+    "balance": "node scripts/balance.ts",
+    "bench": "node scripts/bench.ts"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
