@@ -3,7 +3,7 @@ import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
 import { clear, plants, sow } from './drifts.ts';
-import { NEST, isNest, scenes } from './scenes.ts';
+import { scenes } from './scenes.ts';
 import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, ORES, OUTCROPS } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
@@ -220,7 +220,7 @@ function pool() {
 /** Tops of the storks' nests. */
 /** Groves outside the forests, and rings of stones. Herds keep out of them. */
 export let GROVES: { x: number; z: number; r: number }[] = [];
-export let NESTS: { x: number; z: number; y: number; live: () => boolean }[] = [];
+export let NESTS: { kind: string; x: number; z: number; y: number; live: () => boolean }[] = [];
 export let HIVES: { x: number; z: number; y: number; live: () => boolean }[] = [];
 export function buildNature(glows: Glow[], footprints: Footprint[] = []): { group: THREE.Group; woods: Woods; lush: THREE.Group } {
   // The realm is wider and much more open.
@@ -314,12 +314,12 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     // What only this land has. It keeps off the ways and out of the woods, and gives way like the rest.
     for (const [make, b, n, R] of scenes()) {
       const q = make(), body = q.body.build(), own = reach(body), list: { x: number; z: number; s: number; rot: number; r: number }[] = [], gap = Math.min(30, Math.sqrt((W * H) / n) * 0.45), town = MAP === 'market' && R > 2.5;
-      for (let i = 0; i < 6000 && list.length < n; i++) { const near = town && i % 2, a = r() * 6.283, d = 14 + r() * 48, x = near ? Math.cos(a) * d : (r() - 0.5) * (W - 24), z = near ? Math.sin(a) * d : (r() - 0.5) * (H - 24), s = 0.9 + r() * 0.25, p = { x, z }; if (landAt(p) !== b || !keepOff(p) || list.some((q) => dist(q, p) < (near ? 13 : gap)) || !level(x, z, own.R) || !fit(x, z, own.R * s, own.top, 2.2)) continue; list.push({ x, z, s, rot: (r() - 0.5) * (town ? 0.9 : 6.28), r: R * 0.7 }); claim(x, z, own.R * s); }
-      if (!list.length) continue; const size = list.map((p) => ({ ...p })), seats = place(body, mat, size, true, false, group, 420, null, q.lean ? 0.02 : 0.12, q.lean); if (isNest(make)) NESTS.push(...seats.map((v) => ({ x: v.x, z: v.z, y: height(v.x, v.z) + (NEST + 0.1) * (list.find((p) => p.x === v.x && p.z === v.z)?.s ?? 1), live: () => woods.has(v.m, v.i) }))); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: Math.min(1.1, R * 0.32) }))); if (q.lit) { place(q.lit.build(), glowMat(), size, false, false, group, 420); glows.push(...list.slice(0, 26).map((p) => ({ x: p.x, y: 0, z: p.z, r: R + 2.4, color: MAP === 'mire' ? '#a8ff8a' : '#ffb06a', k: 0.4 }))); }
+      for (let i = 0; i < 6000 && list.length < n; i++) { const near = town && i % 2, a = r() * 6.283, d = 14 + r() * 48, x = near ? Math.cos(a) * d : (r() - 0.5) * (W - 24), z = near ? Math.sin(a) * d : (r() - 0.5) * (H - 24), s = 0.9 + r() * 0.25, p = { x, z }; if (landAt(p) !== b || !keepOff(p) || list.some((q) => dist(q, p) < (near ? 13 : gap)) || !level(x, z, own.R) || (q.shore && bank(p) > own.R * s + 4) || !fit(x, z, own.R * s, own.top, 2.2)) continue; const water = Math.atan2(bank({ x: x - 1, z }) - bank({ x: x + 1, z }), bank({ x, z: z - 1 }) - bank({ x, z: z + 1 })); list.push({ x, z, s, rot: q.shore ? water : (r() - 0.5) * (town || q.front ? 0.9 : 6.28), r: R * 0.7 }); claim(x, z, own.R * s); }
+      if (!list.length) continue; const size = list.map((p) => ({ ...p })), seats = place(body, mat, size, true, false, group, 420, null, q.lean ? 0.02 : 0.12, q.lean); const home = q.home; if (home) NESTS.push(...seats.map((v) => ({ kind: home.kind, x: v.x, z: v.z, y: height(v.x, v.z) + home.y * (list.find((p) => p.x === v.x && p.z === v.z)?.s ?? 1), live: () => woods.has(v.m, v.i) }))); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: Math.min(1.1, R * 0.32) }))); if (q.lit) { place(q.lit.build(), glowMat(), size, false, false, group, 420); glows.push(...list.slice(0, 26).map((p) => ({ x: p.x, y: 0, z: p.z, r: R + 2.4, color: MAP === 'mire' ? '#a8ff8a' : '#ffb06a', k: 0.4 }))); }
     }
     // Bigger scenes, only a few: standing stones and a cart that broke down long ago.
     const lone = (n: number, R: number, b: Biome[]) => { const out: { x: number; z: number; s: number; r: number }[] = []; for (let i = 0; i < 4000 && out.length < n; i++) { const x = (r() - 0.5) * (W - 40), z = (r() - 0.5) * (H - 40), p = { x, z }; if (!b.includes(biomeAt(p)) || CASTLES.some((c) => dist(c, p) < 70 + R) || out.some((q) => dist(q, p) < 90) || Math.abs(height(x + R, z) - height(x - R, z)) + Math.abs(height(x, z + R) - height(x, z - R)) > 0.9 || !fit(x, z, R, 2, 2.2)) continue; out.push({ x, z, s: 1, r: R * 0.7 }); claim(x, z, R); } return out; };
-    const ring = lone(3, 6.2, ['heath', 'meadow', 'blossom']); for (let k = 0; k < 2; k++) place(menhir(k).build(), mat, ring.flatMap((q) => Array.from({ length: 9 }, (_, i) => ({ x: q.x + Math.cos(i * 0.698) * 4.4, z: q.z + Math.sin(i * 0.698) * 4.4, s: 0.85 + r() * 0.35, rot: Math.PI / 2 - i * 0.698, i })).filter((p) => p.i !== 4 && p.i % 2 === k)));
+    const ring = lone(MAP === 'wells' ? 0 : 3, 6.2, ['heath', 'meadow', 'blossom']); for (let k = 0; k < 2; k++) place(menhir(k).build(), mat, ring.flatMap((q) => Array.from({ length: 9 }, (_, i) => ({ x: q.x + Math.cos(i * 0.698) * 4.4, z: q.z + Math.sin(i * 0.698) * 4.4, s: 0.85 + r() * 0.35, rot: Math.PI / 2 - i * 0.698, i })).filter((p) => p.i !== 4 && p.i % 2 === k)));
     GROVES.push(...ring.map((q) => ({ x: q.x, z: q.z, r: 6 })));
     place(menhir(2).build(), mat, ring); shade.push(...ring.map((q) => ({ x: q.x, z: q.z, s: 0.9 }))); const cart = wreck().build(), carts = lone(4, reach(cart).R, ['autumn', 'meadow', 'heath', 'desert']); place(cart, mat, carts); shade.push(...carts.map((q) => ({ x: q.x, z: q.z, s: 0.9 })));
     const skep = hives().build(), bees = groves.filter((g) => ['meadow', 'blossom', 'heath'].includes(biomeAt(g))).map((g) => ({ x: g.x + g.r * 0.5, z: g.z + g.r + 1.6, s: 1.05, rot: 0.3 })).filter((p) => free(p.x, p.z) && fit(p.x, p.z, reach(skep).R * 1.05) && spots.every((q) => Math.abs(q.x - p.x) > 4.5 || q.z < p.z || q.z > p.z + 11)).slice(0, 7); for (const p of bees) claim(p.x, p.z, 1.3); HIVES.push(...place(skep, mat, bees, true, false, group, 420).map((q) => ({ x: q.x, z: q.z, y: height(q.x, q.z), live: () => woods.has(q.m, q.i) })));

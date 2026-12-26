@@ -24,17 +24,20 @@ const REALM = table(['Wrzosowa Wioska', 'Jesienna Wioska', 'Śnieżna Wioska', '
 const PASS = table(['Roztopiona Wioska', 'Zaspana Wioska', 'Brzozowa Wioska', 'Zawiana Wioska', 'Lodowa Wioska', 'Mroźna Wioska']);
 const BALK = table(['Wrzosowa Wioska', 'Klonowa Wioska', 'Polna Wioska', 'Rdzawa Wioska', 'Sporna Wioska']);
 const MIRE = table(['Wyspa']);
+const WELLS = table(['Daktylowa Wioska', 'Gliniana Wioska', 'Palmowa Wioska', 'Wioska Karawan', 'Słona Wioska', 'Wioska pod Skałą']);
 const MARKET = table(['Lipowa Wioska', 'Wiśniowa Wioska', 'Ogrodowa Wioska', 'Pszczela Wioska', 'Dzielnica Piekarzy', 'Dzielnica Tkaczy', 'Dzielnica Kowali', 'Dzielnica Rybaków', 'Morelowe Pole', 'Śliwkowe Pole', 'Różane Pole', 'Jabłoniowe Pole']);
 /** Lands of the stronghold mode and of the hoods, for the table. */
 export const LANDS: Record<Land, [string, string]> = table({
   realm: ['Wielka rzeka', 'Wszystkie krainy i rzeka między zamkami. Dużo miejsca.'], pass: ['Biała przełęcz', 'Śnieg i dwie zielone łąki. Jedyne skały leżą na płaskowyżu między zamkami.'], balk: ['Miedza', 'Złote pola i zamki blisko siebie. Skał prawie nie ma, więc o kamień trudno.'],
   crown: ['Korona', 'Cztery krainy wokół wyspy.'], valley: ['Dolina', 'Kręta rzeka i wyspa pośrodku.'], glen: ['Rozstaje', 'Dwie rzeki, które się krzyżują.'],
   mire: ['Rozlewisko', 'Prawie sama woda. Każdy ma wyspę, a las, skały i wioska są za mostami.'],
+  wells: ['Trzy studnie', 'Czerwona pustynia. Przy zamku rośnie garść palm, reszta drewna jest w oazach.'],
+  gorge: ['Wąwóz', 'Nierówna: jeden zamek siedzi w ciasnym wąwozie i ma kamień, drugi wysoko, z miejscem i lasem. Wiosek brak.'],
   market: ['Targowisko', 'Bogate miasto w środku. Dwa zamki mają kamień, dwa drewno.'],
   any: ['Losowa', 'Jedna z map, dowiesz się na miejscu.'],
 });
 const CROWN = table(['Lipowa Wioska', 'Śnieżna Wioska', 'Palmowa Wioska', 'Jesienna Wioska', 'Dębowe Pole', 'Lodowe Pole', 'Gliniane Pole', 'Klonowe Pole']);
-export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
+export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'wells' ? WELLS : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
 const HAMLET = table(['Lipowa Wioska', 'Wyspa', 'Gliniana Wioska', 'Śnieżna Wioska', 'Bagienna Wioska', 'Lodowy Przysiółek', 'Olchowy Przysiółek']);
 /** Questions of the advisor, read by him word for word, and the two ways to answer. */
 export const FATE: Record<Fate, [string, string, string]> = table({

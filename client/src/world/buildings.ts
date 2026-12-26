@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { themeOf, type Build } from './villages.ts';
-import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
+import { MAP, OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
 import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { regionalKeep } from './architecture.ts';
@@ -101,7 +101,7 @@ function windmill(g: Geo, l: Geo, h: House) {
 }
 
 export function house(out: Built, g: Geo, l: Geo, h: House, i: number) {
-  if (h.mill === 'wind') windmill(g, l, h); else cottage(out, g, l, h, i);
+  if (h.mill === 'wind') windmill(g, l, h); else if (MAP === 'wells') adobe(out, g, l, h, i); else cottage(out, g, l, h, i);
   mill(out, h);
 }
 /** Walls, roofs and shutters follow the land. */
@@ -110,6 +110,35 @@ const STYLE: Record<Biome, { plaster: string; tile: string[]; thatch: string[]; 
   blossom: { plaster: '#d2c6bc', tile: ['#7f5964', '#8d6570', '#714e59'], thatch: ['#b0905e', '#a88858', '#9c7e50'], shutter: ['#a0667c', '#6f86a0'] }, snow: { plaster: '#bcbcc2', tile: ['#5b6478', '#667086', '#50586b'], thatch: ['#8d7a62', '#806e58', '#98856c'], shutter: ['#4f6e8e', '#8a4a4a'] },
   desert: { plaster: '#d9bd8e', tile: ['#b56a42', '#c27850', '#a55d39'], thatch: ['#c5a262', '#b89556', '#cfae70'], shutter: ['#3f7f86', '#a45a3a'] }, swamp: { plaster: '#a9a78f', tile: ['#56604e', '#616c57', '#4a5344'], thatch: ['#7f7a50', '#747048', '#8b875a'], shutter: ['#5e5676', '#5a6e4c'] }, heath: { plaster: '#c2bcb8', tile: ['#655a68', '#716575', '#594f5c'], thatch: ['#96825c', '#8a7752', '#a28e66'], shutter: ['#7a5a86', '#5b6e7a'] },
 };
+/** A house of clay: thick walls, a terrace instead of a roof, beams that stick out. Each village has a clay and a paint of its own. */
+const CLAY = [['#d9a878', '#2f7f8c'], ['#c98a62', '#e0b04a'], ['#e2bf94', '#b0483a'], ['#cf9468', '#3f6f9a'], ['#ead2ac', '#4f8a5a'], ['#c07a54', '#e8dcc0']];
+function adobe(out: Built, g: Geo, l: Geo, h: House, i: number) {
+  const v = HOUSE_OF[HOUSES.indexOf(h)] ?? 0, [clay, paint] = CLAY[v % CLAY.length], r = rng(90 + (i % 14)), y0 = height(h.x, h.z) - 0.1, w = h.w / 2, d = h.d / 2, H = 3.7, foot = '#a86e4a', beam = '#7a5238';
+  g.at(h.x, y0, h.z, h.rot, () => l.at(h.x, y0, h.z, h.rot, () => {
+    const block = (x: number, z: number, a: number, b: number, y: number, t: number) => {
+      // Walls lean in a little, and a low parapet runs around the terrace.
+      const at = (p: number, q: number, up: number) => { const k = up ? 0.965 : 1.02; return [x + p * a * k, y + up * t, z + q * b * k]; }; for (const [p, q, u, o] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) g.quad(at(p, q, 0), at(u, o, 0), at(u, o, 1), at(p, q, 1), clay); g.box(a * 1.86, 0.1, b * 1.86, '#c99b6c', x, y + t + 0.02, z);
+      for (const s of [-1, 1]) { g.box(a * 1.98, 0.46, 0.26, clay, x, y + t + 0.2, z + s * (b * 0.96 - 0.1), undefined, 0.03); g.box(0.26, 0.46, b * 1.98, clay, x + s * (a * 0.96 - 0.1), y + t + 0.2, z, undefined, 0.03); for (const q of [-1, 1]) g.loft([[x + s * (a * 0.93), y + t + 0.3, z + q * (b * 0.93), 0.24], [x + s * (a * 0.93), y + t + 0.78, z + q * (b * 0.93), 0.07]], 5, clay); }
+      for (let u = -a + 0.7; u < a - 0.4; u += 0.95) for (const s of [-1, 1]) g.cyl(0.085, 0.085, 0.6, 6, beam, x + u, y + t - 0.32, z + s * (b * 0.98 + 0.12), [Math.PI / 2, 0, 0]);
+    };
+    g.box(h.w + 0.2, 0.7, h.d + 0.2, foot, 0, 0.2, 0, undefined, 0.05); block(0, 0, w, d, 0.4, H); const hi = i % 3 !== 1, ux = (i % 2 ? 1 : -1) * w * 0.42; if (hi) block(ux, -d * 0.22, w * 0.54, d * 0.7, 0.4 + H, 2.5);
+    // A painted arch around the door, blue or red as the village likes it.
+    const dx = -w * 0.4; g.at(dx, 0.4, d + 0.02, 0, () => { door(g, 1.15, 2.1, '#6d4a34', paint); }); g.box(2, 0.24, 0.9, '#c99b6c', dx, 0.2, d + 0.5, undefined, 0.04);
+    const win = (x: number, y: number, z: number, ry: number) => { const c = Math.cos(ry), s = Math.sin(ry), p = (u: number, o: number): [number, number] => [x + c * u + s * o, z - s * u + c * o]; const [px, pz] = p(0, 0.02), [qx, qz] = p(0, 0.05); g.box(0.95, 1.2, 0.12, paint, px, y, pz, [0, ry, 0], 0.03); l.box(0.6, 0.85, 0.1, C.glow, qx, y, qz, [0, ry, 0], 0); for (const u of [-0.15, 0.15]) { const [ax, az] = p(u, 0.11); g.box(0.05, 0.85, 0.05, '#5a3c2a', ax, y, az, [0, ry, 0]); } for (const k of [-0.2, 0.2]) { const [ax, az] = p(0, 0.11); g.box(0.6, 0.05, 0.05, '#5a3c2a', ax, y + k, az, [0, ry, 0]); } };
+    win(w * 0.45, 2.3, d, 0); win(w, 2.3, d * 0.3, Math.PI / 2); win(-w, 2.3, -d * 0.2, -Math.PI / 2); win(w * 0.3, 2.3, -d, Math.PI); if (hi) win(ux, 5.55, d * 0.45, 0);
+    // An awning on two poles.
+    if (i % 2 === 0) { const c = [paint, '#efe0c0']; for (const k of [-1, 1]) g.cyl(0.05, 0.06, 2.5, 5, beam, dx + k * 1.35, 1.2, d + 1.75); for (let k = 0; k < 6; k++) { const x = dx - 1.4 + k * 0.4667, e = x + 0.4667, a = [x, 3.1, d + 0.05], b = [e, 3.1, d + 0.05], q = [e, 2.42, d + 1.85], p = [x, 2.42, d + 1.85]; g.quad(a, p, q, b, c[k % 2]); g.quad(b, q, p, a, c[k % 2], 0.8); g.tri(p, [(x + e) / 2, 2.14, d + 1.88], q, c[k % 2]); g.tri(q, [(x + e) / 2, 2.14, d + 1.88], p, c[k % 2]); } }
+    // Life on the terrace: carpets over the parapet, jars, a ladder.
+    const cx = -ux, top = 0.4 + H; g.box(0.95, 1.15, 0.07, ['#b0483a', '#3f7f86', '#8a4a6a'][i % 3], cx * 1.1, top - 0.05, d * 0.98 + 0.08, [0.03, 0, 0]); for (const y of [0.3, 0, -0.3]) g.box(0.97, 0.09, 0.08, '#ead7ab', cx * 1.1, top - 0.05 + y, d * 0.98 + 0.09, [0.03, 0, 0]);
+    for (const [x, z, s] of [[cx * 0.7, d * 0.35, 1], [cx * 1.15, d * 0.1, 0.75]]) g.loft([[x, top + 0.05, z, 0.16 * s], [x, top + 0.4 * s, z, 0.32 * s], [x, top + 0.78 * s, z, 0.14 * s], [x, top + 0.92 * s, z, 0.19 * s]], 8, '#b8683c');
+    for (const k of [-0.25, 0.25]) g.cyl(0.045, 0.05, 5.1, 5, beam, w + 0.42, 2.4, -d * 0.5 + k, [0, 0, 0.13]); for (let k = 0; k < 9; k++) g.box(0.06, 0.06, 0.56, beam, w + 0.74 - k * 0.07, 0.4 + k * 0.52, -d * 0.5);
+    const kx = ux * 1.05, ky = hi ? top + 2.5 : top; g.loft([[kx, ky, -d * 0.5, 0.34], [kx, ky + 0.8, -d * 0.5, 0.27]], 6, foot); out.chimneys.push(local(h, kx, y0 + ky + 1, -d * 0.5));
+    // Where the clay has come off, bricks show.
+    for (const [ry, off, len] of [[Math.PI / 2, w, d], [-Math.PI / 2, w, d], [Math.PI, d, w]] as const) g.at(0, 0, 0, ry, () => { const u = (r() - 0.5) * len * 1.1, y = 0.95 + r() * 0.5; for (let k = 0; k < 7; k++) { const row = k < 3 ? 0 : k < 5 ? 1 : 2, n = [0, 1, 2, 0.5, 1.5, 0.3, 1.2][k]; g.box(0.4, 0.17, 0.1, k % 2 ? '#a8623e' : '#bd7850', u + n * 0.46, y + row * 0.22, off * (1.02 - (y + row * 0.22 - 0.4) * 0.015) + 0.01); } });
+    for (let k = 0; k < 5; k++) g.lump(0.14 + r() * 0.12, foot, (r() - 0.5) * h.w, 0.12, (r() > 0.5 ? 1 : -1) * (d + 0.35), 0.2, 0, 0.7);
+  }));
+  const front = local(h, h.w * 0.15, 0, h.d / 2 + 2.2); out.glows.push({ x: front.x, y: 0, z: front.z, r: 4, color: '#ff9c50', k: 0.42 });
+}
 function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
   const village = HOUSE_OF[HOUSES.indexOf(h)] ?? 0;
   // On open land every village has a way of building of its own; in the valley four ways go round.

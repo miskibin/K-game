@@ -78,7 +78,7 @@ test('after skirmishing a patrol resumes, and Shift turns a patrol into a finite
 });
 
 test('out-of-map waypoints and pings have no effect on any stronghold map', () => {
-  for (const map of ['realm','pass','balk'] as const) {
+  for (const map of ['realm','pass','balk','gorge'] as const) {
     const s = new Siege(5,['king'],['even','even'],[0,1],map);
     const k=s.king(0);
     s.order(0,{t:'move',ids:[k.id],x:480,z:480,append:true});

@@ -142,6 +142,7 @@ function water() {
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
+        ${MAP === 'wells' ? '// The still, clear water of an oasis: turquoise at the rim, deep in the middle, with slow glints.\n vec2 q = vW.xz; float slow = noise(q * 0.16 + vec2(uTime * 0.05, -uTime * 0.04)), web = abs(noise(q * 0.55 + slow * 1.6 + uTime * 0.06) - 0.5); vec3 pool = mix(mix(vec3(0.015, 0.15, 0.20), vec3(0.02, 0.07, 0.13), uDusk), mix(vec3(0.085, 0.40, 0.36), vec3(0.06, 0.16, 0.20), uDusk), smoothstep(-8.0, -0.6, vB + (slow - 0.5) * 3.0)); pool += vec3(0.10, 0.19, 0.17) * smoothstep(0.05, 0.0, web) * smoothstep(0.42, 0.7, slow) * (1.0 - uDusk * 0.7); pool += vec3(0.20, 0.26, 0.24) * smoothstep(-0.55, -0.2, vB + sin(uTime * 0.9 + slow * 9.0) * 0.12) * 0.6; c = mix(pool, c, vS);' : ''}
         vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.
         gl_FragColor = vec4(cool, uPlain);

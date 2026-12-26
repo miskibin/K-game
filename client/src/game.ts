@@ -64,7 +64,7 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
 }
 
 const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
-const voiceOf = (kind: string) => `beast-${kind === 'hare' ? 'rabbit' : kind}`;
+const voiceOf = (kind: string) => `beast-${kind === 'hare' ? 'rabbit' : kind === 'packcamel' ? 'camel' : kind}`;
 /** One match on the client: draws snapshots and turns clicks into orders. */
 export class Game {
   private damage?: Damage;

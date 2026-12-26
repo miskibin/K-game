@@ -3,7 +3,7 @@ import { MAP, type Biome, type MapId } from '../../../shared/map.ts';
 import { C, Geo } from './geo.ts';
 
 /** Things that stand on one land only, so that a glance is enough to know where one is. `lit` parts glow. */
-export interface Scene { body: Geo; lit?: Geo; /** Lies along the slope. */ lean?: boolean }
+export interface Scene { body: Geo; lit?: Geo; /** Lies along the slope. */ lean?: boolean; /** Stands by the water and faces it. */ shore?: boolean; /** Animals that live here, and how high. */ home?: { kind: string; y: number }; /** Has a front that players should see. */ front?: boolean }
 const ring = (n: number, f: (c: number, s: number, i: number, a: number) => void, from = 0) => { for (let i = 0; i < n; i++) { const a = from + (i / n) * Math.PI * 2; f(Math.cos(a), Math.sin(a), i, a); } };
 
 /** A crate of real boards: gaps in the lid, posts at the corners and a brace across the front. */
@@ -13,9 +13,9 @@ export function crate(g: Geo, x: number, y: number, z: number, k: number, turn: 
 }
 
 // ---------- the desert ----------
-const RED = ['#cf9a5e', '#d9a86a', '#bd8850', '#e2b67c'];
+const RED = ['#cf9a5e', '#d9a86a', '#bd8850', '#e2b67c'], RUST = ['#b8623a', '#cc7a48', '#a45232', '#dc9660'], rock = () => (MAP === 'wells' ? RUST : RED);
 function arch(): Scene {
-  const g = new Geo(401); for (const k of [-1, 1]) g.loft([[k * 3.1, -0.4, 0, 1.35, 1.2], [k * 2.9, 1.3, 0.1, 0.95, 0.9], [k * 2.7, 2.7, 0, 1.05, 0.95], [k * 2, 4, 0, 0.9, 0.85]], 8, k > 0 ? RED[0] : RED[2], undefined, 0.12);
+  const g = new Geo(401), RED = rock(); for (const k of [-1, 1]) g.loft([[k * 3.1, -0.4, 0, 1.35, 1.2], [k * 2.9, 1.3, 0.1, 0.95, 0.9], [k * 2.7, 2.7, 0, 1.05, 0.95], [k * 2, 4, 0, 0.9, 0.85]], 8, k > 0 ? RED[0] : RED[2], undefined, 0.12);
   g.loft([[-2.4, 3.9, 0, 0.9], [-1, 4.8, 0, 0.75], [0.7, 4.9, 0.05, 0.7], [2.3, 4, 0, 0.95]], 8, RED[1], undefined, 0.12); for (let i = 0; i < 6; i++) g.lump(0.35 + (i % 3) * 0.15, RED[i % 4], -4 + i * 1.5, 0.1, 1.3 + (i % 2) * 0.7, 0.24, 0, 0.8); return { body: g };
 }
 function obelisk(): Scene { const g = new Geo(403), s = '#dcc190', d = '#bb9a68'; g.box(2, 0.4, 2, d, 0, 0.1, 0); g.box(1.5, 0.3, 1.5, s, 0, 0.42, 0); g.loft([[0, 0.5, 0, 0.72], [0, 4.6, 0, 0.46], [0, 5.3, 0, 0.03]], 4, s, undefined, 0.05); for (let i = 0; i < 6; i++) g.at(0, 0, 0, Math.PI / 4, () => g.box(0.34, 0.12, 0.05, i % 2 ? '#3f7f86' : '#a45a3a', (i % 3 - 1) * 0.06, 1.2 + i * 0.52, 0.51 - i * 0.032)); return { body: g }; }
@@ -26,6 +26,40 @@ function tent(): Scene {
   for (const [x, z, t, c, d] of [[1.2, 2.7, 0.4, '#3f7f86', '#d8a03c'], [1.45, 3.05, 0.55, '#8a4a5a', '#ead7ab']] as const) g.at(x, 0.17, z, t, () => { g.cyl(0.16, 0.16, 1.2, 9, c, 0, 0, 0, [0, 0, Math.PI / 2]); for (const k of [-0.5, -0.3, 0.3, 0.5]) g.cyl(0.168, 0.168, 0.07, 9, d, k, 0, 0, [0, 0, Math.PI / 2]); for (const e of [-1, 1]) g.cyl(0.09, 0.09, 0.02, 7, d, e * 0.605, 0, 0, [0, 0, Math.PI / 2]); }); g.loft([[2.9, 0, 1.6, 0.2], [2.9, 0.4, 1.6, 0.36], [2.9, 0.85, 1.6, 0.16]], 8, '#b8683c'); return { body: g, lean: true };
 }
 function ribs(): Scene { const g = new Geo(405), c = '#efe4cc'; for (let i = 0; i < 6; i++) for (const k of [-1, 1]) { const h = 2.7 - Math.abs(i - 2) * 0.42, z = -2.6 + i * 1.05; g.loft([[k * 1.5, -0.2, z, 0.15], [k * 1.75, h * 0.55, z, 0.13], [k * 1.05, h, z + 0.1, 0.09], [k * 0.3, h * 1.06, z + 0.2, 0.03]], 5, c); } g.loft([[0, 0.2, 3.4, 0.35], [0, 0.55, 4.4, 0.65], [0, 0.4, 5.5, 0.42], [0, 0.25, 6.3, 0.2]], 8, c); return { body: g }; }
+/** Stones worn thin in the middle, each in the layers of the desert. */
+function hoodoo(): Scene { const g = new Geo(402), c = rock(); for (const [x, z, k, n] of [[0, 0, 1, 6], [2.1, 0.7, 0.72, 5], [-1.6, 1.2, 0.55, 4]]) { for (let i = 0; i < n; i++) { const w = [1.25, 1.02, 0.82, 0.7, 0.62, 0.6][i] * k; g.lump(w, c[(i + Math.round(x + 4)) & 3], x + Math.sin(i * 1.9) * 0.1, (0.3 + i * 0.78) * k, z + Math.cos(i * 1.3) * 0.08, 0.07, 1, 0.58); } g.lump(1.15 * k, c[1], x + 0.12, (0.3 + n * 0.78) * k, z, 0.12, 1, 0.52); } for (let i = 0; i < 5; i++) g.lump(0.22 + (i % 3) * 0.1, c[i % 4], Math.cos(i * 1.4) * 2.6, 0.05, Math.sin(i * 1.4) * 2.1, 0.22, 0, 0.7); return { body: g }; }
+/** The head of a giant whom nobody remembers, up to its chin in sand. */
+function colossus(): Scene {
+  const g = new Geo(406), s = '#d6a878', d = '#b98454', b = '#3f7f86', y = '#d8a03c'; g.at(0, -0.5, 0, 0, () => {
+    g.loft([[0, 0, 0, 1.55, 1.35], [0, 1.2, 0.1, 1.6, 1.5], [0, 2.6, 0.05, 1.7, 1.55], [0, 3.9, -0.1, 1.45, 1.35], [0, 4.5, -0.15, 0.7, 0.7]], 12, s, undefined, 0.05);
+    // Cloth over the hair, in stripes that fall to the shoulders.
+    for (const k of [-1, 1]) for (let i = 0; i < 6; i++) g.loft([[k * (1.35 + i * 0.05), 3.9 - i * 0.62, -0.35, 0.42, 0.95], [k * (1.5 + i * 0.09), 3.3 - i * 0.62, -0.35, 0.46, 0.95]], 7, i % 2 ? b : y, undefined, 0.07);
+    for (let i = 0; i < 4; i++) g.loft([[0, 3.55 + i * 0.32, -0.25 - i * 0.05, 1.82 - i * i * 0.1, 1.7 - i * i * 0.1], [0, 3.87 + i * 0.32, -0.28 - i * 0.05, 1.74 - (i + 1) * (i + 1) * 0.1, 1.62 - (i + 1) * (i + 1) * 0.1]], 12, i % 2 ? y : b, undefined, 0.05);
+    g.loft([[0, 3.05, 1.5, 0.2, 0.14], [0, 2.4, 1.72, 0.26, 0.2], [0, 2.1, 1.72, 0.34, 0.2], [0, 1.98, 1.6, 0.2, 0.1]], 7, s); for (const k of [-1, 1]) { g.box(0.72, 0.12, 0.28, d, k * 0.68, 3.08, 1.42, [0, k * 0.35, k * -0.1]); g.lump(0.27, '#e2b98a', k * 0.66, 2.78, 1.42, 0.03, 1, 0.62); g.box(0.56, 0.07, 0.2, '#3f7f86', k * 0.68, 2.95, 1.5, [0, k * 0.35, k * -0.08]); g.box(0.4, 0.06, 0.16, d, k * 0.66, 2.62, 1.55, [0, k * 0.35, 0]); g.loft([[k * 1.62, 2.9, 0.1, 0.12, 0.26], [k * 1.8, 2.5, 0.12, 0.12, 0.34], [k * 1.66, 2.1, 0.12, 0.08, 0.18]], 6, d); }
+    g.box(0.95, 0.14, 0.2, d, 0, 1.55, 1.56); g.box(0.8, 0.1, 0.2, '#e0b888', 0, 1.42, 1.58); g.loft([[0, 1.1, 1.5, 0.22], [0, 0.4, 1.72, 0.26]], 6, b); g.box(0.4, 0.9, 0.3, y, 0, 4.1, 1.5, [-0.25, 0, 0]); g.ball(0.18, '#c2503c', 0, 4.25, 1.7, 1);
+  }); for (let i = 0; i < 7; i++) g.lump(0.8 + (i % 3) * 0.25, MAP === 'wells' ? '#c98d5c' : '#d3ac70', Math.cos(i * 0.9) * 2.2, -0.15, Math.sin(i * 0.9) * 2.1, 0.08, 1, 0.42); g.box(0.9, 0.7, 0.7, y, 2.9, 0.15, 1.6, [0.3, 0.5, 0.2]); return { body: g, front: true };
+}
+/** A long arm with a bucket at one end and a stone at the other lifts water into a trough. */
+function shaduf(): Scene {
+  const g = new Geo(407), t = '#8a5f3c', d = '#6d4a30'; for (const k of [-1, 1]) g.cyl(0.1, 0.14, 2.7, 6, d, k * 0.42, 1.25, 0, [0, 0, k * 0.12]); g.cyl(0.07, 0.07, 1, 6, d, 0, 2.45, 0, [0, 0, Math.PI / 2]); g.cyl(0.07, 0.11, 4.6, 6, t, 0, 2.7, 0.35, [Math.PI / 2 - 0.22, 0, 0]); g.lump(0.42, '#b98e68', 0, 2.05, -1.75, 0.1, 1, 0.9); for (const y of [1.98, 2.18]) g.box(0.06, 0.08, 0.9, '#d9c79a', 0, y, -1.75);
+  g.cyl(0.022, 0.022, 2.1, 4, '#d9c79a', 0, 2.1, 2.58); g.cyl(0.3, 0.22, 0.42, 9, t, 0, 0.92, 2.58); g.cyl(0.31, 0.31, 0.05, 9, d, 0, 1.08, 2.58); g.cyl(0.26, 0.26, 0.03, 9, '#57b4bc', 0, 1.11, 2.58);
+  for (const k of [-1, 1]) g.box(2, 0.42, 0.1, k > 0 ? t : '#96694a', -1.7, 0.3, 1.2 + k * 0.32); for (const k of [-1, 1]) g.box(0.1, 0.42, 0.6, d, -1.7 + k * 0.98, 0.3, 1.2); g.box(1.9, 0.05, 0.58, '#57b4bc', -1.7, 0.4, 1.2, undefined, 0.03); for (const [x, z, s] of [[1.2, 0.9, 1], [1.65, 1.4, 0.8], [1.1, 1.6, 0.65]]) g.loft([[x, 0, z, 0.16 * s], [x, 0.34 * s, z, 0.32 * s], [x, 0.7 * s, z, 0.13 * s], [x, 0.84 * s, z, 0.18 * s]], 9, '#b8683c'); return { body: g, shore: true };
+}
+/** Dates drying on a rack, and those that did not wait. */
+function dates(): Scene {
+  const g = new Geo(408), t = '#8a5f3c'; for (const x of [-1.4, 1.4]) for (const k of [-1, 1]) g.cyl(0.06, 0.08, 2.3, 5, t, x, 1.05, k * 0.42, [k * -0.36, 0, 0]); g.cyl(0.06, 0.06, 3.3, 6, '#6d4a30', 0, 2.02, 0, [0, 0, Math.PI / 2]);
+  for (let i = 0; i < 6; i++) { const x = -1.2 + i * 0.48, c = ['#8a3f24', '#a8562c', '#c0752e'][i % 3]; g.cyl(0.02, 0.02, 0.4, 4, '#d9b264', x, 1.85, 0); for (let k = 0; k < 9; k++) g.lump(0.085, c, x + Math.cos(k * 2.4) * 0.13, 1.6 - k * 0.07, Math.sin(k * 2.4) * 0.13, 0.05, 0, 1.4); }
+  for (const [x, z] of [[-0.6, 1.1], [0.5, 1.25]]) { g.loft([[x, 0, z, 0.3], [x, 0.3, z, 0.42], [x, 0.42, z, 0.44]], 10, '#c9a05c'); for (let k = 0; k < 10; k++) g.lump(0.09, k % 2 ? '#8a3f24' : '#a8562c', x + Math.cos(k * 2.4) * 0.05 * k * 0.7, 0.46, z + Math.sin(k * 2.4) * 0.05 * k * 0.7, 0.05, 0, 1); } return { body: g };
+}
+/** The mound of a family of meerkats, with a way out on every side. */
+function burrow(): Scene { const g = new Geo(409), c = MAP === 'wells' ? '#c4824e' : '#cba268'; g.lump(1.5, c, 0, -0.1, 0, 0.07, 2, 0.42); g.lump(0.9, c, 1.3, -0.12, 0.5, 0.08, 1, 0.4); for (const [a, r] of [[0.9, 1.25], [2.7, 1.2], [4.6, 1.3]]) { const x = Math.cos(a) * r, z = Math.sin(a) * r; g.lump(0.3, '#4e3222', x, 0.2, z, 0.05, 1, 0.85); g.lump(0.34, c, x * 0.9, 0.4, z * 0.9, 0.1, 1, 0.5); } for (let i = 0; i < 6; i++) g.lump(0.12 + (i % 3) * 0.06, '#a8683c', Math.cos(i * 1.1) * 2, 0.03, Math.sin(i * 1.1) * 1.8, 0.2, 0, 0.7); return { body: g, home: { kind: 'meerkat', y: 0 }, lean: true }; }
+/** A deep well under a roof on four posts: the pride of the desert. */
+export function well(g: Geo, l: Geo) {
+  const s = '#d9bd8c', d = '#b9976a'; g.cyl(4.6, 5, 0.5, 14, d, 0, 0.1, 0); g.cyl(3.9, 4.1, 0.4, 14, s, 0, 0.45, 0); ring(14, (c, q, i, a) => g.box(1.05, 1.1, 0.6, i % 2 ? s : '#cbab78', c * 2.3, 1.1, q * 2.3, [0, -a + Math.PI / 2, 0])); g.cyl(2.1, 2.1, 0.1, 14, '#2c6f78', 0, 1.2, 0); l.cyl(1.2, 1.2, 0.04, 12, '#57c4c4', 0.2, 1.27, 0.2);
+  ring(4, (c, q) => { g.cyl(0.24, 0.32, 5, 7, '#7a4f33', c * 3.4, 2.9, q * 3.4); g.box(0.75, 0.3, 0.75, d, c * 3.4, 0.7, q * 3.4); l.box(0.3, 0.42, 0.3, '#ffcf7a', c * 3.1, 4.2, q * 3.1); }, Math.PI / 4); g.cone(4.6, 2.3, 4, '#3f8c90', 0, 6.4, 0, [0, Math.PI / 4, 0]); g.cone(2.4, 1.7, 4, '#4fa3a4', 0, 7.7, 0, [0, Math.PI / 4, 0]); g.ball(0.35, C.gold, 0, 8.8, 0, 1); g.cyl(0.16, 0.16, 4.8, 6, '#7a4f33', 0, 4.6, 0, [0, 0, Math.PI / 2]); g.cyl(0.03, 0.03, 2, 4, '#d8c9a4', 0, 3.5, 0); g.cyl(0.34, 0.26, 0.5, 8, '#8a5a34', 0, 2.4, 0);
+  for (const [x, z] of [[4.4, 1.6], [-4.2, 2.2], [3.6, -3]]) g.loft([[x, 0, z, 0.25], [x, 0.5, z, 0.46], [x, 1, z, 0.2], [x, 1.2, z, 0.28]], 8, '#b8683c');
+}
+
 // ---------- the mire ----------
 function wisps(): Scene { const g = new Geo(411), l = new Geo(412); g.loft([[0, -0.1, 0, 0.2], [0.1, 1.7, 0, 0.13], [0.5, 2.7, 0, 0.09], [1.1, 2.9, 0, 0.05]], 6, '#4b4038'); g.cyl(0.02, 0.02, 0.5, 4, '#2e2a28', 1.05, 2.6, 0); g.cone(0.3, 0.2, 6, '#3a3330', 1.05, 2.42, 0); l.lump(0.2, '#a8ff8a', 1.05, 2.15, 0, 0.05, 1, 1.2); g.cyl(0.24, 0.24, 0.06, 6, '#3a3330', 1.05, 1.9, 0); return { body: g, lit: l }; }
 function stilts(): Scene {
@@ -102,8 +136,8 @@ function sheaves(): Scene { const g = new Geo(441); for (let i = 0; i < 6; i++) 
 function rolls(): Scene { const g = new Geo(443); for (const [x, y, z, t] of [[0, 0.8, 0, 0.2], [1.9, 0.8, 0.5, 0.5], [0.95, 2.1, 0.2, 0.3]]) g.at(x, 0, z, t, () => { g.cyl(0.85, 0.85, 1.3, 12, '#d8ae4c', 0, y, 0, [Math.PI / 2, 0, 0]); for (const k of [-0.66, 0.66]) for (const q of [0.6, 0.3]) g.cyl(q, q, 0.03, 10, q > 0.5 ? '#b98d38' : '#e6c468', 0, y, k * (1 + (0.6 - q) * 0.03), [Math.PI / 2, 0, 0]); }); return { body: g }; }
 function plough(): Scene { const g = new Geo(444), t = '#8a6240', d = '#5f4632'; g.box(0.14, 0.14, 2.8, t, 0, 0.62, 0, [0.08, 0, 0]); for (const k of [-1, 1]) g.loft([[k * 0.1, 0.65, -1, 0.07], [k * 0.4, 1.05, -1.9, 0.055]], 5, d); g.loft([[0, 0.55, 0.1, 0.1], [0.1, 0.1, 0.3, 0.2], [0, -0.05, 0.9, 0.04]], 5, '#8f98a6'); for (const k of [-1, 1]) { g.add(new THREE.TorusGeometry(0.42, 0.06, 5, 12).rotateY(Math.PI / 2), d, k * 0.4, 0.42, 1.25); for (let i = 0; i < 3; i++) g.box(0.05, 0.8, 0.05, t, k * 0.4, 0.42, 1.25, [i * 1.047, 0, 0]); } g.box(0.9, 0.07, 0.07, d, 0, 0.42, 1.25); return { body: g }; }
 /** Home of the storks: an old wheel on a pole. */
-export const NEST = 4.5;
-function nest(): Scene { const g = new Geo(445); g.cyl(0.15, 0.22, NEST, 7, '#7a5f48', 0, NEST / 2 - 0.1, 0); for (const k of [-1, 1]) g.box(0.1, 1.1, 0.1, '#6a503c', k * 0.36, NEST - 0.6, 0, [0, 0, k * -0.75]); g.cyl(0.95, 0.95, 0.09, 12, '#6a503c', 0, NEST - 0.1, 0); for (let i = 0; i < 46; i++) { const a = i * 2.4, d = 0.68 + (i % 4) * 0.1; g.box(1, 0.06, 0.06, ['#8f7654', '#a78c64', '#6f5a42'][i % 3], Math.cos(a) * d, NEST + 0.02 + (i % 5) * 0.085, Math.sin(a) * d, [0.1 * ((i % 3) - 1), -a + Math.PI / 2 + ((i % 5) - 2) * 0.14, 0.12 * ((i % 3) - 1)]); } g.cyl(0.72, 0.6, 0.14, 10, '#c9ad78', 0, NEST + 0.12, 0); return { body: g }; }
+const NEST = 4.5;
+function nest(): Scene { const g = new Geo(445); g.cyl(0.15, 0.22, NEST, 7, '#7a5f48', 0, NEST / 2 - 0.1, 0); for (const k of [-1, 1]) g.box(0.1, 1.1, 0.1, '#6a503c', k * 0.36, NEST - 0.6, 0, [0, 0, k * -0.75]); g.cyl(0.95, 0.95, 0.09, 12, '#6a503c', 0, NEST - 0.1, 0); for (let i = 0; i < 46; i++) { const a = i * 2.4, d = 0.68 + (i % 4) * 0.1; g.box(1, 0.06, 0.06, ['#8f7654', '#a78c64', '#6f5a42'][i % 3], Math.cos(a) * d, NEST + 0.02 + (i % 5) * 0.085, Math.sin(a) * d, [0.1 * ((i % 3) - 1), -a + Math.PI / 2 + ((i % 5) - 2) * 0.14, 0.12 * ((i % 3) - 1)]); } g.cyl(0.72, 0.6, 0.14, 10, '#c9ad78', 0, NEST + 0.12, 0); return { body: g, home: { kind: 'stork', y: NEST + 0.1 } }; }
 /** A great windmill over the fields. */
 export function mill(g: Geo, l: Geo) {
   g.cyl(4.3, 4.6, 0.6, 10, C.stoneDark, 0, 0.1, 0); g.loft([[0, 0.3, 0, 3.7], [0, 4, 0, 3], [0, 8.6, 0, 2.3]], 10, '#e4d8c0', undefined, 0.05); g.cyl(3.1, 3.3, 0.3, 10, C.timber, 0, 3.8, 0); ring(10, (c, s) => g.box(0.1, 0.9, 0.1, C.timberDark, c * 3.2, 4.3, s * 3.2)); g.loft([[0, 8.5, 0, 2.6], [0, 9.8, 0, 1.9], [0, 11, 0, 0.1]], 10, '#a5502f'); g.box(1.3, 2.3, 0.3, '#6a4630', 0, 1.6, 3.45); for (const [x, y] of [[0, 5.6], [-1.2, 5], [1.2, 5]]) { l.box(0.5, 0.7, 0.1, '#ffd98a', x, y, 2.85 - Math.abs(x) * 0.22, undefined, 0); g.box(0.75, 0.12, 0.2, C.timberDark, x, y - 0.42, 2.9 - Math.abs(x) * 0.2); }
@@ -116,6 +150,25 @@ function cairn(): Scene { const g = new Geo(461); for (let i = 0; i < 6; i++) g.
 /** What is left of a watchtower. */
 function ruin(): Scene { const g = new Geo(462), s = ['#8d8894', '#9f99a6', '#7a7582']; ring(14, (c, q, i, a) => { const h = [3.4, 3.8, 3, 2.2, 1.2, 0.5, 0, 0, 0.4, 1, 1.8, 2.6, 3.2, 3.6][i]; for (let y = 0; y < h; y += 0.6) g.box(1.05, 0.56, 0.6, s[(i + Math.round(y * 2)) % 3], c * 2.3, y + 0.25, q * 2.3, [0, -a + Math.PI / 2, 0], 0.09); }); for (let i = 0; i < 8; i++) g.box(0.6, 0.45, 0.5, s[i % 3], 1.2 + (i % 4) * 0.9, 0.15, 2.6 + (i % 3) * 0.7, [i * 0.4, i, 0]); g.lump(0.6, '#7d8a50', -1.2, 0.2, 0.6, 0.2, 1, 0.5); return { body: g }; }
 
+// ---------- the gorge ----------
+/** Rags on a rope: whoever crosses the height ties one more. */
+function rags(): Scene { const g = new Geo(463), c = ['#c8503c', '#e2b04a', '#4f8f9a', '#efe6d2', '#8a5a9a']; for (const k of [-1, 1]) { g.cyl(0.09, 0.13, 4.4, 6, '#6f5444', k * 3, 2, 0, [0, 0, k * -0.07]); for (let i = 0; i < 5; i++) g.lump(0.3 + (i % 3) * 0.08, ['#8d8894', '#a39dab'][i % 2], k * 3 + Math.cos(i * 1.3) * 0.4, 0.12, Math.sin(i * 1.3) * 0.4, 0.2, 0, 0.7); }
+  const y = (t: number) => 3.95 - Math.sin(t * Math.PI) * 0.95; for (let i = 0; i < 12; i++) { const a = i / 12, b = (i + 1) / 12, x = -2.9 + 5.8 * a, u = -2.9 + 5.8 * b; g.box(Math.hypot(u - x, y(b) - y(a)) + 0.04, 0.035, 0.035, '#d8c9a4', (x + u) / 2, (y(a) + y(b)) / 2, 0, [0, 0, Math.atan2(y(b) - y(a), u - x)]); const col = c[i % 5], sway = Math.sin(i * 1.7) * 0.22, l = 0.62 + (i % 3) * 0.1, p = [x + 0.05, y(a) - 0.03, 0], q = [u - 0.05, y(b) - 0.03, 0], r = [u - 0.08, y(b) - l, sway], s = [x + 0.08, y(a) - l, sway * 0.7]; g.quad(p, q, r, s, col); g.quad(q, p, s, r, col, 0.86); g.tri(s, r, [(x + u) / 2, (y(a) + y(b)) / 2 - l - 0.2, sway * 1.2], col); g.tri(r, s, [(x + u) / 2, (y(a) + y(b)) / 2 - l - 0.2, sway * 1.2], col); } return { body: g }; }
+/** A needle of rock with the nest of an eagle on top. */
+const EYRIE = 7.2;
+function eyrie(): Scene {
+  const g = new Geo(464), s = ['#8b8490', '#9d96a4', '#77707e']; g.loft([[0, -0.5, 0, 1.9, 1.6], [0.1, 1.4, 0, 1.45, 1.2], [-0.1, 3.2, 0.1, 1.05, 0.95], [0.05, 5.2, 0, 0.8, 0.72], [0, EYRIE - 0.35, 0, 0.98, 0.86], [0, EYRIE - 0.1, 0, 0.8, 0.7]], 8, s[0], undefined, 0.13); g.loft([[1.5, -0.4, 0.6, 0.9, 0.8], [1.35, 1.2, 0.5, 0.6, 0.55], [1.15, 2.5, 0.35, 0.25, 0.2]], 7, s[1], undefined, 0.13); g.loft([[-1.4, -0.4, -0.5, 0.8, 0.8], [-1.25, 0.9, -0.4, 0.5, 0.5], [-1.05, 1.7, -0.3, 0.15, 0.15]], 7, s[2], undefined, 0.13);
+  for (let i = 0; i < 40; i++) { const a = i * 2.4, d = 0.72 + (i % 4) * 0.1; g.box(1.05, 0.07, 0.07, ['#7f664a', '#987c58', '#64503c'][i % 3], Math.cos(a) * d, EYRIE + (i % 5) * 0.085, Math.sin(a) * d, [0.1 * ((i % 3) - 1), -a + Math.PI / 2 + ((i % 5) - 2) * 0.14, 0.12 * ((i % 3) - 1)]); } g.cyl(0.74, 0.62, 0.14, 10, '#b99d6c', 0, EYRIE + 0.08, 0); for (const [x, z] of [[0.9, 0.9], [-1.1, 0.8], [0.3, -1.4]]) g.lump(0.34, '#8a9a58', x, 0.5 + x * 0.3, z, 0.2, 1, 0.4); return { body: g, home: { kind: 'eagle', y: EYRIE + 0.14 } };
+}
+/** Felled trunks between four stakes, and the axe still in the block. */
+function logs(): Scene { const g = new Geo(465); for (let row = 0, k = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++, k++) { const x = (i - (3 - row) / 2) * 0.72, y = 0.34 + row * 0.6; g.cyl(0.33, 0.35, 3.3 + (k % 3) * 0.2, 9, ['#7a5742', '#6b4b39', '#86624a'][k % 3], x, y, 0, [Math.PI / 2, 0, 0], 0.08); for (const e of [-1, 1]) { const z = e * (1.66 + (k % 3) * 0.1); g.cyl(0.28, 0.28, 0.03, 9, '#d9b483', x, y, z, [Math.PI / 2, 0, 0]); g.cyl(0.15, 0.15, 0.035, 8, '#bd9160', x, y, z, [Math.PI / 2, 0, 0]); } } for (const x of [-1.6, 1.6]) for (const z of [-1, 1]) g.cyl(0.06, 0.08, 1.7, 5, '#5c4434', x, 0.75, z, [0, 0, x * -0.05]);
+  g.cyl(0.46, 0.55, 0.62, 10, '#6b4b39', 2.7, 0.26, 0.9); g.cyl(0.43, 0.43, 0.04, 10, '#d9b483', 2.7, 0.58, 0.9); g.cyl(0.035, 0.045, 1.1, 5, '#a8784a', 2.98, 1.02, 0.9, [0, 0, -0.75]); g.box(0.12, 0.3, 0.07, '#9aa2b0', 2.62, 0.66, 0.9, [0, 0, -0.75]); for (let i = 0; i < 8; i++) g.box(0.24, 0.05, 0.1, i % 2 ? '#d9b483' : '#c79a68', 2.5 + Math.cos(i * 2.4) * (0.6 + i * 0.05), 0.04, 0.9 + Math.sin(i * 2.4) * (0.6 + i * 0.05), [0, i, 0.1]); return { body: g }; }
+/** Toadstools as tall as a child, in a ring. */
+function toadstools(): Scene { const g = new Geo(466); ring(7, (c, s, i) => { const h = 0.5 + ((i * 3) % 4) * 0.22, r = 0.34 + ((i * 5) % 3) * 0.1, x = c * 1.5, z = s * 1.4; g.loft([[x, -0.05, z, 0.16], [x + c * 0.04, h * 0.5, z, 0.11], [x + c * 0.08, h, z, 0.1]], 7, '#f1e6d2'); g.loft([[x + c * 0.08, h - 0.04, z, r], [x + c * 0.08, h + 0.05, z, r * 1.02], [x + c * 0.08, h + r * 0.5, z, r * 0.7], [x + c * 0.08, h + r * 0.75, z, r * 0.15]], 10, i % 3 === 2 ? '#d98a34' : '#c4402e', undefined, 0.04); if (i % 3 !== 2) for (let k = 0; k < 7; k++) { const a = k * 2.4, d = r * (0.35 + (k % 3) * 0.22); g.lump(0.05 + (k % 2) * 0.02, '#fbf3e4', x + c * 0.08 + Math.cos(a) * d, h + r * (0.74 - (d / r) * (d / r) * 0.62), z + Math.sin(a) * d, 0.05, 0, 0.6); } }); return { body: g }; }
+/** A charcoal burner's heap: turf over smouldering wood. */
+function kiln(): Scene { const g = new Geo(467), l = new Geo(468); g.loft([[0, -0.2, 0, 2.05], [0, 0.7, 0, 1.8], [0, 1.5, 0, 1.2], [0, 2.05, 0, 0.5]], 12, '#6e6040', undefined, 0.14); for (let i = 0; i < 16; i++) g.lump(0.34 + (i % 3) * 0.08, ['#7d7a42', '#8c6f3c', '#5f5a38'][i % 3], Math.cos(i * 2.4) * (1.75 - (i % 5) * 0.25), 0.35 + (i % 5) * 0.36, Math.sin(i * 2.4) * (1.75 - (i % 5) * 0.25), 0.2, 1, 0.5); g.cyl(0.42, 0.5, 0.3, 9, '#3c3230', 0, 2.1, 0); l.cyl(0.3, 0.3, 0.05, 8, '#ff8a3a', 0, 2.27, 0); for (const a of [0.7, 2.1, 5.2]) { const x = Math.cos(a) * 1.86, z = Math.sin(a) * 1.86; g.lump(0.3, '#2e2624', x, 0.4, z, 0.1, 1, 0.8); l.lump(0.19, '#ff7a2a', x * 1.06, 0.4, z * 1.06, 0.08, 1, 0.8); }
+  for (let i = 0; i < 7; i++) g.cyl(0.11, 0.12, 1.3, 6, i % 2 ? '#6b4b39' : '#7a5742', 2.9 + (i % 4) * 0.23 - (i > 3 ? -0.11 : 0), 0.12 + (i > 3 ? 0.2 : 0), 0.4, [Math.PI / 2, 0, 0]); g.cyl(0.035, 0.035, 1.9, 5, '#a8784a', 1.5, 1.05, 1.8, [0.3, 0, -0.2]); g.box(0.34, 0.4, 0.05, '#7c828e', 1.3, 0.2, 1.55, [0.3, 0, -0.2]); return { body: g, lit: l }; }
+
 /** What stands about: how it is made, on which land, how many, and how much room it needs. Every map has its own. */
 type Lot = [() => Scene, Biome, number, number][];
 /** The wide lands hold every region, so they show a little of everything. */
@@ -125,8 +178,8 @@ const SCENES: Partial<Record<MapId, Lot>> = {
   pass: [[spires, 'snow', 15, 2], [frozen, 'snow', 3, 2], [snowfort, 'snow', 3, 3], [camp, 'snow', 5, 3], [thaw, 'meadow', 14, 1.5]],
   mire: [[stilts, 'swamp', 4, 3], [planks, 'swamp', 4, 2.6], [nets, 'swamp', 4, 2.4], [cauldron, 'swamp', 3, 2.2], [totem, 'swamp', 5, 1.2], [wisps, 'swamp', 14, 1.2], [nets, 'autumn', 3, 2.4], [wisps, 'autumn', 5, 1.2]],
   market: [[theatre, 'blossom', 2, 2.9], [stall(0), 'blossom', 4, 2.8], [stall(1), 'blossom', 4, 2.8], [stall(2), 'blossom', 4, 2.8], [stall(3), 'blossom', 4, 2.8], [torii, 'blossom', 7, 3.2], [lamps, 'blossom', 14, 2.9], [crates, 'blossom', 9, 1.6], [sheaves, 'autumn', 6, 1.4], [rolls, 'autumn', 4, 2.4]],
+  wells: [[colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2]],
+  gorge: [[eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9]],
   balk: [[nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4]],
 };
 export const scenes = (of: MapId = MAP) => SCENES[of] ?? [];
-/** Is this the scene that storks live on? */
-export const isNest = (make: () => Scene) => make === nest;
