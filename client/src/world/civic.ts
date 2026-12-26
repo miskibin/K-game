@@ -1,8 +1,10 @@
+import { keepSpire } from './roofs.ts';
+import type { FieldStyle } from './fields.ts';
 import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
 import { CASTLE_SCALE, CASTLES } from '../../../shared/map.ts';
 import { C, Geo, ROOF, WORN, rng, solidMat } from './geo.ts';
-import { gable, pane, flag, ivy, cloth, door, furrow, spire } from './parts.ts';
+import { gable, pane, flag, ivy, cloth, door, furrow } from './parts.ts';
 import type { Moving } from './strong.ts';
 
 const oak = '#825137',
@@ -59,10 +61,11 @@ function lamp(g: Geo, x: number, y: number, z: number) {
   for (const k of [-1, 1]) g.cyl(0.11, 0.25, 0.16, 6, dark, x, y + k * 0.24, z);
   g.cyl(0.03, 0.03, 0.35, 5, hoop, x, y + 0.48, z);
 }
-function garden(side: Side, hops: boolean) {
+export function garden(side: Side, hops: boolean, style: FieldStyle = 'single') {
+  const joined = style !== 'single';
   const g = new Geo(722),
     r = rng(60);
-  for (const sign of [-1, 1]) {
+  if (!joined) for (const sign of [-1, 1]) {
     g.at(sign * 5.45, 0, 0, half, () => {
       for (let j = -2; j <= 2; j++) g.box(0.19, 1.32, 0.19, oak, j * 2.6, 0.55, 0, [0, 0, 0.08 * r()]);
       for (const h of [0.43, 0.92]) g.box(10.6, 0.16, 0.12, '#b48456', 0, h, 0);
@@ -70,18 +73,18 @@ function garden(side: Side, hops: boolean) {
     for (const h of [0.43, 0.92]) g.box(3.9, 0.15, 0.13, oak, sign * 3.48, h, 5.25);
     for (const x of [1.6, 5.3]) g.box(0.2, 1.25, 0.2, oak, sign * x, 0.53, 5.25);
   }
-  g.at(-5.4, 1.15, 5.2, 0.25, () => flag(g, 1.9, WORN[side].main, milk, 1.4));
-  for (const z of [-3.35, 0.65]) {
+  if (style !== 'rows') g.at(joined ? -5.84 : -5.4, 1.15, joined ? 5.84 : 5.2, 0.25, () => flag(g, 1.9, WORN[side].main, milk, 1.4));
+  for (const z of style === 'rows' ? [-3.65, 0.35, 4.35] : joined ? [-3.65, 0.35] : [-3.35, 0.65]) {
     if (hops) {
-      g.box(9.8, 0.18, 0.17, oak, 0, 4.52, z);
-      for (const dz of [-0.32, 0.32]) furrow(g, rng(dz < 0 ? 39 : 413), -5, 5, z + dz, 0.48, '#977049', 0.115);
-      for (const x of [-4.7, 0, 4.7]) {
+      g.box(joined ? 12 : 9.8, 0.18, 0.17, oak, 0, 4.52, z);
+      for (const dz of [-0.32, 0.32]) furrow(g, rng(dz < 0 ? 39 : 413), joined ? -5.8 : -5, joined ? 5.8 : 5, z + dz, 0.48, '#977049', 0.115);
+      for (const x of joined ? [-5.62, 0, 5.62] : [-4.7, 0, 4.7]) {
         g.cyl(0.095, 0.16, 4.8, 6, oak, x, 2.26, z);
         g.box(0.13, 1.45, 0.14, oak, x + Math.sign(-x || 1) * 0.52, 4, z, [0, 0, Math.sign(x || -1) * 0.78]);
         g.cyl(0.16, 0.16, 0.2, 6, hay, x, 4.52, z);
       }
-      for (let n = 0; n < 8; n++) {
-        const x = (n - 3.5) * 1.13;
+      for (let n = joined ? -1 : 0; n < (joined ? 9 : 8); n++) {
+        const x = (n - 3.5) * (joined ? 1.2 : 1.13);
         g.cyl(0.025, 0.025, 4.25, 4, hay, x, 2.36, z);
         for (let i = 0; i < 10; i++) {
           const a = 2.2 * i + n,
@@ -100,7 +103,7 @@ function garden(side: Side, hops: boolean) {
         }
       }
     } else
-      for (const x of [-3.6, 0, 3.6]) {
+      for (const x of joined ? [-4, 0, 4] : [-3.6, 0, 3.6]) {
         const h = 3.12 + r() * 0.6;
         g.loft(
           [
@@ -133,6 +136,7 @@ function garden(side: Side, hops: boolean) {
         for (let i = 0; i < 3; i++) fruit(g, x + 0.86 * Math.cos(i * 2.2), 0.202, z + 0.9 * Math.sin(i * 2.2), '#e54a23');
       }
   }
+  if (style === 'rows') return g.ground(0.7, 3);
   for (let i = 0; i < 38; i++) {
     const x = (r() - 0.5) * 10,
       z = 3.7 + r() * 1.25;
@@ -415,7 +419,7 @@ export function civicForts() {
                 g.box(0.23, 0.89, 0.53, C.stoneLight, 0, 11.58, 1.96);
               });
             g.cyl(2.43, 2.41, 0.25, 10, C.stoneLight, 0, 11.94, 0);
-            spire(g, 0, 12.05, 0, 2.71, 5.86, 10, team);
+            keepSpire(g, 12.05, 2.71, 5.86, team);
             g.at(0, 17.92, 0, 0, () => flag(g, 2.69, team, brass, 2.2));
           }
         });

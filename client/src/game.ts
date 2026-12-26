@@ -18,7 +18,8 @@ import type { Hud } from './hud.ts';
 import { Figure } from './world/figure.ts';
 import { Beast } from './world/beasts.ts';
 import { Drill } from './world/drill.ts';
-import { MODEL, Piece, look } from './world/fort.ts';
+import { isField } from './world/fields.ts';
+import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Rider } from './world/rider.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, Ram, WALK, farmGeo } from './world/strong.ts';
 import { SIZE, beds, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
@@ -167,20 +168,26 @@ export class Game {
 for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 && Math.random() < 0.2) { const w = t.kind === 'wall' || t.kind === 'gate' ? [2, 2] : SIZE[t.kind as Build].map((q) => q / 2); this.stage.fx.puff(t.x, t.z, w[0], w[1], 1, 0.4, 0.7); }
     // A building keeps its place but not its name, so it is found by where it stands.
     const place = (v: Snapshot['towers'][number]) => `${v.kind} ${v.side} ${v.x} ${v.z}`, spots = new Map<string, string>(); for (const [k, o] of this.keeps) if (!spots.has(place(o.v))) spots.set(place(o.v), k);
+    let fieldsChanged = false;
     for (const v of s.towers) {
       let key = spots.get(place(v));
+      if (isField(v.kind)) {
+        const wasBuilt = !!key && this.keeps.get(key)!.v.built === 1;
+        if (wasBuilt !== (v.built === 1)) fieldsChanged = true;
+      }
       if (!key) { key = v.key; const t = v.kind === 'tower' ? new Tower(v.side, v.x, standY(v.x, v.z), v.z) : new Piece(v.side, v.kind, v.x, standY(v.x, v.z), v.z, v.rot); this.keeps.set(key, { t, v, seen: true }); spots.set(place(v), key); if (v.built < 1) t.onDone = () => { const q = isWall(v.kind) ? [1.8, 1.8] : v.kind === 'trap' ? [1.5, 1.5] : SIZE[v.kind as Build].map((k) => k / 2 + 0.4); if (this.near(v) > 0.05) this.stage.fx.puff(v.x, v.z, q[0], q[1], isWall(v.kind) ? 5 : 20, 1.8, isWall(v.kind) ? 0.8 : 1.25); }; if (t instanceof Tower) this.stage.scene.add(t.root); if (this.siege) { const w = isWall(v.kind) ? (Math.abs(Math.sin(v.rot)) > 0.5 ? [2.2, 1] : [1, 2.2]) : SIZE[v.kind as Build].map((q) => q / 2 + 0.3); this.stage.woods.tidy(v.x, v.z, w[0], w[1]); } }
       const k = this.keeps.get(key)!; k.v = v; k.seen = true; this.wear?.finish(k.t, v); k.t.set(v.level, v.built, v.up !== null, damageStage(v.hp, v.built)); if (k.t instanceof Piece) { k.t.busy = v.built === 1 && (v.crew ? v.crew[0] > 0 && !v.full && !v.lack && !v.paused : true); }
     }
-    if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
+    if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
     if (this.damage) this.stage.fx.hearths.unshift(...this.damage.sync(this.keeps.values()));
     const losses = s.events.filter(e => e.e === 'slain');
     for (const [key, k] of this.keeps) {
       if (k.seen) continue;
       const destroyed = losses.some(e => e.side === k.v.side && e.role === k.v.kind && dist(e,k.v) < 0.2);
       if (destroyed && k.v.kind !== 'trap') this.damage?.collapse(k.v);
-      if (destroyed || this.friend(k.v.side) || s.out[k.v.side] || (this.siege && s.towers.some((t) => t.kind === 'gate' && k.v.kind === 'wall' && dist(t, k.v) < 0.5)) || (k.v.kind !== 'trap' && s.units.some((u) => dist(u, k.v) < 16))) { this.wear?.remove(k.t, destroyed); this.keeps.delete(key); k.t.collapse(); this.ruins.push(k.t); if (this.tower === k.v.id) this.tower = null; }
+      if (destroyed || this.friend(k.v.side) || s.out[k.v.side] || (this.siege && s.towers.some((t) => t.kind === 'gate' && k.v.kind === 'wall' && dist(t, k.v) < 0.5)) || (k.v.kind !== 'trap' && s.units.some((u) => dist(u, k.v) < 16))) { this.wear?.remove(k.t, destroyed); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); k.t.collapse(); this.ruins.push(k.t); if (this.tower === k.v.id) this.tower = null; }
     }
+    if (fieldsChanged) arrangeFields(this.keeps.values());
     this.stage.setHamlets(s.hamlets);
     U.uZone.value = s.zone ?? 999;
     const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
