@@ -22,7 +22,7 @@ import { bedModel, isField } from './world/fields.ts';
 import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Rider } from './world/rider.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo } from './world/strong.ts';
-import { neighbouringCrop, SIZE, beds, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
+import { neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Stage } from './world/stage.ts';
@@ -329,7 +329,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': this.sfx.no(); h.toast(T.DENIED[e.why]); this.lacking(e.why); break;
+      case 'denied': this.sfx.no(); h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
     }
   }
 
@@ -477,7 +477,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!has('barracks')) return { icon: 'barracks', text: tr('Postaw koszary (U)'), at: home };
     if (mine < 1 && near && men.length) return { icon: 'flag', text: tr('Zajmij wioskę'), at: near.h, pick: ids(men.filter((u) => !u.guard)) };
     if (s.stock.food < 15 && s.time > 60) return { icon: 'food', text: tr('Brakuje zboża. Postaw farmę (O)'), at: home, urgent: true };
-    if (s.people >= s.limit - 1 && s.limit < populationCap(this.realms.length)) return { icon: 'cottage', text: tr('Postaw chatę dla ludzi (I)'), at: home };
+    if (s.people >= s.limit - 1 && !this.crowded()) return { icon: 'cottage', text: tr('Postaw chatę dla ludzi (I)'), at: home };
     if (has('farm') < 2) return { icon: 'farm', text: tr('Postaw drugą farmę (O)'), at: home };
     if (!has('mill')) return { icon: 'mill', text: tr('Postaw młyn (T)'), at: home };
     if (!has('bakery')) return { icon: 'bakery', text: tr('Postaw piekarnię (C)'), at: home };
@@ -757,7 +757,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) {
       const p = this.stage.pick(x, y), what = this.placing; if (!p || !what) { this.setPlacing(null); return; } const ids: number[] = [];
       if (what === 'wall') { const a = this.anchor, b = corner(p); if (!a || dist(a, b) < 1) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); this.anchor = more ? b : null; this.pressed = this.lineCost = null; return; }
-      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); const bar = this.bar(t, all); if (bar) { this.hud.toast(T.DENIED[bar]); this.sfx.no(); return; } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; if (what === 'barracks') this.setPlacing(null); return;
+      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); const bar = this.bar(t, all); if (bar) { this.hud.toast(T.DENIED[bar]); this.sfx.no(); return; } if (what === 'cottage' && this.crowded()) { this.setPlacing(null); return this.refuse(T.DENIED.full); } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; if (what === 'barracks') this.setPlacing(null); return;
     }
     const p = this.stage.pick(x, y), ids = [...this.selected], what = this.placing; if (!p || !ids.length || !what) { this.setPlacing(null); return; }
     if (what === 'wall') { const a = this.anchor, b = this.snapEnd(p); if (!a) return; if (dist(a, b) < 1.5) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); const end = this.pieces(a, b).pop()!; if (more) { this.anchor = { x: end.x + Math.sin(end.rot) * 2, z: end.z + Math.cos(end.rot) * 2 }; this.pressed = null; } else this.setPlacing(null); return; }
@@ -941,6 +941,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
+    if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
     if (this.siege && what in S.cost) { const k = what as Place; if (this.snap!.stock.wood < priceOf(k, this.snap!.towers.filter((t) => t.kind === k && t.side === this.side).length).wood!) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
@@ -950,6 +951,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const i = SITES.map((q, k) => ({ q, k })).filter(({ q, k }) => (what === 'food') === (k < FIELDS.length) && !q.rich).sort((a, b) => dist(a.q, us[0]) - dist(b.q, us[0]))[0].k;
     this.send({ t: 'gather', ids: us.map((u) => u.id), site: i }); this.stage.fx.pulse(SITES[i].x, SITES[i].z, 2, SITES[i].r + 1, 0.6, '#ffd35c'); this.sfx.order();
   }
+  /** The cottages, sites included, hold as many people as a kingdom may have. */
+  crowded() { return this.siege && crowded(this.side, this.realms.length, this.snap?.towers.filter((t) => t.side === this.side && t.kind === 'cottage') ?? []); }
+  /** Why nobody is free. Another cottage is the advice only while it helps. */
+  handless() { return this.crowded() ? T.DENIED.spent : T.DENIED.hands; }
   /** Something cannot be done right now, and this is why. */
   refuse(why: string) { this.hud.toast(why, 'bad'); this.sfx.no(); }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }
