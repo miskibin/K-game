@@ -24,9 +24,9 @@ export const LAYOUTS: Plan[][] = [
     at('gate', -24, 6), wall(-24, 40, -24, -20), at('cottage', 28, -16),
     at('tower', -24, 40), at('cottage', 4, 20),
   ],
-  // A stepped curtain wraps the two barracks with a fortified corner facing the centre.
+  // A stepped curtain wraps the barracks with a fortified corner facing the centre.
   [
-    at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+    at('barracks', 18, 20), at('cottage', -12, 8),
     at('gate', 2, 32), wall(-24, 32, 8, 32), at('tower', 8, 32),
     wall(8, 32, 8, 40), wall(8, 40, 28, 40), at('tower', 28, 40),
     at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
@@ -38,7 +38,7 @@ export const LAYOUTS: Plan[][] = [
 ];
 /** An expeditionary camp. Two short independent barricades and a forward watch post. */
 const BOLD: Plan[] = [
-  at('barracks', 18, 20), at('barracks', -14, 20), at('cottage', -12, 8),
+  at('barracks', 18, 20), at('cottage', -12, 8),
   at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
   at('gate', 2, 32), wall(-20, 32, 20, 32), at('cottage', 28, -16),
   at('tower', 20, 32), at('gate', 36, 2), wall(36, 16, 36, -16),
@@ -66,7 +66,7 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
   });
   return [...out, ...todo.map((q) => q[1]), ...pits];
 }
-const FIGHT: Role[] = ['knight', 'bomber', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
+const FIGHT: Role[] = ['knight', 'templar', 'bomber', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
 /** The bot of the stronghold mode. It plays from the same snapshot as a human and never sees the simulation. */
 export class Warlord {
@@ -215,6 +215,11 @@ export class Warlord {
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; if (s.stock.wood < 45 && men > 9) return;
     if (rams < (easy ? 2 : Math.min(way.rams, 1 + Math.floor(s.time / 330))) && men >= 9 && s.time > (easy ? 480 : 240)) { buy('ram'); return; } if (men >= CFG.bots.skill[this.level].army) return;
     if (lads < (s.time > 1200 ? 4 : 2) && rams > 0 && !easy && s.time > 480 && men > 12) { buy('ladder'); return; } if (bows < way.bows && bows * way.mix < men && own.filter((t) => isWall(t.kind)).length > 10) { buy('archer'); return; }
-    const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, k = n('knight'), w = n('bomber'), t = n('thief'); buy(w * 2 < k ? 'bomber' : t * 3 < k ? 'thief' : 'knight');
+    const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, k = n('knight'), w = n('bomber'), t = n('thief');
+    const { knightsPerTemplar, hire } = CFG.siege;
+    if (!easy && k >= (n('templar') + 1) * knightsPerTemplar && (s.stock.bread ?? 0) >= hire.templar.bread! + hire.knight.bread! && s.stock.wood >= hire.templar.wood! + hire.knight.wood!) {
+      buy('templar'); return;
+    }
+    buy(w * 2 < k ? 'bomber' : t * 3 < k ? 'thief' : 'knight');
   }
 }

@@ -18,11 +18,11 @@ import { chestGeo } from './wonders.ts';
 const PX = 128;
 type Shot = { parts: { g: THREE.BufferGeometry; at?: [number, number, number] }[]; y: number; r: number; yaw?: number; pitch?: number };
 const one = (g: Geo, y: number, r: number, yaw = 0.45, pitch = 0.2): Shot => ({ parts: [{ g: g.build() }], y, r, yaw, pitch });
-const ROLES = { king: [2.72, 0.86], knight: [2.72, 0.84], thief: [2.6, 0.74], witch: [2.86, 1.08], peasant: [2.56, 0.9], archer: [2.62, 0.95], bomber: [2.62, 0.98] } as const;
+const ROLES = { king: [2.72, 0.86], knight: [2.72, 0.84], templar: [2.7, 0.9], thief: [2.6, 0.74], witch: [2.86, 1.08], peasant: [2.56, 0.9], archer: [2.62, 0.95], bomber: [2.62, 0.98] } as const;
 
 function people(s: Skin): Record<string, Shot> {
   const out: Record<string, Shot> = { unknown: { parts: [{ g: cloak(s) }, { g: hood(s), at: [0, 2.12, 0] }], y: 2.38, r: 0.88, yaw: 0.35, pitch: 0.05 } };
-  for (const [k, [y, r]] of Object.entries(ROLES)) out[k] = { parts: [{ g: costume(k as keyof typeof ROLES, s) }, { g: off(k as keyof typeof ROLES, s), at: [-0.56, 1.86, 0] as [number, number, number] }, { g: arm(k as keyof typeof ROLES, s, k === 'knight' || k === 'peasant' ? 'limb' : 'both'), at: [0.56, 1.86, 0] as [number, number, number] }], y, r, yaw: 0.42, pitch: 0.06 };
+  for (const [k, [y, r]] of Object.entries(ROLES)) out[k] = { parts: [{ g: costume(k as keyof typeof ROLES, s) }, { g: off(k as keyof typeof ROLES, s), at: [-0.56, 1.86, 0] as [number, number, number] }, { g: arm(k as keyof typeof ROLES, s, k === 'knight' || k === 'templar' || k === 'peasant' ? 'limb' : 'both'), at: [0.56, 1.86, 0] as [number, number, number] }], y, r, yaw: 0.42, pitch: 0.06 };
   return out;
 }
 function cloud(g: Geo, c: string) { g.lump(0.62, c, -0.45, 0.5, 0, 0.05, 2, 0.85, 0.03).lump(0.8, c, 0.25, 0.66, 0, 0.05, 2, 0.85, 0.03).lump(0.5, c, 0.95, 0.45, 0, 0.05, 2, 0.85, 0.03); }

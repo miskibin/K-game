@@ -240,7 +240,7 @@ export class Siege extends Sim {
    * wind-up alone lets an equally fast target escape before the first hit. */
   private followThrough(u: Unit, dt: number) {
     const t = u.target;
-    if (!t || u.mode !== 'fight' || t.mode !== 'walk' || (u.role !== 'knight' && u.role !== 'thief')) return;
+    if (!t || u.mode !== 'fight' || t.mode !== 'walk' || (u.role !== 'knight' && u.role !== 'templar' && u.role !== 'thief')) return;
     const d = dist(u, t), reach = this.reach(u, t);
     const step = CFG.speed * this.stride(u) * dt;
     if (!reach || d <= reach - step) return;

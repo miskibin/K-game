@@ -21,7 +21,7 @@ scene.background = new THREE.Color('#767d8c'); sun.position.set(-14, 22, 16); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7b8464' })); floor.receiveShadow = true; scene.add(sun, new THREE.HemisphereLight('#cfe2ff', '#8a8468', 1.7), floor, stand, crowd.group); U.uTime.value = 5;
 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
-const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'thief', 'witch', 'peasant', 'archer', 'bomber'];
+const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber'];
 const row = <T>(list: T[], gap: number, put: (q: T, x: number) => void) => list.forEach((q, i) => put(q, (i - (list.length - 1) / 2) * gap));
 const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
 const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { const f = new Figure(side); f.role = role; f.own = !!role; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = turn; f.show(); live.push(f); });

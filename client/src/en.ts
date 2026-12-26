@@ -1,5 +1,7 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Templariusz': 'Templar', 'Templariusze': 'Templars', 'Możesz mieć tylko jedne koszary.': 'You can only have one barracks.',
+  'Ciężki rycerz. Wytrzymuje więcej ciosów i co czwartym uderzeniem razi całą grupę.': 'Heavy knight. Takes more hits and strikes a whole group with every fourth blow.',
   'Miejsca: {n}': 'Capacity: {n}', 'Błąd autozapisu': 'Autosave failed', 'Pauza (Pause)': 'Pause (Pause)', 'Zapisz grę': 'Save game', 'Zapisano grę': 'Game saved', 'Błąd zapisu. Spróbuj ponownie': 'Save failed. Try again',
   'Wczytaj grę': 'Load game', 'Wczytywanie…': 'Loading…', 'Zapis ręczny': 'Manual save', 'Autozapis': 'Autosave',
   'Brak zapisów w tej przeglądarce.': 'No saved games in this browser.', 'Nie udało się odczytać zapisu.': 'Could not load the saved game.',
