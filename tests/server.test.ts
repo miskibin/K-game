@@ -42,3 +42,37 @@ test('two players: room, match, refresh, garbage, surrender, rematch', async () 
   a.log = []; a.send({ m: 'ready', on: true }); b2.send({ m: 'ready', on: true }); assert.equal((await a.wait('start')).side, 1, 'sides swap');
   a.ws.close(); b2.ws.close();
 });
+
+test('four connections receive team pings once and only the owner receives patrol updates', async () => {
+  const clients = Array.from({length:4},()=>new Client());
+  const [host,mate,...rivals] = clients;
+  try {
+    await Promise.all(clients.map(c=>c.open));
+    host.send({m:'create',name:'A'});
+    const {code}=await host.wait('room');
+    host.send({m:'game',game:'siege'});
+    for (const seat of [2,3]) host.send({m:'chair',seat,kind:'open'});
+    host.send({m:'team',seat:1,team:0});
+    host.send({m:'team',seat:3,team:2});
+    await host.wait('room',r=>r.game==='siege' && r.chairs[3].team===2);
+    for(const c of clients.slice(1)) {
+      c.send({m:'join',code,name:'B'});
+      await c.wait('room');
+    }
+    for (const c of clients) c.send({m:'ready',on:true});
+    const {s}=await host.wait('snap');
+    const ids=[s.units.find(u=>u.role==='knight')!.id];
+    host.send({m:'order',o:{t:'patrol',ids,x:0,z:0}});
+    for(let i=0;i<3;i++) host.send({m:'order',o:{t:'ping',x:32,z:40}});
+    const marker=await mate.wait('snap',m=>m.s.events.some(e=>e.e==='ping'));
+    const leg=await host.wait('snap',m=>m.s.units.some(u=>u.patrol && u.route?.length===2));
+    host.send({m:'order',o:{t:'stop',ids}});
+    await host.wait('snap',m=>m.s.time>leg.s.time && m.s.units.every(u=>!u.route));
+    for (const c of clients) {
+      await c.wait('snap',m=>m.s.time>marker.s.time);
+      const frames=c.log.flatMap(m=>m.m==='snap'?[m.s]:[]);
+      assert.equal(frames.flatMap(v=>v.events.filter(e=>e.e==='ping')).length,rivals.includes(c)?0:1);
+      if(c!==host) assert.ok(frames.every(v=>[...v.units,...v.foes,...v.mates].every(u=>!('route' in u))));
+    }
+  } finally { for(const c of clients) c.ws.close(); }
+});
