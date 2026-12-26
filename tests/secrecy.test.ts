@@ -197,3 +197,19 @@ test('the target of a joint attack never receives its invitation or countdown',(
   assert.equal(target.accords,undefined);
   assert.ok(!target.events.some(e=>e.e==='offer'||e.e==='agreed'));
 });
+
+test('only the owner can see or change the pause state, even in an alliance',()=>{
+  const s=new Siege(3,['king'],['even','even','even'],[0,0,2]);
+  const b=s.add(0,'mill',CASTLES[0]);
+  s.add(2,'knight',{x:b.x+6,z:b.z});
+  for(let i=0;i<6;i++) s.step();
+  const order={t:'production',id:b.id,all:true,paused:true} as const;
+  s.order(0,order);
+  for(const side of [1,2] as const) {
+    const seen=s.view(side).towers.find(t=>t.kind==='mill');
+    assert.ok(seen && seen.id===null);
+    assert.ok(!('paused' in seen) && !('crew' in seen));
+    s.order(side,{...order,paused:false});
+  }
+  assert.equal(s.view(0).towers.find(t=>t.id===b.id)?.paused,true);
+});

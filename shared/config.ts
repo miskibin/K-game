@@ -118,7 +118,9 @@ export const CFG = {
       hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
-    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
+    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
+    /** Grain above the minimum in batches, emergency food horizon in seconds and a timber surplus. */
+    reserveBatches: 3, foodHorizon: 40, timberSurplus: 400, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
     arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** So many build at one site, the second one adds `hand` of the first. When everybody has a place, up to `draft` workers leave theirs to build. */ hands: 2, hand: 0.5, draft: 2, eat: 60, starve: 12,
     /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
@@ -218,6 +220,9 @@ export const CFG = {
   bots: {
     skill: { easy: { think: 3, army: 14, towers: 2, stone: false, clever: false }, normal: { think: 1.15, army: 99, towers: 99, stone: true, clever: false }, hard: { think: 0.6, army: 99, towers: 99, stone: true, clever: true } },
     /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
+    // Review one workshop at a time. Leave a buffer between standing down and reopening.
+    workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
+    prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
     relations: {
       goodwill: 180, grudge: 240, pause: 75, gift: 35, trade: 30,
       // Price in units of wheat. Honoured trades help, but never buy goods below cost.

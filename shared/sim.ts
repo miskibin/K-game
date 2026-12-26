@@ -18,7 +18,7 @@ export interface Unit extends P {
   crown: number; stride: number; outside: number;
   /** For towers: level, how far built, and seconds left of an upgrade. For people: the tower they build or mend. */
   blows: number; push: P;
-  level: number; built: number; up: number; build: Unit | null;
+  level: number; built: number; up: number; paused?: boolean; build: Unit | null;
   /** Where an interrupted march was going, or whom it was after. */
   goal: P | null; after: Unit | null;
   rot: number; kills: number; den: number;
@@ -171,7 +171,7 @@ export class Sim {
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
-    if (o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {

@@ -47,6 +47,8 @@ function order(o: any): Order | null {
       return { t:'answer',id:o.id,yes:o.yes };
     case 'choose': return ids([o.id]) && (o.pick === 0 || o.pick === 1) ? { t: 'choose', id: o.id, pick: o.pick } : null;
     case 'betray': return { t: 'betray' };
+    case 'production': return Number.isSafeInteger(o.id) && o.id > 0 && typeof o.paused === 'boolean' && typeof o.all === 'boolean'
+      ? { t:'production', id:o.id, paused:o.paused, all:o.all } : null;
     case 'raze': return ids([o.id]) ? { t: 'raze', id: o.id } : null;
     case 'crown': return ids([o.id]) ? { t: 'crown', id: o.id } : null;
   }

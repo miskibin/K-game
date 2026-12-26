@@ -79,3 +79,9 @@ test('builders are audible only during recent progress on own sites', () => {
   assert.equal(site(3.3, .17), true);
   assert.ok(!town.read(village, high, own, 0, false).has('town-build'));
 });
+
+test('a paused shop falls silent once its last paid batch is delivered',()=>{
+  const finishing={...mill,paused:true};
+  assert.ok(workshopMix([finishing],cam).has('mill'));
+  assert.equal(workshopMix([{...finishing,crew:[0,1]}],cam).size,0);
+});
