@@ -59,7 +59,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.autoUpdate = false; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.visTex = new THREE.DataTexture(new Uint8Array(VW * VH), VW, VH, THREE.RedFormat); this.visTex.magFilter = this.visTex.minFilter = THREE.LinearFilter; this.visTex.needsUpdate = true; U.uVis.value = this.visTex;
     const s = this.scene; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
-    s.add(this.hemi);
+    s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
     const fill = new THREE.DirectionalLight('#a9c4ff', 0.35); fill.position.set(60, 40, -50); s.add(fill);
     s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); this.gameTime = gameTime;
@@ -120,7 +120,7 @@ export class Stage {
   /** Moves the sun: 0 is a golden afternoon, 1 is dusk. */
   setTime(k: number) {
     k = this.tune.day ?? k; this.day = k; const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#6b6488')); this.hemi.intensity = (1.62 - k * 0.32) * this.tune.sky;
+    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899')); this.hemi.intensity = (1.62 - k * 0.32) * this.tune.sky;
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
@@ -210,7 +210,7 @@ export class Stage {
       const y = fl.cloth.userData.y ?? fl.y; fl.cloth.position.y += (y - fl.cloth.position.y) * Math.min(1, dt * 7);
       const p = fl.cloth.geometry.attributes.position; for (let n = 0; n < p.count; n++) { const px = p.getX(n); p.setZ(n, Math.sin(px * 1.9 - U.uTime.value * 4 + i) * 0.13 * px); } p.needsUpdate = true;
     });
-    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.45) * (1 - gl * 0.3) * this.tune.sun;
+    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, U.uTime.value); this.life.update(dt, this.folk, c, this.danger); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }

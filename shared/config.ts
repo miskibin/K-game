@@ -91,6 +91,9 @@ export const CFG = {
 
   /** The stronghold mode, where it differs. */
   siege: {
+    /** Seconds. Weather rolls independently of the light cycle. */
+    daylight: { cycle: 360, transition: 24, night: 24 },
+    clearSeconds: [190, 290], badWeatherSeconds: [25, 40],
     start: ['king', 'knight', 'knight', 'witch', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50 },
     /** Everything is built on a grid of this many metres. */
     cell: 4,

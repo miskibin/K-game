@@ -9,9 +9,12 @@ type Scene = 'menu' | 'match' | 'none';
 const TRACKS = {
   menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
   forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
+  rain: 'ambient/rain', desert: 'ambient/desert', meadow: 'ambient/meadow', night: 'ambient/night', dawn: 'ambient/dawn',
 } as const;
 type Id = keyof typeof TRACKS;
-const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind'];
+const CALM: Id[] = ['bed', 'council', 'hymn'];
+const AMBIENT = ['forest', 'water', 'castle', 'wind', 'rain', 'desert', 'meadow', 'night', 'dawn'] as const;
+const isAmbient = (id: Id) => (AMBIENT as readonly Id[]).includes(id);
 
 class Loop {
   gain: GainNode; private el: HTMLAudioElement | null = null; private want = 0; private busy = false;
@@ -19,7 +22,7 @@ class Loop {
   constructor(ctx: AudioContext, out: AudioNode, url: string, trim: number, onEnd: (() => void) | null = null) { this.ctx = ctx; this.url = url; this.trim = trim; this.onEnd = onEnd; this.gain = ctx.createGain(); this.gain.gain.value = 0; this.gain.connect(out); }
   /** Moves towards a volume. The file loads the first time it is needed and rests when silent. */
   set(v: number, sec: number) {
-    if (Math.abs(v - this.want) < 0.01 && (v === 0 || this.el || this.busy)) return;
+    if (v === this.want && (v === 0 || this.el || this.busy)) return;
     this.want = v; this.gain.gain.setTargetAtTime(v * this.trim, this.ctx.currentTime, sec / 3);
     if (v > 0) void this.start(); else setTimeout(() => { if (this.want === 0) this.el?.pause(); }, sec * 1400);
   }
@@ -48,7 +51,7 @@ export class Music {
   constructor(base = '/audio/') {
     this.shops = new Workshops(this.ctx, this.nature, base);
     this.master.connect(this.ctx.destination); this.nature.connect(this.ctx.destination);
-    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, AMBIENT.includes(id) ? this.nature : this.master, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm() : null);
+    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, isAmbient(id) ? this.nature : this.master, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm() : null);
   }
   async unlock() { if (this.ctx.state !== 'running') { await this.ctx.resume(); for (const l of Object.values(this.loops)) l.play(); } }
   setVolume(music: number, effects: number) { this.master.gain.setTargetAtTime(music, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(effects * 0.8, this.ctx.currentTime, 0.1); }
@@ -77,8 +80,10 @@ export class Music {
       const base: Id = this.closing ? 'dread' : CALM[this.calm];
       if (this.level === 2) { on.combat = 1; } else { if (!this.resting || this.closing) on[base] = this.level === 1 ? 0.7 : 0.85; if (this.level === 1) on.drums = 0.4; }
     }
-    for (const id of Object.keys(TRACKS) as Id[]) if (!AMBIENT.includes(id)) this.loops[id].set(on[id] ?? 0, sec);
+    for (const id of Object.keys(TRACKS) as Id[]) if (!isAmbient(id)) this.loops[id].set(on[id] ?? 0, sec);
   }
   /** Sounds of the place the camera looks at, each from 0 to 1. */
-  ambience(a: { forest: number; water: number; castle: number; wind: number }) { for (const id of ['forest', 'water', 'castle', 'wind'] as const) this.loops[id].set(Math.round(a[id] * 20) / 20, 1.2); }
+  ambience(a: Record<typeof AMBIENT[number], number>) {
+    for (const id of AMBIENT) this.loops[id].set(Math.round(a[id] * 100) / 100, 1.8);
+  }
 }
