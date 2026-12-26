@@ -4,6 +4,7 @@ import type { Rival } from './rival.ts';
 import type { Line } from './voices.ts';
 import * as THREE from 'three';
 import { tr } from './lang.ts';
+import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
 import { HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
 import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Summary, TowerView, Weather } from '../../shared/types.ts';
@@ -53,7 +54,7 @@ export const FIGHTERS: Role[] = ['knight', 'templar', 'rider', 'spear', 'thief',
 const surface = (p: P): Surface => (onBridge(p) ? 'wood' : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
 /** What a listener at this point would hear, from 0 to 1. */
 export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, dawn: number) {
-  const near = Math.max(0.25, 1 - Math.max(0, zoom - 30) / 130), fall = (d: number, r: number) => Math.max(0, 1 - Math.max(0, d) / r);
+  const near = Math.max(0.6, 1 - Math.max(0, zoom - 30) / 450), far = earshot(zoom), fall = (d: number, r: number) => Math.max(0, 1 - Math.max(0, d) / (r + far));
   const woods = Math.max(0, ...FORESTS.map((f) => fall(dist(f, p) - f.r, 14)));
   return { ...natureMix(biomeAt(p), near, woods, weather, dusk, dawn),
     water: near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
@@ -71,7 +72,7 @@ export class Game {
   placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick = { id: 0, t: 0 };
   private actors = new Map<string, Actor>(); private dying: Actor[] = [];
   private clock = 0; private side: Side; private lastEvent: P | null = null; private keys = new Set<string>();
-  private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false }; private drag: { x: number; y: number; on: boolean } | null = null; private pan: { x: number; y: number; x0: number; y0: number; moved: boolean; order: boolean } | null = null; private leftAt = 0;
+  private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false }; private drag: { x: number; y: number; on: boolean; turn: boolean } | null = null; private pan: { x: number; y: number; x0: number; y0: number; moved: boolean; order: boolean; turn: boolean } | null = null; private leftAt = 0;
   private marker: THREE.Mesh; private ended: { t: number; at: P | null } | null = null; private off = new AbortController(); 
   private stage: Stage; private hud: Hud; private sfx: Sfx; private music: Music; send: (o: Order) => void;
   edgePan = true; /** Told when the player switches it with a key. */ onEdge: ((on: boolean) => void) | null = null;
@@ -184,10 +185,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private lost(s: Snapshot) { return s.out.every((o, q) => o || !this.friend(q)); }
   private cardId = 0; private held: (Side | null)[] = []; /** Is the own ruler a queen? */ private get queen() { return this.realms[this.side].look.queen; }
   private swept = ''; private told = { ids: new Set<number>(), t: -9999 };
-  private near(p: P) { return Math.max(0, 1 - Math.hypot(p.x - this.stage.cam.x, p.z - this.stage.cam.z) / (40 + this.stage.cam.d * 0.7)) * Math.max(0.35, 1 - this.stage.cam.d / 260); }
+  private near(p: P) { return Math.max(0, 1 - Math.hypot(p.x - this.stage.cam.x, p.z - this.stage.cam.z) / (40 + this.stage.cam.d * 0.7)) * Math.max(0.5, 1 - this.stage.cam.d / 380); }
   private towerShot(x: number, z: number, fire: boolean) {
     const cam = this.stage.cam;
-    const pan = Math.max(-0.8, Math.min(0.8, (x - cam.x) / (18 + cam.d * 0.4)));
+    const pan = Math.max(-0.8, Math.min(0.8, this.stage.aside({ x, z }) / (18 + cam.d * 0.4)));
     this.sfx.tower(this.near({ x, z }), pan, fire);
   }
   /** Strike the near face, not the centre buried under a roof. Only match
@@ -225,7 +226,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         if (e.kind === 'fire') break;
         if (e.kind === 'stone') { fx.puff(e.x,e.z,1.6,1.6,9,2,1.4); this.stage.shake(0.11*this.near(e)); this.sfx.crash(this.near(e)*0.7); break; }
         if (e.king && e.side !== this.side) this.rival?.blood(false); else this.rival?.fight();
-        const cam = this.stage.cam, pan = Math.max(-0.8, Math.min(0.8, (e.x - cam.x) / (18 + cam.d * 0.4)));
+        const cam = this.stage.cam, pan = Math.max(-0.8, Math.min(0.8, this.stage.aside(e) / (18 + cam.d * 0.4)));
         const building = this.siege && this.snap!.towers.find(t => t.x === e.x && t.z === e.z && t.side === e.side && t.kind !== 'trap');
         const own = e.side === this.side, hit = building ? null : this.actorNear(e.x, e.z), near = this.near(e), key = `${e.fx},${e.fz},${s0(this.snap!.time)}`; hit?.fig.flinch(e.fx, e.fz, e.kind === 'charge' ? 1.9 : e.kind === 'sweep' ? 1.1 : e.kind === 'arrow' ? 0.35 : 0.6);
         // Both figures freeze for a blink when steel meets its target, so a blow has weight.
@@ -370,7 +371,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private *hands() { for (const a of this.actors.values()) if (a.fig instanceof Figure && a.fig.role === 'peasant') yield a as Actor & { fig: Figure }; }
   /** Hooves throw up dust or grass, and beat louder at a gallop. */
   private hoof(a: Actor, hard: number) {
-    const n = this.near(a), d = this.stage.cam.d; if (d > 150 || n < 0.02) return; this.sfx.hoof(n * (0.45 + hard * 0.55), Math.max(-0.8, Math.min(0.8, (a.x - this.stage.cam.x) / (18 + d * 0.4))));
+    const n = this.near(a), d = this.stage.cam.d; if (d > 150 || n < 0.02) return; this.sfx.hoof(n * (0.45 + hard * 0.55), Math.max(-0.8, Math.min(0.8, this.stage.aside(a) / (18 + d * 0.4))));
     if (hard > 0.4 && d < 110 && Math.random() < 0.6) { const h = a.fig.heading, on = surface(a); this.stage.fx.burst(a.x - Math.sin(h) * 1.2 + (Math.random() - 0.5), a.z - Math.cos(h) * 1.2 + (Math.random() - 0.5), on === 'grass' ? '#a8a06c' : on === 'mud' ? '#6a5140' : on === 'stone' ? '#b9b4ac' : '#c9b48a', 2, 2.2); }
   }
   /** The tool meets wood, straw or stone. */
@@ -543,21 +544,21 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
     el.addEventListener('pointerdown', (e) => {
       if (this.ended) return;
-      // The right button drags the valley; released on the spot, it is an order.
-      if (e.button === 1 || (e.button === 2 && !this.placing)) { e.preventDefault(); this.pan = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, order: e.button === 2 }; el.setPointerCapture(e.pointerId); return; }
+      // The right button drags the valley; released on the spot, it is an order. With Ctrl any button turns the view.
+      if (e.button === 1 || (e.button === 2 && (!this.placing || e.ctrlKey))) { e.preventDefault(); this.pan = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, order: e.button === 2 && !this.placing, turn: e.ctrlKey }; el.setPointerCapture(e.pointerId); return; }
       if (e.button === 0 && this.placing) { if (this.placing === 'wall' && !this.anchor) { const p = this.stage.pick(e.clientX, e.clientY); this.anchor = p && (this.siege ? corner(p) : this.snapEnd(p)); this.pressed = { x: e.clientX, y: e.clientY }; } else this.plant(e.clientX, e.clientY, e.shiftKey); return; } if (e.button === 2 && this.placing) { this.setPlacing(null); return; }
-      if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, on: false }; el.setPointerCapture(e.pointerId); }
+      if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, on: false, turn: e.ctrlKey }; el.setPointerCapture(e.pointerId); }
     }, o);
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX, y: e.clientY, in: true };
-      if (this.pan) { const q = this.pan; if (!q.moved && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 7) { q.moved = true; q.x = e.clientX; q.y = e.clientY; document.body.classList.add('panning'); } if (q.moved) { this.stage.dragBy(q.x, q.y, e.clientX, e.clientY); q.x = e.clientX; q.y = e.clientY; } }
-      if (this.drag) { if (!this.drag.on && Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 6) this.drag.on = true; if (this.drag.on) this.hud.box(this.drag.x, this.drag.y, e.clientX, e.clientY); }
+      if (this.pan) { const q = this.pan; if (!q.moved && Math.hypot(e.clientX - q.x0, e.clientY - q.y0) > 7) { q.moved = true; q.x = e.clientX; q.y = e.clientY; document.body.classList.add('panning'); } if (q.moved) { if (q.turn) this.stage.turnBy(e.clientX - q.x); else this.stage.dragBy(q.x, q.y, e.clientX, e.clientY); q.x = e.clientX; q.y = e.clientY; } }
+      if (this.drag) { if (!this.drag.on && Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 6) this.drag.on = true; if (this.drag.on && this.drag.turn) { document.body.classList.add('panning'); this.stage.turnBy(e.clientX - this.drag.x); this.drag.x = e.clientX; } else if (this.drag.on) this.hud.box(this.drag.x, this.drag.y, e.clientX, e.clientY); }
     }, o);
     addEventListener('pointerup', (e) => {
       if (this.pan && (e.button === 1 || e.button === 2)) { const q = this.pan; this.endPan(); if (q.order && !q.moved) this.command(e.clientX, e.clientY, e); }
       if (e.button === 0 && this.placing === 'wall' && this.anchor && this.pressed) { const far = Math.hypot(e.clientX - this.pressed.x, e.clientY - this.pressed.y) > 14; this.pressed = null; if (far) this.plant(e.clientX, e.clientY, e.shiftKey); return; }
       if (e.button !== 0 || !this.drag) return;
-      const d = this.drag; this.drag = null; this.hud.box(0, 0, 0, 0);
+      const d = this.drag; this.drag = null; this.hud.box(0, 0, 0, 0); if (d.turn) document.body.classList.remove('panning'); if (d.on && d.turn) return;
       if (d.on) { const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY); if (!e.shiftKey) this.selected.clear(); this.tower = null; for (const a of this.actors.values()) if (a.mine) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.4, a.z); if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) this.selected.add(a.mine.id); } this.refresh(); return; }
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
@@ -588,6 +589,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (e.code === 'KeyR') this.retreat();
       else if (e.code === 'Delete') this.raze();
       else if (e.code === 'KeyQ') this.pickRoles(FIGHTERS);
+      else if (e.code === 'Home') { e.preventDefault(); this.stage.north(); }
       else if (e.code === 'KeyF') this.idlers();
       else if (e.code === 'KeyH') this.castle();
       else if (e.code === 'Tab') { e.preventDefault(); this.cycle(e.shiftKey ? -1 : 1); }
@@ -784,11 +786,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       this.music.workplaces(this.snap!.towers, this.stage.cam, this.audibleSide);
     }
     if (this.siege && (this.gossip -= dt) < 0) {
-      this.gossip = 24 + Math.random() * 18; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30), a = near[Math.floor(Math.random() * near.length)];
-      if (a && c.d < 120 && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.8 * Math.max(0.55, 1 - c.d / 220), 20); this.murmur = Math.max(this.murmur, 9); }
+      this.gossip = 24 + Math.random() * 18; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30 + earshot(c.d)), a = near[Math.floor(Math.random() * near.length)];
+      if (a && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.8 * Math.max(0.55, 1 - c.d / 220), 20); this.murmur = Math.max(this.murmur, 9); }
     }
-    if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (c.d > 130 || this.battle()) return;
-    const i = HAMLETS.findIndex((h) => dist(h, c) < 26); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
+    if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (this.battle()) return;
+    const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
     const kind = this.stage.fauna.nearest(c, 26); if (kind) v.world(`beast-${kind}`, 0.34 * Math.max(0.35, 1 - c.d / 170), 4, 0.95 + Math.random() * 0.1);
   }
   refresh() { this.greet(); if (this.snap) this.hud.update(this.snap, this); }
@@ -800,7 +802,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (k.has('KeyA') || k.has('ArrowLeft')) x--; if (k.has('KeyD') || k.has('ArrowRight')) x++; if (k.has('KeyW') || k.has('ArrowUp')) z--; if (k.has('KeyS') || k.has('ArrowDown')) z++;
     // The view rolls while the pointer rests at an edge, faster the closer it gets, and a moment longer when it slips out of the window.
     if (this.edgePan && !this.drag && !this.pan && (m.in || performance.now() - this.leftAt < 1400) && document.hasFocus()) { const near = (q: number) => Math.max(0, Math.min(1, (e - q) / e)); const l = near(m.x), rt = near(innerWidth - 1 - m.x), t = near(m.y), b = near(innerHeight - 1 - m.y), f = (q: number) => (q > 0 ? 0.35 + q * 0.85 : 0); x += f(rt) - f(l); z += f(b) - f(t); }
-    const v = dt * (14 + this.stage.cam.d * 0.55); this.stage.goal.x += x * v; this.stage.goal.z += z * v;
+    const v = dt * (14 + this.stage.cam.d * 0.55); const go = this.stage.steer(x * v, z * v); this.stage.goal.x += go.x; this.stage.goal.z += go.z;
   }
   private actorAt(px: number, py: number): Actor | null {
     let best: Actor | null = null, bd = Infinity; const r = Math.max(30, 2600 / this.stage.cam.d);

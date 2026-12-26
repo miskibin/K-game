@@ -192,4 +192,5 @@ export const EN: Record<string, string> = {
   'Husarz z rozpędu bije prawie dwa razy mocniej, ale włócznik bije konnych najmocniej ze wszystkich.': 'A hussar at full gallop hits almost twice as hard, but nobody hits riders harder than a spearman.',
   'Każdy sam znajduje pracę w chacie drwala, na farmie, w kamieniołomie, kopalni, młynie, piekarni albo kuźni.': 'Everybody finds work alone: in a woodcutter’s hut, on a farm, in a quarry, a mine, a mill, a bakery or a smithy.',
   'Postaw kopalnię na rudzie (,)': 'Build a mine on ore (,)', 'Postaw kuźnię (.)': 'Build a smithy (.)', 'bogate złoże': 'rich deposit', 'małe złoże': 'small deposit', 'Zapas pełny': 'Store is full', 'Zapas pełny, praca stoi': 'The store is full, work has stopped',
+  'Ctrl i przeciągnij': 'Ctrl and drag', 'obróć widok': 'turn the view', 'ustaw widok jak na początku': 'set the view as it was at the start',
 };

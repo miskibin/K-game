@@ -117,13 +117,13 @@ export class Sfx {
   private field = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>();
   private engaged = false;
   /** One pair of independent loops for the whole fight, regardless of army size. */
-  battle(front: Front | null, cam: P & { d: number }) {
+  battle(front: Front | null, cam: P & { d: number; yaw?: number }) {
     if (!front && !this.field.size && !this.engaged) return;
     const now = this.ctx.currentTime;
     const dx = front ? front.x - cam.x : 0;
     const distance = front ? Math.hypot(dx, front.z - cam.z) : Infinity;
     const near = Math.max(0, 1 - distance / (44 + cam.d * 0.6)) * Math.max(0.18, 1 - cam.d / 250);
-    const pan = Math.max(-0.75, Math.min(0.75, dx / (20 + cam.d * 0.42)));
+    const pan = Math.max(-0.75, Math.min(0.75, (dx * Math.cos(cam.yaw ?? 0) - (front ? front.z - cam.z : 0) * Math.sin(cam.yaw ?? 0)) / (20 + cam.d * 0.42)));
     const size = front ? Math.min(1, front.size / 18) : 0;
     if (front && !this.engaged && front.size >= 10 && near > 0.3 && this.voices.on && this.bank.has('charge') && this.free('battleCry', 40)) {
       this.play('charge', 0.085 * near, 0.92, 0.04, 0, pan, this.speech);

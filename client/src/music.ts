@@ -92,7 +92,7 @@ export class Music {
     this.mix(8);
   }
   sawPlaying() { return this.shops.sawPlaying(); }
-  workplaces(towers: readonly TowerView[], cam: P & { d: number }, friendly: (side: Side) => boolean = () => true) {
+  workplaces(towers: readonly TowerView[], cam: P & { d: number; yaw?: number }, friendly: (side: Side) => boolean = () => true) {
     if (this.scene === 'match') this.shops.update(workshopMix(towers, cam, friendly));
   }
   private mix(sec: number) {

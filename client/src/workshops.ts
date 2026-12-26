@@ -5,19 +5,20 @@ import { level } from './levels.ts';
 type Shop = keyof typeof import('../../shared/config.ts').CFG.siege.jobs;
 type Mix = { gain: number; pan: number };
 
+/** What is on the screen is heard: from higher up a listener catches places farther from the middle, by so many metres. */
+export const earshot = (zoom: number) => Math.max(0, zoom - 45) * 0.35;
 /** Use only the current snapshot, never remembered buildings under fog. */
-export function workshopMix(towers: readonly TowerView[], cam: P & { d: number }, friendly: (side: Side) => boolean = () => true) {
+export function workshopMix(towers: readonly TowerView[], cam: P & { d: number; yaw?: number }, friendly: (side: Side) => boolean = () => true) {
   const mix = new Map<Shop, Mix & { weight: number }>();
-  const zoom = Math.min(1, (120 - cam.d) / 96);
-  if (zoom <= 0) return mix;
+  const zoom = Math.max(0.5, Math.min(1, 1 - (cam.d - 24) / 330)), reach = 22 + earshot(cam.d), turn = cam.yaw ?? 0;
   for (const t of towers) {
     if (!isShop(t.kind) || !friendly(t.side) || t.built < 1 || t.hp <= 0 || t.lack || t.full || t.crew?.[0] === 0) continue;
-    const dx = t.x - cam.x, distance = Math.hypot(dx, t.z - cam.z);
-    if (distance >= 22) continue;
-    const gain = zoom * Math.min(1, (22 - distance) / 18) ** 2;
+    const x = t.x - cam.x, z = t.z - cam.z, dx = x * Math.cos(turn) - z * Math.sin(turn), distance = Math.hypot(x, z);
+    if (distance >= reach) continue;
+    const gain = zoom * Math.min(1, (reach - distance) / (reach - 4)) ** 2;
     if (gain < 0.02) continue;
     // One loop per trade. Blend directions and keep the loudest copy.
-    const pan = Math.max(-0.8, Math.min(0.8, dx / 14));
+    const pan = Math.max(-0.8, Math.min(0.8, dx / (reach - 8)));
     const old = mix.get(t.kind);
     if (!old) mix.set(t.kind, { gain, pan: pan * gain, weight: gain });
     else {
