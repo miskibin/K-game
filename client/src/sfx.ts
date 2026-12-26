@@ -1,9 +1,11 @@
 import type { Front } from './tension.ts';
-import type { Lord, P } from '../../shared/types.ts';
+import type { Lord, MyUnit } from '../../shared/types.ts';
 import { level } from './levels.ts';
+import { armyMix, type Listener } from './armyAudio.ts';
 import { Voices } from './voices.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
 const TAKES = {
+  horse: ['horse-blow', 'horse-tack'],
   click: ['menu-select'], pactOffer: ['pact-offer'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
   swing: ['sword-swing'], parry: ['parry-1', 'parry-2', 'parry-3'], shield: ['shield-1', 'shield-2', 'shield-3'],
   timber: ['timber-1', 'timber-2'], masonry: ['masonry-1', 'masonry-2'],
@@ -18,9 +20,9 @@ const TAKES = {
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.055, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
 const STEP_GAP = 0.17;
-const FIELD = ['battle-line', 'battle-crowd'] as const;
+const FIELD = ['battle-line', 'battle-crowd', 'army-gear', 'army-march', 'army-talk'] as const;
 type Name = keyof typeof TAKES;
 export type Surface = 'grass' | 'dirt' | 'mud' | 'wood' | 'stone';
 
@@ -114,12 +116,24 @@ export class Sfx {
   }
   fall(vol: number) { this.play('heavy', vol * 0.14); }
 
-  private field = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>();
+  private field = new Map<typeof FIELD[number], { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>();
   private engaged = false;
-  /** One pair of independent loops for the whole fight, regardless of army size. */
-  battle(front: Front | null, cam: P & { d: number; yaw?: number }) {
-    if (!front && !this.field.size && !this.engaged) return;
+  private nextHorse = 0;
+  /** Called at 10 Hz in strongholds. Omitting the units also clears the ranks on pause and exit. */
+  battle(front: Front | null, cam: Listener, units: readonly MyUnit[] = []) {
     const now = this.ctx.currentTime;
+    const talk = this.voices.on && this.voices.talking;
+    const army = armyMix(units, cam);
+    this.layer('army-gear', army.gear, army.idlePan, this.world);
+    this.layer('army-march', army.march, army.marchPan, this.world);
+    this.layer('army-talk', this.voices.on && !talk ? army.talk : 0, army.idlePan, this.speech);
+    if (army.horse < 0.25) this.nextHorse = 0;
+    else if (!this.nextHorse) this.nextHorse = now + 2 + Math.random() * 4;
+    else if (now >= this.nextHorse && !talk) {
+      this.play('horse', army.horse * 0.058, 1, 0.065, 0, army.horsePan, this.world);
+      this.nextHorse = now + 13 + Math.random() * 16;
+    }
+    if (!front && !this.engaged && !this.field.has('battle-line') && !this.field.has('battle-crowd')) return;
     const dx = front ? front.x - cam.x : 0;
     const distance = front ? Math.hypot(dx, front.z - cam.z) : Infinity;
     const near = Math.max(0, 1 - distance / (44 + cam.d * 0.6)) * Math.max(0.18, 1 - cam.d / 250);
@@ -130,27 +144,31 @@ export class Sfx {
       this.engaged = true;
     }
     if (!front) this.engaged = false;
-    for (const name of FIELD) {
-      const crowd = name === 'battle-crowd';
-      const volume = near * (crowd ? (this.voices.on ? 0.52 * size : 0) : 0.52 + 0.77 * size);
-      let track = this.field.get(name);
-      if (volume < 0.025) {
-        if (track) {
-          track.gain.gain.setTargetAtTime(0, now, 0.18);
-          track.src.stop(now + 1); this.field.delete(name);
-        }
-        continue;
+    const gain = near * (talk ? 0.52 : 1);
+    this.layer('battle-line', gain * (0.44 + 0.58 * size), pan, this.out);
+    this.layer('battle-crowd', this.voices.on ? gain * 0.46 * size : 0, pan, this.speech);
+  }
+
+  /** At most one active loop per layer, regardless of the number of people. */
+  private layer(name: typeof FIELD[number], volume: number, pan: number, out: AudioNode) {
+    const now = this.ctx.currentTime;
+    let track = this.field.get(name);
+    if (volume < 0.025) {
+      if (track) {
+        track.gain.gain.setTargetAtTime(0, now, 0.18);
+        track.src.stop(now + 1); this.field.delete(name);
       }
-      if (!track) {
-        const b = this.bank.get(name); if (!b) continue;
-        const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), p = this.ctx.createStereoPanner();
-        src.buffer = b; src.loop = true; gain.gain.value = 0;
-        src.connect(gain).connect(p).connect(crowd ? this.speech : this.out); src.start(now, Math.random() * b.duration);
-        track = { src, gain, pan: p }; this.field.set(name, track);
-      }
-      track.gain.gain.setTargetAtTime(volume * level('ambient/' + name), now, 0.32);
-      track.pan.pan.setTargetAtTime(pan, now, 0.12);
+      return;
     }
+    if (!track) {
+      const b = this.bank.get(name); if (!b) return;
+      const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+      src.buffer = b; src.loop = true; gain.gain.value = 0;
+      src.connect(gain).connect(p).connect(out); src.start(now, Math.random() * b.duration);
+      track = { src, gain, pan: p }; this.field.set(name, track);
+    }
+    track.gain.gain.setTargetAtTime(volume * level('ambient/' + name), now, 0.32);
+    track.pan.pan.setTargetAtTime(pan, now, 0.12);
   }
   chop(vol: number) { this.ambient('axe', vol * 0.085); }
   tree(vol: number) { this.ambient('treefall', vol * 0.22); this.ambient('crows', vol * 0.07); }
@@ -163,7 +181,7 @@ export class Sfx {
   anvil(vol: number) { this.ambient('anvil', vol * 0.075, 1, 0.03); }
   bellows(vol: number) { this.ambient('bellows', vol * 0.05, 1, 0.08); }
   quench(vol: number) { this.ambient('quench', vol * 0.06); }
-  hoof(vol: number, pan = 0) { this.play('hoof', vol * 0.075, 1, 0.12, 0, pan, this.world); }
+  hoof(vol: number, pan = 0) { this.play('hoof', vol * 0.052, 1, 0.12, 0, pan, this.world); }
   /** The point goes in, and now and then the shaft knocks on a shield. */
   thrust(vol: number, pan = 0) { if (vol < 0.05 || !this.free('impact', 0.105)) return; this.play('stab', vol * 0.12, 1.06, 0.1, 0, pan); if (Math.random() < 0.4) this.play('shield', vol * 0.12, 1.15, 0.1, 0.02, pan); }
   /** A lance strikes home: wood that breaks over the weight of a horse. */
