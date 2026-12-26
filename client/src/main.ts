@@ -88,6 +88,7 @@ function menu() {
   if (screens.open) return resume();
   if (link.solo) {
     link.paused = true;
+    sfx.battle(null, stage.cam);
     if (game.rival) game.rival.paused = true;
   }
   screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo');

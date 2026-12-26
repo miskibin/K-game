@@ -27,6 +27,8 @@ class Loop {
     if (v > 0) void this.start(); else setTimeout(() => { if (this.want === 0) this.el?.pause(); }, sec * 1400);
   }
   rewind() { if (this.el) this.el.currentTime = 0; }
+  /** Preload without starting a muted audio element. */
+  prepare() { if (!this.el && !this.busy) void this.start(); }
   private async start() {
     if (!this.el) {
       if (this.busy) return; this.busy = true;
@@ -59,6 +61,8 @@ export class Music {
   menu() { this.scene = 'menu'; this.mix(2.5); }
   match() {
     this.scene = 'match'; this.level = 0; this.closing = false;
+    // Prepare the combat track before the first volley. Its gain stays at zero until battle.
+    this.loops.combat.prepare();
     // Leave the opening to the town and the lord's greeting.
     this.resting = true; this.turn = this.ctx.currentTime + 12 + Math.random() * 10;
     this.calm = Math.floor(Math.random() * CALM.length); this.mix(3);
