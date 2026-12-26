@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, W, biomeAt, dist, useMap, type Biome } from '../shared/map.ts';
+import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
 import { findPath } from '../shared/path.ts';
 import { Room } from '../shared/room.ts';
 import { Siege, clash, course, fits, siteOf, snap, standing } from '../shared/siege.ts';
@@ -168,4 +168,8 @@ test('battle music needs a battle, not wolves or somebody passing by', () => {
 test('Gromisław marches long before the baron does', () => {
   const first = (lord: Lord) => { let a = 5; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(4), bot = new Warlord(1, 'normal', rnd, [0, 1], lord), keep = HOMES[0]; while (!s.over && s.time < 900) { s.step(); if (s.n % 2 === 0) for (const o of bot.think(s.view(1))) s.order(1, o); if (s.n % 20 === 0 && s.units.filter((u) => u.side === 1 && u.role === 'knight' && dist(u, keep) < 75).length > 1) return s.time; } return 900; };
   const bold = first('gromislaw'), calm = first('baron'); assert.ok(bold < 600, `he set out at ${bold}`); assert.ok(bold < calm - 60, `${bold} against ${calm}`);
+});
+
+test('the border of a land agrees with the land itself', () => {
+  useMap('realm'); for (let x = -230; x <= 230; x += 11) for (let z = -170; z <= 170; z += 11) { const e = borderAt({ x, z }); assert.equal(e.b, biomeAt({ x, z })); assert.notEqual(e.next, e.b); assert.ok(e.m >= 0); }
 });

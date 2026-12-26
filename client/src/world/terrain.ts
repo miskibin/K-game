@@ -52,7 +52,10 @@ function facets(mat: THREE.MeshLambertMaterial) {
         vec2 fw = vW.xz + vec2(gn(vW.xz * 0.55), gn(vW.xz * 0.55 + 31.0)) * 1.5, fs = vec2(fw.x - fw.y * 0.577, fw.y * 1.155) * 1.25, fi = floor(fs), ff = fs - fi; float up3 = step(1.0, ff.x + ff.y);
         vec2 fc = fi + mix(vec2(0.333), vec2(0.667), up3), mid = vec2(fc.x + fc.y * 0.5, fc.y * 0.866) / 1.25 - (fw - vW.xz);
         float close3 = 1.0 - smoothstep(0.10, 0.24, length(fwidth(vW.xz))), tone3 = gh(fi + up3 * 17.3) - 0.5;
-        vec2 gx3 = dFdx(gu), gy3 = dFdy(gu); vec3 paint = mix(texture2D(uGround, gu).rgb, textureGrad(uGround, (mid + uPaint.zw) / gs, gx3, gy3).rgb * (1.0 + tone3 * 0.09), close3);`);
+        vec2 gx3 = dFdx(gu), gy3 = dFdy(gu); vec3 paint = mix(texture2D(uGround, gu).rgb, textureGrad(uGround, (mid + uPaint.zw) / gs, gx3, gy3).rgb * (1.0 + tone3 * 0.09), close3);
+        // Grass is no sheet of paper: its facets are soft, with a mottle of dry and lush blades that fades with the distance.
+        float green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b)), fine3 = 1.0 - smoothstep(0.05, 0.16, length(fwidth(vW.xz))), mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint = mix(paint, mix(paint, texture2D(uGround, gu).rgb, 0.55) * (1.0 + mot * vec3(0.62, 0.46, 0.30)), green3);`);
   };
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }
