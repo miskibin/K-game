@@ -158,3 +158,16 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .fate { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 5; width: min(430px, 90vw); padding: 11px 14px 14px; overflow: hidden; background: rgba(27, 24, 46, .96); animation: slide .25s; } .fate header { display: flex; justify-content: space-between; } .fate header strong { font: 600 14px/1.3 var(--head); color: var(--gold); } .fate small { color: var(--soft); font-size: 12px; } .fate p { margin: 3px 0 10px; font-size: 16px; font-weight: 600; } .fate > s { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way { display: grid; align-content: start; justify-items: center; gap: 3px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .08); } .way:hover { background: rgba(255, 194, 102, .2); border-color: var(--gold); } .way u { display: flex; gap: 8px; } .way.off { opacity: .5; } .plus > b { color: #7fe08f; } .minus > b { color: #ff9ba0; }
 @media (max-width: 1380px) { .fate { left: 340px; transform: none; } }
+
+/* Treaty controls stay separate from the price of an ordinary trade. */
+.parley { width: min(390px, calc(100vw - 24px)); max-height: calc(100vh - 82px); overflow: auto; }
+.realm .btn { padding-inline: 8px; }
+.proposal, .offer.terms { display: grid; gap: 5px; font-size: 14px; }
+.proposal { border-top: 1px solid var(--line); padding-top: 8px; }
+.proposal small, .offer.terms small { color: var(--soft); line-height: 1.4; }
+.proposal > div, .offer.terms > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.offers:not(:empty) { max-height: 49vh; overflow-y: auto; pointer-events: auto; }
+.treaties:empty { display: none; }
+.treaties .panel { padding: 5px 10px; font-size: 13px; color: var(--gold); }
+.offer.terms { width: min(330px, calc(100vw - 32px)); padding: 10px 12px; background: rgba(27,24,46,.96); }
+.offer.terms .btn { width: auto; font-size: 13px; padding: 4px 8px; }

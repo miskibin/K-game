@@ -154,7 +154,7 @@ export class Room {
       this.botSeed = (Math.imul(this.botSeed, 1664525) + 1013904223) >>> 0;
       return this.botSeed / 4294967296;
     } : Math.random;
-    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord, this.sim!.map) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
+    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord, this.sim!.map, this.botSeed) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
     for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
   }
 

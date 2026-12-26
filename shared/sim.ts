@@ -171,7 +171,7 @@ export class Sim {
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
-    if (o.t === 'raze' || o.t === 'man' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {
@@ -683,17 +683,26 @@ export class Sim {
   }
   protected kill(u: Unit) { u.alive = false; u.lostAt = this.time; this.drop(u); }
 
+  protected canClaim(_side: Side, _hamlet: number) { return true; }
+  protected capture(side: Side, hamlet: number) {
+    this.captures[hamlet] = null;
+    this.owners[hamlet] = side;
+    this.log.captures.push({ side, time:this.time, hamlet });
+    this.emit('both', {e:'captured',hamlet,side});
+    this.blink();
+  }
   /** A village goes to whoever stands in it unopposed. */
   protected flags(dt: number) {
-    const folk = this.sides.map((s) => this.alive(s));
+    const folk = this.sides.map((s) => this.hoods ? this.alive(s) : this.alive(s).filter(u => u.role === 'king' || isFighter(u.role)));
     HAMLETS.forEach((h, i) => {
       const at = this.sides.filter((s) => folk[s].some((u) => dist(u, h) < CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
       if (at.some((s) => !this.friend(s, at[0]))) { if (c) c.paused = true; return; }
       if (!at.length || (o !== null && this.friend(o, at[0]))) { this.captures[i] = null; return; }
-      const s = c && at.includes(c.side) ? c.side : at[0];
+      const s = c && at.includes(c.side) && this.canClaim(c.side,i) ? c.side : at.find(q => this.canClaim(q,i));
+      if (s === undefined) { if (c) c.paused = true; return; }
       if (!c || c.side !== s) { c = this.captures[i] = { side: s, k: 0, paused: false }; if (this.owners[i] !== null) this.emit(this.owners[i]!, { e: 'raid', hamlet: i }); }
       c.paused = false; c.k += dt / CFG.captureTime; if (c.k < 1) return;
-      this.captures[i] = null; this.owners[i] = s; this.log.captures.push({ side: s, time: this.time, hamlet: i }); this.emit('both', { e: 'captured', hamlet: i, side: s });
+      this.capture(s,i);
     });
   }
 

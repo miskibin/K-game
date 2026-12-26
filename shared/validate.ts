@@ -31,7 +31,19 @@ function order(o: any): Order | null {
     case 'man': return ids(o.ids) && ids([o.id]) ? { t: 'man', ids: o.ids, id: o.id } : null;
     case 'offer': { const give = bag(o.give), want = bag(o.want); return seat(o.to) && give && want && Object.keys(give).length + Object.keys(want).length ? { t: 'offer', to: o.to as 0, give, want } : null; }
     case 'pact': return seat(o.to) ? { t: 'pact', to: o.to as 0 } : null;
-    case 'answer': return ids([o.id]) ? { t: 'answer', id: o.id, yes: o.yes === true } : null;
+    case 'propose': {
+      const t = o.terms;
+      if (!seat(o.to) || !t || typeof t !== 'object' || Array.isArray(t)) return null;
+      if (t.kind === 'demand' && Number.isSafeInteger(t.hamlet) && t.hamlet >= 0)
+        return { t:'propose', to:o.to, terms:{kind:'demand',hamlet:t.hamlet} };
+      if (t.kind === 'joint' && seat(t.target) && t.target !== o.to)
+        return { t:'propose', to:o.to, terms:{kind:'joint',target:t.target} };
+      return null;
+    }
+    case 'answer':
+      if (!ids([o.id]) || typeof o.yes !== 'boolean') return null;
+      if (o.tribute !== undefined) return o.yes && o.tribute === true ? { t:'answer',id:o.id,yes:true,tribute:true } : null;
+      return { t:'answer',id:o.id,yes:o.yes };
     case 'choose': return ids([o.id]) && (o.pick === 0 || o.pick === 1) ? { t: 'choose', id: o.id, pick: o.pick } : null;
     case 'betray': return { t: 'betray' };
     case 'raze': return ids([o.id]) ? { t: 'raze', id: o.id } : null;

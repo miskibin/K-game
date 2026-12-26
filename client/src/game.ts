@@ -294,6 +294,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'spawn': this.sfx.spawn(); break;
       case 'zone': if (e.stage === 'unmask') this.sfx.unhood(); else this.sfx.horn(); if (e.stage === 'warn') this.sfx.voices.news('news-fog'); if (e.stage === 'warn') h.big(tr('Nadciąga mgła'), tr('Za pół minuty dolina zacznie się zamykać')); if (e.stage === 'start') h.big(tr('Dolina się zamyka'), tr('Kieruj wszystkich ku wyspie')); if (e.stage === 'unmask') h.big(tr('Kaptury opadają'), tr('Od teraz nikt się nie ukryje')); break;
       case 'zoneLoss': h.toast(tr('{role} ginie we mgle.', { role: T.ROLE[e.role] }), 'bad'); break;
+      case 'agreed': h.toast(e.result === 'tribute' ? tr('Trybut zapłacony · {name}', {name:this.nameOf(e.with)}) : tr('Umowa zawarta: {name}', {name:this.nameOf(e.with)}), 'good'); break;
       case 'offer':
         if (e.kind === 'pact') this.sfx.pactOffer(); else this.sfx.coin();
         this.comment('news-offer', 0.25); break;

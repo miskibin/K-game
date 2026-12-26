@@ -25,7 +25,9 @@ export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: 
 /** An amount of each kind of goods. */
 export type Bag = Partial<Record<Goods, number>>;
 /** Something one kingdom proposed to another. Only the two of them know about it. */
-export interface Offer { id: number; from: Side; to: Side; kind: 'trade' | 'pact'; give: Bag; want: Bag; /** Seconds until it is withdrawn. */ left: number }
+export type Terms = { kind: 'demand'; hamlet: number } | { kind: 'joint'; target: Side };
+export interface Accord { from: Side; to: Side; left: number; terms: Terms; protected: number[]; marchIn: number }
+export interface Offer { id: number; from: Side; to: Side; kind: 'trade' | 'pact' | Terms['kind']; terms?: Terms; give: Bag; want: Bag; /** Seconds until it is withdrawn. */ left: number }
 /** A question the advisor asks. `debt` and `bill` only ever follow an answer of somebody else. */
 export type Fate = 'merchant' | 'refugees' | 'loggers' | 'cake' | 'birthday' | 'granary' | 'bet' | 'auction' | 'cook' | 'loan' | 'goat' | 'letter' | 'debt' | 'bill';
 export interface Card { id: number; kind: Fate; /** The kingdom it is about. */ who: Side; left: number }
@@ -66,7 +68,8 @@ export type Order =
   | { t: 'offer'; to: Side; give: Bag; want: Bag }
   /** Propose an alliance. */
   | { t: 'pact'; to: Side }
-  | { t: 'answer'; id: number; yes: boolean }
+  | { t: 'propose'; to: Side; terms: Terms }
+  | { t: 'answer'; id: number; yes: boolean; tribute?: true }
   /** Answer the advisor: the first or the second way. */
   | { t: 'choose'; id: number; pick: 0 | 1 }
   /** Leave the own allies. */
@@ -119,11 +122,12 @@ export type GameEvent =
   | { e: 'boon'; kind: Boon; mine: boolean; side: Side }
   | { e: 'vet'; x: number; z: number; role: Role }
   | { e: 'weather'; kind: Weather }
-  | { e: 'offer'; from: Side; kind: 'trade' | 'pact' }
+  | { e: 'offer'; from: Side; kind: Offer['kind'] }
   /** Goods changed hands with `with`. `asked` is true for the side that proposed it. */
   | { e: 'deal'; with: Side; gave: Bag; got: Bag; asked: boolean }
   | { e: 'fate'; news: FateNews; who: Side }
-  | { e: 'refused'; by: Side; kind: 'trade' | 'pact' }
+  | { e: 'refused'; by: Side; kind: Offer['kind'] }
+  | { e: 'agreed'; with: Side; result: 'tribute' | 'cession' | 'joint' }
   | { e: 'pact'; a: Side; b: Side }
   /** `by` left his allies, and `n` of his soldiers went over to `heir`. */
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
@@ -161,6 +165,7 @@ export interface Snapshot {
   people: number; free: number;
   /** Siege only: the team of every side right now, who has ever broken an alliance, and offers from and to this side. */
   teams?: number[]; traitors?: Side[]; offers?: Offer[];
+  accords?: Accord[]; proposalWait?: number;
   /** Siege only: how much of each kind of goods comes in or goes out in a minute, without purchases. */
   flow?: Record<Goods, number>;
   /** Siege only: the question the advisor asks this side right now. */
