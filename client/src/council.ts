@@ -74,7 +74,7 @@ export class CouncilPanel {
     'button',
     { type: 'button', class: 'purse civic-toggle', onclick: () => (this.root.hidden ? this.onOpen() : this.open(false)), 'aria-label': tr('Zarządzaj osadą'), 'data-tip': '' },
     this.face,
-    el('div', {}, this.status, el('span', { class: 'name' }, tr('Zadowolenie')))
+    el('div', {}, this.status)
   );
   readonly root = el('section', { class: 'council panel', hidden: true });
 

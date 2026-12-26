@@ -9,8 +9,13 @@ import * as T from './text.ts';
 
 const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'town' | 'work' | 'guard' | 'army';
 const KEY: Record<Place, string> = { orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U' };
-/** What stands on each page of the bar. A kind of goods between two buildings shows how the first one feeds the second. */
-const PAGES: Record<'work' | 'town' | 'guard', (Place | Goods | '|')[]> = { work: ['hut', 'quarry', '|', 'farm', 'food', 'mill', 'flour', 'bakery', '|', 'shaft', 'iron', 'smithy', '|', 'cottage'], town:['orchard','|','hopyard','hops','brewery','ale','inn','|','market'], guard: ['wall', 'gate', 'tower', 'trap'] };
+/** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
+type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
+const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
+  work: [['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['arms', T.GOODS.arms[0], ['shaft', 'iron', 'smithy']], ['people', tr('Ludzie'), ['cottage']]],
+  town: [['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
+  guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']]],
+};
 const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['army', tr('Wojsko')]];
 const TAB_ICON: Record<Tab, string> = { town: ICON.inn, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
 export const nameOf = (k: Place) => (k === 'tower' ? tr('Baszta') : T.ROLE[k]);
@@ -32,8 +37,12 @@ export class Forge {
   private cards = new Map<string, Card>(); private game: Game | null = null; private hint = '';
   constructor() {
     for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => this.open(k) }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
-    for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => (q === '|' ? el('hr') : q in S.cost ? this.house(q as Place) : el('div', { class: 'link', 'data-good': q }, el('i', { html: ICON[q as Goods] }))))));
+    for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
     this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.root.append(this.head, ...this.pages.values()); this.open('work');
+  }
+  private chain([out, name, way]: Chain) {
+    return el('div', { class: 'prod-line', style: `--n:${way.filter((q) => q in S.cost).length}` }, el('div', { class: 'prod-name' }, el('i', { html: ICON[out] }), name),
+      el('div', { class: 'prod-houses' }, ...way.map((q) => (q in S.cost ? this.house(q as Place) : el('div', { class: 'link', 'data-good': q }, el('i', { html: ICON[q as Goods] }))))));
   }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], price(S.cost[k]), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k))); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
@@ -47,7 +56,8 @@ export class Forge {
   private reason(k: string) { const w = this.cards.get(k)!.why; return w ? el('em', { class: 'why' }, w) : null; }
   open(t: Tab) { for (const [k, b] of this.tabs) b.classList.toggle('on', k === t); for (const [k, p] of this.pages) p.hidden = k !== t; }
   /** The page that holds this building. */
-  show(k: string) { this.open((PAGES.town as string[]).includes(k) ? 'town' : k === 'barracks' ? 'army' : (PAGES.guard as string[]).includes(k) ? 'guard' : 'work'); }
+  show(k: string) { this.open(this.pageOf(k)); }
+  private pageOf(k: string): Tab { const on = (p: 'town' | 'guard') => PAGES[p].some(([, , way]) => (way as string[]).includes(k)); return on('town') ? 'town' : k === 'barracks' ? 'army' : on('guard') ? 'guard' : 'work'; }
   bind(g: Game | null) {
     this.game = g; if (!g) return; this.head.hidden = !g.siege; this.open(g.siege ? 'work' : 'army'); this.hint = ''; const army = this.pages.get('army')!; (army.children[0] as HTMLElement).hidden = (army.children[1] as HTMLElement).hidden = !g.siege;
     for (const r of BUY) { const c = this.cards.get(r)!, em = price(wage(r, g.siege)); c.em.replaceWith(em); c.em = em; c.b.hidden = g.siege ? r === 'peasant' || r === 'witch' || r === 'thief' : r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || r === 'archer' || r === 'ram'; }
@@ -69,6 +79,6 @@ export class Forge {
     const ready = !g.siege || own.some((t) => t.kind === 'barracks' && t.built === 1), full = g.siege ? !s.free : s.units.length + s.queue.length >= s.limit;
     for (const r of BUY) { const c = this.cards.get(r)!, q = s.queue.filter((v) => v.role === r); set(c, locked(r) ?? (r === 'catapult' && s.units.filter(u => u.role === r).length + q.length >= S.catapult.limit ? T.DENIED.many : !ready ? T.DENIED.barracks : lack(wage(r, g.siege)) ?? (full ? (g.siege ? g.handless() : T.DENIED.limit) : null))); c.b.classList.toggle('locked', !!locked(r)); const num = q.length ? `+${q.length}` : ''; if (c.n.textContent !== num) c.n.textContent = num; c.bar.style.width = q.length ? `${(1 - Math.max(0, q[0].left) / (CFG.spawnTime - (g.siege?0:s.castle))) * 100}%` : '0'; }
     // The advisor's next step is marked here too, on its card and on the page that holds it.
-    const next: string = g.siege ? g.advice().icon : ''; if (next !== this.hint) { this.cards.get(this.hint)?.b.classList.remove('next'); this.cards.get(next)?.b.classList.add('next'); this.hint = next; const at = next === 'barracks' || BUY.includes(next as Buyable) ? 'army' : (PAGES.guard as string[]).includes(next) ? 'guard' : next in S.cost ? 'work' : ''; for (const [k, b] of this.tabs) b.classList.toggle('next', k === at); }
+    const next: string = g.siege ? g.advice().icon : ''; if (next !== this.hint) { this.cards.get(this.hint)?.b.classList.remove('next'); this.cards.get(next)?.b.classList.add('next'); this.hint = next; const at = next === 'barracks' || BUY.includes(next as Buyable) ? 'army' : next in S.cost ? this.pageOf(next) : ''; for (const [k, b] of this.tabs) b.classList.toggle('next', k === at); }
   }
 }
