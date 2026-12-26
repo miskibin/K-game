@@ -66,6 +66,23 @@ const round = (c: P, deg: number, r: number, kind: number): House => { const a =
 export let VILLAGE_R: number[] = [];
 export let HOUSES: House[] = [];
 
+/** Plans of the villages on open land: where each house stands around the flag, and how far it is turned away from it. Always four houses, so every village is worth the same. */
+const PLANS: [number, number, number][][] = [
+  // A green with a house at each corner; a street; a crescent; two farmsteads.
+  [[45, 10.6, 0], [138, 11.6, 0.25], [222, 10.4, -0.2], [318, 12, 0.1]], [[66, 10.2, 0.42], [116, 12.2, -0.46], [246, 10.2, 0.42], [296, 12.2, -0.46]], [[24, 12.4, 0], [68, 11.6, 0], [112, 11.6, 0], [156, 12.4, 0]], [[34, 11.8, 0.6], [78, 11.8, -0.6], [214, 11.8, 0.6], [258, 11.8, -0.6]],
+  // A corner with a house across; a row and a house across; a loose arc that opens to the fields; a close and a gatehouse.
+  [[0, 10, 0], [45, 13.8, 0], [90, 10, 0], [222, 11.4, 0.5]], [[42, 13.6, 0.7], [90, 10.2, 0], [138, 13.6, -0.7], [285, 11, 0.15]], [[18, 14.6, 0.5], [66, 10, 0.1], [120, 10.6, -0.2], [166, 14, -0.7]], [[60, 10.4, -0.9], [120, 10.4, 0.9], [168, 13.2, 0.2], [330, 12.6, 0]],
+];
+/** Puts the plan of a village down, turned so that the roads run between its houses. */
+function settle(c: P, k: number, roads: P[][]): House[] {
+  const near = roads.flat().filter((p) => dist(p, c) < 26); let best: House[] = [], most = -Infinity;
+  for (let turn = 0; turn < 360; turn += 5) for (const flip of [1, -1]) {
+    const all = PLANS[k % 8].map(([deg, r, off], i) => { const h = round(c, turn + deg * flip, r, i % 2 ? 1 : 3); return { ...h, rot: h.rot + off * flip, w: [6.6, 6, 7, 6.3][(i + k) % 4], d: [5.2, 5.4, 4.9][(i * 2 + k) % 3] }; });
+    const room = Math.min(...all.map((h) => Math.min(...near.map((p) => dist(p, h))))); if (room > most + 0.05) { most = room; best = all; }
+  }
+  return best;
+}
+
 /** River axis: u runs along the water, v across it. */
 export const toUV = (p: P) => ({ u: 0.8 * p.x - 0.6 * p.z, v: 0.6 * p.x + 0.8 * p.z });
 export const fromUV = (u: number, v: number): P => ({ x: 0.8 * u + 0.6 * v, z: -0.6 * u + 0.8 * v });
@@ -265,15 +282,14 @@ function realm() {
   FORESTS = [...F.map((f, i) => ({ ...f, grove: G[i][0] })), ...F.map((f, i) => ({ ...mirror(f), r: f.r, grove: G[i][1] }))]; NEAR_WOOD = [FIELDS.length, FIELDS.length + F.length];
   ROCKS = both([{ x: -192, z: -84 }, { x: -148, z: -8 }, { x: 60, z: -112 }]);
   PACKS = both([{ x: -58, z: -88 }, { x: -168, z: 84 }, { x: 24, z: -58 }]);
-  // Four houses around every square, open to the roads.
-  const half = [0, 1, 2, 3].flatMap((i) => [40, 130, 220, 310].map((a, k) => round(HAMLETS[i], a + [8, 0, 0, 12][i], 10.6, k % 2 ? 1 : 3)));
   const roads = [
     [{ x: -140, z: -46 }, { x: -122, z: -36 }, HAMLETS[0], { x: -48, z: -26 }, end(BRIDGES[0], -12), end(BRIDGES[0], 10)],
     [{ x: -158, z: -48 }, { x: -184, z: -36 }, HAMLETS[1], { x: -196, z: 22 }, { x: -190, z: 66 }, end(BRIDGES[3], -12), end(BRIDGES[3], 10)],
     [{ x: -84, z: -108 }, { x: -52, z: -112 }, HAMLETS[2], { x: 24, z: -118 }, { x: 60, z: -134 }, HAMLETS[3], { x: 124, z: -138 }, end(BRIDGES[4], -12), end(BRIDGES[4], 10)],
     [HAMLETS[0], { x: -96, z: 6 }, end(BRIDGES[1], -12), end(BRIDGES[1], 10)],
   ].map(curve);
-  finish(half, roads); LAMPS = [];
+  // No two villages are built alike, so the houses are the one thing here without a twin across the river.
+  const all = [...roads, ...roads.map((r) => r.map(mirror))]; finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
 }
 
 /** The four corners, in the order in which kingdoms sit around the middle: neighbours in this list are neighbours on the map. */
@@ -305,10 +321,10 @@ function square(open: boolean) {
       [gate(s as Side, 6), gate(s as Side, 14), HOMES[s], p(-88, -84), A, p(-46, -48), mid[0], mid[1], p(-9, -10), HAMLETS[ISLE]], [HOMES[s], p(-124, -84), p(-130, -48), near(over(at[0]))[0], end(over(at[0]), 0)], [A, p(-52, -92), p(-50, -122), B, to(up(at[2]), 12)[0], end(up(at[2]), 0)],
     ]);
   }).map(curve);
-  // Houses stand around each square, away from the roads; the first corner decides for all four.
+  // In the small land houses stand around each square, away from the roads; the first corner decides for all four.
   const away = (h: P, r: number) => Math.min(...roads.map((t) => Math.min(...t.map((v) => dist(v, h))))) > r, houses = (c: P, r: number, n: number) => { const out: number[] = []; for (const room of [6.2, 5, 4]) for (let g = 0; g < 36 && out.length < n; g++) { const deg = g * 10 + 5, h = round(c, deg, r, 1); if (away(h, room) && out.every((o) => Math.abs(((deg - o + 540) % 360) - 180) > 58)) out.push(deg); } return out; };
   const list: House[] = []; for (let i = 0; i < HAMLETS.length; i++) { if (i === ISLE) { houses(HAMLETS[i], 12.6, 3).forEach((g, k) => list.push(round(HAMLETS[i], g, 12.6, k % 2 ? 1 : 3))); continue; } const j = i > ISLE && ISLE >= 0 ? i - ISLE - 1 : i % 4, base = i - j, r = 10.6, [a, b] = CORNERS[j]; houses(HAMLETS[base], r, 4).forEach((g, k) => { const t = (g * Math.PI) / 180; list.push(round(HAMLETS[i], (Math.atan2(Math.sin(t) * b, Math.cos(t) * a) * 180) / Math.PI, r, k % 2 ? 1 : 3)); }); }
-  finish(list, roads, true); if (open) LAMPS = [];
+  finish(open ? HAMLETS.flatMap((h, k) => settle(h, k, roads)) : list, roads, true); if (open) LAMPS = [];
 }
 
 const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });

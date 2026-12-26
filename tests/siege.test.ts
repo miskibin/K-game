@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
+import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
 import { findPath } from '../shared/path.ts';
 import { Room } from '../shared/room.ts';
 import { Siege, clash, course, fits, siteOf, snap, standing } from '../shared/siege.ts';
@@ -184,4 +184,17 @@ test('the countess remarks on pits and failed assaults, from the snapshot alone'
   assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'hrabina-pit'); assert.equal(await heard('baron', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'baron-start', 'he keeps none');
   assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8), [{ kind: 'trap', side: 0, x: at.x, z: at.z }])); r.pit(at); }), 'hrabina-start', 'the pit was mine');
   assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.receive(snap(80, troop(2))); }), 'hrabina-routed'); assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.receive(snap(80, troop(8, HOMES[0]))); }), 'hrabina-start', 'nobody was lost');
+});
+
+test('every village has a plan of its own and is worth as much as the others', () => {
+  for (const id of ['realm', 'crown'] as const) {
+    useMap(id); const plans = HAMLETS.map((h, k) => {
+      const own = HOUSES.filter((_, i) => HOUSE_OF[i] === k); assert.equal(own.length, 4, `${id} ${k}`);
+      for (const q of own) { const d = dist(q, h); assert.ok(d > CFG.captureRadius + 1.5 && d < VILLAGE_R[k], `${id} ${k}: ${d}`); assert.ok(roadDist(q) > 4, `${id} ${k}: a house on the road`); for (const o of own) assert.ok(o === q || dist(o, q) > 8, `${id} ${k}: houses run into each other`); }
+      return own.flatMap((a, i) => own.slice(i + 1).map((b) => dist(a, b))).sort((a, b) => a - b);
+    });
+    // Distances between the houses do not change when a village is turned or mirrored.
+    plans.forEach((a, i) => plans.forEach((b, j) => assert.ok(j <= i || a.some((d, k) => Math.abs(d - b[k]) > 0.5), `${id}: villages ${i} and ${j} are alike`)));
+  }
+  useMap('realm');
 });

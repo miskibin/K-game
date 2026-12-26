@@ -20,8 +20,10 @@
 - **Fighters stand apart.** People in a fight keep 3 m from each other; a readable fight beats a realistic crush.
 - **The battle bar** compares strength from what this player can see, so it never leaks who hides under a hood.
 - **Towers are units that cannot move.** They share health, sight and targeting with people. They do not count as presence in a village.
-- **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn. Two equal skins are never shown together.
+- **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn, except the houses of villages (below). Two equal skins are never shown together.
 - **Lands of the stronghold mode grow into each other.** The painted border (`seam()` in `ground.ts`) wanders, leaves islands and mixes both colours over 13 m each way, and plants follow it through `landAt()`. `biomeAt()` stays the plain answer for everything else. Grass is muted, mottled and grows in drifts: bright even tufts looked like a cartoon.
+- **Every village of the stronghold lands has its own plan, houses, square and landmark** (`PLANS` in `map.ts`, `THEMES` in `villages.ts`). Houses are therefore the one kind of obstacle without a mirrored twin. It stays fair because each village has four houses, so four workers, all outside the capture ring and clear of the roads; `tests/siege.test.ts` checks it. The plan is turned to where the roads leave the most room.
+- **Nothing on the ground of these lands ends along a line.** `cover()` in `ground.ts` paints forest floors, yards, village ground, gravel, mud and field edges: the edge wanders, thins out and leaves crumbs. A forest floor follows its trees and village ground follows its houses, not a circle.
 - **Weather is drawn from the match seed** and is the same for both: fog shortens sight, rain and storms wash footprints away.
 - **One depth buffer feeds the post-processing**: contact shadows, haze, soft focus (high quality only). Low quality skips all of it.
 
