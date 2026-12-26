@@ -12,6 +12,8 @@
 
 Cries of soldiers (`voice/cry-*.ogg`): made with ElevenLabs sound effects, trimmed and some of them lowered.
 
+Storks, herons, turtles, ibexes, donkeys, penguins, foxes, ducks and hedgehogs (`voice/beast-*.ogg`) and the ambience of the marsh, the market, the snow and the windmill (`ambient/swamp`, `market`, `snow`, `windmill`): made with ElevenLabs sound effects on a paid plan.
+
 Barks of the dachshunds (`voice/dachshund-*.ogg`): made with ElevenLabs sound effects.
 
 Workshop ambience (`ambient/hut`, `farm`, `quarry`, `mill`, `bakery`): original sound effects generated with OpenAI Sound, layered and edited for seamless playback.

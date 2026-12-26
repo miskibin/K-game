@@ -109,7 +109,6 @@ const STYLE: Record<Biome, { plaster: string; tile: string[]; thatch: string[]; 
   meadow: { plaster: '#cbc2b4', tile: ['#84594a', '#926453', '#774f43'], thatch: ['#b0905e', '#a88858', '#9c7e50'], shutter: ['#5b7a5e', '#5b7a8c'] }, autumn: { plaster: '#cdbda2', tile: ['#96563c', '#a56446', '#864a34'], thatch: ['#a9854f', '#9b7746', '#b5925a'], shutter: ['#8c4f3c', '#6b6a42'] },
   blossom: { plaster: '#d2c6bc', tile: ['#7f5964', '#8d6570', '#714e59'], thatch: ['#b0905e', '#a88858', '#9c7e50'], shutter: ['#a0667c', '#6f86a0'] }, snow: { plaster: '#bcbcc2', tile: ['#5b6478', '#667086', '#50586b'], thatch: ['#8d7a62', '#806e58', '#98856c'], shutter: ['#4f6e8e', '#8a4a4a'] },
   desert: { plaster: '#d9bd8e', tile: ['#b56a42', '#c27850', '#a55d39'], thatch: ['#c5a262', '#b89556', '#cfae70'], shutter: ['#3f7f86', '#a45a3a'] }, swamp: { plaster: '#a9a78f', tile: ['#56604e', '#616c57', '#4a5344'], thatch: ['#7f7a50', '#747048', '#8b875a'], shutter: ['#5e5676', '#5a6e4c'] }, heath: { plaster: '#c2bcb8', tile: ['#655a68', '#716575', '#594f5c'], thatch: ['#96825c', '#8a7752', '#a28e66'], shutter: ['#7a5a86', '#5b6e7a'] },
-  ash: { plaster: '#a39a9a', tile: ['#4a4148', '#574c54', '#3e363d'], thatch: ['#7a6a58', '#6e5f50', '#857462'], shutter: ['#a4482c', '#7a5a3c'] },
 };
 function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
   const village = HOUSE_OF[HOUSES.indexOf(h)] ?? 0;

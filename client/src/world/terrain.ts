@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAVA, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -119,12 +119,10 @@ function water() {
           float caps = smoothstep(0.80, 0.87, noise(p * vec2(0.16, 0.34) + vec2(t * 0.4, t * 0.2))) * smoothstep(0.5, 0.75, fine) * smoothstep(-8.0, -20.0, vB), wash = smoothstep(-1.9, -0.2, vB + sin(uTime * 0.7 + noise(p * 0.08) * 9.0) * 0.8) * smoothstep(0.3, 0.62, noise(p * 0.9 + t * 0.3) + 0.12);
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
+        ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
         vec3 cool = dusk(c, vW);
-        ${LAVA ? `// Fire: a crust of black plates that drifts, with light in the seams.
-        { vec2 p = vW.xz; float s = uTime * 0.10, a = noise(p * 0.32 + vec2(s, -s * 0.7)), b = noise(p * 0.95 - vec2(s * 0.8, s * 0.5) + a * 2.2), seam3 = 1.0 - smoothstep(0.0, 0.30, abs(b - 0.5) * 1.5 - 0.02 + (a - 0.5) * 0.24), hot = clamp(seam3 + smoothstep(-0.9, 0.0, vB) * 0.55, 0.0, 1.0);
-          vec3 fire = mix(vec3(0.30, 0.035, 0.01), mix(vec3(0.95, 0.20, 0.025), vec3(1.0, 0.62, 0.14), smoothstep(0.55, 1.0, hot)), smoothstep(0.05, 0.6, hot)); cool = mix(fire * (0.92 + 0.16 * sin(uTime * 1.3 + a * 9.0)), cool, smoothstep(0.02, 0.3, vS)); }` : ''}
         // Zero alpha tells the last pass where to draw reflections.
-        gl_FragColor = vec4(cool, ${LAVA ? 'max(uPlain, 1.0 - smoothstep(0.02, 0.3, vS))' : 'uPlain'});
+        gl_FragColor = vec4(cool, uPlain);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -136,18 +134,18 @@ function water() {
 function bridges() {
   const g = new Geo(8);
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
-    const n = 15, L = b.len + 0.8, y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
+    const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
       const l = -L / 2 + (L * (i + 0.5)) / n, tilt = Math.atan((-2 * 1.15 * l) / (L / 2) ** 2);
       g.box(b.w, 0.2, L / n - 0.07, C.timber, 0, y(l), l, [-tilt, 0, 0], 0.12);
     }
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= 6; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / 6; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
-      for (let i = 0; i < 6; i++) {
-        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / 6, c = a + (L - 0.6) / 6, t = Math.atan2(y(c) - y(a), c - a);
+      for (let i = 0; i <= m; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / m; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
+      for (let i = 0; i < m; i++) {
+        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / m, c = a + (L - 0.6) / m, t = Math.atan2(y(c) - y(a), c - a);
         for (const h of [1.12, 0.62]) g.box(0.16, 0.17, (c - a) * 1.06, C.timber, s * (b.w / 2 - 0.1), (y(a) + y(c)) / 2 + h, (a + c) / 2, [-t, 0, 0]);
       }
-      for (const l of [-3.2, 3.2]) g.box(0.42, 3.4, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l);
+      const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }
   });
   const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true;

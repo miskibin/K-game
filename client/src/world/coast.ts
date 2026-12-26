@@ -10,4 +10,4 @@ export function shore(x: number, z: number): number {
 /** Some stretches of the coast are cliffs, the rest are beaches; from 0 to 1. */
 export const steepness = (x: number, z: number) => { const n = noise2(x * 0.013 + 31, z * 0.013 + 17); return Math.max(0, Math.min(1, (n - 0.5) * 9)); };
 /** Colour of the beach in each kind of land. */
-export const SAND = { meadow: '#dcc893', autumn: '#d8bd84', blossom: '#e4cfa4', snow: '#e3e6ea', desert: '#e8cd92', swamp: '#b5a67c', heath: '#d2bf98', ash: '#4d474e' } as const;
+export const SAND = { meadow: '#dcc893', autumn: '#d8bd84', blossom: '#e4cfa4', snow: '#e3e6ea', desert: '#e8cd92', swamp: '#b5a67c', heath: '#d2bf98' } as const;

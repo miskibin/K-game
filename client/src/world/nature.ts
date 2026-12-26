@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { LAVA, MAP, MOUNDS, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome } from '../../../shared/map.ts';
-import { crater, scenes } from './scenes.ts';
+import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome } from '../../../shared/map.ts';
+import { NEST, isNest, scenes } from './scenes.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -167,11 +167,13 @@ function pool() {
   mat.customProgramCacheKey = () => `${key}p`; return mat;
 }
 /** Beehives of the current land. Bees keep to them until one has to give way. */
+/** Tops of the storks' nests. */
+export let NESTS: { x: number; z: number; y: number; live: () => boolean }[] = [];
 export let HIVES: { x: number; z: number; y: number; live: () => boolean }[] = [];
 export function buildNature(glows: Glow[], footprints: Footprint[] = []): { group: THREE.Group; woods: Woods; lush: THREE.Group } {
   // The realm is wider and much more open.
   const wide = OPEN, AREA = (W * H) / (384 * 288), few = wide ? 0.3 : 1;
-  HIVES = []; const woods = new Woods(), stumps: { x: number; z: number; s: number }[] = [];
+  HIVES = []; NESTS = []; const woods = new Woods(), stumps: { x: number; z: number; s: number }[] = [];
   const group = new THREE.Group(), lush = new THREE.Group(), r = rng(77), dummy = new THREE.Object3D();
   const clearOf = (list: Footprint[], p: { x: number; z: number }, pad = 0) => list.every((f) => Math.hypot(p.x - f.x, p.z - f.z) > f.r + pad);
   // Nothing takes root on a crag or right at its foot.
@@ -266,7 +268,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   place(straw, leafMat, scatter(420 * AREA, (x, z) => landAt({ x, z }) === 'snow' && drift(x, z, 7) > 0.1 && open({ x, z }), () => 0.5 + r() * 0.5, () => (r() > 0.5 ? '#c9d8dc' : '#a8b4a8')), false, false, group, 200, null, 0.04);
   const reed = new Geo(52); for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.7, h = 1.2 + r() * 0.8; reed.box(0.05, h, 0.05, '#6f8560', x, h / 2, z, [(r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25]); if (i % 2) reed.cyl(0.08, 0.08, 0.4, 5, C.timber, x, h, z); }
   const reeds = reed.build();
-  place(reeds, bloom, scatter(210 * AREA, (x, z) => { const d = bank({ x, z }); return !LAVA && d > -0.6 && d < 0.7 && !onBridge({ x, z }, 2.5) && clearOf(footprints, { x, z }, 0.6); }, () => 0.8 + r() * 0.5));
+  place(reeds, bloom, scatter(210 * AREA, (x, z) => { const d = bank({ x, z }); return d > -0.6 && d < 0.7 && !onBridge({ x, z }, 2.5) && clearOf(footprints, { x, z }, 0.6); }, () => 0.8 + r() * 0.5));
 
   // Flowers in the meadows and ripe wheat in the fields.
   const petal = (col: string, seed: number) => { const g = new Geo(seed); for (let i = 0; i < 4; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.9, h = 0.35 + r() * 0.3; g.box(0.03, h, 0.03, '#7f9d4c', x, h / 2, z); g.cone(0.13, 0.14, 5, col, x, h + 0.03, z, [Math.PI, r(), 0], 0.15); g.ball(0.045, '#ffe9a8', x, h + 0.1, z); } return g.build(); };
@@ -288,7 +290,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (const [make, b, n, R] of scenes()) {
       const list: { x: number; z: number; s: number; rot: number; r: number }[] = [], gap = Math.min(26, Math.sqrt((W * H) / n) * 0.4), town = MAP === 'market' && R > 2.5;
       for (let i = 0; i < 6000 && list.length < n; i++) { const near = town && i % 2, a = r() * 6.283, d = 14 + r() * 48, x = near ? Math.cos(a) * d : (r() - 0.5) * (W - 24), z = near ? Math.sin(a) * d : (r() - 0.5) * (H - 24), p = { x, z }; if (landAt(p) !== b || !free(x, z, R * 0.6 - 1) || CASTLES.some((c) => dist(c, p) < 46) || !far(x, z, R + 1.6) || !still(x, z, R + 1) || all.some((q) => dist(q, p) < R + 3.4) || list.some((q) => dist(q, p) < (near ? 9 : gap)) || Math.abs(height(x + R, z) - height(x - R, z)) + Math.abs(height(x, z + R) - height(x, z - R)) > 1.1) continue; list.push({ x, z, s: 0.9 + r() * 0.25, rot: (r() - 0.5) * (MAP === 'balk' || town ? 0.9 : 6.28), r: R * 0.7 }); all.push(p); }
-      if (!list.length) continue; const q = make(), size = list.map((p) => ({ ...p })); place(q.body.build(), mat, size, true, false, group, 420); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: Math.min(1.1, R * 0.32) }))); if (q.lit) { place(q.lit.build(), glowMat(), size, false, false, group, 420); glows.push(...list.slice(0, 26).map((p) => ({ x: p.x, y: 0, z: p.z, r: R + 2.4, color: LAVA ? '#ff7a2a' : MAP === 'mire' ? '#a8ff8a' : '#ffb06a', k: 0.4 }))); }
+      if (!list.length) continue; const q = make(), size = list.map((p) => ({ ...p })), seats = place(q.body.build(), mat, size, true, false, group, 420); if (isNest(make)) NESTS.push(...seats.map((v) => ({ x: v.x, z: v.z, y: height(v.x, v.z) + (NEST + 0.1) * (list.find((p) => p.x === v.x && p.z === v.z)?.s ?? 1), live: () => woods.has(v.m, v.i) }))); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: Math.min(1.1, R * 0.32) }))); if (q.lit) { place(q.lit.build(), glowMat(), size, false, false, group, 420); glows.push(...list.slice(0, 26).map((p) => ({ x: p.x, y: 0, z: p.z, r: R + 2.4, color: MAP === 'mire' ? '#a8ff8a' : '#ffb06a', k: 0.4 }))); }
     }
     // Bigger scenes, only a few: standing stones, a cart that broke down long ago, a scarecrow at every field.
     const lone = (n: number, R: number, b: Biome[]) => { const out: { x: number; z: number; s: number; r: number }[] = []; for (let i = 0; i < 4000 && out.length < n; i++) { const x = (r() - 0.5) * (W - 40), z = (r() - 0.5) * (H - 40), p = { x, z }; if (!b.includes(biomeAt(p)) || !free(x, z, R) || !far(x, z, R + 3) || !still(x, z, R + 3) || all.some((q) => dist(q, p) < R + 3) || out.some((q) => dist(q, p) < 90) || Math.abs(height(x + R, z) - height(x - R, z)) + Math.abs(height(x, z + R) - height(x, z - R)) > 0.9) continue; out.push({ x, z, s: 1, r: R * 0.7 }); all.push(p); } return out; };
@@ -335,8 +337,6 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     else if (b === 'desert' && r() > 0.5) { stems.at(x, y, z, r() * 6, () => { for (let k = 0; k < 6; k++) for (const s of [-1, 1]) stems.box(0.12, 1.3 - k * 0.1, 0.14, '#f0e6d2', s * (0.62 - k * 0.05), 0.55, k * 0.62, [0, 0, s * 0.42]); stems.box(0.2, 0.2, 4.2, '#e6dac2', 0, 1.1, 1.4); stems.lump(0.6, '#f0e6d2', 0, 0.8, -1.1, 0.1, 1, 0.8); }); spots.push({ x, z, kind: 0 }); }
     else if (b === 'autumn' && r() > 0.6) { for (let k = 0; k < 4; k++) { const a = x + (r() - 0.5) * 2.4, c = z + (r() - 0.5) * 2.4, s = 0.35 + r() * 0.3; stems.ball(s, '#e8842e', a, y + s * 0.7, c, 1, 0.8); stems.box(0.08, 0.2, 0.08, '#5f7a3c', a, y + s * 1.5, c); } spots.push({ x, z, kind: 0 }); }
   }
-  for (const m of MOUNDS) if (m.pit) { const q = m.path[0], l = new THREE.Mesh(crater(m.h + m.peak - m.pit.d + 4, m.pit.r * 0.8).build(), glowMat()); l.position.set(q.x, 0, q.z); group.add(l); glows.push({ x: q.x, y: 0, z: q.z, r: 26, color: '#ff7a2a', k: 0.6 }); }
-  if (LAVA) for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const x = (r() - 0.5) * W, z = (r() - 0.5) * H, d = bank({ x, z }); if (d < -3 && far(x, z, 0)) { glows.push({ x, y: 0, z, r: 10, color: '#ff6a1c', k: 0.45 }); k++; } }
   const cm = new THREE.Mesh(caps.build(), glowMat()); (cm.material as THREE.MeshBasicMaterial).color.setScalar(0.92); group.add(cm, new THREE.Mesh(stems.build(), mat));
   lush.visible = false; group.add(lush); return { group, woods, lush };
 }

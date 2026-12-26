@@ -17,7 +17,7 @@ export function noise(x: number, z: number) {
 export const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Hills are higher in the snow and flat in the swamp; the change is gradual. */
-const HILL: Record<Biome, number> = { meadow: 1, autumn: 1.1, blossom: 0.7, snow: 1.45, desert: 1.25, swamp: 0.35, heath: 1.35, ash: 1.3 };
+const HILL: Record<Biome, number> = { meadow: 1, autumn: 1.1, blossom: 0.7, snow: 1.45, desert: 1.25, swamp: 0.35, heath: 1.35 };
 
 /** Small still waters of the open lands, most of them in the swamp. The land is level around them. */
 export interface Pond extends P { r: number; /** Has it given way to a building? */ dry?: () => boolean }
@@ -25,7 +25,7 @@ const pools = new Map<MapId, Pond[]>();
 export function ponds(): Pond[] {
   if (!OPEN) return []; let all = pools.get(MAP); if (all) return all; pools.set(MAP, (all = [])); const r = rng(515); let wet = 0, dry = 0;
   for (let i = 0; i < 6000 && wet + dry < 10; i++) {
-    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || b === 'ash' || (marsh ? wet > 5 : dry > 3)) continue;
+    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || (marsh ? wet > 5 : dry > 3)) continue;
     if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || ROCKS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
     all.push({ ...p, r: R }); if (marsh) wet++; else dry++;
   }

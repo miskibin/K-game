@@ -13,7 +13,7 @@ export const groundTexture: { value: THREE.Texture | null } = { value: null };
 const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `#${p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 
 /** Two lands grow into each other over this many metres on either side of the border. */
-const SEAM = 13, ORDER: Biome[] = ['ash', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'];
+const SEAM = 13, ORDER: Biome[] = ['swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'];
 /** Squares of land that lie wholly inside one region. Most of the land does, and there the border need not be measured. */
 const CELL = 4; let inner: (Biome | null | undefined)[] = [], innerOf = '';
 function deep(x: number, z: number): Biome | null {
@@ -96,7 +96,7 @@ function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
     }
   }
   // Taller growth and snow lie over the lower. Only snow is thick enough to cast an edge.
-  const rank = ['wet', 'sand', 'ash', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split(/[/~]/)[0]); let shaded = false;
+  const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split(/[/~]/)[0]); let shaded = false;
   for (const [k, blocks] of [...tiles].sort((a, b) => of(a[0]) - of(b[0]))) {
     const [lo, mid, hi] = look(k), whole = [...blocks.values()].map((tones) => { const all = new Path2D(); for (const t of tones) if (t) all.addPath(t); return all; }); if (k.startsWith('snow') && !shaded) { shaded = true; x.save(); x.translate(0.05, 0.3); x.fillStyle = '#a9b8c6'; for (const [q, m] of tiles) if (q.startsWith('snow~')) for (const tones of m.values()) for (const p of tones) if (p) x.fill(p); x.restore(); } x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; for (const all of whole) { x.fill(all); x.stroke(all); }
     for (const tones of blocks.values()) tones.forEach((t, i) => { if (!t || i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;

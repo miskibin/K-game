@@ -10,10 +10,11 @@ const TRACKS = {
   menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
   forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
   rain: 'ambient/rain', desert: 'ambient/desert', meadow: 'ambient/meadow', night: 'ambient/night', dawn: 'ambient/dawn',
+  swamp: 'ambient/swamp', market: 'ambient/market', snow: 'ambient/snow', windmill: 'ambient/windmill',
 } as const;
 type Id = keyof typeof TRACKS;
 const CALM: Id[] = ['bed', 'council', 'hymn'];
-const AMBIENT = ['forest', 'water', 'castle', 'wind', 'rain', 'desert', 'meadow', 'night', 'dawn'] as const;
+const AMBIENT = ['forest', 'water', 'castle', 'wind', 'rain', 'desert', 'meadow', 'night', 'dawn', 'swamp', 'market', 'snow', 'windmill'] as const;
 const isAmbient = (id: Id) => (AMBIENT as readonly Id[]).includes(id);
 
 class Loop {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, crag, dist, useMap, type Biome } from '../shared/map.ts';
+import { BRIDGES, CASTLES, FORESTS, bank, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, crag, dist, useMap, type Biome } from '../shared/map.ts';
 import { blocked, findPath } from '../shared/path.ts';
 import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
@@ -9,6 +9,7 @@ import { lift } from '../shared/relief.ts';
 import { Siege, TOWN, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
+import type { Land } from '../shared/types.ts';
 import { Tension } from '../client/src/tension.ts';
 import type { Lord, Role, ServerMsg, Snapshot } from '../shared/types.ts';
 
@@ -144,9 +145,23 @@ test('the pass and the balk are fair, open and fit for a castle', () => {
   useMap('pass'); assert.ok(lift(0, 0) > 6); assert.equal(uphill({ x: 0, z: 0 }, { x: 0, z: 50 }), 1); const edge = Array.from({ length: 40 }, (_, i) => ({ x: 0, z: 20 + i * 0.5 })).filter(crag); assert.ok(edge.length > 2, 'the side is a crag'); assert.ok(edge.filter((p) => blocked(p)).length > edge.length / 2, 'and nobody climbs it'); assert.ok(!blocked({ x: 0, z: 10 }) && findPath(HOMES[0], { x: 0, z: 10 }).length, 'a ramp leads up');
 });
 
+test('on the mire everything is an island, and every island can be walked to', () => {
+  useMap('mire'); assert.equal(CASTLES.length, 3); assert.equal(HAMLETS.length, 1); assert.equal(BRIDGES.length, 9); assert.ok(BRIDGES.every((b) => b.len > 12 && bank(b) < 0));
+  const far = (a: { x: number; z: number }, b: { x: number; z: number }) => { let at = a, d = 0; for (const p of findPath(a, b)) { d += dist(at, p); at = p; } assert.ok(dist(at, b) < 4, 'cut off'); return d; };
+  for (const goals of [HAMLETS, ROCKS]) { const near = HOMES.map((h) => Math.min(...goals.map((q) => far(h, q)))); assert.ok(Math.max(...near) / Math.min(...near) < 1.1, near.join(' ')); }
+  let dry = 0, all = 0; for (let x = -W / 2 + 6; x < W / 2; x += 6) for (let z = -H / 2 + 6; z < H / 2; z += 6) { all++; if (bank({ x, z }) > 0) dry++; } assert.ok(dry / all < 0.5, `${dry / all}`);
+  useMap('realm');
+});
+
+test('at the market no kingdom has everything: two have the stone, two have more timber', () => {
+  useMap('market'); assert.equal(CASTLES.length, 4); const near = (list: readonly { x: number; z: number }[]) => CASTLES.map((c) => list.filter((q) => dist(q, c) < 95).length), stone = near(ROCKS), wood = near(FORESTS);
+  assert.deepEqual(stone.map((n) => n > 0), [true, false, true, false]); assert.ok(Math.min(wood[1], wood[3]) > Math.max(wood[0], wood[2]), wood.join(' ')); assert.equal(HAMLETS.filter((h) => Math.hypot(h.x, h.z) < 45).length, 4);
+  useMap('realm');
+});
+
 test('the host picks the land, and one that does not fit gives way', () => {
-  const play = (land: 'pass' | 'crown' | 'any', bots: number) => { const r = new Room('l', 'solo'), got: ServerMsg[] = []; r.join('A', (m) => got.push(m), 'a'); r.handle(0, { m: 'game', game: 'siege' }); r.handle(0, { m: 'land', land }); for (let i = 1; i <= bots; i++) r.handle(0, { m: 'chair', seat: i, kind: 'normal' }); r.handle(0, { m: 'ready', on: true }); const m = got.findLast((q) => q.m === 'start'); assert.equal(r.sim!.map, m!.m === 'start' && m!.map); return r.sim!.map; };
-  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'crown'); assert.ok(['realm', 'pass', 'balk'].includes(play('any', 1)));
+  const play = (land: Land, bots: number) => { const r = new Room('l', 'solo'), got: ServerMsg[] = []; r.join('A', (m) => got.push(m), 'a'); r.handle(0, { m: 'game', game: 'siege' }); r.handle(0, { m: 'land', land }); for (let i = 1; i <= bots; i++) r.handle(0, { m: 'chair', seat: i, kind: 'normal' }); r.handle(0, { m: 'ready', on: true }); const m = got.findLast((q) => q.m === 'start'); assert.equal(r.sim!.map, m!.m === 'start' && m!.map); return r.sim!.map; };
+  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'mire'); assert.equal(play('mire', 3), 'crown'); assert.equal(play('market', 3), 'market'); assert.equal(play('market', 2), 'mire'); assert.ok(['realm', 'pass', 'balk'].includes(play('any', 1)));
   assert.deepEqual(parse('{"m":"land","land":"balk"}'), { m: 'land', land: 'balk' }); assert.equal(parse('{"m":"land","land":"valley"}'), null); assert.equal(parse('{"m":"land"}'), null);
 });
 

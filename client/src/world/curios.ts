@@ -29,5 +29,4 @@ export const scarecrow = () => { const g = new Geo(224); g.box(0.12, 2.3, 0.12, 
 export const CURIOS: Record<Biome, (() => Geo)[]> = {
   meadow: [stack, berries, milestone, hives, log('#7c9a55', null)], autumn: [leaves, log('#8a8a4a', '#c8763a'), berries, stack], heath: [stones, wheel, milestone, berries], blossom: [lantern, picnic, berries, log('#8ab060', '#e8a0b8')],
   desert: [pots, column, skull], snow: [snowman, sled, log('#eef4f8', null)], swamp: [fungus, log('#5f8048', '#8f6ab0'), stones],
-  ash: [skull, stones],
 };

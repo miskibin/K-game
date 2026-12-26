@@ -13,7 +13,7 @@ const LINES = [
   'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-win', 'gromislaw-lose',
   'hrabina-start', 'hrabina-took', 'hrabina-lost', 'hrabina-hurt', 'hrabina-bleed', 'hrabina-pit', 'hrabina-routed', 'hrabina-bored', 'hrabina-win', 'hrabina-lose', 'troll-spot', 'troll-roar', 'troll-die',
   'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel', 'beast-frog', 'beast-hen', 'beast-cat', 'beast-goose', 'beast-crow',
-  'beast-rabbit',
+  'beast-rabbit', 'beast-stork', 'beast-heron', 'beast-turtle', 'beast-ibex', 'beast-horns', 'beast-donkey', 'beast-penguin', 'beast-fox', 'beast-duck', 'beast-hedgehog',
 ] as const;
 export interface Speech {
   take: string;
