@@ -8,6 +8,7 @@ const TAKES = {
   swing: ['sword-swing'], parry: ['parry-1', 'parry-2', 'parry-3'], shield: ['shield-1', 'shield-2', 'shield-3'],
   ram: ['ram-1', 'ram-2', 'ram-3'], flight: ['flight-1', 'flight-2'], charge: ['charge'], stab: ['stab-1', 'stab-2', 'stab-3'], bow: ['bow-1', 'bow-2', 'bow-3', 'bow-4'], fire: ['fire-1', 'fire-2'], boom: ['boom-1', 'boom-2'], heavy: ['body-thud-heavy-1', 'body-thud-heavy-2'],
   axe: ['axe-1', 'axe-2', 'axe-3', 'axe-4'], pick: ['pick-1', 'pick-2', 'pick-3'], nail: ['nail-1', 'nail-2', 'nail-3'], saw: ['saw-1', 'saw-2', 'saw-3'], mow: ['mow-1', 'mow-2'], pluck: ['pluck-1', 'pluck-2', 'pluck-3'],
+  anvil: ['anvil-1', 'anvil-2', 'anvil-3', 'anvil-4'], bellows: ['bellows-1', 'bellows-2'], quench: ['quench-1', 'quench-2'], hoof: ['hoof-1', 'hoof-2', 'hoof-3', 'hoof-4'],
   crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
   beam: ['beam-1', 'beam-2', 'beam-3'], treefall: ['tree-fall-1', 'tree-fall-2'], collapse: ['collapse-1', 'collapse-2', 'collapse-3'],
   crit: ['crit-hit'], bell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], spoon: ['spoon-1', 'spoon-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
@@ -15,7 +16,7 @@ const TAKES = {
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.055, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
 const STEP_GAP = 0.17;
 const FIELD = ['battle-line', 'battle-crowd'] as const;
 type Name = keyof typeof TAKES;
@@ -128,6 +129,14 @@ export class Sfx {
   saw(vol: number) { this.play('saw', vol * 0.055); }
   mow(vol: number) { this.play('mow', vol * 0.06); }
   mine(vol: number) { this.play('pick', vol * 0.075); }
+  anvil(vol: number) { this.play('anvil', vol * 0.075, 1, 0.03); }
+  bellows(vol: number) { this.play('bellows', vol * 0.05, 1, 0.08); }
+  quench(vol: number) { this.play('quench', vol * 0.06); }
+  hoof(vol: number, pan = 0) { this.play('hoof', vol * 0.075, 1, 0.12, 0, pan); }
+  /** The point goes in, and now and then the shaft knocks on a shield. */
+  thrust(vol: number, pan = 0) { if (vol < 0.05 || !this.free('impact', 0.105)) return; this.play('stab', vol * 0.12, 1.06, 0.1, 0, pan); if (Math.random() < 0.4) this.play('shield', vol * 0.12, 1.15, 0.1, 0.02, pan); }
+  /** A lance strikes home: wood that breaks over the weight of a horse. */
+  lance(vol: number, pan = 0) { this.play('shield', vol * 0.26, 0.82, 0.05, 0, pan); this.play('heavy', vol * 0.2, 1.1, 0.05, 0.02, pan); this.play('beam', vol * 0.12, 1.5, 0.08, 0.01, pan); }
   nail(vol: number) { this.play('nail', vol * 0.075); }
   pluck(vol: number) { this.play('pluck', vol * 0.05); }
   crane(vol: number) { this.play('crane', vol * 0.05); }

@@ -175,4 +175,13 @@ export const EN: Record<string, string> = {
   'Ktoś wyszedł. Kliknij „Zmień graczy”, żeby usiąść od nowa.': 'Somebody left. Click “Change players” to sit down again.',
   'Gotowi na rewanż: {names}.': 'Ready for a rematch: {names}.',
   'włącz albo wyłącz jazdę widoku za kursorem': 'switch the view following the mouse on or off',
+  'Włócznik': 'Spearman', 'Włócznicy': 'Spearmen', 'Husarz': 'Hussar', 'Husarze': 'Hussars', 'Kopalnia': 'Mine', 'Kopalnie': 'Mines', 'Kuźnia': 'Smithy', 'Kuźnie': 'Smithies', 'Żelazo': 'Iron', 'Broń': 'Arms',
+  'Tani. Zatrzymuje konnych długą włócznią.': 'Cheap. Stops riders with his long spear.', 'Pędzi szybciej niż wszyscy. Uderzenie z rozpędu przewraca. Uważaj na włóczników i mury.': 'Faster than anybody. A blow at full gallop knocks people over. Beware of spearmen and walls.',
+  'Dwóch górników kopie żelazo. Stoi tylko na rudzie, a bogate złoże daje więcej.': 'Two miners dig iron. It stands only on ore, and a rich deposit gives more.', 'Kowal robi broń z żelaza i drewna. Potrzebują jej rycerze i husarze.': 'The smith makes arms from iron and wood. Knights and hussars need them.',
+  'Kopią je górnicy na złożach rudy. Kuźnia robi z niego broń.': 'Miners dig it from deposits of ore. The smithy turns it into arms.', 'Powstaje w kuźni. Dostają ją rycerze i husarze.': 'Made in the smithy. Knights and hussars get them.',
+  'Kopalnia stoi tylko na rudzie': 'A mine stands only on ore', 'Za mało żelaza': 'Not enough iron', 'Za mało broni. Potrzebna kopalnia i kuźnia': 'Not enough arms. You need a mine and a smithy',
+  'Kopalnia na rudzie daje żelazo, a kuźnia robi z niego broń dla rycerzy i husarzy. Najbogatsze złoża leżą między zamkami.': 'A mine on ore gives iron, and a smithy turns it into arms for knights and hussars. The richest deposits lie between the castles.',
+  'Husarz z rozpędu bije prawie dwa razy mocniej, ale włócznik bije konnych najmocniej ze wszystkich.': 'A hussar at full gallop hits almost twice as hard, but nobody hits riders harder than a spearman.',
+  'Każdy sam znajduje pracę w chacie drwala, na farmie, w kamieniołomie, kopalni, młynie, piekarni albo kuźni.': 'Everybody finds work alone: in a woodcutter’s hut, on a farm, in a quarry, a mine, a mill, a bakery or a smithy.',
+  'Postaw kopalnię na rudzie (,)': 'Build a mine on ore (,)', 'Postaw kuźnię (.)': 'Build a smithy (.)', 'bogate złoże': 'rich deposit', 'małe złoże': 'small deposit', 'Zapas pełny': 'Store is full', 'Zapas pełny, praca stoi': 'The store is full, work has stopped',
 };

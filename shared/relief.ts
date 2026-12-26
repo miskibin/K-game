@@ -1,4 +1,4 @@
-import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, ROCKS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, type Biome, type MapId } from './map.ts';
+import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, OUTCROPS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, type Biome, type MapId } from './map.ts';
 import type { P } from './types.ts';
 
 /*
@@ -26,7 +26,7 @@ export function ponds(): Pond[] {
   if (!OPEN) return []; let all = pools.get(MAP); if (all) return all; pools.set(MAP, (all = [])); const r = rng(515); let wet = 0, dry = 0;
   for (let i = 0; i < 6000 && wet + dry < 10; i++) {
     const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || (marsh ? wet > 5 : dry > 3)) continue;
-    if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || ROCKS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
+    if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || OUTCROPS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
     all.push({ ...p, r: R }); if (marsh) wet++; else dry++;
   }
   return all;
@@ -42,7 +42,7 @@ function bake() {
     for (const [x, z] of twins(cx, cz)) for (let j = Math.max(0, Math.floor((z - r1 + Z) / LV)); j <= Math.min(h - 1, (z + r1 + Z) / LV); j++) for (let i = Math.max(0, Math.floor((x - r1 + X) / LV)); i <= Math.min(w - 1, (x + r1 + X) / LV); i++) { const v = smooth(r0, r1, Math.hypot(i * LV - X - x, j * LV - Z - z)); if (v < k[j * w + i]) k[j * w + i] = v; }
   };
   // Include the terrain mesh jitter and interpolation margin around doorsteps.
-  for (const p of WONDERS) press(p.x, p.z, 10, 18); for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const p of HOMES) press(p.x, p.z, 15, 25);
+  for (const p of WONDERS) press(p.x, p.z, 10, 18); for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of OUTCROPS) press(c.x, c.z, 8, 15); for (const p of HOMES) press(p.x, p.z, 15, 25);
   HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const p of HOUSES) press(p.x, p.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
   // Tops and ramps made by hand are smooth, so that there is room to build on them.
   for (const m of MOUNDS) for (let t = 0; t <= 1; t += 0.125) { const far = Math.max(0, ...m.ramps.map((q) => q.run)); press(m.a.x + (m.b.x - m.a.x) * t, m.a.z + (m.b.z - m.a.z) * t, m.r + 4 + far, m.r + 16 + far); }

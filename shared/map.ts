@@ -37,6 +37,11 @@ export const gate = (side: Side, out = 13) => fromCastle(side, { x: 0, z: out })
 /** Outcrops of stone in the realm, the only places for a quarry. */
 export let ROCKS: P[] = [];
 export const ROCK_R = 7;
+/** Deposits of iron, the only places for a mine: a poor one beside every castle, and `rich` ones between the kingdoms that are worth a fight. */
+export interface Ore extends P { rich: boolean }
+export let ORES: Ore[] = [];
+/** Rocks and ores together: nothing grows or wanders there. */
+export let OUTCROPS: P[] = [];
 /** The green in front of each castle: matches start here, and nobody can be attacked here early on. */
 export const HOME_R = 14;
 export let HOMES: P[] = [];
@@ -254,7 +259,7 @@ function finish(half: House[], roads: P[][], whole = false) {
   LAMPS = whole ? L : [...L, ...L.map(mirror)];
 }
 function valley() {
-  W = 384; H = 288; bends = [9, 32]; isle = 30; cross = 0; ISLE = 1; HOME_HAMLET = [0, 2]; HOME_FIELD = [0, 2]; GRANARIES = []; ROCKS = [];
+  W = 384; H = 288; bends = [9, 32]; isle = 30; cross = 0; ISLE = 1; ORES = []; HOME_HAMLET = [0, 2]; HOME_FIELD = [0, 2]; GRANARIES = []; ROCKS = [];
   CASTLES = [{ x: -116, z: -82, rot: 0.86 }, { x: 116, z: 82, rot: 0.86 + Math.PI }]; HOMES = [gate(0, 24), gate(1, 24)];
   // Seven villages: one near each castle, the island, one farther out on each bank, and one at each far end of the river.
   HAMLETS = [{ x: -46, z: -64 }, { x: 0, z: 0 }, { x: 46, z: 64 }, { x: 34, z: -75 }, { x: -34, z: 75 }, { x: 94, z: -120 }, { x: -94, z: 120 }]; VILLAGE_R = [17, 16, 17, 15, 15, 15, 15];
@@ -313,7 +318,7 @@ function realm() {
   ];
   const F: (P & { r: number })[] = [{ x: -132, z: -154, r: 13 }, { x: -210, z: -146, r: 14 }, { x: -214, z: 34, r: 13 }, { x: 10, z: -146, r: 13 }, { x: 46, z: -88, r: 12 }, { x: -150, z: 38, r: 12 }], G: [Grove, Grove][] = [['oak', 'palm'], ['birch', 'palm'], ['autumn', 'pine'], ['snow', 'dead'], ['snow', 'blossom'], ['autumn', 'palm']];
   FORESTS = [...F.map((f, i) => ({ ...f, grove: G[i][0] })), ...F.map((f, i) => ({ ...mirror(f), r: f.r, grove: G[i][1] }))]; NEAR_WOOD = [FIELDS.length, FIELDS.length + F.length];
-  ROCKS = both([{ x: -192, z: -84 }, { x: -148, z: -8 }, { x: 60, z: -112 }]);
+  ROCKS = both([{ x: -192, z: -84 }, { x: -148, z: -8 }, { x: 60, z: -112 }]); ORES = both([{ x: -188, z: -60, rich: false }, { x: -32, z: 32, rich: true }]);
   PACKS = both([{ x: -58, z: -88 }, { x: -168, z: 84 }, { x: 24, z: -58 }]);
   const roads = [
     [{ x: -140, z: -46 }, { x: -122, z: -36 }, HAMLETS[0], { x: -48, z: -26 }, end(BRIDGES[0], -12), end(BRIDGES[0], 10)],
@@ -343,7 +348,7 @@ function pass() {
   HAMLETS = both([{ x: -88, z: 16 }, { x: -76, z: -112 }, { x: -64, z: 108 }]); VILLAGE_R = HAMLETS.map(() => 15);
   FIELDS = both([field(-98, 48, 18, 12, 0.1, false)]);
   groves([[-136, -112, 13, 'pine', 'snow'], [-198, -122, 13, 'snow', 'pine'], [-44, -140, 11, 'snow', 'snow'], [-98, 134, 12, 'birch', 'birch'], [-196, 40, 12, 'pine', 'snow']]);
-  ROCKS = [...both([{ x: -196, z: -40 }]), { x: 0, z: 0 }]; PACKS = both([{ x: -160, z: 104 }, { x: -34, z: 74 }]);
+  ROCKS = [...both([{ x: -196, z: -40 }]), { x: 0, z: 0 }]; ORES = both([{ x: -192, z: -16, rich: false }, { x: -12, z: 40, rich: true }]); PACKS = both([{ x: -160, z: 104 }, { x: -34, z: 74 }]);
   WONDERS = [{ x: -204, z: 142, kind: 'beacon' }, { x: 204, z: -142, kind: 'dragon' }];
   mostly('snow', both([{ x: -96, z: 26, b: 'meadow' }, { x: -46, z: 52, b: 'meadow' }, { x: 8, z: 60, b: 'snow' }, { x: -20, z: 26, b: 'snow' }, { x: -100, z: 60, b: 'snow' }]));
   const roads = [
@@ -356,7 +361,7 @@ function balk() {
   HAMLETS = [...both([{ x: -18, z: -92 }, { x: -122, z: 66 }]), { x: 0, z: 0 }]; VILLAGE_R = HAMLETS.map(() => 15);
   FIELDS = both([field(-96, 92, 18, 12, 0.1, false), field(14, -30, 16, 11, 0, false)]);
   groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'birch', 'oak'], [-30, 110, 12, 'autumn', 'birch']]);
-  ROCKS = both([{ x: -124, z: -8 }, { x: -76, z: 66 }]); PACKS = both([{ x: -146, z: 108 }]);
+  ROCKS = both([{ x: -124, z: -8 }, { x: -76, z: 66 }]); ORES = both([{ x: -120, z: 12, rich: false }, { x: -20, z: 72, rich: true }]); PACKS = both([{ x: -146, z: 108 }]);
   WONDERS = [{ x: -152, z: -120, kind: 'oak' }, { x: 152, z: 120, kind: 'hut' }];
   mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }]));
   const roads = [[{ x: -30, z: 34 }, { x: -20, z: 14 }, HAMLETS[4]], [HAMLETS[4], { x: -8, z: -40 }, HAMLETS[0]], [{ x: -58, z: 34 }, { x: -92, z: 44 }, HAMLETS[1]]].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))];
@@ -374,7 +379,7 @@ function square(open: boolean) {
   BRIDGES = [...ring, ...[...new Set([at[0], at[1], -at[0], -at[1]])].map(across), ...[...new Set([at[2], at[3], -at[2], -at[3]])].map(along)];
   // Open castles stand on corners of the building grid, or no plan of walls would fit around them.
   CASTLES = CORNERS.map(([a, b]) => (open ? { x: -148 * a, z: -144 * b, rot: 0 } : { x: -130 * a, z: -130 * b, rot: Math.atan2(a, b) })); HOMES = CASTLES.map((_, s) => gate(s as Side, open ? 7 : 24));
-  GRANARIES = open ? four([{ x: -128, z: -148 }]) : []; ROCKS = open ? [...four([{ x: -202, z: -134 }, { x: -158, z: -54 }]), { x: 0, z: 0 }] : [];
+  GRANARIES = open ? four([{ x: -128, z: -148 }]) : []; ROCKS = open ? [...four([{ x: -202, z: -134 }, { x: -158, z: -54 }]), { x: 0, z: 0 }] : []; ORES = open ? four([{ x: -196, z: -112, rich: false }, { x: -26, z: -70, rich: true }]) : [];
   HAMLETS = open ? four([{ x: -92, z: -78 }, { x: -44, z: -190 }]) : [...four([{ x: -68, z: -66 }]), { x: 0, z: 0 }, ...four([{ x: -38, z: -146 }])]; VILLAGE_R = HAMLETS.map((_, i) => (i === ISLE ? 16 : 15));
   const f = (x: number, z: number, w: number, dd: number, rich: boolean) => four([field(x, z, w, dd, 0, rich)]);
   FIELDS = open ? f(-58, -52, 18, 12, false) : [...f(-152, -66, 19, 15, false), ...f(-34, -102, 19, 12, true)];
@@ -398,13 +403,13 @@ function square(open: boolean) {
   finish(open ? HAMLETS.flatMap((h, k) => settle(h, k, roads)) : list, roads, true); if (open) LAMPS = [];
 }
 
-const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });
+const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, ORES, OUTCROPS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });
 const known = new Map<MapId, ReturnType<typeof grab>>(), followers: (() => void)[] = [];
 /** Makes a land the current one. Costs nothing when it already is. */
 export function useMap(id: MapId): MapId {
   if (id === MAP && known.has(id)) return id; MAP = id; const m = known.get(id);
-  if (m) ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF } = m);
-  else { OPEN = id !== 'valley' && id !== 'glen'; river = true; MOUNDS = []; if (id === 'valley') valley(); else if (id === 'realm') realm(); else if (id === 'pass') pass(); else if (id === 'balk') balk(); else square(OPEN); known.set(id, grab()); }
+  if (m) ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, ORES, OUTCROPS, cross, river, MOUNDS, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF } = m);
+  else { OPEN = id !== 'valley' && id !== 'glen'; river = true; MOUNDS = []; if (id === 'valley') valley(); else if (id === 'realm') realm(); else if (id === 'pass') pass(); else if (id === 'balk') balk(); else square(OPEN); OUTCROPS = [...ROCKS, ...ORES]; known.set(id, grab()); }
   for (const f of followers) f(); return id;
 }
 /** Runs now and after every change of land. */
