@@ -79,7 +79,7 @@ export class Screens {
   /** Lands for this many kingdoms. The row is always there and always as high, so that nothing below it moves. */
   private lands(m: Extract<ServerMsg, { m: 'room' }>, n: number, pick?: (l: Land) => void) {
     const all: Land[] = m.game === 'hoods' ? [n > 2 ? 'glen' : 'valley'] : [...choice(n)]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
-    return el('div', { class: 'lands', role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0]))));
+    return el('div', {}, el('div', { class: 'lands', style: `--n: ${all.length}`, role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0])))), el('p', { class: 'fine about' }, T.LANDS[now][1]));
   }
   /** Dressing room: the whole team stands in front of the castle. */
   skins(back: () => void) {

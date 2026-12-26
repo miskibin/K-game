@@ -230,3 +230,37 @@ test('taxes, rations, market cooldown and treasury belong to the viewer, even fo
   }
   assert.equal(new Sim(1).view(0).council,undefined);
 });
+
+test('garden crops follow building visibility, each player previews only their own next planting', () => {
+  const s = new Siege(294, ['king'], ['even','even','even'], [0,1,2], 'crown');
+  const next = s.view(2).nextCrop;
+  const a = s.add(0, 'orchard', {x:-26,z:-62});
+  s.add(1, 'knight', {x:-26,z:-64});
+  for (let i=0; i<5; i++) s.step();
+  const scout = s.view(1).towers.find(t => t.kind === 'orchard');
+  assert.ok(a.crop && scout);
+  assert.equal(scout.crop, a.crop);
+  assert.equal(scout.id, null);
+  const far = s.view(2);
+  assert.ok(!far.towers.some(t=>t.crop));
+  assert.equal(far.nextCrop,next);
+  assert.ok(!('gardenSeeds' in far));
+});
+
+test('equipment on a visible soldier, reserves and queued kits stay private',()=>{
+  const s=new Siege(7);
+  const u=s.add(0,'archer',HOMES[1]);
+  u.kit='bows';
+  for(let i=0;i<5;i++)s.step();
+  s.stock[0].bows=3;
+  s.queue[0].push({role:'archer',kit:'bows',left:3});
+  const owner=s.view(0), rival=s.view(1);
+  assert.equal(owner.units.find(a=>a.id===u.id)?.kit,'bows');
+  assert.equal(owner.queue[0].kit,'bows');
+  assert.equal(owner.stock.bows,3);
+  const visible=rival.foes.find(a=>a.role==='archer');
+  assert.ok(visible);
+  assert.equal('kit' in visible,false);
+  assert.equal(rival.stock.bows,0);
+  assert.equal(rival.queue.length,0);
+});

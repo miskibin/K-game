@@ -122,8 +122,9 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .sheet.table { width: min(760px, 100%); } .chairs { display: grid; gap: 8px; margin: 14px 0; } .chair { display: grid; grid-template-columns: 34px minmax(0, 1fr) 126px 112px; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, .06); border: 1px solid transparent; } .chair.own { border-color: var(--gold); } .chair.empty { background: rgba(255, 255, 255, .03); } .chair.empty .dab { filter: grayscale(1) brightness(.45); }
 .botpick { display: flex; gap: 8px; min-width: 0; } .botpick select { flex: 1; min-width: 0; }
 .dab { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .4); background: conic-gradient(var(--a) 0 50%, var(--c) 0 80%, var(--b) 0); } .who { min-width: 0; } .who b { display: block; overflow-wrap: anywhere; } .who u { text-decoration: none; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--gold); } .who span { font-size: 13px; color: var(--soft); } .who span.yes { color: #7fe0a8; } .chair select { width: 100%; padding: 8px 9px; font-size: 14px; } .chair select:disabled { opacity: .75; } .chair select.unseen { visibility: hidden; }
-.lands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .lands button { display: grid; gap: 5px; justify-items: center; align-content: start; padding: 6px 6px 7px; border: 2px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; cursor: pointer; } .lands button.on { border-color: var(--gold); background: rgba(255, 194, 102, .16); } .lands button:disabled { cursor: default; } .lands canvas, .lands em { width: 100%; height: 84px; object-fit: contain; border-radius: 6px; background: rgba(10, 7, 22, .5); } .lands em { display: grid; place-items: center; font: 700 30px Cinzel, serif; color: var(--gold); } .lands b { font-size: 13px; line-height: 1.15; text-align: center; }
-@media (max-width: 640px) { .lands { gap: 5px; } .lands canvas, .lands em { height: 44px; } .lands b { font-size: 11px; min-height: 2.3em; } } @media (max-height: 760px) { .lands canvas, .lands em { height: 62px; } }
+.lands + .about { max-width: none; margin: 6px 0 0; min-height: 1.5em; } @media (max-width: 760px) { .lands + .about { min-height: 4.5em; } }
+.lands { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; } .lands button { display: grid; gap: 5px; justify-items: center; align-content: start; padding: 6px 6px 7px; border: 2px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; cursor: pointer; } .lands button.on { border-color: var(--gold); background: rgba(255, 194, 102, .16); } .lands button:disabled { cursor: default; } .lands canvas, .lands em { width: 100%; height: 84px; object-fit: contain; border-radius: 6px; background: rgba(10, 7, 22, .5); } .lands em { display: grid; place-items: center; font: 700 30px Cinzel, serif; color: var(--gold); } .lands b { font-size: 13px; line-height: 1.15; text-align: center; }
+@media (max-width: 640px) { .lands { gap: 5px; grid-template-columns: repeat(min(var(--n, 4), 3), minmax(0, 1fr)); } .lands canvas, .lands em { height: 44px; } .lands b { font-size: 11px; min-height: 2.3em; } } @media (max-height: 760px) { .lands canvas, .lands em { height: 62px; } }
 .plans { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .plans .btn { flex: 1; padding: 8px 10px; font-size: 14px; }
 .dressing { width: min(400px, 92vw); } .wear { margin-bottom: 10px; } .wear > span { font-size: 13px; color: var(--soft); } .wear .swatches { margin: 5px 0 0; gap: 8px; } .wear .swatches button { width: 32px; height: 32px; border-width: 2px; } .wear .swatches button.auto { border-style: dashed; } .wear .swatches button.pill { width: auto; height: auto; border-radius: 99px; padding: 6px 13px; font-size: 14px; color: inherit; background: rgba(10, 7, 22, .55); border-color: var(--line); } .wear .swatches button.pill.on { background: #e8dfd0; color: #17142a; border-color: #e8dfd0; }
 @media (max-width: 640px) { .chair { grid-template-columns: 30px minmax(0, 1fr) 1fr; } .chair .dab { grid-row: span 2; width: 30px; height: 30px; } .chair .who, .chair .botpick { grid-column: 2 / -1; } }
@@ -306,4 +307,51 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
   .perks span:not(:first-child) i,.rates i { display:none; }
   .rates>div { grid-template-columns:1fr; }
   .fort-up em { gap:0; padding-left:2px; }
+}
+
+/* The village ledger shares the dark wood and brass of the castle council. */
+.stronghold .flags { cursor:pointer; pointer-events:auto }
+.stronghold .flags:hover { color:#ffe3a3 }
+.manor { position:absolute; top:clamp(72px,13vh,152px); right:18px; width:min(340px,94vw); max-height:72vh; overflow:auto;
+  padding:13px; z-index:12; pointer-events:auto; color:#f6e5bb; text-align:left; font-size:13px;
+  background:linear-gradient(110deg,#3b2c23ed,#211c1afc),#211b18; border:1px solid #b48b50; border-radius:9px;
+  box-shadow:inset 0 0 0 3px #241b18,inset 0 0 0 4px #82643b,0 10px 24px #150d0b77 }
+.manor header,.manor button,.manor em { display:flex; align-items:center; gap:9px }
+.manor header { border-bottom:1px solid #84653e; padding:0 2px 8px; margin-bottom:5px }
+.manor header strong { font:600 16px Cinzel,serif; flex:1 }
+.manor button { background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; border:0; padding:0 }
+.manor header button { font-size:22px; color:#edca85; padding:0 6px }
+.manor .plots button { width:100%; min-height:49px; padding:5px 7px; border-bottom:1px solid #f8c46b24 }
+.manor .plots button:enabled:hover,.manor .send-watch:enabled:hover { background:#ffc76520; color:#ffe19a }
+.manor .plots span { flex:1 }
+.manor small { display:block; font-size:11px; line-height:1.35; color:#dac6a8 }
+.manor>small { padding:9px 5px 2px }
+.manor i { width:32px; height:32px; flex:none }
+.manor em { font-style:normal; gap:3px; font-size:12px }
+.manor u { width:17px; height:17px }
+.manor button:disabled { opacity:.63; cursor:default }
+.manor button.owned { color:#c8e797; background:#8bba5421; opacity:1 }
+.manor .owned em,.manor .send-watch[hidden],.manor[hidden] { display:none }
+.manor .send-watch { margin-top:8px; width:100%; background:#735034; justify-content:center; padding:8px; border:1px solid #a87d45 }
+
+.stronghold .arsenal { gap: 6px; padding: 6px; align-items:stretch; }
+.arsenal .artisan { flex:1; display:grid; border:1px solid #bc92534f; border-radius:4px; background:#1b100d80; }
+.stronghold .artisan .card { display:grid; grid-template-columns:46px 1fr; text-align:left; align-items:center; justify-items:start; column-gap:3px; padding:2px 6px 3px 1px; border-radius:3px 3px 0 0; box-shadow:none; }
+.stronghold .artisan .card > i { grid-row:1/3; width:46px; height:48px }
+.stronghold .artisan .card > span { align-self:end; color:#f8dfaf; }
+.stronghold .artisan .card > em { align-self:start; }
+.stronghold .artisan .card .n { display:none; }
+.stronghold .artisan .owned > em { display:none; }
+.stronghold .artisan .owned > span { grid-row:1/3; align-self:center; }
+.ready-kit { display:flex; align-items:center; gap:4px; padding:3px 7px; color:#e7cca3; font-size:11px; white-space:nowrap; border-top:1px solid #93683a7a; }
+.ready-kit i { width:20px; height:20px; }
+.ready-kit b { margin-left:auto; color:#ffdf91; font-variant-numeric:tabular-nums }
+.stronghold .card.fitted { box-shadow:inset 0 0 0 1px #e6ad58, inset 0 -12px 25px #af7c292e; }
+.stronghold .card.fitted em { gap:1px; }
+@media(max-width:1050px) {
+  .stronghold .tab { padding-inline:5px }
+  .stronghold .tab i { display:none }
+  .stronghold .arsenal { gap:3px; }
+  .stronghold .artisan .card { grid-template-columns:39px 1fr; }
+  .stronghold .artisan .card > i { width:39px }
 }

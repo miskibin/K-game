@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP, OPEN, GRANARIES, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, GRANARIES, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, WONDERS, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
@@ -103,11 +103,12 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   for (let i = 0; i < AREA * 5200; i++) { const p = any(), k = ground(p.x, p.z); if (k === 'wet' || k.includes('/')) continue; clump(p, k, r() > 0.45 ? 2 : 0, 0.2 + r() * r() * 1.1); } spread(0.45);
   // Dunes and drifts: a lit back and a shaded lee side, in groups.
   const dune = (px: number, pz: number, l: number, hi: string, lo: string) => { const b = l * (0.16 + r() * 0.08), back = [[-0.28, -0.75], [-0.05, -1], [0.2, -0.7]], keel = [[0.2, -0.35], [-0.05, -0.5], [-0.28, -0.35]], lee = [[0.2, 0.3], [-0.05, 0.45], [-0.28, 0.3]]; x.save(); x.translate(px, pz); x.rotate(0.25 * Math.sin(px * 0.03) + (r() - 0.5) * 0.25); const shape = (col: string, pts: number[][]) => { x.fillStyle = col; x.beginPath(); for (const [u, v] of pts) x.lineTo(u * l, v * b); x.fill(); }; shape(lo, [[-0.5, 0], ...keel.slice().reverse(), [0.5, 0], ...lee]); shape(hi, [[-0.5, 0], ...back, [0.5, 0], ...keel]); x.restore(); };
-  for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
+  for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, MAP === 'wells' ? 'rgba(236,176,118,.7)' : 'rgba(246,218,158,.75)', MAP === 'wells' ? 'rgba(156,88,52,.45)' : 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
   // The floor of a forest reaches as far as its trees do, gravel lies around the rocks, bare earth before a lair, mud around still water.
   for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
   // The market town is worn bare in the middle and green again before its walls would stand.
   if (MAP === 'market') cover(x, r, { x: 0, z: 0 }, 70, (p) => Math.hypot(p.x, p.z) - 46, shades(blend('#b3a294', LAND.blossom.ground, 0.25)), 18);
+  if (MAP === 'wells') for (const q of WONDERS) if (q.kind === 'well') cover(x, r, q, 16, (p) => dist(q, p) - 7, shades(blend('#c09a68', LAND.meadow.ground, 0.15)), 5);
   for (const q of ORES) cover(x, r, q, 13, (p) => dist(q, p) - (q.rich ? 7.5 : 6), shades('#9c7565'), 4.5); for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
   for (const q of ponds()) cover(x, r, q, q.r + 5, (p) => Math.hypot(p.x - q.x, (p.z - q.z) / 0.86) - q.r - 1.2, shades('#66614a'), 2.6, 0.6);
   // Shade under everything, with what the trees let fall.

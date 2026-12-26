@@ -1,6 +1,7 @@
+import { equipmentModel } from './military.ts';
 import * as THREE from 'three';
 import type { Skin } from '../skins.ts';
-import type { Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
+import type { GardenCrop, Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
 import { C, Geo, TEAM, WORN, duskify } from './geo.ts';
 
@@ -524,6 +525,7 @@ export class Figure {
   /** The owner always sees faces; the rival sees only hoods. */
   own = false;
   load: Goods | null = null;
+  crop: GardenCrop = 'apples';
   private sack: THREE.Object3D | null = null; private carries: string | null = null;
   private blow: { kind: Blow; move: Move; wind: number; t: number } | null = null; private hurt = 0; private block = 0; private back = new THREE.Vector2(); private topple: [number, number] | null = null; private floor = 0; tint = 0; ring: { size: number; color: THREE.Color; on?: boolean } | null = null;
   /** Begins a blow that lands after `wind` seconds. Blows of one person alternate. */
@@ -645,7 +647,8 @@ export class Figure {
     this.phase += run ? ((this.astern ? -1 : 1) * Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
     const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
     if (this.had && !load) this.give = 0.55; this.had = load; this.give = Math.max(0, this.give - dt);
-    const hold = !load ? null : load === 'apples' || load === 'ale' || load === 'hops' || load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
+    const kit = load==='armor' || load==='shields' || load==='gears' || load==='bows' ? load : null;
+    const hold = !load ? null : kit || load === 'apples' || load === 'ale' || load === 'hops' || load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
     // Between blows: arms swing with the steps, or the guard is up and the weight shifts from foot to foot.
     if (run) { const a = (0.3 + pace * 0.42) * (robe ? 0.7 : 1); q0.fill(0); q0[0] = c * a - 0.1; q0[2] = 0.1; q0[3] = role === 'peasant' ? 0.3 : 0.45; q0[4] = -c * a - 0.1; q0[6] = -0.1; q0[7] = c * 0.09 * (0.4 + pace); q0[9] = -s * 0.03; q0[12] = -pace * 0.35 - 0.1; q0[13] = -pace * 0.5 - 0.1; rate = 20; }
     else if (busy && ready) { this.blend(ready, ready, 0); q0[0] += s * 0.05; q0[4] -= s * 0.05; q0[8] += c * 0.02; q0[9] += s * 0.025; }
@@ -708,9 +711,14 @@ export class Figure {
       this.cant += ((b || role === 'rider' || role === 'witch' || role === 'peasant' ? 0 : 0.2) - this.cant) * Math.min(1, dt * 12); this.grasp(role as Who, task, busy, run);
     }
 
-    const cargo = load ? (load === 'apples' || load === 'hops' || load === 'ale' ? load : load === 'stone' ? 'stone' : load === 'iron' ? 'ore' : load === 'arms' ? 'arms' : load === 'wood' ? (this.sawn ? 'boards' : 'logs') : load === 'bread' ? 'loaves' : load === 'flour' ? 'flour' : hold === 'front' ? 'basket' : 'sack') : (task === 'pickup' || task === 'reach') ? 'basket' : task === 'lay' ? 'loaves' : task === 'pour' ? 'sack' : null;
+    const cargo = kit ?? (load ? (load === 'apples' ? this.crop : load === 'hops' || load === 'ale' ? load : load === 'stone' ? 'stone' : load === 'iron' ? 'ore' : load === 'arms' ? 'arms' : load === 'wood' ? (this.sawn ? 'boards' : 'logs') : load === 'bread' ? 'loaves' : load === 'flour' ? 'flour' : hold === 'front' ? 'basket' : 'sack') : (task === 'pickup' || task === 'reach') ? 'basket' : task === 'lay' ? 'loaves' : task === 'pour' ? 'sack' : null);
     if (cargo && cargo !== this.carries) {
-      if (this.sack) this.hull.remove(this.sack); this.carries = cargo; this.sack = this.part(geo(cargo, { stone: blocks, ore: oreLoad, arms: armsLoad, apples:()=>harvest('#e33321'), hops:()=>harvest('#b5cc48'), ale:smallKeg, boards, logs, basket, sack, flour, loaves }[cargo]), this.hull);
+      if (this.sack) this.hull.remove(this.sack); this.carries = cargo; this.sack = this.part(geo(kit?cargo+this.skin.name:cargo, {
+        armor:()=>equipmentModel('armor',this.side).build().scale(.61,.61,.61),
+        shields:()=>equipmentModel('shields',this.side).build().scale(.62,.62,.62),
+        bows:()=>equipmentModel('bows',this.side).build().scale(.82,.82,.82),
+        gears:()=>equipmentModel('gears',this.side).build().scale(.65,.65,.65),
+        stone: blocks, ore: oreLoad, arms: armsLoad, apples:()=>harvest('#e33321'), pears:()=>harvest('#efcb48'), vegetables:()=>harvest('#8ec643'), pumpkins:()=>harvest('#f48720'), hops:()=>harvest('#b5cc48'), ale:smallKeg, boards, logs, basket, sack, flour, loaves }[cargo]), this.hull);
       if (cargo === 'logs' || cargo === 'boards' || cargo === 'arms') { this.sack.position.set(0.52, 2.2, -0.1); this.sack.rotation.x = -0.06; } else if (cargo === 'sack' || cargo === 'flour') this.sack.position.set(0.1, 1.55, -0.76); else this.sack.position.set(0, 1.12, 0.74);
     }
     // A sack that is being emptied lies in both hands and tips over with them.

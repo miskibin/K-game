@@ -9,9 +9,9 @@ import type { P, Side } from './types.ts';
  * live bindings: `useMap` swaps them all at once. A simulation calls it before it does anything, so matches on different
  * lands can share one server. Nothing here may be kept in a constant outside a function; see `onMap`.
  */
-export type MapId = 'valley' | 'realm' | 'pass' | 'balk' | 'glen' | 'crown' | 'mire' | 'market';
+export type MapId = 'valley' | 'realm' | 'pass' | 'balk' | 'glen' | 'crown' | 'mire' | 'market' | 'wells' | 'gorge';
 /** Lands to choose from in the stronghold mode, for so many kingdoms. The first one is the usual. */
-export const choice = (n: number): readonly MapId[] => (n > 3 ? ['crown', 'market'] : n > 2 ? ['mire', 'crown'] : ['realm', 'pass', 'balk']);
+export const choice = (n: number): readonly MapId[] => (n > 3 ? ['crown', 'market'] : n > 2 ? ['mire', 'wells', 'crown'] : ['realm', 'pass', 'balk', 'gorge']);
 export const CHOICE: readonly MapId[] = [2, 3, 4].flatMap(choice);
 export let MAP: MapId = 'valley';
 /** Open lands belong to the stronghold mode: no walled yards or villages, houses that fall, lairs. */
@@ -242,7 +242,7 @@ export const villageAt = (p: P) => HAMLETS.findIndex((h, k) => dist(h, p) < VILL
 export let LAMPS: P[] = [];
 
 /** Places with a story. The first four are shrines, the last two are dens of trolls. */
-export type Wonder = 'oak' | 'pyramid' | 'dragon' | 'beacon' | 'hut' | 'ice' | 'mill' | 'fountain';
+export type Wonder = 'oak' | 'pyramid' | 'dragon' | 'beacon' | 'hut' | 'ice' | 'mill' | 'fountain' | 'well';
 export let WONDERS: (P & { kind: Wonder })[] = [];
 export let SHRINES: P[] = [];
 export let DENS: P[] = [];
@@ -402,6 +402,20 @@ function balk() {
   finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
 }
 
+/** Nothing here is fair, and nobody lives here but the two. One keep sits in a gorge with stone, three ways in and hardly any room; the other has a wide height, much timber and no stone at all. */
+function gorge() {
+  W = 424; H = 336; river = false; isle = 0; cross = 0; ISLE = -1; RUINS = []; SHRINES = []; DENS = []; BRIDGES = []; HAMLETS = []; VILLAGE_R = []; HOME_HAMLET = []; HOME_FIELD = []; FIELDS = []; SPREAD = [0.86, 1.25];
+  CASTLES = [{ x: -120, z: -12, rot: 0 }, { x: 104, z: 8, rot: 0 }]; HOMES = [gate(0, 7), gate(1, 7)]; GRANARIES = [{ x: -100, z: -16 }, { x: 84, z: 12 }];
+  const wall = (h: number, peak: number, ...path: [number, number, number][]): Mound => ({ path: path.map(([x, z, r]) => ({ x, z, r })), h, peak, ramps: [] });
+  MOUNDS = [wall(7, 11, [-226, -100, 22], [-172, -92, 17], [-126, -98, 21], [-84, -86, 14], [-52, -72, 9]), wall(7, 9, [-226, 70, 17], [-196, 62, 15], [-166, 58, 10]), wall(7, 9, [-108, 62, 15], [-72, 50, 10]), wall(5, 5, [-116, 74, 14], [-104, 104, 11], [-112, 128, 7]), wall(5, 4, [-30, -20, 5], [-24, -11, 4]),
+    { path: [{ x: 104, z: 8, r: 86 }, { x: 116, z: 10, r: 86 }], h: 8, peak: 0, ramps: [{ rot: -Math.PI / 2, w: 16, from: 98, run: 36 }, { rot: Math.PI, w: 15, from: 98, run: 34 }, { rot: -0.55, w: 15, from: 98, run: 34 }] }];
+  FORESTS = [{ x: -162, z: -54, r: 11, grove: 'autumn' }, { x: 112, z: 70, r: 14, grove: 'pine' }, { x: 164, z: 40, r: 13, grove: 'birch' }, { x: -44, z: -128, r: 13, grove: 'pine' }, { x: -48, z: 116, r: 13, grove: 'autumn' }]; NEAR_WOOD = [0, 1];
+  ROCKS = [{ x: -172, z: 6 }, { x: -76, z: -50 }, { x: -20, z: 66 }]; ORES = [{ x: -122, z: -64, rich: false }, { x: 130, z: -50, rich: false }, { x: -4, z: -84, rich: true }, { x: 16, z: 112, rich: true }];
+  PACKS = [{ x: 12, z: -130 }, { x: -178, z: 118 }]; WONDERS = [{ x: -178, z: -140, kind: 'beacon' }];
+  mostly('heath', [[-120, -12], [-168, -20], [-76, -14], [-150, 24], [-160, -58], [-100, 26], [-44, 10], [-60, 104], [-90, -48]].map(([x, z]) => ({ x, z, b: 'autumn' })));
+  finish([], [[{ x: -112, z: 20 }, { x: -84, z: 18 }, { x: -58, z: 4 }, { x: -44, z: 14 }, { x: -20, z: 14 }, { x: 4, z: 10 }, { x: 32, z: 8 }], [{ x: -20, z: 14 }, { x: -22, z: 44 }, { x: -36, z: 80 }], [{ x: -44, z: 14 }, { x: -46, z: -30 }, { x: -20, z: -58 }, { x: 40, z: -112 }, { x: 98, z: -128 }, { x: 104, z: -92 }], [{ x: -120, z: 24 }, { x: -134, z: 58 }, { x: -142, z: 104 }, { x: -124, z: 142 }, { x: -88, z: 150 }, { x: -20, z: 142 }, { x: 36, z: 126 }, { x: 58, z: 84 }]].map(curve), true); LAMPS = [];
+}
+
 /** The four corners, in the order in which kingdoms sit around the middle: neighbours in this list are neighbours on the map. */
 const CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 const four = <T extends P>(q: T[]): T[] => q.flatMap((v) => CORNERS.map(([a, b]) => ({ ...v, x: v.x * a, z: v.z * b })));
@@ -484,13 +498,27 @@ function market() {
   people([[{ x: -96, z: -84 }, { x: -62, z: -76 }, { x: -50, z: -52 }, { x: -28, z: -28 }, { x: -9, z: -9 }], [{ x: -86, z: -140 }, { x: -68, z: -156 }, { x: -58, z: -178 }, { x: -24, z: -180 }, { x: 0, z: -178 }], [{ x: -132, z: -84 }, { x: -158, z: -62 }, { x: -186, z: -40 }, { x: -188, z: -16 }, { x: -186, z: 0 }], [{ x: -28, z: -28 }, { x: -8, z: -50 }, { x: 0, z: -90 }, { x: 0, z: -178 }]]);
 }
 
+const line = (...q: [number, number, number][]) => q.map(([x, z, r]) => ({ ...rel(x, z), r }));
+/** Red desert with table mountains. A castle has a handful of palms; the timber grows at the oases, and most of it around the great one in the middle. */
+function wells() {
+  realms(460, 430, TRIO, 40);
+  LAKES = [line([-5, -3, 9], [6, 3, 11]), line([80, -74, 4.5])];
+  const table = (h: number, ...q: [number, number, number][]): Mound => ({ path: line(...q), h, peak: 1, ramps: [] });
+  MOUNDS = [table(11, [-56, -92, 9], [-68, -78, 13], [-84, -76, 8]), table(9, [104, -140, 10], [122, -132, 8]), table(7, [-26, -64, 4]), table(12, [-34, -58, 3.4]), table(8, [100, -100, 4.5])];
+  HAMLETS = each([rel(48, -96), rel(121, -70)]); VILLAGE_R = HAMLETS.map(() => 15); FIELDS = each([field(14, hub - 74, 18, 12, 0.1, false)]);
+  woods(9, [[0, hub - 34, 11, 'palm'], [62, hub - 60, 11, 'palm'], [84, hub - 163, 9, 'palm']], ['palm']);
+  ROCKS = [...seat(-52, 12), ...each([rel(-112, -92)])]; ORES = [...seat(32, -50).map((q) => ({ ...q, rich: false })), ...each([{ ...rel(-54, -38), rich: true }])]; PACKS = each([rel(-24, -98)]); WONDERS = [...each([rel(36, -36)]).map((q) => ({ ...q, kind: 'well' as const })), { x: -190, z: -170, kind: 'pyramid' }, { x: 190, z: -170, kind: 'pyramid' }];
+  mostly('desert', [{ x: 0, z: hub, b: 'meadow' }, ...each([{ ...rel(20, -26), b: 'meadow' as const }, { ...rel(66, -64), b: 'meadow' as const }, { ...rel(84, -78), b: 'meadow' as const }])]);
+  people([[rel(12, -124), rel(30, -112), rel(48, -96), rel(84, -96), rel(121, -70)], [rel(121, -70), rel(92, -44), rel(58, -40), rel(24, -14)]]);
+}
+
 const grab = () => ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, ORES, OUTCROPS, cross, river, MOUNDS, LAKES, ISLES, hub, SPREAD, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF });
 const known = new Map<MapId, ReturnType<typeof grab>>(), followers: (() => void)[] = [];
 /** Makes a land the current one. Costs nothing when it already is. */
 export function useMap(id: MapId): MapId {
   if (id === MAP && known.has(id)) return id; MAP = id; const m = known.get(id);
   if (m) ({ W, H, CASTLES, HOMES, GRANARIES, HAMLETS, ISLE, FIELDS, RUINS, VILLAGE_R, HOUSES, bends, isle, BRIDGES, LANDS, FORESTS, NEAR_WOOD, SITES, ROADS, GATES, LAMPS, WONDERS, SHRINES, DENS, PACKS, ROCKS, ORES, OUTCROPS, cross, river, MOUNDS, LAKES, ISLES, hub, SPREAD, OPEN, HOME_HAMLET, HOME_FIELD, HOUSE_OF } = m);
-  else { OPEN = id !== 'valley' && id !== 'glen'; river = true; MOUNDS = []; LAKES = []; ISLES = []; hub = 0; SPREAD = [1, 1, 1, 1]; const more = { mire, market } as Partial<Record<MapId, () => void>>; if (more[id]) more[id]!(); else if (id === 'valley') valley(); else if (id === 'realm') realm(); else if (id === 'pass') pass(); else if (id === 'balk') balk(); else square(OPEN); OUTCROPS = [...ROCKS, ...ORES]; known.set(id, grab()); }
+  else { OPEN = id !== 'valley' && id !== 'glen'; river = true; MOUNDS = []; LAKES = []; ISLES = []; hub = 0; SPREAD = [1, 1, 1, 1]; const more = { mire, market, wells, gorge } as Partial<Record<MapId, () => void>>; if (more[id]) more[id]!(); else if (id === 'valley') valley(); else if (id === 'realm') realm(); else if (id === 'pass') pass(); else if (id === 'balk') balk(); else square(OPEN); OUTCROPS = [...ROCKS, ...ORES]; known.set(id, grab()); }
   for (const f of followers) f(); return id;
 }
 /** Runs now and after every change of land. */

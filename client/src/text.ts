@@ -1,10 +1,18 @@
 import { table } from './lang.ts';
 import { MAP } from '../../shared/map.ts';
-import type { Fate, FateNews, GameMode, Boon, EndReason, Role, Land } from '../../shared/types.ts';
+import type { Equipment, Fate, FateNews, GameMode, Boon, EndReason, Role, Land } from '../../shared/types.ts';
+import { CFG } from '../../shared/config.ts';
+
+const arsenal=CFG.siege.arsenal;
+const factors={bows:arsenal.arrow,shields:arsenal.block,armor:arsenal.protection,gears:arsenal.siege};
+export function equipmentTip(kit:Equipment){
+  const percent=Math.round(Math.abs(1-factors[kit])*100);
+  return GOODS[kit][1].replace('{n}',String(percent)).replace('{wood}',String(arsenal.partsSaving));
+}
 
 /** Every sentence the players read. */
-export const ROLE: Record<Role, string> = table({ orchard: 'Sad', hopyard: 'Chmielnik', brewery: 'Browar', inn: 'Karczma', market: 'Targowisko',  king: 'Król', knight: 'Rycerz', templar: 'Templariusz', thief: 'Szpieg', witch: 'Wiedźma', peasant: 'Chłop', tower: 'Strażnica', wall: 'Mur', trap: 'Wilczy dół', wolf: 'Dziki zwierz', troll: 'Troll', gate: 'Brama', barracks: 'Koszary', cottage: 'Chata', house: 'Dom', lair: 'Jaskinia bestii', ram: 'Taran', catapult: 'Katapulta', hut: 'Chata drwala', farm: 'Farma', quarry: 'Kamieniołom', mill: 'Młyn', bakery: 'Piekarnia', archer: 'Łucznik', bomber: 'Bombiarz', spear: 'Włócznik', rider: 'Husarz', shaft: 'Kopalnia', smithy: 'Kuźnia' });
-export const MANY: Record<Role, string> = table({ orchard: 'Sady', hopyard: 'Chmielniki', brewery: 'Browary', inn: 'Karczmy', market: 'Targowiska',  king: 'Król', knight: 'Rycerze', templar: 'Templariusze', thief: 'Szpiedzy', witch: 'Wiedźmy', peasant: 'Chłopi', tower: 'Strażnice', wall: 'Mury', trap: 'Wilcze doły', wolf: 'Wilki', troll: 'Trolle', gate: 'Bramy', barracks: 'Koszary', cottage: 'Chaty', house: 'Domy', lair: 'Jaskinie', ram: 'Tarany', catapult: 'Katapulty', hut: 'Chaty drwali', farm: 'Farmy', quarry: 'Kamieniołomy', mill: 'Młyny', bakery: 'Piekarnie', archer: 'Łucznicy', bomber: 'Bombiarze', spear: 'Włócznicy', rider: 'Husarze', shaft: 'Kopalnie', smithy: 'Kuźnie' });
+export const ROLE: Record<Role, string> = table({ bowyer: 'Łuczarnia', shieldmaker: 'Tarczownia', armorer: 'Płatnerz', engineer: 'Machinownia', orchard: 'Ogród', hopyard: 'Chmielnik', brewery: 'Browar', inn: 'Karczma', market: 'Targowisko',  king: 'Król', knight: 'Rycerz', templar: 'Templariusz', thief: 'Szpieg', witch: 'Wiedźma', peasant: 'Chłop', tower: 'Strażnica', wall: 'Mur', trap: 'Wilczy dół', wolf: 'Dziki zwierz', troll: 'Troll', gate: 'Brama', barracks: 'Koszary', cottage: 'Chata', house: 'Dom', lair: 'Jaskinia bestii', ram: 'Taran', catapult: 'Katapulta', hut: 'Chata drwala', farm: 'Farma', quarry: 'Kamieniołom', mill: 'Młyn', bakery: 'Piekarnia', archer: 'Łucznik', bomber: 'Bombiarz', spear: 'Włócznik', rider: 'Husarz', shaft: 'Kopalnia', smithy: 'Kuźnia' });
+export const MANY: Record<Role, string> = table({ bowyer: 'Łuczarnie', shieldmaker: 'Tarczownie', armorer: 'Płatnerze', engineer: 'Machinownie', orchard: 'Ogrody', hopyard: 'Chmielniki', brewery: 'Browary', inn: 'Karczmy', market: 'Targowiska',  king: 'Król', knight: 'Rycerze', templar: 'Templariusze', thief: 'Szpiedzy', witch: 'Wiedźmy', peasant: 'Chłopi', tower: 'Strażnice', wall: 'Mury', trap: 'Wilcze doły', wolf: 'Wilki', troll: 'Trolle', gate: 'Bramy', barracks: 'Koszary', cottage: 'Chaty', house: 'Domy', lair: 'Jaskinie', ram: 'Tarany', catapult: 'Katapulty', hut: 'Chaty drwali', farm: 'Farmy', quarry: 'Kamieniołomy', mill: 'Młyny', bakery: 'Piekarnie', archer: 'Łucznicy', bomber: 'Bombiarze', spear: 'Włócznicy', rider: 'Husarze', shaft: 'Kopalnie', smithy: 'Kuźnie' });
 export const SKY = table({ sun: 'Pogodnie', rain: 'Deszcz zmywa ślady', fog: 'Mgła: widać bliżej', storm: 'Burza zmywa ślady' });
 const RULER = table({ king: 'Król', queen: 'Królowa', fell: ['Twój król poległ', 'Twoja królowa poległa'], beaten: ['Wrogi król pokonany', 'Wroga królowa pokonana'], itIs: ['To wrogi król!', 'To wroga królowa!'] });
 export const ruler = (queen = false) => (queen ? RULER.queen : RULER.king);
@@ -13,7 +21,8 @@ export function crown(queen: boolean) { ROLE.king = MANY.king = ruler(queen); }
 export const fell = (queen: boolean) => RULER.fell[queen ? 1 : 0], beaten = (queen: boolean) => RULER.beaten[queen ? 1 : 0], itIs = (queen: boolean) => RULER.itIs[queen ? 1 : 0];
 /** The one thing each role is for. */
 export const SKILL: Record<Role, string> = table({
-  orchard: 'Jabłka urozmaicają dietę i oszczędzają zboże.', hopyard: 'Dostarcza szyszek chmielu do browaru.', brewery: 'Warzy piwo z chmielu, zużywając drewno.', inn: 'Karczmarz przynosi piwo ze spichlerza. Każda runda poprawia nastrój na 32 sekundy.', market: 'Kliknij, aby kupić zapasy lub sprzedać nadwyżki za złoto.',
+  bowyer: 'Wyrabia łuki dla łuczników. Gotowy łuk zastępuje drewno przy rekrutacji.', shieldmaker: 'Robi tarcze dla włóczników. Gotowa tarcza zastępuje drewno przy rekrutacji.', armorer: 'Wykuwa pancerze dla rycerzy, husarzy i templariuszy.', engineer: 'Składa mechanizmy do taranów i katapult.',
+  orchard: 'Daje owoce lub warzywa. Dobuduj działkę obok, by powiększyć tę samą uprawę.', hopyard: 'Dostarcza szyszek chmielu do browaru.', brewery: 'Warzy piwo z chmielu, zużywając drewno.', inn: 'Karczmarz przynosi piwo ze spichlerza. Każda runda poprawia nastrój na 32 sekundy.', market: 'Kliknij, aby kupić zapasy lub sprzedać nadwyżki za złoto.',
   catapult: 'Ostrzeliwuje budynki z dystansu. Z bliska nie strzela. Potrzebuje osłony.',
   king: 'Gdy zginie, przegrywasz.', knight: 'Zmiata wszystkich dookoła.', templar: 'Ciężki rycerz. Wytrzymuje więcej ciosów i co czwartym uderzeniem razi całą grupę.', thief: 'Zagląda pod kaptury i dźga zajętych walką.', witch: 'Zrzuca ogień na całą grupę.', peasant: 'Zbiera i buduje.', tower: 'Strzela do wrogów w zasięgu.', wall: 'Przepuszcza tylko swoich.', trap: 'Rywal go nie widzi.', wolf: 'Pilnuje leża. ', troll: 'Bije mocno, ale strzeże skarbu. ', gate: 'Przepuszcza Twoich ludzi, zatrzymuje obcych.', barracks: 'Tu najmujesz żołnierzy.', cottage: '6–10 miejsc. Im bliżej zamku, tym więcej.', house: 'Mieszka tu jeden pracownik wioski.', lair: 'Zburz ją, a bestie nie wrócą.', ram: 'Kruszy mury i domy. Ludzi nie rusza.', hut: 'Drwal ścina drzewa. Stawiaj blisko lasu. Każda kolejna jest droższa.', farm: 'Dwoje ludzi uprawia zboże.', quarry: 'Daje kamień. Stoi tylko na jasnych skałach.', mill: 'Miele zboże na mąkę. Stawiaj blisko spichlerza.', bakery: 'Piecze z mąki chleb dla wojska. Stawiaj blisko spichlerza.', archer: 'Strzela z daleka, a z muru jeszcze dalej.', bomber: 'Rzuca małe bomby w grupę i w mury. Gdy padnie, ostatnia i tak wybucha.',
   spear: 'Tani. Zatrzymuje konnych długą włócznią.', rider: 'Pędzi szybciej niż wszyscy. Uderzenie z rozpędu przewraca. Uważaj na włóczników i mury.', shaft: 'Dwóch górników kopie żelazo. Stoi tylko na rudzie, a bogate złoże daje więcej.', smithy: 'Kowal robi broń z żelaza i drewna. Potrzebują jej rycerze i husarze.',
@@ -24,17 +33,20 @@ const REALM = table(['Wrzosowa Wioska', 'Jesienna Wioska', 'Śnieżna Wioska', '
 const PASS = table(['Roztopiona Wioska', 'Zaspana Wioska', 'Brzozowa Wioska', 'Zawiana Wioska', 'Lodowa Wioska', 'Mroźna Wioska']);
 const BALK = table(['Wrzosowa Wioska', 'Klonowa Wioska', 'Polna Wioska', 'Rdzawa Wioska', 'Sporna Wioska']);
 const MIRE = table(['Wyspa']);
+const WELLS = table(['Daktylowa Wioska', 'Gliniana Wioska', 'Palmowa Wioska', 'Wioska Karawan', 'Słona Wioska', 'Wioska pod Skałą']);
 const MARKET = table(['Lipowa Wioska', 'Wiśniowa Wioska', 'Ogrodowa Wioska', 'Pszczela Wioska', 'Dzielnica Piekarzy', 'Dzielnica Tkaczy', 'Dzielnica Kowali', 'Dzielnica Rybaków', 'Morelowe Pole', 'Śliwkowe Pole', 'Różane Pole', 'Jabłoniowe Pole']);
 /** Lands of the stronghold mode and of the hoods, for the table. */
 export const LANDS: Record<Land, [string, string]> = table({
   realm: ['Wielka rzeka', 'Wszystkie krainy i rzeka między zamkami. Dużo miejsca.'], pass: ['Biała przełęcz', 'Śnieg i dwie zielone łąki. Jedyne skały leżą na płaskowyżu między zamkami.'], balk: ['Miedza', 'Złote pola i zamki blisko siebie. Skał prawie nie ma, więc o kamień trudno.'],
   crown: ['Korona', 'Cztery krainy wokół wyspy.'], valley: ['Dolina', 'Kręta rzeka i wyspa pośrodku.'], glen: ['Rozstaje', 'Dwie rzeki, które się krzyżują.'],
   mire: ['Rozlewisko', 'Prawie sama woda. Każdy ma wyspę, a las, skały i wioska są za mostami.'],
+  wells: ['Trzy studnie', 'Czerwona pustynia. Przy zamku rośnie garść palm, reszta drewna jest w oazach.'],
+  gorge: ['Wąwóz', 'Nierówna: jeden zamek w wąwozie z kamieniem, drugi wysoko, z miejscem i lasem. Bez wiosek.'],
   market: ['Targowisko', 'Bogate miasto w środku. Dwa zamki mają kamień, dwa drewno.'],
   any: ['Losowa', 'Jedna z map, dowiesz się na miejscu.'],
 });
 const CROWN = table(['Lipowa Wioska', 'Śnieżna Wioska', 'Palmowa Wioska', 'Jesienna Wioska', 'Dębowe Pole', 'Lodowe Pole', 'Gliniane Pole', 'Klonowe Pole']);
-export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
+export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'wells' ? WELLS : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
 const HAMLET = table(['Lipowa Wioska', 'Wyspa', 'Gliniana Wioska', 'Śnieżna Wioska', 'Bagienna Wioska', 'Lodowy Przysiółek', 'Olchowy Przysiółek']);
 /** Questions of the advisor, read by him word for word, and the two ways to answer. */
 export const FATE: Record<Fate, [string, string, string]> = table({
@@ -55,8 +67,12 @@ export const FATE_NEWS: Record<FateNews, string> = table({
   letter: '{name} odsyła nasz list miłosny', readout: '{name} czyta na rynku nasz list: „Twe oczy są jak studnie, obie zamulone”', quit: 'Dwóch drwali odeszło', shunned: 'Kupcy omijają nas przez 5 minut', alone: 'Doradca zdecydował sam',
 });
 /** Each kind of goods: its name, where it comes from and what it is for. */
-export const GOODS: Record<'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold', [string, string]> = table({
-  apples: ['Jabłka', 'Owoce z sadu urozmaicają posiłki.'],
+export const GOODS: Record<import('../../shared/types.ts').Goods, [string, string]> = table({
+  bows: ['Łuki', 'Łucznik zadaje jednostkom o {n}% więcej obrażeń.'],
+  shields: ['Tarcze', 'Włócznik otrzymuje o {n}% mniej obrażeń od strzał.'],
+  armor: ['Pancerze', 'Rycerz, husarz lub templariusz otrzymuje o {n}% mniej obrażeń.'],
+  gears: ['Mechanizmy', 'Taran lub katapulta kosztuje o {wood} drewna mniej i zadaje budynkom o {n}% więcej obrażeń.'],
+  apples: ['Owoce i warzywa', 'Urozmaicają posiłki i oszczędzają zboże.'],
   hops: ['Chmiel', 'Browar warzy z niego piwo.'],
   ale: ['Piwo', 'Karczmarz podaje je mieszkańcom.'],
   gold: ['Złoto', 'Z podatków i handlu. Płacisz nim za wojsko i rozbudowę zamku.'],
@@ -64,7 +80,7 @@ export const GOODS: Record<'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron
   wood: ['Drewno', 'Ścinają je drwale. Potrzebne do każdej budowy.'], stone: ['Kamień', 'Pochodzi z kamieniołomu. Wzmacnia mury i baszty.'],
   iron: ['Żelazo', 'Kopią je górnicy na złożach rudy. Kuźnia robi z niego broń.'], arms: ['Broń', 'Powstaje w kuźni. Dostają ją rycerze i husarze.'],
 });
-export const DENIED = table({ apples: 'Za mało jabłek', ale: 'Za mało piwa', hops: 'Za mało chmielu', gold: 'Za mało złota', market: 'Zbuduj targowisko', cooldown: 'Poczekaj na kupca', keep: 'Potrzebna Warownia (H)', citadel: 'Potrzebna Cytadela (H)',  food: 'Za mało zboża', wood: 'Za mało drewna', limit: 'Brak miejsca dla ludzi', barracks: 'Najpierw postaw koszary', stone: 'Za mało kamienia', flour: 'Za mało mąki', bread: 'Za mało chleba. Potrzebny młyn i piekarnia', hands: 'Brak wolnych ludzi. Postaw chatę', shunned: 'Kupcy omijają nas z daleka', place: 'Tu nie można budować', ground: 'Tu się nie zmieści: przeszkadza las, pole, skały, wioska albo woda', steep: 'Tu jest za stromo', far: 'Za daleko od Twojego zamku. Tylko kamieniołom i kopalnia mogą stać dalej', close: 'Wróg jest za blisko', castle: 'Za blisko wrogiego zamku', taken: 'To miejsce jest już zajęte', many: 'Więcej już nie można', ore: 'Kopalnia stoi tylko na rudzie', rock: 'Kamieniołom stoi tylko na jasnych skałach', iron: 'Za mało żelaza', arms: 'Za mało broni. Potrzebna kopalnia i kuźnia' });
+export const DENIED = table({ bows: 'Brakuje łuków', shields: 'Brakuje tarcz', armor: 'Brakuje pancerzy', gears: 'Brakuje mechanizmów', apples: 'Za mało owoców i warzyw', ale: 'Za mało piwa', hops: 'Za mało chmielu', gold: 'Za mało złota', market: 'Zbuduj targowisko', cooldown: 'Poczekaj na kupca', keep: 'Potrzebna Warownia (H)', citadel: 'Potrzebna Cytadela (H)',  food: 'Za mało zboża', wood: 'Za mało drewna', limit: 'Brak miejsca dla ludzi', barracks: 'Najpierw postaw koszary', stone: 'Za mało kamienia', flour: 'Za mało mąki', bread: 'Za mało chleba. Potrzebny młyn i piekarnia', hands: 'Brak wolnych ludzi. Postaw chatę', shunned: 'Kupcy omijają nas z daleka', place: 'Tu nie można budować', ground: 'Tu się nie zmieści: przeszkadza las, pole, skały, wioska albo woda', steep: 'Tu jest za stromo', far: 'Za daleko od Twojego zamku. Tylko kamieniołom i kopalnia mogą stać dalej', close: 'Wróg jest za blisko', castle: 'Za blisko wrogiego zamku', taken: 'To miejsce jest już zajęte', many: 'Więcej już nie można', ore: 'Kopalnia stoi tylko na rudzie', rock: 'Kamieniołom stoi tylko na jasnych skałach', iron: 'Za mało żelaza', arms: 'Za mało broni. Potrzebna kopalnia i kuźnia' });
 export const BOON: Record<Boon, [string, string]> = table({ might: ['Dar siły', 'Twoi ludzie biją mocniej'], swift: ['Dar szybkości', 'Twoi ludzie biegną szybciej'], sight: ['Dar wzroku', 'Widzisz wszystkich w dolinie'] });
 export const BOON_COLOR: Record<Boon, string> = { might: '#ff8a5c', swift: '#7fe0ff', sight: '#ffe27a' };
 /** Why it is over, for the winners and for the others. */

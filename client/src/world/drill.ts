@@ -9,6 +9,8 @@ const POSTS: { x: number; z: number; face: number; tasks: Task[]; mark: number }
   { x: -2.15, z: 1.7, face: -Math.PI / 2, tasks: ['drill', 'slash'], mark: 1 },
   { x: -2.15, z: 5.5, face: -Math.PI / 2, tasks: ['slash', 'drill'], mark: 2 },
   { x: 4, z: 6.5, face: Math.PI, tasks: ['shoot'], mark: 3 },
+  { x: .78, z: 2.34, face: 0, tasks: ['slash','drill'], mark: 0 },
+  { x: .78, z: 4.85, face: Math.PI, tasks: ['drill','slash'], mark: 0 },
 ];
 const DOOR = { x: 0, z: -0.4 };
 interface Recruit { fig: Figure; x: number; z: number; t: number }
@@ -19,10 +21,12 @@ interface Recruit { fig: Figure; x: number; z: number; t: number }
  */
 export class Drill {
   private men: Recruit[]; private side: Side; private at: P; private home: Piece;
-  constructor(home: Piece, side: Side, at: P, onHit: (task: Task, p: P) => void) {
+  readonly extended: boolean;
+  constructor(home: Piece, side: Side, at: P & {level?:number}, onHit: (task: Task, p: P) => void) {
     this.side = side; this.at = at; this.home = home;
-    this.men = POSTS.map((q, i) => {
-      const fig = new Figure(this.side); fig.recruit = true; fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { home.stroke(t, q.mark); onHit(t, { x: at.x + q.x, z: at.z + q.z }); }; fig.show();
+    this.extended=!!at.level;
+    this.men = POSTS.slice(0,this.extended?5:3).map((q, i) => {
+      const fig = new Figure(this.side); fig.recruit = true; fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { if(q.mark)home.stroke(t, q.mark); onHit(t, { x: at.x + q.x, z: at.z + q.z }); }; fig.show();
       return { fig, x: DOOR.x, z: DOOR.z, t: i * 5.3 };
     });
   }

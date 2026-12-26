@@ -166,9 +166,25 @@ test('at the market no kingdom has everything: two have the stone, two have more
   useMap('realm');
 });
 
+test('at the three wells every kingdom has the same way to stone, villages and the great oasis', () => {
+  useMap('wells'); assert.equal(CASTLES.length, 3); assert.equal(HAMLETS.length, 6); assert.equal(BRIDGES.length, 0); assert.ok(bank({ x: 0, z: 40 }) < 0, 'the lake lies in the middle');
+  const far = (a: { x: number; z: number }, b: { x: number; z: number }) => { let at = a, d = 0; for (const p of findPath(a, b)) { d += dist(at, p); at = p; } assert.ok(dist(at, b) < 4, `cut off ${b.x},${b.z}`); return d; };
+  // From the castles, not from the gates: those all face the same way.
+  for (const goals of [HAMLETS, ROCKS]) { const near = CASTLES.map((h) => Math.min(...goals.map((q) => far(h, q)))); assert.ok(Math.max(...near) / Math.min(...near) < 1.1, near.join(' ')); }
+  for (const q of ROCKS) assert.ok(fits(snap('quarry', q)), `${q.x},${q.z}`); useMap('realm');
+});
+
+test('the gorge gives one lord stone and the other room and timber', () => {
+  useMap('gorge'); assert.equal(CASTLES.length, 2); assert.equal(HAMLETS.length, 0); assert.ok(findPath(HOMES[0], HOMES[1]).length); for (const q of ROCKS) { assert.ok(findPath(HOMES[0], q).length); assert.ok(findPath(HOMES[1], q).length); assert.ok(fits(snap('quarry', q)), `${q.x},${q.z}`); }
+  const near = (list: readonly { x: number; z: number }[], r: number) => CASTLES.map((c) => list.filter((q) => dist(q, c) < r).length), stone = near(ROCKS, 80), wood = near(FORESTS, 95); assert.ok(stone[0] > 0 && stone[1] === 0, `stone ${stone}`); assert.ok(wood[1] > wood[0], `wood ${wood}`);
+  const room = CASTLES.map((c) => { let n = 0; for (let x = -60; x <= 60; x += 6) for (let z = -60; z <= 60; z += 6) if (Math.hypot(x, z) < 60 && fits(snap('cottage', { x: c.x + x, z: c.z + z }))) n++; return n; }); assert.ok(room[1] > room[0], `room ${room}`); assert.ok(lift(CASTLES[1].x, CASTLES[1].z) > lift(CASTLES[0].x, CASTLES[0].z) + 4);
+  const s = new Siege(4, S.start, ['even', 'even'], undefined, 'gorge'), b = [0, 1].map((i) => new Warlord(i as 0 | 1, 'normal', () => 0.5, [0, 1], 'baron', 'gorge')); while (s.time < 240) { s.step(); b.forEach((q, i) => { if (q.due(s.time)) for (const o of q.think(s.view(i as 0 | 1))) s.order(i as 0 | 1, o); }); } for (const i of [0, 1]) assert.ok(s.works(i as 0 | 1).filter((u) => u.role !== 'wall').length >= 7, `side ${i}`);
+  useMap('realm');
+});
+
 test('the host picks the land, and one that does not fit gives way', () => {
   const play = (land: Land, bots: number) => { const r = new Room('l', 'solo'), got: ServerMsg[] = []; r.join('A', (m) => got.push(m), 'a'); r.handle(0, { m: 'game', game: 'siege' }); r.handle(0, { m: 'land', land }); for (let i = 1; i <= bots; i++) r.handle(0, { m: 'chair', seat: i, kind: 'normal' }); r.handle(0, { m: 'ready', on: true }); const m = got.findLast((q) => q.m === 'start'); assert.equal(r.sim!.map, m!.m === 'start' && m!.map); return r.sim!.map; };
-  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'mire'); assert.equal(play('mire', 3), 'crown'); assert.equal(play('market', 3), 'market'); assert.equal(play('market', 2), 'mire'); assert.ok(['realm', 'pass', 'balk'].includes(play('any', 1)));
+  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'mire'); assert.equal(play('mire', 3), 'crown'); assert.equal(play('market', 3), 'market'); assert.equal(play('market', 2), 'mire'); assert.ok(['realm', 'pass', 'balk', 'gorge'].includes(play('any', 1))); assert.equal(play('wells', 2), 'wells'); assert.equal(play('gorge', 1), 'gorge'); assert.equal(play('gorge', 2), 'mire');
   assert.deepEqual(parse('{"m":"land","land":"balk"}'), { m: 'land', land: 'balk' }); assert.equal(parse('{"m":"land","land":"valley"}'), null); assert.equal(parse('{"m":"land"}'), null);
 });
 

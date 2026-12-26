@@ -6,7 +6,7 @@ import { Sight } from '../shared/sight.ts';
 
 test('sight grid agrees with strict circle tests at cell boundaries and beyond the map', () => {
   const view = new Sight(), random = rng(241);
-  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk'] as const) {
+  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk', 'wells', 'gorge'] as const) {
     useMap(map); view.clear();
     const circles = Array.from({ length: 60 }, (_, i) => ({
       x: (random() - 0.5) * W, z: (random() - 0.5) * H, r: [7, 28, 54, 72][i % 4],
@@ -22,7 +22,7 @@ test('sight grid agrees with strict circle tests at cell boundaries and beyond t
 
 test('bridge rejection preserves both axes of every rotated deck including negative padding', () => {
   const random = rng(351);
-  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk'] as const) {
+  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk', 'wells', 'gorge'] as const) {
     useMap(map);
     for (const pad of [-0.4, 0, 0.4, 2.5]) for (const b of BRIDGES) for (let i = 0; i < 80; i++) {
       const x = b.x + (random() - 0.5) * (b.len + 10), z = b.z + (random() - 0.5) * (b.len + 10);

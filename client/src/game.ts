@@ -18,10 +18,11 @@ import type { Hud } from './hud.ts';
 import { Figure } from './world/figure.ts';
 import { Beast } from './world/beasts.ts';
 import { Drill } from './world/drill.ts';
-import { MODEL, Piece, look } from './world/fort.ts';
+import { bedModel, isField } from './world/fields.ts';
+import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Rider } from './world/rider.ts';
-import { CHIMNEY, FLUE, ORE, OVEN, Ram, WALK, farmGeo } from './world/strong.ts';
-import { SIZE, beds, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
+import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo } from './world/strong.ts';
+import { neighbouringCrop, SIZE, beds, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Stage } from './world/stage.ts';
@@ -29,7 +30,9 @@ import { Sim } from '../../shared/sim.ts';
 import { Tower, shape as towerShape } from './world/tower.ts';
 import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
-import { standY } from './world/terrain.ts';
+import { height, standY } from './world/terrain.ts';
+import { isArsenal } from '../../shared/siege.ts';
+import { villagePlots } from '../../shared/plots.ts';
 
 type Place = Build | 'wall';
 /** The building bar: what feeds the castle, then the castle itself. */
@@ -47,7 +50,7 @@ export const CASTLE = -1;
 /** Work behind a counter or in front of an oven: nobody shines through the furniture. */
 const INDOORS = new Set<string | null>(['serve','stir','pour', 'scoop', 'knead', 'bake', 'lay', 'stroke', 'blow', 'forge', 'quench']);
 /** What flies up when a building is touched. */
-const PUFF: Partial<Record<string, [string, number]>> = { orchard:['#b8d648',6], hopyard:['#cfdd68',6], brewery:['#ffce65',6], inn:['#ffc26b',6], market:['#ffca50',5], mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
+const PUFF: Partial<Record<string, [string, number]>> = { bowyer:['#ce955c',6], shieldmaker:['#c89252',6], armorer:['#fdb645',9], engineer:['#d4a467',6], orchard:['#b8d648',6], hopyard:['#cfdd68',6], brewery:['#ffce65',6], inn:['#ffc26b',6], market:['#ffca50',5], mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
 interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number; key: string; /** Smoothed speed, so that a shove does not turn anybody. */ wx: number; wz: number; /** Whom the last blow in this fight was meant for. */ aim: { x: number; z: number; who: Actor | null; key: string } | null }
 /** Numbers over a fight: blows on one person within `gather` ms add up, each number stays for `stay` ms, and there are at most `most` of them, or `few` once more than `fray` people fight, `apart` metres from each other. */
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
@@ -67,7 +70,7 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
 }
 
 const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
-const voiceOf = (kind: string) => `beast-${kind === 'hare' ? 'rabbit' : kind}`;
+const voiceOf = (kind: string) => `beast-${kind === 'hare' ? 'rabbit' : kind === 'packcamel' ? 'camel' : kind}`;
 /** One match on the client: draws snapshots and turns clicks into orders. */
 export class Game {
   private damage?: Damage;
@@ -163,24 +166,33 @@ export class Game {
     w.shine(s.shrines); this.stage.setFort(s.side, s.castle); s.castles.forEach((c, q) => { if (c !== null && q !== s.side) this.stage.setFort(q as Side, c); });
     // Towers stay on the map once seen, until somebody can see that they are gone.
     for (const k of this.keeps.values()) k.seen = false;
-    this.stage.fx.hearths = this.siege ? s.towers.filter((t) => (t.kind === 'cottage' || ((t.kind === 'bakery' || t.kind === 'smithy') && (!t.crew || (t.crew[0] > 0 && !t.lack && !t.full)))) && t.built === 1).map((t) => { if (t.kind === 'bakery' || t.kind === 'smithy') { const o = t.kind === 'bakery' ? OVEN : FLUE; return new THREE.Vector3(t.x + o[0], standY(t.x, t.z) + o[1], t.z + o[2]); } const c = CHIMNEY[look('cottage', t.x, t.z, t.side)]; return new THREE.Vector3(t.x + c[0], standY(t.x, t.z) + c[1], t.z + c[2]); }) : [];
+    this.stage.fx.hearths = this.siege ? s.towers.filter((t) => (t.kind === 'cottage' || ((t.kind === 'bakery' || t.kind === 'smithy' || t.kind==='armorer') && (!t.crew || (t.crew[0] > 0 && !t.lack && !t.full && !t.paused)))) && t.built === 1).flatMap((t) => {
+      if(t.kind==='armorer')return new THREE.Vector3(t.x+1.94,standY(t.x,t.z)+8.39,t.z-1.64);
+      if(t.kind==='bakery' && t.level)return OVENS.map(x=>new THREE.Vector3(t.x+x,standY(t.x,t.z)+OVEN[1],t.z+OVEN[2]));
+      if (t.kind === 'bakery' || t.kind === 'smithy') { const o = t.kind === 'bakery' ? OVEN : FLUE; return new THREE.Vector3(t.x + o[0], standY(t.x, t.z) + o[1] + (t.kind==='smithy' && t.level ? 2 : 0), t.z + o[2]); } const c = CHIMNEY[look('cottage', t.x, t.z, t.side)]; return new THREE.Vector3(t.x + c[0], standY(t.x, t.z) + c[1] + (t.level ? 2.45 : 0), t.z + c[2]); }) : [];
 for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 && Math.random() < 0.2) { const w = t.kind === 'wall' || t.kind === 'gate' ? [2, 2] : SIZE[t.kind as Build].map((q) => q / 2); this.stage.fx.puff(t.x, t.z, w[0], w[1], 1, 0.4, 0.7); }
     // A building keeps its place but not its name, so it is found by where it stands.
-    const place = (v: Snapshot['towers'][number]) => `${v.kind} ${v.side} ${v.x} ${v.z}`, spots = new Map<string, string>(); for (const [k, o] of this.keeps) if (!spots.has(place(o.v))) spots.set(place(o.v), k);
+    const place = (v: Snapshot['towers'][number]) => `${v.kind} ${v.side} ${v.x} ${v.z} ${v.crop ?? ''}`, spots = new Map<string, string>(); for (const [k, o] of this.keeps) if (!spots.has(place(o.v))) spots.set(place(o.v), k);
+    let fieldsChanged = false;
     for (const v of s.towers) {
       let key = spots.get(place(v));
-      if (!key) { key = v.key; const t = v.kind === 'tower' ? new Tower(v.side, v.x, standY(v.x, v.z), v.z) : new Piece(v.side, v.kind, v.x, standY(v.x, v.z), v.z, v.rot); this.keeps.set(key, { t, v, seen: true }); spots.set(place(v), key); if (v.built < 1) t.onDone = () => { const q = isWall(v.kind) ? [1.8, 1.8] : v.kind === 'trap' ? [1.5, 1.5] : SIZE[v.kind as Build].map((k) => k / 2 + 0.4); if (this.near(v) > 0.05) this.stage.fx.puff(v.x, v.z, q[0], q[1], isWall(v.kind) ? 5 : 20, 1.8, isWall(v.kind) ? 0.8 : 1.25); }; if (t instanceof Tower) this.stage.scene.add(t.root); if (this.siege) { const w = isWall(v.kind) ? (Math.abs(Math.sin(v.rot)) > 0.5 ? [2.2, 1] : [1, 2.2]) : SIZE[v.kind as Build].map((q) => q / 2 + 0.3); this.stage.woods.tidy(v.x, v.z, w[0], w[1]); } }
+      if (isField(v.kind)) {
+        const wasBuilt = !!key && this.keeps.get(key)!.v.built === 1;
+        if (wasBuilt !== (v.built === 1)) fieldsChanged = true;
+      }
+      if (!key) { key = v.key; const t = v.kind === 'tower' ? new Tower(v.side, v.x, standY(v.x, v.z), v.z) : new Piece(v.side, v.kind, v.x, standY(v.x, v.z), v.z, v.rot, v.crop); this.keeps.set(key, { t, v, seen: true }); spots.set(place(v), key); if (v.built < 1) t.onDone = () => { const q = isWall(v.kind) ? [1.8, 1.8] : v.kind === 'trap' ? [1.5, 1.5] : SIZE[v.kind as Build].map((k) => k / 2 + 0.4); if (this.near(v) > 0.05) this.stage.fx.puff(v.x, v.z, q[0], q[1], isWall(v.kind) ? 5 : 20, 1.8, isWall(v.kind) ? 0.8 : 1.25); }; if (t instanceof Tower) this.stage.scene.add(t.root); if (this.siege) { const w = isWall(v.kind) ? (Math.abs(Math.sin(v.rot)) > 0.5 ? [2.2, 1] : [1, 2.2]) : SIZE[v.kind as Build].map((q) => q / 2 + 0.3); this.stage.woods.tidy(v.x, v.z, w[0], w[1]); } }
       const k = this.keeps.get(key)!; k.v = v; k.seen = true; this.wear?.finish(k.t, v); k.t.set(v.level, v.built, v.up !== null, damageStage(v.hp, v.built)); if (k.t instanceof Piece) { k.t.busy = v.built === 1 && (v.crew ? v.crew[0] > 0 && !v.full && !v.lack && !v.paused : true); }
     }
-    if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
+    if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
     if (this.damage) this.stage.fx.hearths.unshift(...this.damage.sync(this.keeps.values()));
     const losses = s.events.filter(e => e.e === 'slain');
     for (const [key, k] of this.keeps) {
       if (k.seen) continue;
       const destroyed = losses.some(e => e.side === k.v.side && e.role === k.v.kind && dist(e,k.v) < 0.2);
       if (destroyed && k.v.kind !== 'trap') this.damage?.collapse(k.v);
-      if (destroyed || this.friend(k.v.side) || s.out[k.v.side] || (this.siege && s.towers.some((t) => t.kind === 'gate' && k.v.kind === 'wall' && dist(t, k.v) < 0.5)) || (k.v.kind !== 'trap' && s.units.some((u) => dist(u, k.v) < 16))) { this.wear?.remove(k.t, destroyed); this.keeps.delete(key); k.t.collapse(); this.ruins.push(k.t); if (this.tower === k.v.id) this.tower = null; }
+      if (destroyed || this.friend(k.v.side) || s.out[k.v.side] || (this.siege && s.towers.some((t) => t.kind === 'gate' && k.v.kind === 'wall' && dist(t, k.v) < 0.5)) || (k.v.kind !== 'trap' && s.units.some((u) => dist(u, k.v) < 16))) { this.wear?.remove(k.t, destroyed); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); k.t.collapse(); this.ruins.push(k.t); if (this.tower === k.v.id) this.tower = null; }
     }
+    if (fieldsChanged) arrangeFields(this.keeps.values());
     this.stage.setHamlets(s.hamlets);
     U.uZone.value = s.zone ?? 999;
     const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
@@ -353,7 +365,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Finds everybody something to do, a few times a second. */
   private employ(a: Actor, f: Figure, dt: number) {
-    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { x: g.root.position.x, z: g.root.position.z } : null; }); a.duty = d; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
+    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { x: g.root.position.x, z: g.root.position.z } : null; }); a.duty = d; if (d.crop) f.crop = d.crop; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
     const d = a.duty; if (d && d.face !== null && f.moving < 0.4 && f.mode !== 'fight') f.heading = d.face;
   }
   /** Where the own ruler walks right now; nobody bows to one who has been standing around for an hour. */
@@ -372,7 +384,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private yards(dt: number) {
     const cam = this.stage.cam, on = new Set<Piece>();
     for (const { t, v } of this.keeps.values()) if (v.kind === 'barracks' && v.built >= 1 && t instanceof Piece) {
-      on.add(t); let d = this.drills.get(t); if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { if (cam.d >= 135) return; const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) this.stage.fx.burst(p.x - 1.7, p.z, '#e0c27c', 2, 2.5); } })));
+      on.add(t); let d = this.drills.get(t); if(d && d.extended!==!!v.level){d.dispose();d=undefined} if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { if (cam.d >= 135) return; const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) this.stage.fx.burst(p.x - 1.7, p.z, '#e0c27c', 2, 2.5); } })));
       let danger = false; for (const a of this.actors.values()) if (dist(a, v) < 20 && (a.fig.mode === 'fight' || (!isBeast(a.fig.role as Role) && !this.friend(a.fig.side as Side) !== !this.friend(v.side)))) { danger = true; break; }
       d.update(dt, cam, danger, v.side === this.side && !!this.snap?.queue.length);
     }
@@ -388,12 +400,26 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** The tool meets wood, straw or stone. */
   private beat(a: Actor, t: string) {
     const n = this.near(a), f = a.fig, x = a.x + Math.sin(f.heading) * 1.3, z = a.z + Math.cos(f.heading) * 1.3, fx = this.stage.fx, close = this.stage.cam.d < 110;
+    if(a.duty?.key.startsWith('work')){
+      const place=this.keeps.get(a.duty.key.slice(4));
+      if(place?.t instanceof Piece && isArsenal(place.v.kind)){
+        place.t.stroke(t);
+        if(t==='forge'){
+          this.sfx.anvil(n);
+          if(close)fx.burst(x,z,'#ffc35d',5,4.2);
+        }else if(t==='quench')this.sfx.quench(n);
+        else if(t==='blow' && place.v.kind==='armorer')this.sfx.bellows(n);
+        else if(t==='build')this.sfx.nail(n);
+        else if(t==='knead' && close)fx.burst(x,z,'#dfba78',2,1.6);
+        return;
+      }
+    }
     // In the mill and the bakery the work leaves its mark on things.
     if (t === 'pour' || t === 'scoop' || t === 'knead' || t === 'bake' || t === 'lay') { for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'mill' || v.kind === 'bakery') && p instanceof Piece && dist(v, a) < 6) { p.stroke(t); break; } if (t === 'bake') { if (close) fx.burst(x, z, '#ffb45a', 5, 3); this.sfx.pluck(n * 0.6); } else if (t !== 'lay') { if (close) fx.burst(x, z, t === 'pour' ? '#e6c878' : '#f6f1e6', t === 'knead' ? 2 : 5, 2); if (t === 'pour') this.sfx.grain(n); else if (t === 'scoop') this.sfx.scoop(n); else this.sfx.dough(n); } return; }
     // The smith: a breath for the coals, sparks from the anvil, steam from the barrel.
     if (t === 'blow' || t === 'forge' || t === 'quench') { for (const { t: p, v } of this.keeps.values()) if (v.kind === 'smithy' && p instanceof Piece && dist(v, a) < 7) { p.stroke(t, t === 'blow' ? 1 : t === 'forge' ? 2 : 3); if (close && t === 'blow') fx.burst(v.x + FLUE[0], v.z + FLUE[2] + 0.6, '#ff9a3c', 3, 2.5); if (close && t === 'forge') { fx.burst(v.x + 1.75, v.z + 1.55, '#ffd27a', 6, 4.5); fx.burst(v.x + 1.75, v.z + 1.55, '#ff8a2c', 4, 3.5); } break; } if (t === 'blow') this.sfx.bellows(n); else if (t === 'forge') this.sfx.anvil(n); else this.sfx.quench(n); return; }
     // Every stroke of the scythe and every reach of the hand takes the very patch in front.
-    if (t === 'scythe' || t === 'pickup' || t === 'reach') for (const { t: p, v } of this.keeps.values()) if (v.kind === 'farm' && p instanceof Piece && Math.abs(v.x - a.x) < 6.5 && Math.abs(v.z + 1.5 - a.z) < 5.5) { p.reap(x, z, t === 'reach'); break; }
+    if (t === 'scythe' || t === 'pickup' || t === 'reach') for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'farm' || v.kind === 'orchard') && p instanceof Piece && a.duty?.plot === v.key) { p.reap(x, z, t === 'reach'); break; }
     if (t === 'chop') { this.sfx.chop(n); if (a.duty) this.stage.woods.hit(a.duty.tree); if (close) fx.burst(x, z, '#e0bd90', 3, 3); } else if (t === 'mine') { this.sfx.mine(n); if (close) { const ore = a.duty?.key[0] === 's'; fx.burst(x, z, ore ? ORE.rust[2] : '#c9cbd4', 3, 3.5); if (ore) fx.burst(x, z, '#fff0c8', 1, 4); } } else if (t === 'saw') { if (!this.music.sawPlaying()) this.sfx.saw(n); if (close) fx.burst(x, z, '#e0bd90', 1, 1); } else if (t === 'scythe') { this.sfx.mow(n); if (close) fx.burst(x, z, '#e6c878', 2, 2.5); } else if (t === 'build') this.sfx.nail(n); else this.sfx.pluck(n);
   }
   private animate(a: Actor, dt: number) {
@@ -408,7 +434,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (a.aim) f.heading = Math.atan2(a.aim.x - x, a.aim.z - z); else if (pace > (f.mode === 'walk' || f.mode === 'work' ? 0.6 : 1.5)) f.heading = Math.atan2(a.wx, a.wz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
     if (f instanceof Figure) f.astern = !!a.aim && Math.sin(f.heading) * a.wx + Math.cos(f.heading) * a.wz < 0;
     if (vx || vz) a.ground = standY(x, z);
-    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && INDOORS.has(f.task)); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
+    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && (INDOORS.has(f.task) || !!a.duty?.key.startsWith('work'))); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
     if (f instanceof Rider) f.couch = this.runs(a, f);
     const c = this.stage.cam, far = c.d > 150 || Math.hypot(x - c.x, z - c.z) > c.d * 1.1 + 15; if (!far || ++a.nap > 2) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
@@ -489,7 +515,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const s = this.snap; if (!s) return []; const now = performance.now(), out: { key: string; x: number; y: number; cls: string; icon: keyof typeof import('./icons.ts').ICON | null; text: string }[] = [];
     const add = (key: string, p: P, y: number, cls: string, icon: (typeof out)[0]['icon'], text: string) => { const q = this.stage.project(p.x, y, p.z); if (q.ok) out.push({ key, x: q.x, y: q.y, cls, icon, text }); };
     HAMLETS.forEach((h, i) => { const q = s.hamlets[i]; if (q.flag) add(`h${i}`, h, 11, `place ${CORNER[q.flag.side]}`, q.flag.paused ? 'fight' : 'flag', q.flag.paused ? '' : `${Math.round(q.flag.k * 100)}%`); });
-    for (const [k, { v }] of this.keeps) if ((v.built < 1 && (v.kind !== 'wall' && v.kind !== 'trap' || v.built > 0)) || (v.up !== null && v.kind === 'tower')) add(`b${k}`, v, v.kind === 'wall' || v.kind === 'trap' ? 4 : 9, `place ${CORNER[v.side]}`, v.kind, `${Math.round((v.built < 1 ? v.built : v.up!) * 100)}%`);
+    for (const [k, { v }] of this.keeps) if ((v.built < 1 && (v.kind !== 'wall' && v.kind !== 'trap' || v.built > 0)) || (v.up !== null && v.kind !== 'wall' && v.kind !== 'gate')) add(`b${k}`, v, v.kind === 'wall' || v.kind === 'trap' ? 4 : 9, `place ${CORNER[v.side]}`, v.kind, `${Math.round((v.built < 1 ? v.built : v.up!) * 100)}%`);
     s.shrines.forEach((q, i) => { if (q.k > 0) add(`s${i}`, SHRINES[i], 10, 'place seen', 'might', `${Math.round(q.k * 100)}%`); });
     if (this.siege) for (const [k, { v }] of this.keeps) if (v.built === 1 && v.crew && v.side === this.side) { if (v.paused) add(`p${k}`, v, 7, 'place stopped', 'pause', ''); else if (v.crew[0] < v.crew[1]) add(`c${k}`, v, 7, 'place seen', 'peasant', `${v.crew[0]}/${v.crew[1]}`); else if (v.lack) add(`l${k}${v.lack}`, v, 7, 'place want', v.lack, '!'); }
     if (this.placing === 'cottage' && this.shape?.visible) {
@@ -596,7 +622,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), pet = q && this.stage.dogs.pet(q); if (pet) { this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
-      const keep = a ? null : this.towerAt(e.clientX, e.clientY, true); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE; }
+      this.hud.villages.close();
+      const keep = a ? null : this.towerAt(e.clientX, e.clientY, true); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE;
+        else if (p && this.siege) {
+          const village = HAMLETS.findIndex((h,j)=>dist(h,p)<VILLAGE_R[j]);
+          const i = village >= 0 ? village : this.outpostAt(e.clientX,e.clientY);
+          if (i>=0) this.hud.villages.open(this,i);
+        } }
       if (this.tower !== null) {
         if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
         if (this.siege && keep?.kind === 'barracks') { this.hud.showArmy(); if (keep.built >= 1) this.hud.toast(tr('PPM ustawia punkt zbiórki rekrutów. X go usuwa.')); }
@@ -644,7 +676,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private pressed: { x: number; y: number } | null = null;
   /** Selects the own castle and shows it. */
   castle() { if(this.siege)this.hud.govern(); this.selected.clear(); this.tower = CASTLE; this.stage.look(HOMES[this.side].x, HOMES[this.side].z); this.sfx.click(); this.refresh(); }
-  private setPlacing(on: Place | null) { this.placing = on; this.anchor = this.pressed = this.lineCost = null; for (const m of this.line) m.visible = false; document.body.classList.toggle('aiming', !!on); this.border.visible = this.siege && !!on && on !== 'quarry' && on !== 'shaft'; this.reach.visible = false; if (this.ghost) { this.stage.scene.remove(this.ghost.root); this.ghost.dispose(); this.ghost = null; } this.clearPreview(); U.uGrid.value.z = 0; this.netKey = ''; this.refresh(); }
+  private setPlacing(on: Place | null) { if(on)this.hud.villages.close(); this.placing = on; this.anchor = this.pressed = this.lineCost = null; for (const m of this.line) m.visible = false; document.body.classList.toggle('aiming', !!on); this.border.visible = this.siege && !!on && on !== 'quarry' && on !== 'shaft'; this.reach.visible = false; if (this.ghost) { this.stage.scene.remove(this.ghost.root); this.ghost.dispose(); this.ghost = null; } this.clearPreview(); U.uGrid.value.z = 0; this.netKey = ''; this.refresh(); }
   private shape: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
   private previews = new Map<string, THREE.BufferGeometry>();
   private clearPreview() {
@@ -705,13 +737,15 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         this.line.forEach((q, i) => { const t = run[i]; q.visible = false; if (!t) return; if (!this.anchor) { paint(q, t, true); q.scale.set(1.2, 1, 0.16); return; } q.scale.set(1, 1, 1); if (kept.some((o) => dist(o, t) < 0.5)) return; want++; const ok = left > 0 && this.room(t, all); if (ok) { left--; good++; } paint(q, t, ok); }); this.lineCost = this.anchor && want ? { at: end, n: good, ok: good === want } : null; return;
       }
       const t = snap(what, m, all.filter((q) => isWall(q.kind))), ok = this.room(t, all);
-      const variant = what === 'tower' ? 0 : look(what, t.x, t.z, this.side);
-      const land = what === 'farm' ? biomeAt(t) : 'meadow';
+      const crop = what === 'orchard' ? neighbouringCrop(t, this.side, this.snap!.towers) ?? this.snap!.nextCrop : undefined;
+      const variant = crop ? bedModel[crop] : what === 'tower' ? 0 : look(what, t.x, t.z, this.side);
+      const beds = what === 'farm' || (what === 'orchard' && variant !== 0);
+      const land = beds ? biomeAt(t) : 'meadow';
       const key = `${what}/${variant}/${land}`;
       let geometry = this.previews.get(key);
       if (!geometry) {
         geometry = what === 'tower' ? towerShape(this.side, 0).body
-          : what === 'farm' ? farmGeo(this.side, variant, 'all', land).build()
+          : beds ? farmGeo(this.side, variant, 'all', land).build()
           : MODEL[what](this.side, variant).build();
         this.previews.set(key, geometry);
       }
@@ -748,15 +782,28 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   upgrade() { if (this.tower === null) return; if (this.tower === CASTLE) this.send({ t: 'fort' }); else this.send({ t: 'upgrade', id: this.tower }); this.sfx.buy(); this.refresh(); }
   /** Everyone without work, and the camera to them. */
   idlers() { const us = this.snap?.units.filter((q) => q.role === 'peasant' && q.mode === 'idle' && q.site === null) ?? []; if (!us.length) return; this.selected = new Set(us.map((u) => u.id)); this.tower = null; this.stage.look(us[0].x, us[0].z, Math.min(this.stage.goal.d, 80)); this.sfx.click(); this.refresh(); }
+  // The roof may project outside the village boundary when viewed from the centre.
+  private outpostAt(px:number,py:number) {
+    return this.snap?.hamlets.findIndex((h,i)=>h.owner===this.side && h.works?.some(({kind,left},j)=>{
+      const p=villagePlots(i)[j], y=height(p.x,p.z);
+      const top=left?3:kind==='watch'?8:4;
+      for(let k=1;k<=top;k++){
+        const point=this.stage.project(p.x,y+k,p.z);
+        if(point.ok && Math.hypot(point.x-px,point.y-py)<Math.max(14,1950/this.stage.cam.d)) return true;
+      }
+      return false;
+    })) ?? -1;
+  }
   private towerAt(px: number, py: number, selecting = false): TowerView | null {
     let best: TowerView | null = null, bd = Infinity;
     const r = Math.max(30, 3600 / this.stage.cam.d);
     for (const { v, t } of this.keeps.values()) {
-      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill' || v.kind === 'smithy';
+      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill' || v.kind === 'smithy' || isArsenal(v.kind);
       // The barracks spans three cells. Its roof and both wings should be clickable up close.
       const offsets = selecting && v.side === this.side && v.kind === 'barracks' ? [-4, 0, 3.2] : [0];
       const depths = v.kind !== 'barracks' ? [0] : selecting && v.side === this.side ? [-4.6, 0, 4.5] : [-4.6, 0];
-      for (const dx of offsets) for (const dz of depths) for (const y of [1.5, t.top * 0.6, t.top + 1]) {
+      const top=t.top+(v.level ? v.kind==='barracks'?5:v.kind==='cottage'||v.kind==='smithy'?2.4:0 : 0);
+      for (const dx of offsets) for (const dz of depths) for (const y of [1.5, t.top * 0.6, t.top + 1, top]) {
         const p = this.stage.project(v.x + dx, t.root.position.y + y, v.z + dz), d = Math.hypot(p.x - px, p.y - py);
         if (p.ok && d < (small ? r * 0.6 : r) && d < bd) { bd = d; best = v; }
       }
@@ -774,7 +821,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Can anybody of the selection stand on a wall? */
   private climbers() { return [...this.selected].some((id) => { const r = this.unit(id)?.role; return r && r !== 'ram' && r !== 'catapult' && r !== 'rider'; }); }
-  cancel() { if (this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
+  cancel() { if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   /** Somebody from the selection answers. The king speaks only for himself. */
   /** Who of these answers. The witch keeps silent. */
   private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }
@@ -907,6 +954,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** One-click orders for everyone selected. */
   quick(what: 'fury' | 'hold' | 'food' | 'wood' | 'guard' | 'crown' | Place) {
+    if (this.siege && isArsenal(what)) {
+      const shop=this.snap?.towers.find(t=>t.side===this.side && t.kind===what);
+      if (shop) {
+        this.setPlacing(null);
+        this.hud.villages.close();
+        this.selected.clear();
+        this.tower=shop.id;
+        this.lookAt(shop.x,shop.z);
+        this.sfx.click();
+        this.refresh();
+        return;
+      }
+    }
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
@@ -939,12 +999,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.mouse.in || this.hud.modal() || this.drag?.on || this.pan?.moved) return this.hud.tip(null);
     if (document.elementFromPoint(this.mouse.x, this.mouse.y) !== this.stage.renderer.domElement) return this.hud.tip(null);
     const a = this.actorAt(this.mouse.x, this.mouse.y), u = this.primary(), act = (t: string) => (u ? `<em>${tr('Prawy: {what}', { what: t })}</em>` : ''), m = this.mouse; this.hot = a;
+    if(a?.mine?.kit){
+      const kit=a.mine.kit;
+      return this.hud.tip(`<b>${T.ROLE[a.mine.role]} · ${T.GOODS[kit][0]}</b>${T.equipmentTip(kit)}`,m);
+    }
     if (a?.mine) return this.hud.tip(u && a.mine.role === 'king' && u.role !== 'king' ? act(this.queen ? tr('strzeż królowej') : tr('strzeż króla')) : null, m);
     if (a?.foe) { const r = a.foe.role; return this.hud.tip(`<b>${isBeast(r) ? T.ROLE[r!] : r ? `${r === 'king' ? T.ruler(this.realms[a.foe.side]?.look.queen) : T.ROLE[r]}: ${this.label(a.foe.side)}` : tr('Kto to?')}</b>${isBeast(r) ? T.SKILL[r!] : ''}${act(tr('atakuj'))}`, m); }
     if (a?.mate) return this.hud.tip(`<b>${T.ROLE[a.mate.role!]}: ${this.label(a.mate.side)}</b>${tr('Sojusznik')}`, m);
     if (this.placing) return this.hud.tip(null);
     const ramp = u && this.climbers() ? this.rampart(m.x, m.y) : null; this.edge = ramp; if (ramp) return this.hud.tip(`<b>${T.ROLE[ramp.kind]}</b>${act(tr('wskocz na górę'))}`, m);
-    const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) }) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
+    const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) + (keep.level ? S.extraBeds : 0) }) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
     const p = this.stage.pick(m.x, m.y); if (!p) return this.hud.tip(null);
     const dog = this.stage.dogs.near(p); if (dog) return this.hud.tip(`<b>${dog.kind === 'jamnik' ? tr('Jamnik') : tr('Jamniczka')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
     const pet = this.siege ? this.stage.life.near(p) : null; if (pet === 'cat') return this.hud.tip(`<b>${tr('Kot')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
@@ -956,7 +1020,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) { const g = GRANARIES[this.side]; if (Math.abs(p.x - g.x) < 8 && Math.abs(p.z - g.z) < 4) { const barn = p.x < g.x, own = s.stock, list = (barn ? ['food', 'flour', 'bread'] : ['wood', 'stone', 'iron', 'arms']) as (keyof typeof own)[]; return this.hud.tip(`<b>${barn ? tr('Spichlerz') : tr('Skład')}</b>${list.filter((q) => (own[q] ?? 0) >= 1).map((q) => `${T.GOODS[q][0]}: ${Math.floor(own[q] ?? 0)}`).join(' · ') || tr('Pusto')}`, m); } }
     else if (dist(p, CASTLES[this.side]) < 12) return this.hud.tip(`<b>${tr('Twój zamek')}</b><em>${tr('Kliknij: rozbudowa')}</em>`, m);
     const w = this.siege ? -1 : SITES.findIndex((q) => inSite(q, p, 1)); if (w >= 0) return this.hud.tip(u ? act(w < FIELDS.length ? tr('koś zboże') : tr('ścinaj drzewa')) : null, m);
-    const h = HAMLETS.findIndex((q, i) => dist(q, p) < (i === ISLE ? CFG.captureRadius : VILLAGE_R[i])); if (h >= 0) return this.hud.tip(`<b>${T.hamlet(h)}</b>${s.hamlets[h].owner === this.side ? (this.siege ? tr('Pracuje dla Ciebie') : tr('Twoja')) : act(tr('zajmij'))}`, m);
+    const h = HAMLETS.findIndex((q, i) => dist(q, p) < (i === ISLE ? CFG.captureRadius : VILLAGE_R[i])); if (h >= 0) return this.hud.tip(`<b>${T.hamlet(h)}</b>${s.hamlets[h].owner === this.side ? (this.siege ? tr('Kliknij, aby rozbudować wieś') : tr('Twoja')) : act(tr('zajmij'))}`, m);
     this.hud.tip(null);
   }
 }

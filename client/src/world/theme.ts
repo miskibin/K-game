@@ -27,6 +27,8 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
 };
 /** Some lands have a palette of their own, so that no two of them look alike. */
 const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
+  wells: { desert: { ground: '#c98652', spots: ['224,162,104', '172,102,62'], tuft: '#c2a04c', cliff: '#ff9560', rock: '#d08a5c', trees: [15, 15, 15] }, meadow: { ground: '#6b9a48', spots: ['142,176,88', '78,128,70'], tuft: '#8fb654', bush: '#5c9a4a', trees: [14, 14, 4], flowers: ['#f0785c', '#fff3e0', '#f2c84c'] } },
+  gorge: { heath: { ground: '#8b8186', spots: ['170,136,164', '112,114,92'], tuft: '#c288b8', bush: '#a45c9a', cliff: '#c4b2c8', flowers: ['#d88ad8', '#e6b8e0', '#f3ead8'] }, autumn: { ground: '#9f7644', spots: ['196,148,84', '130,94,60'], tuft: '#dc923c', clumps: 1.7, bush: '#c4562f', cliff: '#dcb8a8', flowers: ['#e8685a', '#f6a35c'] } },
   mire: { swamp: { ground: '#45604e', spots: ['82,116,84', '48,74,66'], tuft: '#7d9c58', bush: '#4f7a52', flowers: ['#a98be8', '#8fe0c8', '#d8f07a'] } },
   market: { blossom: { ground: '#86a066', spots: ['196,178,150', '112,146,92'], tuft: '#d79ab0', bush: '#e58fb0', trees: [10, 11], flowers: ['#f7b8d2', '#fff3e0', '#f08cb0'] } },
   balk: { meadow: { ground: '#8c9c50', spots: ['172,168,92', '108,136,72'], tuft: '#b4b45c', bush: '#8a9a40', trees: [8, 9, 8, 5], flowers: ['#d2483c', '#5a78c8', '#fff3e0'] } },

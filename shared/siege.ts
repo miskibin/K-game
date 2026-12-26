@@ -1,11 +1,12 @@
+import { villagePlots } from './plots.ts';
 import { CFG } from './config.ts';
 import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS } from './map.ts';
-import { lift } from './relief.ts';
+import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
-import type { Council, Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
-import { KINDS_OF_GOODS } from './types.ts';
+import type { ArsenalShop, Equipment, Council, Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
+import { ARSENAL, VILLAGE_WORKS, type VillageWork, type Improvement, GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
 
 /*
  * The stronghold mode: open land, everyone in plain sight, walls that stop everybody, villages that work for whoever holds them.
@@ -21,7 +22,7 @@ export const beds = (side: Side, at: P) => S.housing.beds[cottageTier(side, at)]
 export const populationCap = (players: number) => players > 2 ? S.roomCrowd : S.roomMax;
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates lie along an edge of the grid. */
-export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], house: [7, 7], lair: [9, 9] };
+export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], house: [7, 7], lair: [9, 9] };
 /** Houses of the villages first, then the lairs. Orders and snapshots speak of them by their place in this list. */
 export const standing = (): Thing[] => [...HOUSES.map((h) => ({ x: h.x, z: h.z, kind: 'house' as const, rot: h.rot })), ...PACKS.map((p) => ({ ...p, kind: 'lair' as const, rot: 0 }))];
 export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k === 'gate';
@@ -108,15 +109,89 @@ export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z
 /** Do two castles stand almost at each other's gates? */
 export const tight = () => CASTLES.length === 2 && dist(CASTLES[0], CASTLES[1]) < S.close.apart;
 export const arrivalRate = ({ mood }: Council) => Math.min(S.civic.maxArrival,Math.max(S.civic.minArrival,mood / S.civic.base));
+export function extensionCost(kind: string): Bag | undefined {
+  return Object.hasOwn(S.extensions,kind) ? S.extensions[kind as keyof typeof S.extensions] : undefined;
+}
+function crewSize(role: Shop, level: number) {
+  return S.jobs[role].crew + (role === 'bakery' && level ? S.extraBakers : 0);
+}
+export const isArsenal = (kind:string): kind is ArsenalShop => ARSENAL.includes(kind as ArsenalShop);
+
+/** A paid kit stays with its recruit even if the shop later burns down. */
+export function enlist(role: Buyable, stock: Stock): { cost:Bag; kit?:Equipment; duration:number } {
+  const cost = S.hire[role as keyof typeof S.hire];
+  const kit = S.arsenal.classes[role];
+  if (!kit || !stock[kit]) return {cost, duration: CFG.spawnTime};
+  const equipped = {...cost, [kit]:1};
+  if (kit==='bows' || kit==='shields') delete equipped.wood;
+  if (kit==='gears') equipped.wood = Math.max(0, cost.wood! - S.arsenal.partsSaving);
+  return {kit, cost:equipped, duration: CFG.spawnTime*S.arsenal.training};
+}
+
+function arsenalBlock(role: ArsenalShop, stock: Stock) {
+  const job=S.jobs[role], kind=job.makes as Equipment;
+  if ((stock[kind] ?? 0)+job.load > S.arsenal.storage[kind]) return 'full';
+  if ((stock[job.from!] ?? 0)<job.take) return job.from!;
+  if (job.also) for (const k of Object.keys(job.also) as Goods[]) {
+    if ((stock[k] ?? 0)<job.also[k]!) return k;
+  }
+}
 export const isShop = (r: string): r is Shop => r in S.jobs;
+/** Prefer the longest common edge, then the northernmost and westernmost neighbour.
+ * A bridge never replants either of the existing gardens. Used for previews and construction. */
+export function neighbouringCrop(at: P, side: Side, plots: readonly (P & {side: Side; crop?: GardenCrop; alive?: boolean})[]) {
+  const [w, d] = SIZE.orchard;
+  let best: typeof plots[number] | undefined, length = 0;
+  for (const p of plots) {
+    if (!p.crop || p.side !== side || p.alive === false) continue;
+    const dx = Math.abs(p.x - at.x), dz = Math.abs(p.z - at.z);
+    const edge = dx === w ? d - dz : dz === d ? w - dx : 0;
+    if (edge <= 0 || edge < length) continue;
+    if (edge === length && best && (p.z > best.z || (p.z === best.z && p.x >= best.x))) continue;
+    best = p;
+    length = edge;
+  }
+  return best?.crop;
+}
+
 export class Siege extends Sim {
+  private improvements: Improvement[][] = HAMLETS.map(() => []);
+  private completed(i: number, kind: VillageWork) {
+    return this.improvements[i]?.some(q => q.kind === kind && q.left === 0);
+  }
+  private develop(side: Side, i: number, work: VillageWork) {
+    if (!Number.isInteger(i) || this.owners[i] !== side || !VILLAGE_WORKS.includes(work)) return;
+    const list = this.improvements[i];
+    if (this.captures[i] || list.length >= S.village.slots || list.some(q => q.kind === work || q.left > 0)) return;
+    if (this.pay1(side, S.village.costs[work])) {
+      list.push({ kind: work, left: S.village.seconds });
+      this.refence();
+    }
+  }
+  // Cosmetic rolls never advance combat or weather randomness.
+  private gardenSeeds: number[];
+  private nextCrop(side: Side) {
+    return GARDEN_CROPS[Math.floor(rng(this.gardenSeeds[side])() * GARDEN_CROPS.length)];
+  }
+  override add(side: Side, role: Role, p: P): Unit {
+    const u = super.add(side, role, p);
+    if (role === 'orchard' && this.gardenSeeds) {
+      const inherited = neighbouringCrop(p, side, this.units);
+      u.crop = inherited ?? this.nextCrop(side);
+      if (!inherited) this.gardenSeeds[side]++;
+    }
+    return u;
+  }
   static override lands = (n: number): MapId => choice(n)[0];
   override get hoods() { return false; }
   /** Houses and lairs, in the order of `standing()`. */
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
   constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
-    super(seed, start, levels, teams, map); this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
-    for (const s of this.sides) { const extra = CFG.handicap[levels[s]].stock; this.stock[s] = { food: S.stock.food + extra, wood: S.stock.wood + extra, stone: S.stock.stone, flour: 0, bread: S.stock.bread + extra, iron: 0, apples: 0, hops: 0, ale: 0, gold: S.civic.gold, arms: S.stock.arms + Math.round(extra / 20) }; }
+    super(seed, start, levels, teams, map);
+    this.gardenSeeds = this.sides.map(side => seed ^ Math.imul(side + 1, 0x9e3779b9));
+    for (const u of this.units) if (u.role === 'orchard') u.crop = 'apples';
+    this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
+    for (const s of this.sides) { const extra = CFG.handicap[levels[s]].stock; this.stock[s] = { food: S.stock.food + extra, wood: S.stock.wood + extra, stone: S.stock.stone, flour: 0, bread: S.stock.bread + extra, iron: 0, apples: 0, hops: 0, ale: 0, bows: 0, shields: 0, armor: 0, gears: 0, gold: S.civic.gold, arms: S.stock.arms + Math.round(extra / 20) }; }
     for (const s of this.sides) { const k = this.king(s); if (k) { k.tough = this.sides.length > 2 || tight() ? S.kingToughCrowd : S.kingTough; k.hp = maxHp(k); } }
     for (const q of standing()) { const u = this.add(WILD, q.kind as Role, q); u.x = q.x; u.z = q.z; u.rot = q.rot; this.stands.push(u); }
     if (start === S.start) { this.dens = PACKS.map((at) => ({ at, role: 'wolf' as const, back: 0 })); }
@@ -194,6 +269,7 @@ export class Siege extends Sim {
   override order(side: Side, o: Order) {
     if (this.over || this.out[side]) return;
     useMap(this.map);
+    if (o.t === 'develop') return this.develop(side, o.hamlet, o.work);
     if (o.t === 'fort') return this.strengthen(side);
     if (o.t === 'policy') { this.councils[side][o.key] = o.value; return; }
     if (o.t === 'trade') return this.tradeLot(side, o);
@@ -258,6 +334,8 @@ export class Siege extends Sim {
     // Matches saved while there were ladders and spies to hire.
     this.units = this.units.filter((u) => (u.role as string) !== 'ladder'); for (const s of this.sides) this.queue[s] = this.queue[s].filter((q) => (q.role as string) !== 'ladder' && q.role !== 'thief');
     if (!state.councils) for (const s of this.sides) this.stock[s].gold ??= S.civic.gold;
+    // Older orchards were all apple trees.
+    for (const u of this.units) if (u.role === 'orchard') u.crop ??= 'apples';
     // Matches saved before there was iron.
     for (const s of this.sides) for (const k of KINDS_OF_GOODS) { this.flow[s][k] ??= 0; this.made[s][k] ??= 0; this.stock[s][k] ??= 0; }
   }
@@ -425,7 +503,9 @@ export class Siege extends Sim {
   }
   private stride(u: Unit) {
     const slowed = u.struckAt !== undefined && this.n - u.struckAt <= S.stagger.seconds * CFG.tick;
-    return (S.pace[u.role] ?? 1) * (slowed ? S.stagger.pace : 1);
+    const village = u.folk >= 0 && u.folk !== TOWN ? HOUSE_OF[u.folk] : -1;
+    const cart = u.load && this.owners[village] === u.side && this.completed(village, 'stable');
+    return (cart ? S.village.transport : 1) * (S.pace[u.role] ?? 1) * (slowed ? S.stagger.pace : 1);
   }
   /** Keep pace through a swing against a retreating soldier. Stopping for the
    * wind-up alone lets an equally fast target escape before the first hit. */
@@ -551,6 +631,11 @@ export class Siege extends Sim {
   }
   protected override upgrade(side: Side, id: number) {
     const t = this.works(side).find((q) => q.id === id); if (!t || t.built < 1 || t.up > 0) return;
+    const cost = extensionCost(t.role);
+    if (cost) {
+      if (!t.level && !this.locked(side, 1) && this.pay1(side, cost)) t.up = CFG.tower.upgradeTime;
+      return;
+    }
     if (t.role === 'tower') { if (t.level === 2 && this.locked(side, S.civic.finalTower)) return; const c = S.towerUp[t.level]; if (c && this.pay1(side, c)) t.up = CFG.tower.upgradeTime; return; } if (!isWall(t.role)) return;
     // The whole connected wall turns to stone, as far as the timber lasts.
     const all = this.works(side).filter((u) => isWall(u.role) || u.role === 'tower'), run = [t]; for (let i = 0; i < run.length; i++) for (const w of all) if (!run.includes(w) && dist(w, run[i]) < G * 1.1) run.push(w);
@@ -579,7 +664,7 @@ export class Siege extends Sim {
   }
   override limit(side: Side) {
     let places: number = S.room;
-    for (const u of this.works(side)) if (u.role === 'cottage' && u.built >= 1) places += beds(side, u);
+    for (const u of this.works(side)) if (u.role === 'cottage' && u.built >= 1) places += beds(side, u) + (u.level ? S.extraBeds : 0);
     return Math.min(populationCap(this.sides.length), places);
   }
   /** Own walls stop their owner, gates let him through, and houses stop everyone. */
@@ -590,6 +675,10 @@ export class Siege extends Sim {
       if (isWall(u.role)) { const own = 1 << u.side, bits = own | (u.role === 'wall' ? 16 << u.side : 0); for (let k = -4; k <= 4; k++) for (const o of [-0.35, 0.35]) f[cell({ x: u.x + Math.sin(u.rot) * k * 0.48 + Math.cos(u.rot) * o, z: u.z + Math.cos(u.rot) * k * 0.48 - Math.sin(u.rot) * o })] |= bits; continue; }
       const [w, d] = half(this.thing(u)), in2 = u.role === 'tower' ? 0.4 : 0.7; for (let x = u.x - w + in2; x <= u.x + w - in2 + 0.01; x += 0.5) for (let z = u.z - d + in2; z <= u.z + d - in2 + 0.01; z += 0.5) f[cell({ x, z })] |= HARD;
     }
+    this.improvements?.forEach((list,i) => list.forEach((_,j) => {
+      const p = villagePlots(i)[j];
+      for (let x=-1.5;x<=1.5;x+=0.5) for (let z=-1.5;z<=1.5;z+=0.5) f[cell({x:p.x+x,z:p.z+z})] |= HARD;
+    }));
     // Nobody is walled in alive.
     for (const u of this.units) if (u.alive && !BUILT.has(u.role) && !this.above(u) && f[cell(u)] & this.bit(u) & HARD) for (let r = 1, done = false; r < 14 && !done; r++) for (let k = 0; k < 16; k++) { const p = { x: u.x + Math.cos(k * 0.3927) * r, z: u.z + Math.sin(k * 0.3927) * r }; if (!blocked(p) && !(f[cell(p)] & this.bit(u))) { u.x = p.x; u.z = p.z; if (u.path.length && u.goal) this.go(u, u.goal); done = true; break; } }
   }
@@ -612,8 +701,16 @@ export class Siege extends Sim {
     const run = u.run ?? 0; u.run = 0; return run >= S.charge.run && !BUILT.has(t.role) ? 'charge' : 'blade';
   }
   protected override scale(h: Hit) {
-    if (h.kind === 'stone' || h.kind === 'fire') return BUILT.has(h.to.role) ? (h.to.built < 1 ? S.frail : 1) : 0;
-    return this.felt(h) * ((h.by && S.versus[h.by.role]?.[h.to.role]) ?? 1) * (h.kind === 'charge' && h.to.role !== 'spear' ? S.charge.dmg : 1);
+    const kit = h.by?.kit, building = BUILT.has(h.to.role);
+    const attack = kit==='gears' && building ? S.arsenal.siege :
+      kit==='bows' && h.kind==='arrow' && !building ? S.arsenal.arrow : 1;
+    const defense = h.to.kit==='armor' ? S.arsenal.protection :
+      h.to.kit==='shields' && h.kind==='arrow' ? S.arsenal.block : 1;
+    if (h.kind === 'stone' || h.kind === 'fire') return building ? attack*(h.to.built < 1 ? S.frail : 1) : 0;
+    const protectedByPost = isFighter(h.to.role) && this.owners.some((owner,i) =>
+      owner === h.to.side && this.completed(i,'post') && dist(h.to, HAMLETS[i]) < CFG.captureRadius);
+    const arms = h.by?.tempered && !BUILT.has(h.to.role) ? S.tempered : 1;
+    return attack * defense * arms * (protectedByPost ? S.village.shelter : 1) * this.felt(h) * ((h.by && S.versus[h.by.role]?.[h.to.role]) ?? 1) * (h.kind === 'charge' && h.to.role !== 'spear' ? S.charge.dmg : 1);
   }
   private felt(h: Hit) {
     const by = h.by?.role, t = h.to.role; if (t === 'ram') return h.kind === 'arrow' ? S.arrowOnRam : 1; const high = this.above(h.to) && !(h.by && this.above(h.by)) && (h.kind === 'arrow' || h.kind === 'magic' || h.kind === 'bomb') ? S.highShield : 1; if (!BUILT.has(t)) return by === 'ram' ? 0 : high * (h.by ? 1 + S.hill.deal * uphill(h.from, h.to) : 1); if (by === 'archer') return 0.12;
@@ -622,6 +719,17 @@ export class Siege extends Sim {
   /** Several archers in the keep, each with a target of his own while there are enough. */
   protected override walls() {
     if (this.n % CFG.tick) return;
+    this.owners.forEach((side,i) => {
+      if (side === null || this.out[side] || !this.completed(i,'watch')) return;
+      const origin = villagePlots(i)[this.improvements[i].findIndex(q=>q.kind==='watch')];
+      let target: Unit | undefined, nearest: number = S.village.reach;
+      for (const u of this.units) {
+        if (!u.alive || !isFighter(u.role) || this.friend(u.side,side)) continue;
+        const d = dist(u,origin);
+        if (d < nearest && this.visibleTo(side,u)) { nearest = d; target = u; }
+      }
+      if (target) this.hits.push({ by:null, side, from:origin, to:target, kind:'arrow', dmg:S.village.arrow });
+    });
     for (const s of this.sides) {
       if (this.out[s]) continue; const at = this.units.filter((f) => f.alive && !this.friend(f.side, s) && !BUILT.has(f.role) && dist(CASTLES[s], f) < S.range && this.visibleTo(s, f)).sort((a, b) => dist(CASTLES[s], a) - dist(CASTLES[s], b)); if (!at.length) continue;
       for (let i = 0; i < S.archers; i++) this.hits.push({ by: null, side: s, from: fromCastle(s, { x: i * 1.6 - 3.2, z: -3 }), to: at[i % at.length], dmg: S.arrow, kind: 'arrow' });
@@ -678,9 +786,13 @@ export class Siege extends Sim {
   }
   // ---------- goods ----------
   /** What came in and went out lately, fading with time. */
-  private flow = this.sides.map(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0 }) as Record<Goods, number>);
+  private flow = this.sides.map(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0, bows: 0, shields: 0, armor: 0, gears: 0 }) as Record<Goods, number>);
   protected override pay(side: Side, kind: Goods, n: number, p: P, loot: boolean) { super.pay(side, kind, n, p, loot); if (!loot) this.flow[side][kind] += n; }
   protected override economy(dt: number) {
+    for (let i=0; i<this.improvements.length; i++) {
+      const current = this.improvements[i].at(-1);
+      if (current?.left && this.owners[i] !== null && !this.captures[i]) current.left = Math.max(0, current.left - dt);
+    }
     const fade = Math.exp(-dt / S.flowOver); for (const f of this.flow) for (const k in f) f[k as Goods] *= fade;
     if (this.n % (S.regrow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
     if (this.agreements.length || this.offers.some(o=>o.terms)) this.pruneTerms();
@@ -690,12 +802,25 @@ export class Siege extends Sim {
       const rate = arrivalRate(this.councils[s]);
       if (this.household(s,n,dt)) { this.hungry[s] = 0; if (n < this.limit(s) && this.idle(s).length < S.waiting && (this.came[s] += rate * dt * CFG.handicap[this.levels[s]].gain) >= S.arrive) { this.came[s] = 0; const u = this.add(s, 'peasant', fromCastle(s, { x: 0, z: 3 })); u.folk = TOWN; } }
       else if ((this.hungry[s] += dt) >= S.starve) { this.hungry[s] = 0; const u = this.idle(s)[0] ?? this.town(s)[0]; if (u) this.leave(u); }
-      // Soldiers step out of the barracks one after another.
-      const q = this.queue[s]; if (!q.length) continue; q[0].left -= dt; if (q[0].left > 0) continue;
-      const { role } = q.shift()!, b = this.barracks(s), at = b ? { x: b.x, z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 }), u = this.add(s, role, at); this.evade(u);
-      const rally = b && this.rallies.get(s);
-      if (rally) this.marchTo(s, [u.id], rally);
-      else this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) }); this.emit(s, { e: 'spawn', role });
+      const q = this.queue[s];
+      if (!q.length) continue;
+      const b = this.barracks(s), slots = Math.min(q.length, b?.level ? 2 : 1);
+      // Advance the original trainees once, even when both finish on the same tick.
+      // A prepared recruit in lane two may finish before the first.
+      for (let i=0, index=0; i<slots; i++) {
+        if ((q[index].left -= dt) > 0) { index++; continue; }
+        const [{role,kit}] = q.splice(index,1);
+        const at = b ? { x: b.x + (slots > 1 ? i * 3 - 1.5 : 0), z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 });
+        const u = this.add(s, role, at);
+        if(kit) u.kit=kit;
+        if ((role === 'knight' || role === 'rider' || role === 'templar') &&
+            this.works(s).some(t => t.role === 'smithy' && t.level && !t.paused)) u.tempered = true;
+        this.evade(u);
+        const rally = b && this.rallies.get(s);
+        if (rally) this.marchTo(s, [u.id], rally);
+        else this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) });
+        this.emit(s, { e: 'spawn', role });
+      }
     }
     if (this.n % 5 === 0) { this.villages(); if (this.n % CFG.tick === 0) this.fates(); for (const u of this.climbs.keys()) if (!u.alive) this.climbs.delete(u); } if (this.n % 10 === 0) this.hire(); for (const [u, j] of this.jobs) this.toil(u, j, dt);
   }
@@ -790,13 +915,20 @@ export class Siege extends Sim {
       if ((st.hops ?? 0) >= S.jobs.brewery.take && st.wood >= S.jobs.brewery.also!.wood!) first('brewery');
       if ((st.hops ?? 0) < S.jobs.brewery.take * S.reserveBatches) first('hopyard');
     }
+    // Fill an empty rack before staffing duplicate production slots. Never
+    // displace food or the last lumberjack. Paid deliveries remain committed.
+    if (food > S.spare && shops.some(b=>isArsenal(b.role))) {
+      if (!list.some(b=>b.role==='hut')) first('hut');
+      for (const kind of ARSENAL) if (!st[S.jobs[kind].makes]) first(kind);
+    }
     return list;
   }
 
   private hire() {
     for (const s of this.sides) {
       if (this.out[s]) continue;
-      const shops = this.works(s).filter(b => isShop(b.role) && !b.paused && b.built >= 1);
+      const shops = this.works(s).filter(b => isShop(b.role) && !b.paused && b.built >= 1 &&
+        !(isArsenal(b.role) && arsenalBlock(b.role,this.stock[s])));
       const workers = this.town(s), free = workers.filter(u => !this.jobs.has(u) && !u.target);
       const priority = this.priorities(s,shops), reserved = new Set<Unit>();
       const fill = (b: Unit) => {
@@ -819,7 +951,7 @@ export class Siege extends Sim {
       for (const b of priority) fill(b);
       const busy = new Map<Unit, number>();
       for (const j of this.jobs.values()) busy.set(j.at, (busy.get(j.at) ?? 0) + 1);
-      for (const b of shops) for (let n = busy.get(b) ?? 0; n < S.jobs[b.role as Shop].crew && free.length; n++) {
+      for (const b of shops) for (let n = busy.get(b) ?? 0; n < crewSize(b.role as Shop, b.level) && free.length; n++) {
         free.sort((p,q) => dist(p,b)-dist(q,b));
         this.assign(free.shift()!,b);
       }
@@ -846,7 +978,7 @@ export class Siege extends Sim {
   private toil(u: Unit, j: Job, dt: number) {
     if (!u.alive || !j.at.alive) { this.jobs.delete(u); if (u.alive) { u.load = null; u.mode = 'idle'; } return; }
     if (u.target) return;
-    if (j.at.paused && !this.committed(u,j)) {
+    if ((j.at.paused || (isArsenal(j.at.role) && arsenalBlock(j.at.role,this.stock[u.side]))) && !this.committed(u,j)) {
       this.jobs.delete(u);
       u.path = [];
       u.mode = 'idle';
@@ -859,7 +991,7 @@ export class Siege extends Sim {
     if (j.stage === 'fetch' && j.at.role === 'hut' && (j.wood < 0 || this.felled[j.wood] >= CFG.trees)) { j.dry = j.wood < 0; if ((j.t += dt) > 3) this.fetch(u, j); return; }
     // A harvest goes along the rows, not all in one place.
     if (j.at.role === 'farm' && j.t > w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = j.at; j.aim = { x: Math.max(b.x - 4.6, Math.min(b.x + 4.6, u.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), z: Math.max(b.z - 1.4, Math.min(b.z + 4.6, u.z + 1.4)) }; this.go(u, j.aim); if (u.path.length) return; }
-    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load;
+    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
     if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (j.at.role === 'inn') {
       this.servedUntil[u.side] = this.time + S.civic.serve;
@@ -874,7 +1006,15 @@ export class Siege extends Sim {
   /** Wheat on its way to the mill is not handed in again. */
   protected override deliver(u: Unit) {
     const job = this.jobs.get(u);
-    if (!job || job.stage === 'home') super.deliver(u);
+    if (job && job.stage !== 'home') return;
+    const loaded = u.load;
+    super.deliver(u);
+    if (!loaded || u.load || u.folk < 0 || u.folk === TOWN) return;
+    const i = HOUSE_OF[u.folk];
+    if (this.owners[i] !== u.side) return;
+    if (this.completed(i,'granary')) this.pay(u.side,'food',S.village.grain,u,false);
+    if (this.completed(i,'sawmill')) this.pay(u.side,'wood',S.village.timber,u,false);
+    if (this.completed(i,'fair')) this.pay(u.side,'gold',S.village.gold,u,false);
   }
   private evade(u: Unit) { if (this.fence[cell(u)] & this.bit(u) & HARD) this.refence(); }
   private barracks(side: Side) { return this.works(side).find((u) => u.role === 'barracks' && u.built >= 1); }
@@ -884,8 +1024,10 @@ export class Siege extends Sim {
     if (role === 'catapult' && this.alive(side).filter(u => u.role === role).length + this.queue[side].filter(q => q.role === role).length >= S.catapult.limit)
       return this.emit(side, { e:'denied', why:'many' });
     // A soldier is somebody who had no work.
-    const b = this.barracks(side)!, u = this.idle(side).sort((p, q) => dist(p, b) - dist(q, b))[0]; if (!u) return this.emit(side, { e: 'denied', why: 'hands' }); if (!this.pay1(side, S.hire[role])) return;
-    this.leave(u); this.queue[side].push({ role, left: CFG.spawnTime });
+    const b = this.barracks(side)!, u = this.idle(side).sort((p, q) => dist(p, b) - dist(q, b))[0]; if (!u) return this.emit(side, { e: 'denied', why: 'hands' }); const {cost,kit,duration}=enlist(role,this.stock[side]);
+    if (!this.pay1(side,cost)) return;
+    this.leave(u);
+    this.queue[side].push({role,left:duration,...(kit?{kit}:{})});
   }
   /** One worker for every house that stands, on his own, for whoever holds the village. */
   private villages() {
@@ -1100,12 +1242,17 @@ export class Siege extends Sim {
   protected override more(side: Side) {
     const folk: Folk[] = []; for (const u of this.units) if (u.alive && u.side === side && u.folk >= 0) folk.push({ id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load });
     const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people: this.people(side), free: this.idle(side).length, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0),
+      bows: st.bows ?? 0, shields: st.shields ?? 0, armor: st.armor ?? 0, gears: st.gears ?? 0,
       apples: Math.floor(st.apples ?? 0), hops: Math.floor(st.hops ?? 0), ale: Math.floor(st.ale ?? 0), gold: Math.floor(st.gold ?? 0) },
       council: { ...this.councils[side], mood: Math.round(this.councils[side].mood) }, tradeWait: Math.max(0,Math.ceil(this.marketReady[side]-this.time)), card: ((c) => c && { id: c.id, kind: c.kind, who: c.who, left: Math.max(0, Math.ceil(c.until - this.time)) })(this.asked[side]), flow: Object.fromEntries(Object.entries(this.flow[side]).map(([k, q]) => [k, Math.round((q * 60) / S.flowOver)])) as Record<Goods, number>, teams: [...this.teams], traitors: [...this.traitors], offers: this.offers.filter((q) => q.from === side || q.to === side).map(({ until, ...q }) => ({ ...q, ...(q.terms ? { terms:{...q.terms} } : {}), left: Math.max(0, Math.ceil(until - this.time)) })) };
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const v = super.view(side), rally = this.rallies.get(side);
+    v.hamlets.forEach((h,i) => {
+      if (h.visible && this.improvements[i].length) h.works = this.improvements[i].map(q => ({kind:q.kind,left:Math.ceil(q.left)}));
+    });
+    v.nextCrop = this.nextCrop(side);
     if (this.nextProposal[side]>this.time) v.proposalWait=Math.ceil(this.nextProposal[side]-this.time);
     const signed = this.agreements.filter(a=>a.from===side || a.to===side);
     if (signed.length) v.accords=signed.map(a=>({from:a.from,to:a.to,terms:{...a.terms},protected:[...a.protected],
@@ -1125,7 +1272,12 @@ export class Siege extends Sim {
       for (const u of this.fires.keys()) if (u.side === t.side && u.role === t.kind && dist(t,u) < 0.1) t.burning = true;
     }
     const paused = new Set(this.works(side).filter(b => b.paused).map(b => b.id));
-    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; if (paused.has(t.id)) { t.paused = true; continue; } const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
+    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, crewSize(t.kind, t.level)]; if (paused.has(t.id)) { t.paused = true; continue; } if(isArsenal(t.kind) && !t.crew[0]){
+      const reason=arsenalBlock(t.kind,v.stock);
+      if(reason==='full') t.full=true;
+      else if(reason) t.lack=reason;
+    }
+    const lack = dry.get(t.id); if (lack) t.lack = lack; if (sated.has(t.id)) t.full = true; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
   }
   /** For tests and bots. */
   static price(kind: Work): Partial<Stock> { return S.cost[kind]; }
