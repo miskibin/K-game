@@ -9,9 +9,9 @@ const LINES = [
   'peasant-pick', 'peasant-go', 'peasant-food', 'peasant-wood', 'peasant-build', 'peasant-annoyed', 'news-timber', 'life-village', 'folk-fire', 'folk-mill', 'folk-bakery', 'folk-quarry', 'folk-hungry', 'folk-raid',
   'knight-pick', 'knight-go', 'knight-attack', 'knight-guard', 'knight-annoyed',
   'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'baron-start', 'baron-took', 'baron-lost',
-  'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-win', 'baron-lose',
-  'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-win', 'gromislaw-lose',
-  'hrabina-start', 'hrabina-took', 'hrabina-lost', 'hrabina-hurt', 'hrabina-bleed', 'hrabina-pit', 'hrabina-routed', 'hrabina-bored', 'hrabina-win', 'hrabina-lose', 'troll-spot', 'troll-roar', 'troll-die',
+  'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-chat', 'baron-deal', 'baron-refused', 'baron-win', 'baron-lose',
+  'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-chat', 'gromislaw-deal', 'gromislaw-refused', 'gromislaw-win', 'gromislaw-lose',
+  'hrabina-start', 'hrabina-took', 'hrabina-lost', 'hrabina-hurt', 'hrabina-bleed', 'hrabina-pit', 'hrabina-routed', 'hrabina-bored', 'hrabina-chat', 'hrabina-deal', 'hrabina-refused', 'hrabina-win', 'hrabina-lose', 'troll-spot', 'troll-roar', 'troll-die',
   'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel', 'beast-frog', 'beast-hen', 'beast-cat', 'beast-goose', 'beast-crow',
   'beast-rabbit',
 ] as const;

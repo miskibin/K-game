@@ -87,7 +87,7 @@ export class Screens {
   }
   menu(invite: string | null, note = '') {
     this.show('menu', 'left', el('div', { class: 'hero' }, el('h1', {}, 'Kaptury'), el('p', { class: 'lead' }, tr('Oblężenie zamku albo polowanie na ukrytego władcę. Od dwóch do czterech graczy.')), this.nameField(), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null,
-      el('nav', {}, SOLO ? null : invite ? btn(tr('Dołącz do gry'), () => this.a.join(invite), 'main') : btn(tr('Zagraj z kimś'), () => this.a.host(), 'main'), btn(tr('Samouczek Kapturów'), () => this.a.solo('tutorial')), btn(tr('Gra z botami'), () => this.a.solo('solo'), SOLO ? 'main' : ''), btn(tr('Wczytaj grę'), () => this.saves(invite)), btn(tr('Wygląd postaci'), () => this.skins(() => this.menu(invite))), btn(tr('Jak grać'), () => this.rules(() => this.menu(invite))), btn(tr('Ustawienia'), () => this.settings(() => this.menu(invite)))), this.tongue()));
+      el('nav', {}, SOLO ? null : invite ? btn(tr('Dołącz do gry'), () => this.a.join(invite), 'main') : btn(tr('Zagraj z kimś'), () => this.a.host(), 'main'), btn(tr('Gra z botami'), () => this.a.solo('solo'), SOLO ? 'main' : ''), btn(tr('Wczytaj grę'), () => this.saves(invite)), btn(tr('Wygląd postaci'), () => this.skins(() => this.menu(invite))), btn(tr('Jak grać'), () => this.rules(() => this.menu(invite))), btn(tr('Ustawienia'), () => this.settings(() => this.menu(invite)))), this.tongue()));
   }
   wait(text: string) { this.show('wait', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, text), btn(tr('Wróć do menu'), () => this.a.quit()))); }
 

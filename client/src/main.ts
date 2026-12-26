@@ -137,7 +137,7 @@ function receive(m: ServerMsg) {
               const lead = sfx.herald(lord);
               hud.portrait.show(lord, lead + .45);
               return lead;
-            }, realms.length > 2);
+            }, realms.length > 2, () => hud.portrait.ready(lord));
         }
       }
       hud.bind(game); music = ''; play('match');

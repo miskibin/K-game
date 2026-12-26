@@ -245,6 +245,16 @@ Władca bota w Twierdzy. Lichwiarz, dla którego wojna to windykacja: spokojny, 
 | `baron-bleed-2` | Drogo mnie to kosztuje. Ciebie będzie drożej. |
 | `baron-bored-1` | Cicho u ciebie. Oszczędzasz czy już po wszystkim? |
 | `baron-bored-2` | Buduj, buduj. Podnosisz mi wartość. |
+| `baron-chat-1` | Budujesz bez planu. Doliczę nadzór. |
+| `baron-chat-2` | Zamek masz solidny. Przyjmę go w zastaw. |
+| `baron-chat-3` | Nie śpię po nocach. Liczę twoje długi. |
+| `baron-chat-4` | Twój doradca prosił mnie o posadę. Ma dobre referencje. |
+| `baron-chat-5` | Wojna jest droga. Na szczęście ty płacisz. |
+| `baron-chat-6` | Mój skryba cię lubi. Zużył na ciebie cały atrament. |
+| `baron-deal-1` | Umowa stoi. Drobny druk doślę później. |
+| `baron-deal-2` | Miło się handluje. Gorzej się spłaca. |
+| `baron-refused-1` | Odmawiam. Rozpatrzenie wniosku było płatne. |
+| `baron-refused-2` | Nie. Na taki żart potrzebujesz poręczyciela. |
 | `baron-win-1` | Rachunek zamknięty. Zamek też. |
 | `baron-lose-1` | Wygrana jest twoja. Moje długi też. |
 
@@ -266,6 +276,16 @@ Drugi władca bota w Twierdzy. Huczy, sapie i nigdy nie przyznał się do poraż
 | `gromislaw-bleed-2` | [dismissively] Draśnięcie! [alarmed] Medyka! [more alarmed] Dwóch medyków! |
 | `gromislaw-bored-1` | [outraged] Czemu nikt nie walczy?! Już się przebrałem! |
 | `gromislaw-bored-2` | [booming] Cisza przed burzą! Burza to ja! [hurriedly] Zaraz wracam! |
+| `gromislaw-chat-1` | Dziś rano pokonałem śniadanie! Walczyło do końca! |
+| `gromislaw-chat-2` | Mój koń też jest niezwyciężony! Dlatego nie wychodzi ze stajni! |
+| `gromislaw-chat-3` | Piszą o mnie pieśń! Na razie mają refren! |
+| `gromislaw-chat-4` | Zgubiłem mapę! To znaczy: mapa zgubiła mnie! |
+| `gromislaw-chat-5` | Mam plan! Jest tajny! Nawet ja go nie znam! |
+| `gromislaw-chat-6` | Nie boję się niczego! Kto zgasił świecę?! |
+| `gromislaw-deal-1` | Umowa! Wynegocjowałem ją mieczem! Prawie! |
+| `gromislaw-deal-2` | Bierz! Gromisław jest hojny! I źle liczy! |
+| `gromislaw-refused-1` | Odmawiam! O co pytałeś?! |
+| `gromislaw-refused-2` | Nie! I to jest moje ostatnie może! |
 | `gromislaw-win-1` | [roaring] Zwycięstwo! [relieved, quieter] Nareszcie prawdziwe! |
 | `gromislaw-lose-1` | [flustered] Remis! [insistently] Zapisać: remis! |
 
@@ -304,5 +324,15 @@ Trzecia władczyni bota w Twierdzy. Pięciokrotna wdowa: przerysowana, dystyngow
 | `hrabina-routed-2` | [graciously] Zostawiliście u mnie kolegów. [casually] Dosypię ziemi. |
 | `hrabina-bored-1` | [softly] Tak tu cicho. [fondly] Jak u mnie po kolacji. |
 | `hrabina-bored-2` | [unhurried] Nie śpiesz się, kochanie. [with quiet menace] Herbata musi naciągnąć. |
+| `hrabina-chat-1` | Upiekłam ciasto. Goście nie wstali od stołu. |
+| `hrabina-chat-2` | Drugi mąż też lubił budować. Leży pod tarasem. |
+| `hrabina-chat-3` | Masz piękne rysy, kochanie. Mój rzeźbiarz robi maski pośmiertne. |
+| `hrabina-chat-4` | Róże w tym roku dopisały. Dobra ziemia, sami znajomi. |
+| `hrabina-chat-5` | Ćwiczę przemowę na twój pogrzeb. Wzruszam się w dobrych miejscach. |
+| `hrabina-chat-6` | Szósty mąż kaszle. Zamówiłam chór. |
+| `hrabina-deal-1` | Interesy z tobą to przyjemność. Nie jedz wszystkiego naraz. |
+| `hrabina-deal-2` | Zgoda, kochanie. Pokwitowanie włożę ci do trumny. |
+| `hrabina-refused-1` | Nie, kochanie. Pozostali też prosili. |
+| `hrabina-refused-2` | Odmawiam. Ale na herbatę zapraszam. |
 | `hrabina-win-1` | [touched] Piękna uroczystość. [regretfully] Szkoda, że nie dotrwałeś. |
 | `hrabina-lose-1` | [sighs, composed] Trudno. [drily] Czarne i tak już mam na sobie. |
