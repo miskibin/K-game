@@ -165,7 +165,7 @@ vec3 dusk(vec3 c, vec3 w) {
   float vis = max(uFull, mix(1.0, texture2D(uVis, clamp(uv, 0.0, 1.0)).r, inside));
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   // Out of sight: darker and a little cooler, but never pale.
-  vec3 far = mix(c * 0.8, mix(vec3(0.70, 0.82, 0.98), vec3(0.70, 0.62, 0.94), uDusk) * (0.02 + l * 0.74), 0.24);
+  vec3 far = mix(c * 0.6, mix(vec3(0.70, 0.82, 0.98), vec3(0.70, 0.62, 0.94), uDusk) * (0.02 + l * 0.58), 0.35);
   c = mix(far, c, vis);
   float d = length(w.xz) + sin(w.x * 0.35 + uTime * 0.7) * 1.2 + cos(w.z * 0.31 - uTime * 0.5) * 1.2;
   float z = smoothstep(uZone - 0.5, uZone + 7.0, d);

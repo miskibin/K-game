@@ -45,7 +45,7 @@ function bake() {
   for (const p of WONDERS) press(p.x, p.z, 10, 18); for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const p of HOMES) press(p.x, p.z, 15, 25);
   HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const p of HOUSES) press(p.x, p.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
   // Tops and ramps made by hand are smooth, so that there is room to build on them.
-  for (const m of MOUNDS) for (let t = 0; t <= 1; t += 0.125) { const far = Math.max(0, ...m.ramps.map((q) => q.run)); press(m.a.x + (m.b.x - m.a.x) * t, m.a.z + (m.b.z - m.a.z) * t, m.r + 4 + far, m.r + 16 + far); }
+  for (const m of MOUNDS) for (const q of m.path) { const r = m.ramps.length ? 50 : q.r + 2; press(q.x, q.z, r, r + 12); }
   // Regions change slowly, so they are asked for every fourth of these squares and blended in between.
   const S = 4, sw = Math.ceil(w / S) + 2, sh = Math.ceil(h / S) + 2, rough = new Float32Array(sw * sh);
   for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const all = twins(i * S * LV - X, j * S * LV - Z); let s = 0; for (const [x, z] of all) for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) s += HILL[biomeAt({ x: x + a, z: z + b })]; rough[j * sw + i] = s / 5 / all.length; }
