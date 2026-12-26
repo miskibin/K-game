@@ -1,3 +1,5 @@
+import { Workshops, TownMix } from './workshops.ts';
+import type { Snapshot, P, Side } from '../../shared/types.ts';
 import { level } from './levels.ts';
 /** Music and ambience: long loops that fade in and out. Audio elements keep them compressed in memory. */
 type Level = 0 | 1 | 2; // 0 calm, 1 someone is near, 2 fight
@@ -7,9 +9,13 @@ type Scene = 'menu' | 'match' | 'none';
 const TRACKS = {
   menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
   forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
+  rain: 'ambient/rain', desert: 'ambient/desert', meadow: 'ambient/meadow', night: 'ambient/night', dawn: 'ambient/dawn',
+  swamp: 'ambient/swamp', market: 'ambient/market', snow: 'ambient/snow', windmill: 'ambient/windmill',
 } as const;
 type Id = keyof typeof TRACKS;
-const CALM: Id[] = ['bed', 'council', 'hymn'], AMBIENT: Id[] = ['forest', 'water', 'castle', 'wind'];
+const CALM: Id[] = ['bed', 'council', 'hymn'];
+const AMBIENT = ['forest', 'water', 'castle', 'wind', 'rain', 'desert', 'meadow', 'night', 'dawn', 'swamp', 'market', 'snow', 'windmill'] as const;
+const isAmbient = (id: Id) => (AMBIENT as readonly Id[]).includes(id);
 
 class Loop {
   gain: GainNode; private el: HTMLAudioElement | null = null; private want = 0; private busy = false;
@@ -17,7 +23,7 @@ class Loop {
   constructor(ctx: AudioContext, out: AudioNode, url: string, trim: number, onEnd: (() => void) | null = null) { this.ctx = ctx; this.url = url; this.trim = trim; this.onEnd = onEnd; this.gain = ctx.createGain(); this.gain.gain.value = 0; this.gain.connect(out); }
   /** Moves towards a volume. The file loads the first time it is needed and rests when silent. */
   set(v: number, sec: number) {
-    if (Math.abs(v - this.want) < 0.01 && (v === 0 || this.el || this.busy)) return;
+    if (v === this.want && (v === 0 || this.el || this.busy)) return;
     this.want = v; this.gain.gain.setTargetAtTime(v * this.trim, this.ctx.currentTime, sec / 3);
     if (v > 0) void this.start(); else setTimeout(() => { if (this.want === 0) this.el?.pause(); }, sec * 1400);
   }
@@ -39,37 +45,93 @@ class Loop {
 
 export class Music {
   private ctx = new AudioContext(); private master = this.ctx.createGain(); private nature = this.ctx.createGain();
+  private shops: Workshops;
+  private settlement = new TownMix();
+  private score = this.ctx.createGain();
+  private speaking = false;
+  private stronghold = false;
   private loops = {} as Record<Id, Loop>;
   private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm = 0;
 
   constructor(base = '/audio/') {
-    this.master.connect(this.ctx.destination); this.nature.connect(this.ctx.destination);
-    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, AMBIENT.includes(id) ? this.nature : this.master, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm() : null);
+    this.shops = new Workshops(this.ctx, this.nature, base);
+    this.score.connect(this.master); this.master.connect(this.ctx.destination); this.nature.connect(this.ctx.destination);
+    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, isAmbient(id) ? this.nature : this.score, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm(id) : null);
   }
   async unlock() { if (this.ctx.state !== 'running') { await this.ctx.resume(); for (const l of Object.values(this.loops)) l.play(); } }
-  setVolume(music: number, effects: number) { this.master.gain.setTargetAtTime(music, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(effects * 0.8, this.ctx.currentTime, 0.1); }
+  setVolume(music: number, world: number) { this.master.gain.setTargetAtTime(music * 0.7, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(world * 0.8, this.ctx.currentTime, 0.1); }
 
+  /** Short dips for speech are independent of track fades and the music slider. */
+  dialogue(on: boolean) {
+    if (on === this.speaking) return;
+    this.speaking = on;
+    this.score.gain.setTargetAtTime(on ? 0.58 : 1, this.ctx.currentTime, on ? 0.06 : 0.42);
+  }
   menu() { this.scene = 'menu'; this.mix(2.5); }
-  match() { this.scene = 'match'; this.level = 0; this.closing = false; this.resting = false; this.turn = this.ctx.currentTime + 80 + Math.random() * 50; this.calm = Math.floor(Math.random() * CALM.length); this.loops[CALM[this.calm]].rewind(); this.mix(3); }
+  match(stronghold: boolean) {
+    this.dialogue(false);
+    this.settlement = new TownMix();
+    this.stronghold = stronghold;
+    this.scene = 'match'; this.level = 0; this.closing = false;
+    // Leave the opening to the town and the lord's greeting.
+    this.resting = true; this.turn = this.ctx.currentTime + 12 + Math.random() * 10;
+    this.calm = Math.floor(Math.random() * CALM.length); this.mix(3);
+  }
   /** Silence under the final moment. */
   hush() { this.scene = 'none'; this.mix(1.2); }
   /** Call only with what this player can perceive: music must never betray a hidden rival. */
-  setTension(level: Level, closing: boolean) { this.breathe(); if (this.scene !== 'match' || (level === this.level && closing === this.closing)) return; this.level = level; this.closing = closing; this.mix(level === 2 ? 0.9 : 3.5); }
-  private nextCalm() { this.loops[CALM[this.calm]].rewind(); this.calm = (this.calm + 1) % CALM.length; if (this.scene === 'match') { this.resting = true; this.turn = this.ctx.currentTime + 40 + Math.random() * 45; this.mix(1.5); } }
-  /** Fades the piece out after a while, and brings the next one in after a silence. */
-  private breathe() {
-    const t = this.ctx.currentTime; if (this.scene !== 'match' || this.closing || this.level === 2 || t < this.turn) return; this.resting = !this.resting;
-    if (!this.resting) { this.calm = (this.calm + 1) % CALM.length; this.loops[CALM[this.calm]].rewind(); } this.turn = t + (this.resting ? 45 + Math.random() * 50 : 85 + Math.random() * 60); this.mix(this.resting ? 11 : 8);
+  setTension(level: Level, closing: boolean) {
+    if (this.scene !== 'match') return;
+    if (level === this.level && closing === this.closing) { this.breathe(); return; }
+    this.level = level; this.closing = closing;
+    this.mix(this.stronghold ? (level === 2 ? 3 : 5) : (level === 2 ? 0.9 : 3.5));
   }
+  private nextCalm(id: Id) {
+    // An old track can end while fading out or after leaving the match.
+    if (this.scene !== 'match' || this.resting || id !== CALM[this.calm]) return;
+    this.resting = true;
+    this.turn = this.ctx.currentTime + 95 + Math.random() * 55;
+    this.mix(9);
+  }
+  private breathe() {
+    const t = this.ctx.currentTime;
+    if (this.scene !== 'match' || this.closing || (this.level === 2 && (!this.stronghold || this.resting)) || t < this.turn) return;
+    if (!this.resting) return this.nextCalm(CALM[this.calm]);
+    this.resting = false;
+    this.calm = (this.calm + 1) % CALM.length;
+    this.loops[CALM[this.calm]].rewind();
+    this.turn = t + 65 + Math.random() * 35;
+    this.mix(8);
+  }
+  sawPlaying() { return this.shops.sawPlaying(); }
+  town(s: Snapshot, cam: P & { d: number; yaw?: number }, friendly: (side: Side) => boolean, dusk: number) {
+    if (this.scene === 'match' && this.stronghold) this.shops.update(this.settlement.read(s, cam, friendly, dusk, this.speaking));
+  }
+  quietTown() { this.shops.update(new Map()); }
   private mix(sec: number) {
+    if (this.scene !== 'match') { this.dialogue(false); this.quietTown(); }
     const on: Partial<Record<Id, number>> = {};
     if (this.scene === 'menu') on.menu = 1;
     if (this.scene === 'match') {
       const base: Id = this.closing ? 'dread' : CALM[this.calm];
-      if (this.level === 2) { on.combat = 1; } else { if (!this.resting || this.closing) on[base] = this.level === 1 ? 0.7 : 0.85; if (this.level === 1) on.drums = 0.4; }
+      if (this.stronghold) {
+        // Duck the current piece by 8 dB without pausing or restarting it.
+        if (!this.resting || this.closing) on[base] = 0.6 * (this.level === 2 ? 0.4 : 1);
+      } else if (this.level === 2) {
+        on.combat = 1;
+      } else if (!this.resting || this.closing) {
+        on[base] = this.level === 1 ? 0.7 : 0.85;
+        if (this.level === 1) on.drums = 0.4;
+      }
     }
-    for (const id of Object.keys(TRACKS) as Id[]) if (!AMBIENT.includes(id)) this.loops[id].set(on[id] ?? 0, sec);
+    for (const id of Object.keys(TRACKS) as Id[]) if (!isAmbient(id)) this.loops[id].set(on[id] ?? 0, sec);
   }
   /** Sounds of the place the camera looks at, each from 0 to 1. */
-  ambience(a: { forest: number; water: number; castle: number; wind: number }) { for (const id of ['forest', 'water', 'castle', 'wind'] as const) this.loops[id].set(Math.round(a[id] * 20) / 20, 1.2); }
+  ambience(a: Record<typeof AMBIENT[number], number>) {
+    if (this.scene === 'match' && this.stronghold) {
+      // The castle and river can both be directly under the camera.
+      a = { ...a, castle: a.castle * 0.18, water: a.water * 0.42, meadow: a.meadow * 1.65 };
+    }
+    for (const id of AMBIENT) this.loops[id].set(Math.round(a[id] * 100) / 100, 1.8);
+  }
 }

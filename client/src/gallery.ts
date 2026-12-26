@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import type { Blow, Role, Side } from '../../shared/types.ts';
 import { dress } from './skins.ts';
 import { Figure } from './world/figure.ts';
-import { Beast, KIND, WILD, animal } from './world/beasts.ts';
+import { duty, toolOf, type Hand } from './world/trades.ts';
+import type { TowerView } from '../../shared/types.ts';
+import { Rider } from './world/rider.ts';
+import { Beast, KIND, WILD, animal, caught } from './world/beasts.ts';
 import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
 import { Bird } from './world/birds.ts';
 import { Piece } from './world/fort.ts';
@@ -15,6 +18,8 @@ import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
 import { height } from './world/terrain.ts';
 import { TREES } from './world/nature.ts';
 import { shape } from './world/tower.ts';
+import { CURIOS } from './world/curios.ts';
+import { scenes } from './world/scenes.ts';
 import { DRAW, chestGeo } from './world/wonders.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement, renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -24,20 +29,34 @@ scene.background = new THREE.Color('#767d8c'); sun.position.set(-14, 22, 16); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7b8464' })); floor.receiveShadow = true; scene.add(sun, new THREE.HemisphereLight('#cfe2ff', '#8a8468', 1.7), floor, stand, crowd.group); U.uTime.value = 5;
 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
-const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'thief', 'witch', 'peasant', 'archer'];
+const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear'];
+/** A workshop with its people at work, just as a match shows it. */
+function shop(kind: Piece['kind'], crew: number, side: Side): [number, number, number] {
+  const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, built: 1, hp: 1 } as unknown as TowerView, hands: Hand[] = []; let time = 0; p.set(0, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));
+  for (let i = 0; i < crew; i++) { const f = new Figure(side); f.role = 'peasant'; f.kind = i + 1; f.own = true; f.masked = false; f.mode = 'work'; f.show(); hands.push({ fig: f, x: 0, z: 2, px: 0, pz: 0, id: i, duty: null }); f.onBeat = (t) => p.stroke(t, t === 'blow' ? 1 : t === 'forge' ? 2 : t === 'quench' ? 3 : 0); live.push(f); }
+  live.push({ update: (dt: number) => { time += dt; for (const h of hands) { if (h.duty?.t0 !== undefined && time - h.duty.t0 > 13) h.duty = null; h.duty = duty(h, hands, [{ v }], null as never, true, time); const d = h.duty; if (d.at) { h.x += (d.at.x - h.x) * Math.min(1, dt * 5); h.z += (d.at.z - h.z) * Math.min(1, dt * 5); } h.fig.root.position.set(h.x, 0, h.z); if (d.face !== null) h.fig.heading = d.face; h.fig.task = d.task; h.fig.trade = toolOf(d.task) ?? 'none'; } } } as never); return [2.4, 17, 0.5];
+}
 const row = <T>(list: T[], gap: number, put: (q: T, x: number) => void) => list.forEach((q, i) => put(q, (i - (list.length - 1) / 2) * gap));
 const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
 const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { const f = new Figure(side); f.role = role; f.own = !!role; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = turn; f.show(); live.push(f); });
 /** Part of the real valley, moved to the middle. */
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
 const VIEWS: Record<string, () => [number, number, number]> = {
+  riders: () => { row([0, 1, 2, 3], 5.2, (i, x) => { const f = new Rider(i as Side, i); f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [2.6, 20, 0.14]; },
+  barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
+  rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },
+  spears: () => { row([0.3, 1.2, 2.2, 3.4], 3.4, (a, x) => { const f = new Figure(Math.abs(Math.round(x)) % 4 as Side); f.role = 'spear'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = a; f.show(); live.push(f); }); return [2.2, 14, 0.12]; },
   people: () => { people(); return [1.7, 14, 0.12]; }, red: () => { people(0.3, 1); return [1.7, 14, 0.12]; }, backs: () => { people(Math.PI + 0.4); return [1.7, 14, 0.12]; },
   looks: () => { row([0, 1, 2, 3], 2.6, (v, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = v; f.trade = 'none'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.3; f.show(); live.push(f); }); return [1.7, 10, 0.12]; },
   work: () => { row(['chop', 'saw', 'scythe', 'pickup', 'reach', 'mine', 'build', 'sweep', 'warm', 'sit', 'talk'] as const, 2.7, (t, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.mode = 'work'; f.task = t; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 22, 0.12]; },
   queens: () => { row([0, 1, 2, 3, 4, 5], 2.6, (e, x) => { const s = dress({ skin: [7, 4, 2, 0, 5, 1][e], trim: e % 5, hair: e, extra: e, queen: true }); for (const [role, z] of [['king', 0], ['knight', -2.6], ['witch', -5.2], ['archer', -7.8]] as const) { const f = new Figure(0, s); f.role = role; f.own = true; f.root.position.set(x, 0, z); f.heading = f.root.rotation.y = 0.25; f.show(); live.push(f); } }); return [1.6, 20, 0.3]; },
-  loads: () => { row([['wood', false], ['wood', true], ['food', false], ['food', true], ['stone', false], [null, false], [null, true]] as const, 2.7, ([l, b], x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.load = l; f.sawn = b; f.trade = l === 'food' ? (b ? 'none' : 'scythe') : b ? 'pick' : 'axe'; f.moving = 4.4; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 16, 0.12]; },
+  loads: () => { row([['iron', false], ['arms', false], ['wood', false], ['wood', true], ['food', false], ['food', true], ['stone', false], [null, false], [null, true]] as const, 2.7, ([l, b], x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.load = l; f.sawn = b; f.trade = l === 'food' ? (b ? 'none' : 'scythe') : b ? 'pick' : 'axe'; f.moving = 4.4; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 16, 0.12]; },
   beasts: () => { for (const [i, b] of ([[-96, -66], [40, -84], [100, 62]] as const).entries()) { const at = { x: b[0], z: b[1] }; for (const k of ['wolf', 'troll'] as const) { const f = new Beast(k, at); f.root.position.set((i - 1) * 7 + (k === 'wolf' ? 3 : 0), 0, k === 'wolf' ? 1.5 : 0); f.heading = f.root.rotation.y = 0.5; f.show(); live.push(f); } } return [2.8, 24, 0.12]; },
   fauna: () => { row(Object.keys(KIND), 2.05, (k, x) => { const { root } = animal(k), i = Math.round(x / 2.05 + 20) % 2; root.position.set(x, 0, i ? 1.4 : -1.6); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); return [1.3, 17, 0.16]; },
+  // Animals doing what they are known for, and what lies about on every land.
+  tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
+  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge'] as const).map((m) => [m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
+  curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
   dogs: () => { row(['stand', 'sit', 'lie', 'sleep', 'belly', 'dig', 'bark', 'bow', 'sniff', 'sulk', 'shake', 'beg', 'tug', 'cower'] as Trick[], 2, (t, x) => { const i = Math.round(x / 2 + 6.5), q = new Dachshund(COATS[i % 4], 1.25, { side: WILD, plain: true, collar: '#4a9a8a' }); q.trick = t; q.root.position.set((i % 7 - 3) * 2.2, 0, i < 7 ? -1.6 : 1.4); q.face(0.8); q.show(); live.push(q); }); return [0.7, 15, 0.3]; },
   pack: () => { row([0, 1, 2, 3, 4, 5, 6], 2.3, (i, x) => { const q = defender(0, i); q.root.position.set(x, 0, 0); q.face(1.1); q.show(); if (i === 1) q.moving = 2; if (i === 2) q.moving = 7; if (i === 3) q.mode = 'fight'; if (i === 4) q.mode = 'work'; if (i === 5) q.surface(); if (i === 6) q.fall = 0; live.push(q); }); return [0.7, 15, 0.25]; },
   yard: () => { const p = new Piece(0, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([4, 0]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
@@ -47,6 +66,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),
+  well: () => { const g = new Geo(17), l = new Geo(1); DRAW.well(g, l); mesh(g.build(), 0); mesh(l.build(), 0); return [3, 21, 0.42]; },
   wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); mesh(l.build(), x); }); return [6, 88, 0.22]; },
 };
 let look: [number, number, number] = [2, 14, 0.12], yaw = 0;
@@ -54,9 +74,9 @@ function show(name: string) { for (const q of live) q.hide?.(); live = []; stand
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
-const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast) q.strike(kind ?? (q.role === 'witch' ? 'magic' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
+const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
 for (const k of Object.keys(VIEWS)) add(k, () => show(k));
-add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast) q.moving = q.moving ? 0 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });
+add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.moving = q.moving ? 0 : q instanceof Rider ? 9 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });
 addEventListener('resize', resize); show('people'); let last = performance.now(); renderer.setAnimationLoop(() => { const now = performance.now(); frame(Math.min(0.05, (now - last) / 1000)); last = now; });
 Object.assign(window, { dbg: { show, frame, strike, renderer, cam, get live() { return live; }, set look(v: [number, number, number]) { look = v; }, set yaw(v: number) { yaw = v; } } });

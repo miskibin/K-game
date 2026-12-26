@@ -25,7 +25,18 @@ test('alliances need a lone kingdom and somebody left to fight', () => {
   s.order(1, { t: 'pact', to: 0 }); s.order(0, { t: 'answer', id: offer(s, 0).id, yes: false }); assert.ok(!s.friend(0, 1)); assert.ok(heard(s, 1).includes('refused')); s.order(1, { t: 'pact', to: 0 }); s.order(0, { t: 'answer', id: offer(s, 0).id, yes: true });
   assert.ok(s.friend(0, 1)); assert.deepEqual(s.view(2).teams, s.teams); const v = s.view(0); assert.ok(!v.foes.some((f) => f.side === 1)); assert.ok(v.mates.some((f) => f.role === 'knight')); const hp = [k.hp, mine.hp]; run(s, 5); assert.ok(k.hp >= hp[0] && mine.hp >= hp[1], 'they stop fighting');
   s.order(2, { t: 'pact', to: 0 }); s.order(0, { t: 'answer', id: offer(s, 0).id, yes: true }); assert.ok(s.friend(1, 2)); s.order(3, { t: 'pact', to: 0 }); assert.equal(s.view(0).offers!.length, 0, 'no peace for everybody');
-  s.defeat([3], 'king'); assert.equal(s.over?.winner, s.teams[0]);
+});
+
+test('a pact made on the way is no shared victory: it ends once no rival is left', () => {
+  const s = world(), join = (from: Side) => { s.order(from, { t: 'pact', to: 0 }); s.order(0, { t: 'answer', id: offer(s, 0).id, yes: true }); }, h = HOMES[1], k = s.add(1, 'knight', { x: h.x + 6, z: h.z + 6 }); join(1); join(2); assert.ok(!s.truce());
+  s.defeat([3], 'king'); assert.equal(s.over, null, 'friends by pact play on'); assert.ok(heard(s, 0).includes('truce'));
+  const bot = new Warlord(1, 'normal', () => 0.5, [0, 1, 2, 3]); let left = 0; for (let i = 0; i < (S.truce[1] + 5) * CFG.tick && !left; i++) { s.step(); if (bot.due(s.time)) for (const o of bot.think(s.view(1))) if (o.t === 'betray') { left = s.time; s.order(1, o); } }
+  assert.ok(left >= S.truce[0]); assert.ok(!s.friend(0, 1)); assert.ok(s.friend(0, 2)); assert.equal(k.side, 1, 'his soldiers stay'); assert.deepEqual(s.view(0).traitors, []);
+  s.defeat([1], 'king'); assert.equal(s.over, null); s.order(0, { t: 'betray' }); assert.ok(!s.friend(0, 2)); s.defeat([2], 'king'); assert.equal(s.over!.winner, s.over!.teams[0]); assert.equal(s.over!.teams.filter((t) => t === s.over!.winner).length, 1);
+});
+
+test('those who sat down as a team still win together, and stay together when a pact ends', () => {
+  const s = world([0, 0, 1, 2]); s.order(2, { t: 'pact', to: 0 }); s.order(0, { t: 'answer', id: offer(s, 0).id, yes: true }); s.defeat([3], 'king'); assert.equal(s.over, null); s.order(0, { t: 'betray' }); assert.ok(s.friend(0, 1)); assert.ok(!s.friend(0, 2)); s.defeat([2], 'king'); assert.equal(s.over!.winner, s.over!.teams[1]);
 });
 
 test('whoever betrays his allies loses his soldiers to them', () => {

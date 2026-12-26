@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { H, W, onMap } from '../../../shared/map.ts';
+import { rng } from '../../../shared/relief.ts';
 import { PLAIN, SKINS, type Skin } from '../skins.ts';
 
 export const C = {
@@ -26,17 +27,50 @@ export function wear(skins: Skin[]) {
   for (const q of PAINTED) { for (const [from, to, side] of q.marks) for (let i = from; i < to; i += 3) { q.col.array[i] = q.base[i] * c[side].r; q.col.array[i + 1] = q.base[i + 1] * c[side].g; q.col.array[i + 2] = q.base[i + 2] * c[side].b; } q.col.needsUpdate = true; }
 }
 
-export function rng(seed: number) {
-  let a = seed;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export { rng };
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
 export type Rot = [number, number, number];
 
+/** Faces closer than this flicker: from far away the depth buffer cannot tell which one is in front. */
+const CLOSE = 0.009, LIFT = 0.012;
+/** Area that two flat triangles share. Both run counter-clockwise in the plane of the axes `u` and `w`. */
+function shared(p: number[], a: number, b: number, u: number, w: number, turn: number) {
+  let out: number[] = []; for (const k of turn > 0 ? [0, 3, 6] : [6, 3, 0]) out.push(p[a + k + u], p[a + k + w]);
+  const edge = turn > 0 ? [0, 3, 6, 0] : [6, 3, 0, 6];
+  for (let i = 0; i < 3 && out.length; i++) {
+    const x0 = p[b + edge[i] + u], y0 = p[b + edge[i] + w], ex = p[b + edge[i + 1] + u] - x0, ey = p[b + edge[i + 1] + w] - y0, next: number[] = [];
+    for (let k = 0; k < out.length; k += 2) { const m = (k + 2) % out.length, s = ex * (out[k + 1] - y0) - ey * (out[k] - x0), t = ex * (out[m + 1] - y0) - ey * (out[m] - x0); if (s >= 0) next.push(out[k], out[k + 1]); if (s * t < 0) { const q = s / (s - t); next.push(out[k] + (out[m] - out[k]) * q, out[k + 1] + (out[m + 1] - out[k + 1]) * q); } }
+    out = next;
+  }
+  let sum = 0; for (let k = 0; k < out.length; k += 2) { const m = (k + 2) % out.length; sum += out[k] * out[m + 1] - out[m] * out[k + 1]; } return sum / 2;
+}
+type Face = { i: number; x: number; y: number; z: number; d: number; u0: number; u1: number; w0: number; w1: number; seen: number };
+/** Where faces of a model lie in one plane and overlap, the later one is lifted a centimetre, so that they never flicker. */
+export function unfight(p: number[]) {
+  // Faces are kept by direction, place and distance from the middle of that place, so that each one meets only its own few neighbours.
+  const cells = new Map<number, Face[]>(), S = 2, near: Face[] = [], lo = [0, 0, 0], hi = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], way = [[0, 0], [0, 0], [0, 0]], many = [1, 1, 1], n = [0, 0, 0];
+  const id = (q: number, x: number, y: number, z: number, s: number) => ((((q * 256 + (x & 255)) * 64 + (y & 63)) * 256 + (z & 255)) * 64) + s + 32;
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.sqrt(x * x + y * y + z * z); if (l < 0.004) continue; x /= l; y /= l; z /= l;
+    // The camera never sees a face from below.
+    if (y < -0.5) continue;
+    n[0] = x; n[1] = y; n[2] = z; for (let k = 0; k < 3; k++) { const s = p[i + k], t = p[i + 3 + k], v = p[i + 6 + k]; lo[k] = Math.min(s, t, v); hi[k] = Math.max(s, t, v); a[k] = Math.floor((lo[k] - 0.02) / S); b[k] = Math.floor((hi[k] + 0.02) / S); const q = n[k] * 15 + 0.37, r = Math.round(q), o = q - r; way[k][0] = r + 16; way[k][1] = r + 16 + (o > 0 ? 1 : -1); many[k] = Math.abs(o) > 0.42 ? 2 : 1; }
+    const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z), axis = X >= Y && X >= Z ? 0 : Y >= Z ? 1 : 2, u = axis === 0 ? 1 : axis === 1 ? 2 : 0, w = axis === 0 ? 2 : axis === 1 ? 0 : 1, big = Math.max(X, Y, Z), mx = (p[i] + p[i + 3] + p[i + 6]) / 3, my = (p[i + 1] + p[i + 4] + p[i + 7]) / 3, mz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3, d = x * mx + y * my + z * mz, u0 = lo[u], u1 = hi[u], w0 = lo[w], w1 = hi[w]; near.length = 0;
+    const slot = (cx: number, cy: number, cz: number, d: number) => Math.floor((d - (x * (cx + 0.5) + y * (cy + 0.5) + z * (cz + 0.5)) * S) * 4);
+    for (let e = 0; e < many[0]; e++) for (let f = 0; f < many[1]; f++) for (let h = 0; h < many[2]; h++) { const q = (way[0][e] * 32 + way[1][f]) * 32 + way[2][h]; for (let cx = a[0]; cx <= b[0]; cx++) for (let cy = a[1]; cy <= b[1]; cy++) for (let cz = a[2]; cz <= b[2]; cz++) { const s1 = slot(cx, cy, cz, d + 0.06); for (let s = slot(cx, cy, cz, d - 0.06); s <= s1; s++) { const list = cells.get(id(q, cx, cy, cz, s)); if (list) for (const o of list) {
+      if (o.seen === i || o.u0 >= u1 || o.u1 <= u0 || o.w0 >= w1 || o.w1 <= w0) continue; o.seen = i;
+      if (Math.abs(o.x * mx + o.y * my + o.z * mz - o.d) < 0.05 && x * o.x + y * o.y + z * o.z > 0.9998 && shared(p, i, o.i, u, w, n[axis]) / big > 0.0015) near.push(o);
+    } } } }
+    let up = 0; for (let again = near.length > 0, k = 0; again && k < 6; k++) { again = false; for (const o of near) { const gap = o.x * mx + o.y * my + o.z * mz - o.d + up; if (Math.abs(gap) < CLOSE) { up += LIFT - gap; again = true; } } }
+    if (up) for (let k = i; k < i + 9; k += 3) { p[k] += x * up; p[k + 1] += y * up; p[k + 2] += z * up; }
+    const face: Face = { i, x, y, z, d: d + up, u0, u1, w0, w1, seen: -1 }, own = (way[0][0] * 32 + way[1][0]) * 32 + way[2][0]; for (let cx = a[0]; cx <= b[0]; cx++) for (let cy = a[1]; cy <= b[1]; cy++) for (let cz = a[2]; cz <= b[2]; cz++) { const k = id(own, cx, cy, cz, slot(cx, cy, cz, d + up)), list = cells.get(k); if (list) list.push(face); else cells.set(k, [face]); }
+  }
+}
+
 /** Collects flat shaded, vertex coloured primitives into a single geometry. */
 export class Geo {
-  pos: number[] = []; col: number[] = [];
+  pos: number[] = []; col: number[] = []; private smooth: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private r: () => number; private marks: [number, number, number][] = [];
   /** Real colour, or white plus a note for team paint. */
@@ -96,13 +130,32 @@ export class Geo {
     for (const p of [a, b, c]) { v.set(p[0], p[1], p[2]).applyMatrix4(m); this.pos.push(v.x, v.y, v.z); this.col.push(col.r * k, col.g * k, col.b * k); }
   }
   quad(a: number[], b: number[], c: number[], d: number[], color: string, k = 1) { this.tri(a, b, c, color, k); this.tri(a, c, d, color, k * 0.97); }
+  /** One piece of a soft surface: a colour for every corner, and light that flows over the edges between the pieces. */
+  soft(a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) {
+    this.smooth.push(this.pos.length); this.tri(a, b, c, '#ffffff'); [ca, cb, cc].forEach((q, i) => q.toArray(this.col, this.col.length - 9 + i * 3));
+  }
+  /** Bake cool shade on the vertices below an overhang, before leaving its local transform. */
+  underLedge(start: number, y: number, depth: number, strength: number) {
+    const m = this.stack[this.stack.length - 1].elements, top = m[13] + m[5] * y;
+    const span = m[5] * depth;
+    for (let i = start; i < this.pos.length; i += 3) {
+      const shade = strength * Math.max(0, Math.min(1, 1 + (this.pos[i + 1] - top) / span));
+      this.col[i] *= 1 - shade;
+      this.col[i + 1] *= 1 - shade * 0.94;
+      this.col[i + 2] *= 1 - shade * 0.74;
+    }
+  }
   /** Darkens parts close to the ground: cheap ambient occlusion. */
   ground(low = 0.62, h = 3.2, y0 = 0) { for (let i = 0; i < this.pos.length; i += 3) { const t = Math.max(0, Math.min(1, (this.pos[i + 1] - y0) / h)), k = low + (1 - low) * t * (2 - t); this.col[i] *= k; this.col[i + 1] *= k + (1 - k) * 0.05; this.col[i + 2] *= k + (1 - k) * 0.18; } return this; }
   build() {
-    const g = new THREE.BufferGeometry();
+    unfight(this.pos); const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (this.marks.length) { PAINTED.push({ col: g.attributes.color as THREE.BufferAttribute, base: Float32Array.from(this.col), marks: this.marks }); const c = WORN.map((k) => new THREE.Color(k.roof)); for (const [f, t, k] of this.marks) for (let i = f; i < t; i += 3) { const a = g.attributes.color.array; a[i] *= c[k].r; a[i + 1] *= c[k].g; a[i + 2] *= c[k].b; } }
     g.computeVertexNormals(); g.computeBoundingSphere();
+    if (this.smooth.length) {
+      const n = g.attributes.normal.array, sums = new Map<string, THREE.Vector3>(), each = (f: (i: number, key: string) => void) => { for (const at of this.smooth) for (let i = at; i < at + 9; i += 3) f(i, `${this.pos[i].toFixed(2)},${this.pos[i + 2].toFixed(2)}`); };
+      each((i, key) => { let s = sums.get(key); if (!s) sums.set(key, (s = new THREE.Vector3())); s.x += n[i]; s.y += n[i + 1]; s.z += n[i + 2]; }); for (const s of sums.values()) s.normalize(); each((i, key) => sums.get(key)!.toArray(n, i));
+    }
     return g;
   }
   get tris() { return this.pos.length / 9; }
@@ -111,7 +164,11 @@ export class Geo {
 /** Area covered by the ground painting, metres from the centre. */
 export const GROUND = { x: 232, n: 194, s: 172 };
 /** Shared uniforms: fog of war, closing fog, time. */
+// Render placement directly on the terrain, including slopes. One byte per cell.
+export const GRID_RADIUS = 11, GRID_WIDTH = GRID_RADIUS * 2 + 1;
+export const buildCells = new THREE.DataTexture(new Uint8Array(GRID_WIDTH ** 2), GRID_WIDTH, GRID_WIDTH, THREE.RedFormat);
 export const U = {
+  uCells: { value: buildCells }, uGrid: { value: new THREE.Vector3() },
   uVis: { value: null as THREE.Texture | null }, uZone: { value: 999 }, uTime: { value: 0 }, uFull: { value: 0 }, uDusk: { value: 0 }, uWet: { value: 0 }, uGloom: { value: 0 }, uPlain: { value: 0 }, uCloud: { value: 1 },
   /** The gust that crosses the picture: direction x and z, place of its front along that direction, strength. See `breeze.ts`. */
   uGust: { value: new THREE.Vector4(1, 0, 0, 0) },
@@ -131,7 +188,7 @@ vec3 dusk(vec3 c, vec3 w) {
   float vis = max(uFull, mix(1.0, texture2D(uVis, clamp(uv, 0.0, 1.0)).r, inside));
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   // Out of sight: darker and a little cooler, but never pale.
-  vec3 far = mix(c * 0.8, mix(vec3(0.70, 0.82, 0.98), vec3(0.70, 0.62, 0.94), uDusk) * (0.02 + l * 0.74), 0.24);
+  vec3 far = mix(c * 0.6, mix(vec3(0.70, 0.82, 0.98), vec3(0.70, 0.62, 0.94), uDusk) * (0.02 + l * 0.58), 0.35);
   c = mix(far, c, vis);
   float d = length(w.xz) + sin(w.x * 0.35 + uTime * 0.7) * 1.2 + cos(w.z * 0.31 - uTime * 0.5) * 1.2;
   float z = smoothstep(uZone - 0.5, uZone + 7.0, d);
@@ -177,13 +234,26 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; 
         #endif`);
     // Blades take the light of the ground they grow from. Lit one by one they are thin dark lines that flicker when the view moves.
     if (opt.grass) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${VIS_GLSL}\n${opt.grass || opt.crop ? 'varying float vGust;' : ''}${opt.alive ? 'varying vec2 vLamp;' : ''}${opt.ground ? `uniform vec4 uGust; ${GUST_GLSL}` : ''}${opt.rooted ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying vec2 vRoot; varying float vUp;' : ''}${opt.rim ? 'uniform vec3 uRim;' : ''}${opt.ground ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying float vRock; uniform float uWet; const vec3 LUM = vec3(0.3, 0.6, 0.1); float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${VIS_GLSL}\n${opt.grass || opt.crop ? 'varying float vGust;' : ''}${opt.alive ? 'varying vec2 vLamp;' : ''}${opt.ground ? `uniform vec4 uGust; ${GUST_GLSL}` : ''}${opt.rooted ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying vec2 vRoot; varying float vUp;' : ''}${opt.rim ? 'uniform vec3 uRim;' : ''}${opt.ground ? 'uniform sampler2D uGround, uCells; uniform vec4 uPaint; uniform vec3 uGrid; varying float vRock; uniform float uWet; const vec3 LUM = vec3(0.3, 0.6, 0.1); float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }' : ''}`)
       .replace('#include <color_fragment>', opt.ground ? `vec2 gs = uPaint.xy, gu = (vW.xz + uPaint.zw) / gs; vec3 paint = texture2D(uGround, gu).rgb;
         // Painted light and dark become real bumps, with a finer grain of soil on top.
         // Only clear edges of the painting count: tiny steps between its 256 shades would show as stripes.
         const float E = 0.3; float g0 = gn(vW.xz * 2.6) * 0.05 + gn(vW.xz * 7.0) * 0.012, gx = gn((vW.xz + vec2(0.16, 0.0)) * 2.6) * 0.05 + gn((vW.xz + vec2(0.16, 0.0)) * 7.0) * 0.012, gz = gn((vW.xz + vec2(0.0, 0.16)) * 2.6) * 0.05 + gn((vW.xz + vec2(0.0, 0.16)) * 7.0) * 0.012;
         vec2 edge2 = vec2(dot(texture2D(uGround, gu - vec2(E, 0.0) / gs).rgb - texture2D(uGround, gu + vec2(E, 0.0) / gs).rgb, LUM), dot(texture2D(uGround, gu - vec2(0.0, E) / gs).rgb - texture2D(uGround, gu + vec2(0.0, E) / gs).rgb, LUM)); edge2 = sign(edge2) * max(abs(edge2) - 0.014, 0.0) * 0.5;
-        paint *= (0.9 + gn(vW.xz * 0.9) * 0.2) * mix(1.0, 0.84, uWet); diffuseColor.rgb = mix(paint, vColor.rgb * (0.88 + gn(vW.xz * 1.4 + vW.y) * 0.24), vRock);` : opt.rooted ? `#include <color_fragment>
+        paint *= (0.9 + gn(vW.xz * 0.9) * 0.2) * mix(1.0, 0.84, uWet); diffuseColor.rgb = mix(paint, vColor.rgb * (0.88 + gn(vW.xz * 1.4 + vW.y) * 0.24), vRock);
+        if (uGrid.z > 0.0) {
+          vec2 cell = (vW.xz - uGrid.xy) / uGrid.z;
+          vec2 edge = abs(fract(cell) - 0.5) * uGrid.z;
+          float d = uGrid.z * 0.5 - max(edge.x, edge.y);
+          float aa = max(fwidth(d) * 0.6, 0.015);
+          ivec2 at = ivec2(floor(cell));
+          if (all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, textureSize(uCells, 0)))) {
+            float state = texelFetch(uCells, at, 0).r;
+            float line = smoothstep(0.09 - aa, 0.09 + aa, d) - smoothstep(0.30 - aa, 0.30 + aa, d);
+            vec3 tint = state > 0.75 ? vec3(1.,0.92,0.68) : vec3(1.,0.10,0.08);
+            diffuseColor.rgb = mix(diffuseColor.rgb, tint, step(0.1, state) * 0.50 * line);
+          }
+        }` : opt.rooted ? `#include <color_fragment>
         // At the foot it is the colour of the ground, and only towards the top its own.
         vec3 soil = texture2D(uGround, (mix(vRoot, vW.xz, 0.6) + uPaint.zw) / uPaint.xy).rgb; diffuseColor.rgb = mix(soil, mix(soil * 1.22, diffuseColor.rgb, ${opt.rooted.keep.toFixed(2)}), smoothstep(0.02, ${opt.rooted.top.toFixed(2)}, vUp));` : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', opt.ground ? '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(g0 - gx + edge2.x, 0.0, g0 - gz + edge2.y, 0.0)).xyz * 3.2 * (1.0 - vRock));' : '#include <normal_fragment_maps>')

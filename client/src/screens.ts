@@ -1,7 +1,10 @@
-import type { Chair, ClientMsg, GameMode, Level, Look, Lord, Realm, ServerMsg, Side, Summary } from '../../shared/types.ts';
-import { HAMLETS } from '../../shared/map.ts';
+import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, Reckon, ServerMsg, Side, Summary } from '../../shared/types.ts';
+import { readSaves, type Save } from './saves.ts';
+import { choice, HAMLETS, MAP, useMap, type MapId } from '../../shared/map.ts';
 import { btn, el } from './dom.ts';
+import { APP, site } from './home.ts';
 import { LANG, tr, type Lang } from './lang.ts';
+import { ledger } from './ledger.ts';
 import { ICON } from './icons.ts';
 import { drawValley } from './minimap.ts';
 import { EXTRAS, HAIRS, SKINS, TRIMS } from './skins.ts';
@@ -12,15 +15,31 @@ import { CORNER, uiOf } from './world/geo.ts';
 /** The preview without a server offers solo play only. */
 const SOLO = import.meta.env.VITE_SOLO === '1';
 
-export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: boolean; look: Look; game: GameMode; lord: Lord; lang: Lang }
-export const loadPrefs = (): Prefs => { const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, voices: true, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', lord: 'baron', lang: 'pl' }; try { const p = { ...d, ...JSON.parse(localStorage.getItem('kaptury') ?? '{}') }; p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 }; return p; } catch { return d; } };
+export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang; reckon: Reckon }
+export const loadPrefs = (): Prefs => {
+  const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, world: 0.85, voices: 0.7, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl', reckon: APP ? 'host' : 'server' };
+  try {
+    const saved = JSON.parse(localStorage.getItem('kaptury') ?? '{}');
+    const p = { ...d, ...saved };
+    // These used to share the effects slider. Preserve custom levels and explicit silence.
+    const volume = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
+    p.music = volume(p.music, d.music);
+    p.sfx = volume(p.sfx, d.sfx);
+    p.world = volume(saved.world, p.sfx === d.sfx ? d.world : p.sfx);
+    p.voices = volume(saved.voices, saved.voices === false ? 0 : p.sfx);
+    p.look = look(p.look) ?? { ...d.look, skin: p.skin >= 0 && p.skin < 8 ? p.skin : 0 };
+    return p;
+  } catch { return d; }
+};
 export const savePrefs = (p: Prefs) => { try { localStorage.setItem('kaptury', JSON.stringify(p)); } catch { /* private mode */ } };
 
 /** Names the server gives to people who have not typed one. */
 const called = (n: string) => (/^(Bot|Gość|Gospodarz|Mistrz kaptura|Ty|Rywal)\b|^Gość$/.test(n) ? tr(n) : n);
 export { called };
 
-export interface Actions { solo(k: 'solo' | 'tutorial'): void; tell(m: ClientMsg): void; lord(l: Lord): void; host(): void; join(code: string): void; quit(): void; ready(on: boolean): void; surrender(): void; resume(): void; table(): void; prefs(p: Prefs): void; look(l: Look): void; show(on: boolean): void }
+/** From the easiest to the hardest. */
+const LORD_LIST = ['gromislaw', 'baron', 'hrabina'] as const;
+export interface Actions { save(): Promise<void>; load(save: Save): void; solo(k: 'solo' | 'tutorial'): void; tell(m: ClientMsg): void; host(): void; join(code: string): void; quit(): void; ready(on: boolean): void; surrender(): void; resume(): void; table(): void; prefs(p: Prefs): void; look(l: Look): void; show(on: boolean): void }
 
 /** Full screen views: menu, room, settings, end of match. */
 export class Screens {
@@ -51,72 +70,119 @@ export class Screens {
     const row = el('div', { class: 'modes', role: 'radiogroup', 'aria-label': tr('Tryb gry') }); let at = now;
     const draw = () => row.replaceChildren(...(['siege', 'hoods'] as const).map((g) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(g === at), class: g === at ? 'on' : '', ...(pick ? { onclick: () => { if (g !== at) { at = g; draw(); pick(g); } } } : { disabled: '' }) }, el('i', { html: ICON[g === 'siege' ? 'gate' : 'unknown'] }), el('b', {}, T.MODE[g][0]), el('span', {}, T.MODE[g][1])))); draw(); return row;
   }
-  /** Whom the bot of the stronghold mode plays. */
-  private lords() {
-    const row = el('div', { class: 'modes lords', role: 'radiogroup', 'aria-label': tr('Przeciwnik') });
-    const draw = () => row.replaceChildren(...(['baron', 'gromislaw'] as const).map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === this.p.lord), class: l === this.p.lord ? 'on' : '', onclick: () => { this.p.lord = l; this.a.prefs(this.p); this.a.lord(l); draw(); } }, el('b', {}, T.LORDS[l].name), el('span', {}, T.LORDS[l].about)))); draw(); return row;
+  /** Small pictures of the lands, drawn one by one after the page has shown, since each land has to be laid out first. */
+  private views = new Map<MapId, HTMLCanvasElement>();
+  private view(id: MapId): HTMLCanvasElement {
+    let c = this.views.get(id); if (c) return c; this.views.set(id, (c = el('canvas'))); const v = c;
+    setTimeout(() => { const was = MAP; useMap(id); drawValley(v, 176); useMap(was); }, 60 * this.views.size); return c;
+  }
+  /** Lands for this many kingdoms. The row is always there and always as high, so that nothing below it moves. */
+  private lands(m: Extract<ServerMsg, { m: 'room' }>, n: number, pick?: (l: Land) => void) {
+    const all: Land[] = m.game === 'hoods' ? [n > 2 ? 'glen' : 'valley'] : [...choice(n)]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
+    return el('div', {}, el('div', { class: 'lands', style: `--n: ${all.length}`, role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0])))), el('p', { class: 'fine about' }, T.LANDS[now][1]));
   }
   /** Dressing room: the whole team stands in front of the castle. */
   skins(back: () => void) {
     this.a.show(true);
     this.show('skins', 'left', el('div', { class: 'hero dressing' }, el('h2', {}, tr('Wygląd postaci')), this.wardrobe(), el('p', { class: 'fine' }, tr('To tylko wygląd. Gdy dwie osoby wybiorą ten sam kolor, jedna dostanie inny.')), el('nav', {}, btn(tr('Gotowe'), () => { this.a.show(false); this.open = ''; back(); }, 'main'))));
   }
+  /** The installed game has no address bar, so a link from a friend is pasted here. */
+  private door() {
+    const i = el('input', { id: 'door', placeholder: tr('Wklej link'), autocomplete: 'off', spellcheck: 'false' }), go = () => { const c = /(?:[?&]r=|^)([a-z0-9]{4,16})(?:[&#]|$)/.exec(i.value.trim())?.[1]; if (c) this.a.join(c); else i.focus(); };
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); return el('label', { class: 'field door', for: 'door' }, el('span', {}, tr('Zaproszenie od znajomego')), el('div', {}, i, btn(tr('Dołącz'), go)));
+  }
   menu(invite: string | null, note = '') {
     this.show('menu', 'left', el('div', { class: 'hero' }, el('h1', {}, 'Kaptury'), el('p', { class: 'lead' }, tr('Oblężenie zamku albo polowanie na ukrytego władcę. Od dwóch do czterech graczy.')), this.nameField(), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null,
-      el('nav', {}, SOLO ? null : invite ? btn(tr('Dołącz do gry'), () => this.a.join(invite), 'main') : btn(tr('Zagraj z kimś'), () => this.a.host(), 'main'), btn(tr('Samouczek Kapturów'), () => this.a.solo('tutorial')), btn(tr('Gra z botami'), () => this.a.solo('solo'), SOLO ? 'main' : ''), btn(tr('Wygląd postaci'), () => this.skins(() => this.menu(invite))), btn(tr('Jak grać'), () => this.rules(() => this.menu(invite))), btn(tr('Ustawienia'), () => this.settings(() => this.menu(invite)))), this.tongue()));
+      APP && !invite ? this.door() : null,
+      el('nav', {}, SOLO ? null : invite ? btn(tr('Dołącz do gry'), () => this.a.join(invite), 'main') : btn(tr('Zagraj z kimś'), () => this.a.host(), 'main'), btn(tr('Gra z botami'), () => this.a.solo('solo'), SOLO ? 'main' : ''), btn(tr('Wczytaj grę'), () => this.saves(invite)), btn(tr('Wygląd postaci'), () => this.skins(() => this.menu(invite))), btn(tr('Jak grać'), () => this.rules(() => this.menu(invite))), btn(tr('Ustawienia'), () => this.settings(() => this.menu(invite)))), this.tongue()));
   }
   wait(text: string) { this.show('wait', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, text), btn(tr('Wróć do menu'), () => this.a.quit()))); }
 
   private last = '';
   /** The table with four chairs. The host decides who sits where; everybody may change his own row. */
-  room(m: Extract<ServerMsg, { m: 'room' }>, solo: boolean) {
-    const key = JSON.stringify([m.chairs, m.game, m.seat, m.phase]); if (this.open === 'room' && key === this.last) return; this.last = key;
-    const me = m.seat, host = m.chairs.findIndex((c) => c.kind === 'human') === me, url = `${location.href.split(/[?#]/)[0]}?r=${m.code}`, used = m.chairs.filter((c) => c.kind !== 'closed'), open = used.some((c) => c.kind === 'open'), teams = new Set(used.map((c) => c.team)).size, tell = (msg: ClientMsg) => this.a.tell(msg);
+  room(m: Extract<ServerMsg, { m: 'room' }>, solo: boolean, note = '') {
+    const key = JSON.stringify([m.chairs, m.game, m.land, m.reckon, note, m.seat, m.phase]); if (this.open === 'room' && key === this.last) return; this.last = key;
+    const me = m.seat, host = m.chairs.findIndex((c) => c.kind === 'human') === me, url = `${site()}?r=${m.code}`, used = m.chairs.filter((c) => c.kind !== 'closed'), open = used.some((c) => c.kind === 'open'), teams = new Set(used.map((c) => c.team)).size, tell = (msg: ClientMsg) => this.a.tell(msg);
     const link = el('input', { readonly: '', 'aria-label': tr('Link do pokoju') }); link.value = url; link.addEventListener('focus', () => link.select());
     const copy = btn(tr('Skopiuj link'), async () => { try { await navigator.clipboard.writeText(url); } catch { link.focus(); document.execCommand('copy'); } copy.textContent = tr('Skopiowano'); setTimeout(() => { copy.textContent = tr('Skopiuj link'); }, 1800); }, 'main');
     const pick = (label: string, now: string, all: [string, string][], go: (v: string) => void, on: boolean) => { const s = el('select', { 'aria-label': label, title: label, ...(on ? {} : { disabled: '' }) }); for (const [v, t] of all) s.append(el('option', { value: v }, t)); s.value = now; s.addEventListener('change', () => go(s.value)); return s; };
-    const SEATS: [string, string][] = [...(solo ? [] : [['open', tr('Wolne dla gracza')] as [string, string]]), ['easy', tr('Łatwy bot')], ['normal', tr('Normalny bot')], ['closed', tr('Zamknięte')]];
+    const SEATS: [string, string][] = [...(solo ? [] : [['open', tr('Wolne dla gracza')] as [string, string]]), ['easy', tr('Łatwy bot')], ['normal', tr('Normalny bot')], ['hard', tr('Trudny bot')], ['closed', tr('Zamknięte')]];
+    // Every chair keeps all its lists, unseen when they do not apply, so that nothing on the table moves while one chooses.
+    const unseen = (s: HTMLSelectElement, hide: boolean) => { s.classList.toggle('unseen', hide); return s; };
     const row = (c: Chair, i: number) => {
       const q = SKINS[c.look.skin], own = i === me, off = c.kind === 'closed', state = c.kind === 'open' ? tr('czekamy na gracza') : c.kind === 'human' ? (!c.online ? tr('rozłączony') : solo ? '' : c.ready ? tr('gotowy') : tr('jeszcze się przygotowuje')) : '';
       return el('div', { class: `chair ${off || c.kind === 'open' ? 'empty' : ''} ${own ? 'own' : ''}` }, el('i', { class: 'dab', style: `--a:${q.main};--b:${q.trim};--c:${q.cloak}` }),
-        c.kind === 'human' ? el('div', { class: 'who' }, el('b', {}, called(c.name), c.look.queen ? el('u', {}, tr('królowa')) : null), state ? el('span', { class: c.ready ? 'yes' : '' }, state) : null) : pick(tr('Miejsce {n}', { n: i + 1 }), c.kind, SEATS, (v) => tell({ m: 'chair', seat: i, kind: v as 'open' }), host),
-        off ? el('span') : pick(tr('Drużyna'), String(c.team), [0, 1, 2, 3].map((t) => [String(t), tr('Drużyna {n}', { n: t + 1 })]), (v) => tell({ m: 'team', seat: i, team: Number(v) }), host || own),
-        off ? el('span') : pick(tr('Trudność'), c.level, (['light', 'even', 'heavy'] as const).map((l) => [l, T.LEVEL[l]]), (v) => tell({ m: 'level', seat: i, level: v as Level }), host || own));
+        c.kind === 'human' ? el('div', { class: 'who' }, el('b', {}, called(c.name), c.look.queen ? el('u', {}, tr('królowa')) : null), state ? el('span', { class: c.ready ? 'yes' : '' }, state) : null) : el('div', { class: 'botpick' }, pick(tr('Miejsce {n}', { n: i + 1 }), c.kind, SEATS, (v) => tell({ m: 'chair', seat: i, kind: v as 'open' }), host),
+          unseen(pick(tr('Władca'), c.lord, LORD_LIST.map((l) => [l, T.LORDS[l].name.split(' ')[0]]), (v) => { if (i === 1) { this.p.lord = v as Lord; this.a.prefs(this.p); } tell({ m: 'lord', seat: i, lord: v as Lord }); }, host), off || c.kind === 'open')),
+        unseen(pick(tr('Drużyna'), String(c.team), [0, 1, 2, 3].map((t) => [String(t), tr('Drużyna {n}', { n: t + 1 })]), (v) => tell({ m: 'team', seat: i, team: Number(v) }), host || own), off),
+        unseen(pick(tr('Trudność'), c.level, (['light', 'even', 'heavy'] as const).map((l) => [l, T.LEVEL[l]]), (v) => tell({ m: 'level', seat: i, level: v as Level }), host || own), off || (c.kind !== 'human' && c.kind !== 'open')));
     };
     /** Common ways to sit down, in one click. */
     const plan = (kinds: (string | null)[], sides: number[]) => () => { kinds.forEach((k, i) => { if (k && i !== me && m.chairs[i].kind !== 'human') tell({ m: 'chair', seat: i, kind: k as 'open' }); }); sides.forEach((t, i) => tell({ m: 'team', seat: i, team: t })); }, free = solo ? 'easy' : 'open';
     const plans = host ? el('div', { class: 'plans' }, btn(tr('1 na 1'), plan([null, free, 'closed', 'closed'], [0, 1, 2, 3])), btn(solo ? tr('Z botem na 2 boty') : tr('Razem na 2 boty'), plan([null, solo ? 'normal' : 'open', 'normal', 'normal'], [0, 0, 1, 1])), btn(tr('Każdy na każdego'), plan([null, free, 'normal', 'normal'], [0, 1, 2, 3]))) : null;
     const why = open ? tr('Na wolne miejsce musi ktoś wejść. Możesz je też zamknąć albo dać botowi.') : used.length < 2 ? tr('Potrzeba co najmniej dwóch graczy.') : teams < 2 ? tr('Wszyscy są w jednej drużynie. Potrzebne są co najmniej dwie.') : '';
-    this.show('room', 'mid', el('div', { class: 'panel sheet table' }, el('h2', {}, tr('Kto gra?')), solo ? null : el('div', { class: 'copy' }, link, copy), this.modes(m.game, host ? (g) => { this.p.game = g; this.a.prefs(this.p); tell({ m: 'game', game: g }); } : undefined),
-      plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), solo && m.game === 'siege' && used.length === 2 ? this.lords() : null, el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
+    // The hooded mode is always run by the server, and a server from before this choice says nothing about it.
+    const mine = m.reckon === 'host', reckon = solo || !m.reckon ? null : el('div', { class: `reckon ${m.game === 'siege' ? '' : 'unseen'}` }, el('span', {}, tr('Partię liczy')), pick(tr('Partię liczy'), m.reckon, [['server', tr('serwer')], ['host', tr('komputer gospodarza')]], (v) => { this.p.reckon = v as Reckon; this.a.prefs(this.p); tell({ m: 'reckon', by: v as Reckon }); }, host),
+      el('p', { class: 'fine' }, mine ? tr('Odciąża serwer, ale ten komputer zna wszystkie tajemnice partii. Gdy gospodarz wyjdzie, partia przepada.') : tr('Nikt nie może podejrzeć tajemnic rywala.')));
+    this.show('room', 'mid', el('div', { class: 'panel sheet table' }, el('h2', {}, tr('Kto gra?')), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null, solo ? null : el('div', { class: 'copy' }, link, copy), this.modes(m.game, host ? (g) => { this.p.game = g; this.a.prefs(this.p); tell({ m: 'game', game: g }); } : undefined),
+      this.lands(m, used.length, host ? (l) => { this.p.land = l; this.a.prefs(this.p); tell({ m: 'land', land: l }); } : undefined), plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), reckon, el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
       el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table())), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 
   settings(back: () => void) {
-    const slide = (label: string, key: 'music' | 'sfx') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
-    const check = (label: string, key: 'mute' | 'edge' | 'voices') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
+    const slide = (label: string, key: 'music' | 'sfx' | 'world' | 'voices') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
+    const check = (label: string, key: 'mute' | 'edge') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
     const q = el('select'); for (const [v, t] of [['low', tr('Niska')], ['medium', tr('Średnia')], ['high', tr('Wysoka')], ['ultra', tr('Ultra')]]) q.append(el('option', { value: v }, t)); q.value = this.p.quality; q.addEventListener('change', () => { this.p.quality = q.value as Prefs['quality']; this.a.prefs(this.p); });
-    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), check(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
+    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), slide(tr('Dźwięki otoczenia'), 'world'), slide(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
   }
-  pause(solo: boolean, out = false) { this.show('pause', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, solo ? tr('Pauza') : tr('Menu')), solo || out ? null : el('p', {}, tr('Inni grają dalej, więc nie zwlekaj.')), el('nav', {}, btn(tr('Wróć do gry'), () => this.a.resume(), 'main'), btn(tr('Jak grać'), () => this.rules(() => this.pause(solo, out))), btn(tr('Ustawienia'), () => this.settings(() => this.pause(solo, out))), btn(solo || out ? tr('Zakończ i wróć do menu') : tr('Poddaj partię'), () => (solo || out ? this.a.quit() : this.a.surrender()))))); }
+  private async saves(invite: string | null) {
+    const list = el('nav', {}, tr('Wczytywanie…'));
+    this.show('saves', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, tr('Wczytaj grę')), list, btn(tr('Wróć do menu'), () => this.menu(invite))));
+    try {
+      const saves = await readSaves();
+      list.replaceChildren(...saves.sort((a, b) => b.date - a.date).map(s => {
+        const label = s.slot === 'manual' ? tr('Zapis ręczny') : tr('Autozapis');
+        const date = new Date(s.date).toLocaleString(LANG, { dateStyle: 'short', timeStyle: 'short' });
+        return btn(`${label} · ${T.time(s.data.sim.time)} · ${date}`, () => this.a.load(s));
+      }));
+      if (!saves.length) list.textContent = tr('Brak zapisów w tej przeglądarce.');
+    } catch { list.textContent = tr('Nie udało się odczytać zapisu.'); }
+  }
+  pause(solo: boolean, out = false, canSave = false, hosting = false) {
+    const save = btn(tr('Zapisz grę'), async () => {
+      save.disabled = true;
+      try { await this.a.save(); save.textContent = tr('Zapisano grę'); }
+      catch { save.textContent = tr('Błąd zapisu. Spróbuj ponownie'); save.disabled = false; }
+    });
+    this.show('pause', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, solo ? tr('Pauza') : tr('Menu')), solo || out ? null : el('p', {}, tr('Inni grają dalej, więc nie zwlekaj.')), hosting ? el('p', {}, tr('Twój komputer liczy tę partię. Jeśli wyjdziesz do menu, skończy się dla wszystkich.')) : null, el('nav', {}, btn(tr('Wróć do gry'), () => this.a.resume(), 'main'), canSave ? save : null, btn(tr('Jak grać'), () => this.rules(() => this.pause(solo, out, canSave, hosting))), btn(tr('Ustawienia'), () => this.settings(() => this.pause(solo, out, canSave, hosting))), btn(solo || out ? tr('Zakończ i wróć do menu') : tr('Poddaj partię'), () => (solo || out ? this.a.quit() : this.a.surrender()))))); }
 
   rules(back: () => void, game: GameMode = this.p.game) {
     const siege = game === 'siege';
-    const r = (k: 'king' | 'knight' | 'thief' | 'witch' | 'peasant' | 'ram' | 'archer' | 'ladder') => el('li', {}, el('i', { html: ICON[k] }), el('b', {}, T.ROLE[k]), el('span', {}, (siege && T.SIEGE_SKILL[k]) || T.SKILL[k]));
+    const r = (k: 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider') => el('li', {}, el('i', { html: ICON[k] }), el('b', {}, T.ROLE[k]), el('span', {}, (siege && T.SIEGE_SKILL[k]) || T.SKILL[k]));
     this.show('rules', 'mid', el('div', { class: 'panel sheet wide' }, el('h2', {}, tr('Jak grać')), this.modes(game, (g) => this.rules(back, g)),
-      el('p', {}, tr('Wygrywa drużyna, której władca zostanie ostatni.')), el('ul', { class: 'roles' }, r('king'), r('knight'), r('thief'), r('witch'), siege ? r('archer') : null, r('peasant'), siege ? r('ram') : null, siege ? r('ladder') : null),
+      el('p', {}, tr('Wygrywa drużyna, której władca zostanie ostatni.')), el('ul', { class: 'roles' }, r('king'), r('knight'), siege ? r('templar') : null, siege ? r('rider') : null, siege ? r('spear') : null, siege ? null : r('thief'), r(siege ? 'bomber' : 'witch'), siege ? r('archer') : null, r('peasant'), siege ? r('ram') : null, siege ? r('catapult') : null),
       el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Zasady')), el('ul', {}, ...(siege ? T.SIEGE_RULES : T.RULES).map((t) => el('li', {}, t)))),
-        el('div', {}, el('h3', {}, tr('Sterowanie')), el('ul', { class: 'keys' }, ...([[tr('Lewy'), tr('zaznacz, przeciągnij, by objąć kilka postaci')], [tr('Prawy'), tr('idź, zbieraj albo zaatakuj')], [tr('Prawy na króla'), tr('strzeż króla')], [tr('Dwuklik'), tr('zaznacz wszystkich tego rodzaju')], ['Shift 1–9', tr('zapamiętaj grupę, sama cyfra ją przywołuje')], ['Q', tr('zaznacz wojowników')], ['R', tr('odwrót z walki pod zamek')], ['F', tr('znajdź bezczynnego chłopa')], ...(siege ? ([[tr('Prawy na swój mur'), tr('wejdź na górę')], ['G', tr('strzeż króla')], ['L O P', tr('chata drwala, farma, kamieniołom')], ['T C', tr('młyn, piekarnia')], ['I U', tr('chata dla ludzi, koszary')], ['N J B M', tr('mur, brama, baszta, wilczy dół')], ['Z', tr('plac zabaw dla jamników')], [tr('Prawy albo Esc'), tr('przestań budować')], ['Delete', tr('rozbierz zaznaczony budynek')], ['V', tr('dyplomacja')], ['H', tr('pokaż wieżę')]] as const) : ([['Z C G V', tr('zboże, drzewa, straż, złote ślady')], ['B N M', tr('strażnica, mur, wilczy dół')], ['H', tr('zamek i jego rozbudowa')]] as const)), ['F3', tr('okno debugowania')], [tr('Prawy, przeciągnij'), tr('przesuń mapę')], [tr('Krawędź ekranu'), tr('przesuń mapę, tak samo WSAD')], [tr('Kółko'), tr('przybliż')], ['Tab', tr('następna postać')], ['K', tr('pokaż króla')], ['Y', tr('włącz albo wyłącz jazdę widoku za kursorem')], ['E', tr('zaznacz wszystkich')], ['X', tr('stój')], [tr('Spacja'), tr('pokaż ostatnie zdarzenie')]] as const).map(([k, t]) => el('li', {}, el('kbd', {}, k), el('span', {}, t)))))), el('div', { class: 'row' }, btn(tr('Rozumiem'), back, 'main'))));
+        el('div', {}, el('h3', {}, tr('Sterowanie')), el('ul', { class: 'keys' }, ...([[tr('Lewy'), tr('zaznacz, przeciągnij, by objąć kilka postaci')], [tr('Prawy'), tr('idź, zbieraj albo zaatakuj')], ...(siege ? [[LANG === 'pl' ? 'Shift + PPM' : 'Shift + RMB', tr('dodaj punkt trasy')], [LANG === 'pl' ? 'Alt + PPM' : 'Alt + RMB', tr('patroluj odcinek')], [LANG === 'pl' ? 'Ctrl + PPM' : 'Ctrl + RMB', tr('wskaż miejsce sojusznikom')], ['X', tr('zatrzymaj oddział lub usuń zbiórkę w koszarach')]] : []), [tr('Prawy na króla'), tr('strzeż króla')], [tr('Dwuklik'), tr('zaznacz wszystkich tego rodzaju')], ['Shift 1–9', tr('zapamiętaj grupę, sama cyfra ją przywołuje')], ['Q', tr('zaznacz wojowników')], ['R', tr('odwrót z walki pod zamek')], ['F', tr('znajdź bezczynnego chłopa')], ...(siege ? ([[tr('Prawy na swój mur'), tr('wejdź na górę')], ['G', tr('strzeż króla')], ['Z', tr('szał, pilnowanie pozycji albo zwykłe zachowanie')], ['L O P', tr('chata drwala, farma, kamieniołom')], ['T C', tr('młyn, piekarnia')], ['I U', tr('chata dla ludzi, koszary')], ['N J B M', tr('mur, brama, baszta, wilczy dół')], ['/', tr('plac zabaw dla jamników')], [tr('Prawy albo Esc'), tr('przestań budować')], ['Delete', tr('rozbierz zaznaczony budynek')], ['V', tr('dyplomacja')], ['H', tr('pokaż wieżę')]] as const) : ([['Z C G V', tr('zboże, drzewa, straż, złote ślady')], ['B N M', tr('strażnica, mur, wilczy dół')], ['H', tr('zamek i jego rozbudowa')]] as const)), ['F3', tr('okno debugowania')], [tr('Prawy, przeciągnij'), tr('przesuń mapę')], [tr('Krawędź ekranu'), tr('przesuń mapę, tak samo WSAD')], [tr('Ctrl i przeciągnij'), tr('obróć widok')], ['Home', tr('ustaw widok jak na początku')], [tr('Kółko'), tr('przybliż')], ['Tab', tr('następna postać')], ['K', tr('pokaż króla')], ['Y', tr('włącz albo wyłącz jazdę widoku za kursorem')], ['E', tr('zaznacz wszystkich')], ['X', tr('stój')], [tr('Spacja'), tr('pokaż ostatnie zdarzenie')]] as const).map(([k, t]) => el('li', {}, el('kbd', {}, k), el('span', {}, t)))))), el('div', { class: 'row' }, btn(tr('Rozumiem'), back, 'main'))));
   }
 
   lessonDone() { this.show('done', 'mid', el('div', { class: 'panel sheet small' }, el('h2', {}, tr('Król pokonany')), el('p', {}, tr('Znasz już wszystko, czego potrzeba. Reszta wyjdzie w grze.')), el('nav', {}, btn(tr('Zagraj z botem'), () => this.a.solo('solo'), 'main'), btn(tr('Wróć do menu'), () => this.a.quit())))); }
 
   end(s: Summary, side: Side, realms: Realm[], bot: boolean) {
-    const won = s.winner === s.teams[side], all = realms.map((_, q) => q as Side), list = [side, ...all.filter((q) => q !== side).sort((a, b) => Number(s.teams[b] === s.teams[side]) - Number(s.teams[a] === s.teams[side]))], name = (q: Side) => `${realms[q].name || (q === side ? tr('Ty') : tr('Rywal'))}${s.winner === s.teams[q] && realms.length > 2 ? ' 🏆' : ''}`;
+    const won = s.winner === s.teams[side], all = realms.map((_, q) => q as Side), list = [side, ...all.filter((q) => q !== side).sort((a, b) => Number(s.teams[b] === s.teams[side]) - Number(s.teams[a] === s.teams[side]))], name = (q: Side) => `${realms[q].name || (q === side ? tr('Ty') : tr('Rywal'))}`;
     const c = el('canvas'), bg = document.createElement('canvas'), { X, Z } = drawValley(bg, 720); c.width = bg.width; c.height = bg.height;
-    const team = (q: Side) => el('div', { class: `team ${CORNER[q]}` }, el('b', {}, name(q)), el('div', { class: 'ulist' }, ...s.units.filter((u) => u.side === q).map((u) => el('i', { class: u.lostAt === null ? '' : 'lost', title: u.lostAt === null ? T.ROLE[u.role] : tr('{role}, stracony w {time}', { role: T.ROLE[u.role], time: T.time(u.lostAt) }), html: ICON[u.role] }))), el('span', {}, tr('Zebrane dobra: {earned}. Pokonani rywale: {kills}. Zajęte wioski: {taken}.', { earned: s.earned[q], kills: s.kills[q], taken: s.captures.filter((t) => t.side === q).length })));
+    const count = (q: Side) => s.captures.filter((t) => t.side === q).length, stat = (label: string, n: number, best: number) => el('div', { class: `stat ${n > 0 && n === best ? 'best' : ''}` }, el('b', {}, n.toLocaleString(LANG)), el('span', {}, label)), top = (f: (q: Side) => number) => Math.max(...all.map(f));
+    // People of one kind share a chip: how many are still there, out of all that ever served.
+    const team = (q: Side) => {
+      const mine = s.units.filter((u) => u.side === q), king = mine.find((u) => u.role === 'king'), fell = king?.lostAt ?? null, first = s.winner === s.teams[q], kinds = [...new Set(mine.map((u) => u.role))].filter((k) => k !== 'king').sort((a, b) => mine.filter((u) => u.role === b).length - mine.filter((u) => u.role === a).length);
+      return el('div', { class: `team ${CORNER[q]} ${first ? 'first' : ''} ${fell === null ? '' : 'fell'}` }, el('i', { class: 'ruler', html: ICON.king }),
+        el('div', { class: 'who' }, el('b', {}, name(q)), el('span', {}, first ? tr('Zwycięzca') : fell === null ? '' : tr('Upadek w {time}', { time: T.time(fell) }))),
+        el('div', { class: 'stats' }, stat(tr('dobra'), s.earned[q], top((k) => s.earned[k])), stat(tr('pokonani'), s.kills[q], top((k) => s.kills[k])), stat(tr('wioski'), count(q), top(count))),
+        el('div', { class: 'ulist' }, ...kinds.map((k) => { const of = mine.filter((u) => u.role === k), n = of.filter((u) => u.lostAt === null).length; return el('span', { class: n ? '' : 'none', title: tr('{role}: zostało {n} z {all}', { role: T.ROLE[k], n, all: of.length }) }, el('i', { html: ICON[k] }), el('b', {}, String(n)), `/${of.length}`); })));
+    };
+    const goods = ledger(s, all.map(name), list); goods.hidden = true; let front: HTMLElement;
+    const page = (n: number) => { front.hidden = n === 1; goods.hidden = n === 0; [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === n)); }, tabs = el('div', { class: 'pages' }, el('button', { type: 'button', class: 'on', onclick: () => page(0) }, tr('Królestwa')), el('button', { type: 'button', onclick: () => page(1) }, tr('Surowce')));
     this.show('end', 'mid', el('div', { class: `panel sheet wide end ${s.winner === null ? '' : won ? 'won' : 'lost'}` }, el('h2', {}, s.winner === null ? tr('Remis') : won ? tr('Zwycięstwo') : tr('Porażka')), el('p', { class: 'lead' }, `${T.REASON[s.reason][won || s.winner === null ? 0 : 1]} ${tr('Partia trwała {time}.', { time: T.time(s.time) })}`),
-      el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, ...list.map(team))),
+      tabs, front = el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, el('h3', {}, tr('Królestwa')), ...list.map(team))), goods,
       el('div', { class: 'row' }, btn(tr('Wróć do menu'), () => this.a.quit()), btn(tr('Zmień graczy'), () => { this.open = ''; this.a.table(); }), btn(tr('Rewanż'), () => { this.a.ready(true); }, 'main', { id: 'again' }), bot ? null : el('span', { class: 'hint', id: 'again-hint' }, tr('Po rewanżu zmieniają się miejsca na mapie.')))));
     const x = c.getContext('2d')!, n = Math.max(...s.paths.map((p) => p.length)), col = [0, 1, 2, 3].map(uiOf), t0 = performance.now(), len = Math.min(14000, 5000 + n * 14);
     const draw = () => {

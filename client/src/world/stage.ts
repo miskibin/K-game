@@ -1,40 +1,45 @@
 import * as THREE from 'three';
 import { CFG } from '../../../shared/config.ts';
-import { CASTLES, H, HAMLETS, HOMES, MAP, OPEN, W, dist, roadDist, useMap, type MapId } from '../../../shared/map.ts';
+import { H, HAMLETS, HOMES, MAP, MOUNDS, OPEN, W, dist, roadDist, useMap, type MapId } from '../../../shared/map.ts';
 import type { HamletView, P, Side, Weather } from '../../../shared/types.ts';
 import { buildBuildings, buildVillages, campfire } from './buildings.ts';
 import { Effects } from './effects.ts';
 import { tintFigures } from './figure.ts';
 import type { Skin } from '../skins.ts';
 import { C, Geo, TEAM, U, painted, unpaint, duskify, solidMat, wear } from './geo.ts';
-import { buildNature, type Woods } from './nature.ts';
+import { GROVES, NESTS, buildNature, type Woods } from './nature.ts';
 import { Fauna } from './beasts.ts';
 import { Dogs } from './dachshund.ts';
 import { Birds } from './birds.ts';
-import { Scenes, type Loan, type Noise } from './scenes.ts';
+import { Scenes, type Loan, type Noise } from './skits.ts';
 import { Traces } from './traces.ts';
 import { roomy } from './extras.ts';
 import { Breeze, gustAt } from './breeze.ts';
+import { civicForts } from './civic.ts';
 import { buildForts } from './fort.ts';
+import { Stores } from './stores.ts';
 import { Stands } from './strong.ts';
 import { Wonders } from './wonders.ts';
 import { crowd } from './crowd.ts';
 import { drawIcons } from './portraits.ts';
 import { Post } from './post.ts';
+import { qualityAt, type Quality } from './quality.ts';
 import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
 import { Butterflies, buildDetails } from './details.ts';
+import { Outposts } from './outposts.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
+
+export type { Quality } from './quality.ts';
 
 const HAZE = ['#dbe6ea', '#a892b8', '#aab4c0'].map((c) => new THREE.Color(c));
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const VW = 128, VH = 96;
 /** Zoom where the view starts to settle on the whole valley, and the widest zoom. */
-const WIDE = 260; let MAX = 440;
+const WIDE = 260; /** Nobody needs to see the whole land at once: the small map does that, and drawing it all is slow. */ let MAX = 210;
 
-const wide = (d: number) => Math.max(0, (d - WIDE) / (MAX - WIDE));
+const wide = (d: number) => (MAX > WIDE ? Math.max(0, (d - WIDE) / (MAX - WIDE)) : 0);
 
 /** What the debug window can change. `null` leaves it to the match. */
 export interface Tune { day: number | null; weather: Weather | null; sun: number; sky: number; turn: number; height: number; shadow: number; clouds: number; haze: number; blur: number; light: number; colour: number }
@@ -47,10 +52,12 @@ export interface Hooks { built: (p: P, r?: number) => boolean; cursor: () => P |
 export const QUIET: Hooks = { built: () => false, cursor: () => null, knight: () => null, noise: () => {} };
 
 export class Stage {
+  private outposts!: Outposts;
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 3, 1500);
   fx!: Effects;
   /** Camera goal and smoothed state. */
-  goal = { x: 0, z: 0, d: 120 }; cam = { x: 0, z: 0, d: 120 };
+  /** `yaw` is how far the view is turned: 0 looks north. */
+  goal = { x: 0, z: 0, d: 120, yaw: 0 }; cam = { x: 0, z: 0, d: 120, yaw: 0 };
   orbit: number | null = null;
   clock = 0;
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
@@ -65,15 +72,15 @@ export class Stage {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.autoUpdate = false; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.visTex = new THREE.DataTexture(new Uint8Array(VW * VH), VW, VH, THREE.RedFormat); this.visTex.magFilter = this.visTex.minFilter = THREE.LinearFilter; this.visTex.needsUpdate = true; U.uVis.value = this.visTex;
-    const s = this.scene; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
-    s.add(this.hemi);
+    const s = this.scene; s.matrixAutoUpdate = false; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
+    s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
     const fill = new THREE.DirectionalLight('#a9c4ff', 0.35); fill.position.set(60, 40, -50); s.add(fill);
     s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); this.gameTime = gameTime;
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
   }
   private gameTime: () => number; /** The land that is drawn now, and everything that belongs to it. */
-  map: MapId = MAP; private scenery = new THREE.Group(); private paint: [number, number] = [0, 0]; stands: Stands | null = null;
+  map: MapId = MAP; private scenery = new THREE.Group(); private paint: [number, number] = [0, 0]; stands: Stands | null = null; stores: Stores | null = null;
   /** Draws another land. Takes a second or two, so it happens behind a curtain. */
   setMap(id: MapId) {
     if (id === this.map) { useMap(id); return; } useMap(id); this.map = id; const q = this.quality; this.fauna.dispose(); this.birds.dispose(); this.scenes.dispose(); this.traces.dispose(); this.dogs.dispose(); this.life.dispose(); this.wonders.clear(); this.scene.remove(this.scenery);
@@ -81,15 +88,18 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
-    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); const details = buildDetails(); s.add(buildTerrain(), this.sea.group, details.group, this.moths.mesh); MAX = { valley: 440, realm: 680, glen: 620, crown: 840 }[MAP]; const b = buildBuildings(); this.stands = null; if (OPEN) { this.stands = new Stands(b); s.add(this.stands.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
+    const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
+    // Settle the height grid for this map before any props sample it.
+    this.outposts=new Outposts(); s.add(this.outposts.group);
+    const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     // In the valley a small fire burns next to every castle, off the road and clear of the trees.
     if (!OPEN) for (const h of HOMES) { let best: P | null = null, bd = 1e9; for (let i = 0; i < 400; i++) { const a = i * 2.4, d = 10.5 + i * 0.03, p = { x: h.x + Math.cos(a) * d, z: h.z + Math.sin(a) * d }; if (d < bd && roomy(p, 3.4) && roadDist(p) > 5 && !n.woods.all.some((q) => dist(q, p) < 4.5)) { best = p; bd = d; } } if (best) s.add(campfire(b, best)); }
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
     this.traces = new Traces(); s.add(this.traces.group); this.traces.built = (p) => this.hooks.built(p, 1); this.traces.onCaw = (p) => this.hooks.noise('flap', p);
     this.scenes = new Scenes({ dogs: this.dogs, woods: this.woods, fx: this.fx, breeze: this.breeze, fires: b.fires, clutter: details.footprints, standing: (i) => (this.stands?.hp(i) ?? 1) > 0, built: (p, r) => this.hooks.built(p, r), folk: () => this.folk, cursor: () => this.hooks.cursor(), knight: () => this.hooks.knight(), noise: (n, p) => this.hooks.noise(n, p) }); this.scenes.danger = (k) => this.danger(k);
   }
-  private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; birds!: Birds; breeze!: Breeze; scenes!: Scenes; traces!: Traces; /** What the background may ask a match. */ hooks: Hooks = { ...QUIET }; /** Do people fight in the picture? Then the background keeps still. */ brawl: () => boolean = () => false; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Group[][]; folk: Iterable<P> = [];
+  private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; birds!: Birds; breeze!: Breeze; scenes!: Scenes; traces!: Traces; /** What the background may ask a match. */ hooks: Hooks = { ...QUIET }; /** Do people fight in the picture? Then the background keeps still. */ brawl: () => boolean = () => false; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Object3D[][]; folk: Iterable<P> = [];
   /** Shows the additions of a castle up to its level. */
   setFort(side: Side, level: number) { this.forts[side]?.forEach((t, i) => { t.visible = i < level; }); }
   private sky() {
@@ -129,10 +139,11 @@ export class Stage {
   /** Moves the sun: 0 is a golden afternoon, 1 is dusk. */
   setTime(k: number) {
     k = this.tune.day ?? k; this.day = k; const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#6b6488')); this.hemi.intensity = (1.62 - k * 0.32) * this.tune.sky;
+    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899')); this.hemi.intensity = (1.62 - k * 0.32) * this.tune.sky;
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
+    this.outposts.sync(hs);
     this.flags.forEach((f, i) => {
       const h = hs?.[i], side: Side | null = h?.flag ? h.flag.side : (h?.owner ?? null), col = side === null ? '#d8cfc0' : TEAM[side];
       f.mats.color.set(col); (f.base.material as THREE.MeshBasicMaterial).color.set(h?.flag ? TEAM[h.flag.side] : h?.owner != null ? TEAM[h.owner] : '#efe6d2'); this.cloth[i].color.set(h?.owner != null ? TEAM[h.owner] : '#e6dcc8');
@@ -144,14 +155,14 @@ export class Stage {
   setVision(src: { x: number; z: number; r: number }[] | null) {
     U.uFull.value = src ? 0 : 1;
     if (!src) return;
-    this.visGoal.fill(0); const sx = W / VW, sz = H / VH;
+    this.visGoal.fill(0); const soft = OPEN ? 9 : 3.2, sx = W / VW, sz = H / VH;
     for (const s of src) {
       const i0 = Math.max(0, Math.floor((s.x - s.r + W / 2) / sx)), i1 = Math.min(VW - 1, Math.ceil((s.x + s.r + W / 2) / sx)), j0 = Math.max(0, Math.floor((s.z - s.r + H / 2) / sz)), j1 = Math.min(VH - 1, Math.ceil((s.z + s.r + H / 2) / sz));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / 3.2; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / soft; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
     }
   }
 
-  /** Steps down on its own when frames take too long: first sharpness, then contact shadows. Later it tries to step back up, once per level. */
+  /** Steps down on its own when frames take too long: Ultra extras first, then resolution and contact shadows. Later it tries to step back up, once per level. */
   private slow = 0; private calmFor = 0; private floor = 0; private frames = 0; private spent = 0; private step = 0;
   private pace(dt: number) {
     if (document.hidden || dt > 0.09 && this.clock < 4) return; this.frames++; this.spent += dt; if (this.spent < 1.5) return; const ms = (this.spent / this.frames) * 1000; this.frames = 0; this.spent = 0;
@@ -159,13 +170,15 @@ export class Stage {
     if (this.slow >= 2 && this.step < 4 && this.clock > 5) { this.step++; this.slow = this.calmFor = 0; this.resize(); } else if (this.calmFor >= 10 && this.step > this.floor) { this.step--; this.floor = this.step + 1; this.calmFor = 0; this.resize(); }
   }
   setQuality(q: Quality) { this.step = this.floor = this.slow = this.calmFor = 0;
-    this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0; if (this.lush) this.lush.visible = q === 'ultra';
+    this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0;
     this.sun.castShadow = size > 0; if (size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.fx?.mists.forEach((m) => { m.visible = q !== 'low'; }); this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * [1, 0.85, 0.72, 0.62, 0.55][this.step]);
-    this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), this.quality === 'ultra' && this.step < 3 ? 'ultra' : this.step > 2 ? 'plain' : (this.quality === 'high' || this.quality === 'ultra') && this.step < 2 ? 'fine' : 'basic'); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.step);
+    if (this.lush) this.lush.visible = effective.lush;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * effective.ratio);
+    this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), effective.tier); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
   look(x: number, z: number, d?: number, now = false) { this.goal.x = x; this.goal.z = z; if (d) this.goal.d = d; if (now) Object.assign(this.cam, this.goal); }
@@ -173,6 +186,8 @@ export class Stage {
   pick(px: number, py: number): P | null {
     this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera);
     const { origin: o, direction: d } = this.ray.ray; if (d.y > -0.02) return null;
+    // Crags may hide the ground behind them, so there the ray is followed step by step.
+    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h + m.peak * 1.3)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
     let t = -o.y / d.y; for (let i = 0; i < 7; i++) t = (standY(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }
@@ -183,8 +198,16 @@ export class Stage {
     const k = 1 / (1 - wide(this.cam.d) * 0.92 || 1), dx = (a.x - b.x) * Math.min(3, Math.abs(k)), dz = (a.z - b.z) * Math.min(3, Math.abs(k));
     const g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
   }
+  /** Turns the view with the cursor, around the middle of the screen. */
+  turnBy(px: number) { this.goal.yaw -= px * 0.006; this.cam.yaw = this.goal.yaw; }
+  /** Back to the usual side, by the shorter way. */
+  north() { this.cam.yaw = Math.atan2(Math.sin(this.cam.yaw), Math.cos(this.cam.yaw)); this.goal.yaw = 0; }
+  /** Metres on the ground for a step to the right and a step towards the player, as the view is turned now. */
+  steer(right: number, near: number): P { const s = Math.sin(this.cam.yaw), c = Math.cos(this.cam.yaw); return { x: right * c + near * s, z: near * c - right * s }; }
+  /** How far to the right of the middle of the view a place lies. */
+  aside(p: P) { return (p.x - this.cam.x) * Math.cos(this.cam.yaw) - (p.z - this.cam.z) * Math.sin(this.cam.yaw); }
   zoomAt(px: number, py: number, f: number) {
-    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(22, Math.min(MAX, d0 * f));
+    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(MAX, d0 * f));
     if (a && f < 1) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
   }
 
@@ -192,7 +215,7 @@ export class Stage {
   private aim() {
     const c = this.cam;
     const far = Math.min(1, (c.d - 20) / 110);
-    let pitch = 0.6 + 0.3 * far, yaw = 0, x = c.x, z = c.z;
+    let pitch = 0.6 + 0.3 * far, yaw = c.yaw, x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
     // Seen from far away the whole map should fit.
     x *= 1 - wide(c.d) * 0.92; z = z * (1 - wide(c.d) * 0.92) + wide(c.d) * (OPEN ? 4 : 12);
@@ -201,14 +224,15 @@ export class Stage {
   }
 
   update(dt: number) {
+    this.outposts.update(this.gameTime());
     U.uTime.value += dt; this.clock += dt; this.pace(dt);
     const g = this.goal, c = this.cam, k = 1 - Math.exp(-dt * 9);
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);
-    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k;
+    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;
     if (this.orbit !== null) this.orbit += dt * 0.025;
     const { x, z } = this.aim(); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
     const f = this.scene.fog as THREE.Fog; f.near = c.d + 80; f.far = c.d + 400;
-    this.placeSun(x, z - 4, c.d); this.sun.target.updateMatrixWorld();
+    const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();
 
     const data = this.visTex.image.data as Uint8Array, q = Math.min(1, dt * 4); let changed = false;
     for (let i = 0; i < data.length; i++) { const v = this.vis[i] + (this.visGoal[i] - this.vis[i]) * q; this.vis[i] = v; const b = (v * 255) | 0; if (b !== data[i]) { data[i] = b; changed = true; } }
@@ -218,12 +242,12 @@ export class Stage {
       // A gust stretches the cloth and makes it flutter fast instead of rolling.
       const g = gustAt(fl.cloth.position.x, fl.cloth.position.z), p = fl.cloth.geometry.attributes.position; fl.phase += dt * (4 + g * 11); for (let n = 0; n < p.count; n++) { const px = p.getX(n); p.setZ(n, Math.sin(px * (1.9 + g * 0.9) - fl.phase + i) * 0.13 * (1 - g * 0.62) * px); } p.needsUpdate = true; fl.cloth.rotation.y = -Math.atan2(U.uGust.value.y, U.uGust.value.x) * g * 0.7; fl.cloth.rotation.z = -0.05 + g * 0.08; fl.cloth.scale.x = 1 + g * 0.05;
     });
-    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.45) * (1 - gl * 0.3) * this.tune.sun;
+    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
     const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
-    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
+    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
   private nth = 0;
-  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : 2) === 0; // from far away nobody sees a shadow lag by three frames
+  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : crowd.packed ? 3 : 2) === 0; // from far away nobody sees a shadow lag by three frames
     if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }); }
 }

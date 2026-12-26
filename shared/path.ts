@@ -40,10 +40,14 @@ export function nearestFree(p: P): P {
  */
 export const HARD = 0xf0;
 export const newFence = () => new Uint8Array(N);
+/** What is known about wide areas, for each fence: one bit a cell for every kind of `hard` that was asked about. */
+const wide = new WeakMap<Uint8Array, { open: Uint8Array; kinds: number[] }>();
+/** The fence has changed: forget what was known about it. */
+export const refenced = (fence: Uint8Array) => { const w = wide.get(fence); if (w) { w.open.fill(0); w.kinds.length = 0; } };
 export const cell = (p: P) => cj(p.z) * W + ci(p.x);
 export function clear(a: P, b: P, fence?: Uint8Array, bit = 0): boolean {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.35);
-  for (let k = 1; k <= n; k++) { const c = cell({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n }); if (grid[c] || (fence && fence[c] & bit)) return false; }
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.35), dx = b.x - a.x, dz = b.z - a.z;
+  for (let k = 1; k <= n; k++) { const c = cj(a.z + (dz * k) / n) * W + ci(a.x + (dx * k) / n); if (grid[c] || (fence && fence[c] & bit)) return false; }
   return true;
 }
 
@@ -53,11 +57,26 @@ function beyond(p: P, fence: Uint8Array | undefined, hard: number): P {
   for (let r = 1; r < 12; r++) for (let k = 0; k < 16; k++) { const q = { x: p.x + Math.cos(k * 0.3927) * r, z: p.z + Math.sin(k * 0.3927) * r }; if (!blocked(q) && !(fence[cell(q)] & hard)) return q; }
   return p;
 }
-/** Is `b` in a small yard closed off from `a`? Looks around `b` only, so asking is cheap. */
+const LARGE = 5000, todo = new Int32Array(LARGE + 8);
+/** Is `b` in a small yard closed off from `a`? Looks around `b` only, and remembers what turned out to be open land. */
 function closed(S: number, T: number, fence: Uint8Array, hard: number): boolean {
-  stamp++; const todo = [T]; mark[T] = stamp;
-  for (let k = 0; k < todo.length; k++) { const c = todo[k]; if (c === S || todo.length > 5000) return false; for (const d of [-1, 1, -W, W]) { const n = c + d; if (n < 0 || n >= N || mark[n] === stamp || grid[n] || fence[n] & hard) continue; mark[n] = stamp; todo.push(n); } }
+  let w = wide.get(fence); if (!w) wide.set(fence, (w = { open: new Uint8Array(N), kinds: [] }));
+  let i = w.kinds.indexOf(hard); if (i < 0 && w.kinds.length < 8) i = w.kinds.push(hard) - 1; const flag = i < 0 ? 0 : 1 << i, open = w.open; if (open[T] & flag) return false;
+  stamp++; let end = 1; todo[0] = T; mark[T] = stamp;
+  for (let k = 0; k < end; k++) { const c = todo[k]; if (c === S) return false; if (end > LARGE) { for (let q = 0; q < end; q++) open[todo[q]] |= flag; return false; } for (let q = 0; q < 4; q++) { const n = q === 0 ? c - 1 : q === 1 ? c + 1 : q === 2 ? c - W : c + W; if (n < 0 || n >= N || mark[n] === stamp || grid[n] || fence[n] & hard) continue; mark[n] = stamp; todo[end++] = n; } }
   return true;
+}
+/** A heap of cells to visit, cheapest first. It is kept between searches, so that a search allocates nothing. */
+let hk = new Float64Array(4096), hv = new Int32Array(4096), size = 0;
+function push(f: number, v: number) {
+  if (size === hk.length) { const k = new Float64Array(size * 2), q = new Int32Array(size * 2); k.set(hk); q.set(hv); hk = k; hv = q; }
+  let i = size++; while (i > 0) { const q = (i - 1) >> 1; if (hk[q] <= f) break; hk[i] = hk[q]; hv[i] = hv[q]; i = q; }
+  hk[i] = f; hv[i] = v;
+}
+function pop(): number {
+  const top = hv[0], n = --size, f = hk[n], v = hv[n]; if (!n) return top;
+  let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= f) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; }
+  hk[i] = f; hv[i] = v; return top;
 }
 export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0): P[] {
   const b = beyond(nearestFree(goal), fence, bit & HARD), s = nearestFree(a);
@@ -66,24 +85,9 @@ export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0): P[] {
   // When there is no way in, people walk up to whatever is in the way and stop.
   const stop = !!fence && hard > 0 && (closed(S, T, fence, hard) || closed(T, S, fence, hard)); stamp++;
   const ti = T % W, tj = (T / W) | 0;
-  const hk: number[] = [], hv: number[] = [];
-  const push = (f: number, v: number) => {
-    let i = hk.length; hk.push(f); hv.push(v);
-    while (i > 0) { const q = (i - 1) >> 1; if (hk[q] <= f) break; hk[i] = hk[q]; hv[i] = hv[q]; i = q; }
-    hk[i] = f; hv[i] = v;
-  };
-  const pop = () => {
-    const top = hv[0], f = hk.pop()!, v = hv.pop()!, n = hk.length;
-    if (n) {
-      let i = 0;
-      for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= f) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; }
-      hk[i] = f; hv[i] = v;
-    }
-    return top;
-  };
   const h = (c: number) => { const dx = Math.abs((c % W) - ti), dy = Math.abs(((c / W) | 0) - tj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-  g[S] = 0; mark[S] = stamp; from[S] = -1; push(h(S) * 1.25, S);
-  while (hk.length) {
+  g[S] = 0; mark[S] = stamp; from[S] = -1; size = 0; push(h(S) * 1.25, S);
+  while (size) {
     const c = pop();
     if (c === T) break;
     if (shut[c] === stamp) continue;

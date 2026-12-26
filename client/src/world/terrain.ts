@@ -1,34 +1,16 @@
+import { wearMap } from './wear.ts';
 import * as THREE from 'three';
-import { OPEN, GRANARIES, ROCKS, BRIDGES, CASTLES, FIELDS, H, HAMLETS, HOMES, HOUSES, ROADS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
+import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
 import { shore, steepness } from './coast.ts';
 import { LAND } from './theme.ts';
 
 const hash = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
-function noise(x: number, z: number) {
-  const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
-  return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
-}
-const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** How far roads and buildings are, on a coarse grid: the land is level around them. */
-const LV = 2; let LW = 0, LH = 0, LEVEL = new Float32Array(0);
-function settle() {
-  LW = Math.ceil((2 * GROUND.x) / LV) + 1; LH = Math.ceil((GROUND.n + GROUND.s) / LV) + 1; LEVEL = new Float32Array(LW * LH).fill(1);
-  const press = (x: number, z: number, r0: number, r1: number) => { for (let j = Math.max(0, Math.floor((z - r1 + GROUND.n) / LV)); j <= Math.min(LH - 1, (z + r1 + GROUND.n) / LV); j++) for (let i = Math.max(0, Math.floor((x - r1 + GROUND.x) / LV)); i <= Math.min(LW - 1, (x + r1 + GROUND.x) / LV); i++) { const v = smooth(r0, r1, Math.hypot(i * LV - GROUND.x - x, j * LV - GROUND.n - z)); if (v < LEVEL[j * LW + i]) LEVEL[j * LW + i] = v; } };
-  for (const p of ROADS.flat()) press(p.x, p.z, 3, 17); for (const c of CASTLES) press(c.x, c.z, OPEN ? 64 : 17, OPEN ? 84 : 30); for (const c of GRANARIES) press(c.x, c.z, 8, 16); for (const c of ROCKS) press(c.x, c.z, 8, 15); for (const h of HOMES) press(h.x, h.z, 15, 25); HAMLETS.forEach((h, i) => press(h.x, h.z, VILLAGE_R[i] + 1, VILLAGE_R[i] + 12)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const h of HOUSES) press(h.x, h.z, 5, 12);
-}
-function level(x: number, z: number) {
-  const u = Math.max(0, Math.min(LW - 1.001, (x + GROUND.x) / LV)), v = Math.max(0, Math.min(LH - 1.001, (z + GROUND.n) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * LW + i;
-  return (LEVEL[a] * (1 - f) + LEVEL[a + 1] * f) * (1 - g) + (LEVEL[a + LW] * (1 - f) + LEVEL[a + LW + 1] * f) * g;
-}
-/** Hills are higher in the snow and flat in the swamp; the change is gradual. */
-function rough(x: number, z: number) { let s = 0; for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) s += LAND[biomeAt({ x: x + a, z: z + b })].hill; return s / 5; }
 /** Ground height: rolling land with level roads and yards, rock walls outside the valley. */
 export function height(x: number, z: number): number {
-  const p = { x, z }, k = level(x, z); let y = 0;
-  if (k > 0.01) { const n = noise(x * 0.042 + 5, z * 0.042), m = noise(x * 0.11, z * 0.11 + 9); y = k * rough(x, z) * (Math.max(0, n - 0.32) * 6.4 + (m - 0.5) * 1.3); }
+  const p = { x, z }; let y = lift(x, z);
   // The land ends in beaches, and here and there in cliffs that fall straight into the sea.
   const s = shore(x, z); if (s < 13) {
     const cut = steepness(x, z), up = y + cut * (0.8 + noise(x * 0.09, z * 0.09) * 2.2) * smooth(13, 7, s), beach = s > 0 ? THREE.MathUtils.lerp(-1.32, y + 0.15, smooth(0, 11, s)) : -1.32 - Math.min(3.4, -s * 0.3), edge = s > 1.6 + noise(x * 0.3, z * 0.3) * 2.4 ? up : -4.2;
@@ -43,8 +25,40 @@ export function standY(x: number, z: number): number {
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
+/** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
+function mottled(mat: THREE.MeshLambertMaterial) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.uniforms.uWear = wearMap;
+    s.fragmentShader = 'uniform sampler2D uWear;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+        float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
+        float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
+        float mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
+        vec4 marks = texture2D(uWear, vW.xz / uLand + 0.5);
+        float traffic = max(marks.r, marks.g);
+        // Break up the edges with the existing grass grain. Keep stone and snow visible.
+        float dirt = smoothstep(0.06, 0.88, traffic + mot * 0.76 - 0.035);
+        float dust = marks.b * 2.0 - 1.004;
+        vec3 soil = vec3(0.36, 0.211, 0.102) * (0.83 + mot * 0.54 + 0.18 * patchNoise);
+        soil *= 1.0 - 0.38 * uWet;
+        soil *= 1.0 + min(dust, 0.0) * 0.85;
+        soil += vec3(0.43, 0.345, 0.21) * max(dust, 0.0) * (grain + 0.37);
+        float path = dirt * smoothstep(0.0, 0.22, traffic);
+        paint = mix(paint, soil, path * (0.52 + 0.39 * green3));
+        // Rain collects in shallow, compacted patches and subsides with the existing wetness.
+        float puddle = smoothstep(0.745, 0.88, patchNoise + mot * 0.12) * path * smoothstep(0.24, 0.83, uWet);
+        paint = mix(paint, vec3(0.124, 0.143, 0.163) * (0.85 + grain * 0.3), puddle * 0.82);`)
+      .replace('gl_FragColor.rgb = dusk(', `
+        gl_FragColor.rgb += (vec3(0.63, 0.26, 0.058) * marks.a * uDusk * uDusk
+          + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
+        gl_FragColor.rgb = dusk(`);
+  };
+  mat.customProgramCacheKey = () => `${key}f`; return mat;
+}
 export function buildTerrain(): THREE.Object3D {
-  settle(); const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
+  const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
   const X = GROUND.x, N = GROUND.n, S = GROUND.s;
   const nx = Math.round((2 * X) / step), nz = Math.round((N + S) / step);
   const px = new Float32Array((nx + 1) * (nz + 1)), py = new Float32Array(px.length), pz = new Float32Array(px.length);
@@ -54,24 +68,27 @@ export function buildTerrain(): THREE.Object3D {
   }
   const col = (h: string) => new THREE.Color(h), rock = ['#a08c86', '#8d7b7c', '#786a72', '#b39d90'].map(col), soil = ['#a07a58', '#8c6a4e', '#785a46', '#b38c66'].map(col);
   // Chunks, so that whatever is off screen costs nothing.
-  const chunk = 34, chunks = new Map<string, { p: number[]; c: number[]; k: number[] }>(), out = new THREE.Color();
+  const chunk = 34, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[] }>(), out = new THREE.Color();
   const tints = new Map(Object.entries(LAND).map(([n, l]) => [n, new THREE.Color(l.cliff)])), tint = (x: number, z: number) => tints.get(biomeAt({ x, z }))!;
+  // One steep facet among gentle ones is a dark splinter, so open ground is lit smoothly. Banks and rocks keep their edges.
+  const slopeAt = (n: number) => { const i = n % (nx + 1), l = i ? n - 1 : n, e = i < nx ? n + 1 : n, u = n > nx ? n - nx - 1 : n, d = n + nx + 1 < py.length ? n + nx + 1 : n, a = (py[l] - py[e]) / (px[e] - px[l]), b = (py[u] - py[d]) / (pz[d] - pz[u]), L = Math.hypot(a, b, 1); return [a / L, 1 / L, b / L]; };
   const face = (a: number, b: number, c: number) => {
     const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3, slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
-    const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 ? 1 : 0;
+    const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 || crag({ x, z }) ? 1 : 0;
     out.copy((river && Math.abs(x) < W / 2 ? soil : rock)[Math.floor(r() * 4)]).multiply(tint(x, z)).multiplyScalar(0.94 + r() * 0.12);
     const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
-    let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [] }));
-    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); }
+    let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [] }));
+    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); if (OPEN) { if (k) q.n.push(NaN, 0, 0); else q.n.push(...slopeAt(n)); } }
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if ((i + j) % 2) { face(a, c, b); face(b, c, d); } else { face(a, c, d); face(a, d, b); }
   }
-  const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture });
+  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? mottled(base) : base;
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals();
+    if (OPEN) { const v = g.attributes.normal.array; for (let i = 0; i < v.length; i += 3) if (!Number.isNaN(q.n[i])) { v[i] = q.n[i]; v[i + 1] = q.n[i + 1]; v[i + 2] = q.n[i + 2]; } }
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
   }
   group.add(water(), bridges());
@@ -81,17 +98,22 @@ export function buildTerrain(): THREE.Object3D {
 function water() {
   const g0 = new THREE.PlaneGeometry(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, (GROUND.n + GROUND.s) / 2).rotateX(-Math.PI / 2).toNonIndexed(), p = g0.attributes.position;
   // Keep only triangles near the river.
-  const pos: number[] = [], bk: number[] = [], sea: number[] = [];
+  const chunks = new Map<string, { pos: number[]; bk: number[]; sea: number[] }>();
+  const chunk = (x: number, z: number, size: number) => {
+    const key = `${size},${Math.floor(x / size)},${Math.floor(z / size)}`;
+    let q = chunks.get(key);
+    if (!q) chunks.set(key, (q = { pos: [], bk: [], sea: [] }));
+    return q;
+  };
   for (let i = 0; i < p.count; i += 3) {
     const t = [0, 1, 2].map((k) => ({ x: p.getX(i + k), z: p.getZ(i + k) + (GROUND.s - GROUND.n) / 2 })), e = t.map((q) => shore(q.x, q.z)), d = t.map((q, k) => Math.min(bank(q), e[k]));
     if (Math.min(...d) > 2.6) continue;
+    const { pos, bk, sea } = chunk(t[0].x, t[0].z, 110);
     t.forEach((q, k) => { pos.push(q.x, 0, q.z); bk.push(d[k]); sea.push(smooth(9, -3, e[k])); });
   }
   // The open sea in large squares, as far as the eye reaches.
-  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
+  const mat = new THREE.ShaderMaterial({
     uniforms: U, blending: THREE.NoBlending,
     vertexShader: /* glsl */ `attribute float aBank, aSea; varying float vB, vS; varying vec3 vW; uniform float uTime;
       void main() { vec3 q = position; float u = 0.8 * q.x - 0.6 * q.z, v = 0.6 * q.x + 0.8 * q.z;
@@ -119,31 +141,47 @@ function water() {
           float caps = smoothstep(0.80, 0.87, noise(p * vec2(0.16, 0.34) + vec2(t * 0.4, t * 0.2))) * smoothstep(0.5, 0.75, fine) * smoothstep(-8.0, -20.0, vB), wash = smoothstep(-1.9, -0.2, vB + sin(uTime * 0.7 + noise(p * 0.08) * 9.0) * 0.8) * smoothstep(0.3, 0.62, noise(p * 0.9 + t * 0.3) + 0.12);
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
+        ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
+        ${MAP === 'wells' ? '// The still, clear water of an oasis: turquoise at the rim, deep in the middle, with slow glints.\n vec2 q = vW.xz; float slow = noise(q * 0.16 + vec2(uTime * 0.05, -uTime * 0.04)), web = abs(noise(q * 0.55 + slow * 1.6 + uTime * 0.06) - 0.5); vec3 pool = mix(mix(vec3(0.015, 0.15, 0.20), vec3(0.02, 0.07, 0.13), uDusk), mix(vec3(0.085, 0.40, 0.36), vec3(0.06, 0.16, 0.20), uDusk), smoothstep(-8.0, -0.6, vB + (slow - 0.5) * 3.0)); pool += vec3(0.10, 0.19, 0.17) * smoothstep(0.05, 0.0, web) * smoothstep(0.42, 0.7, slow) * (1.0 - uDusk * 0.7); pool += vec3(0.20, 0.26, 0.24) * smoothstep(-0.55, -0.2, vB + sin(uTime * 0.9 + slow * 9.0) * 0.12) * 0.6; c = mix(pool, c, vS);' : ''}
+        vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.
-        gl_FragColor = vec4(dusk(c, vW), uPlain);
+        gl_FragColor = vec4(cool, uPlain);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  }));
-  m.frustumCulled = false;
-  return m;
+  });
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false;
+  for (const { pos, bk, sea } of chunks.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1));
+    g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
+    g.computeBoundingBox();
+    // The vertex shader places waves below the mesh plane.
+    const box = g.boundingBox!; box.min.y = -1.31; box.max.y = -1.19;
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false;
+    m.intersectsFrustum = (frustum) => frustum.intersectsBox(box);
+    group.add(m);
+  }
+  return group;
 }
 
 function bridges() {
   const g = new Geo(8);
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
-    const n = 15, L = b.len + 0.8, y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
+    const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
       const l = -L / 2 + (L * (i + 0.5)) / n, tilt = Math.atan((-2 * 1.15 * l) / (L / 2) ** 2);
       g.box(b.w, 0.2, L / n - 0.07, C.timber, 0, y(l), l, [-tilt, 0, 0], 0.12);
     }
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= 6; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / 6; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
-      for (let i = 0; i < 6; i++) {
-        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / 6, c = a + (L - 0.6) / 6, t = Math.atan2(y(c) - y(a), c - a);
+      for (let i = 0; i <= m; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / m; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
+      for (let i = 0; i < m; i++) {
+        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / m, c = a + (L - 0.6) / m, t = Math.atan2(y(c) - y(a), c - a);
         for (const h of [1.12, 0.62]) g.box(0.16, 0.17, (c - a) * 1.06, C.timber, s * (b.w / 2 - 0.1), (y(a) + y(c)) / 2 + h, (a + c) / 2, [-t, 0, 0]);
       }
-      for (const l of [-3.2, 3.2]) g.box(0.42, 3.4, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l);
+      const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }
   });
   const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true;

@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { HOMES, W, H, dist } from '../shared/map.ts';
+import { CASTLES, HOMES, W, H, choice, dist, useMap } from '../shared/map.ts';
 import { blocked } from '../shared/path.ts';
-import { Siege } from '../shared/siege.ts';
+import { Siege, clash, course, fits, snap, within, type Thing } from '../shared/siege.ts';
 import { Sim, isPerson, maxHp, type Unit } from '../shared/sim.ts';
 import type { GameEvent, Level, P, Role, Side } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
+import { buildingPlan } from '../shared/warlord.ts';
 
 const D = CFG.siege.pack, T = CFG.tick;
 const run = (s: Sim, sec: number, each?: () => void) => { for (let i = 0; i < sec * T && !s.over; i++) { s.step(); each?.(); } };
-const finish = (s: Siege, side: Side) => { for (const u of s.works(side)) { u.built = 1; u.hp = maxHp(u); } };
+/** As if peasants had finished everything. Walls stop people only once somebody has begun to build them, so the fences are drawn again. */
+const finish = (s: Siege, side: Side) => { for (const u of s.works(side)) { u.built = 1; u.hp = maxHp(u); } (s as unknown as { refence(): void }).refence(); };
 /** Blue has a ruler and, unless told otherwise, a playground whose dachshunds have settled in. */
 function world(yard = true, who: Role[] = ['king'], levels: Level[] = ['even', 'even'], teams?: number[]) {
   const s = new Siege(5, who, levels, teams); for (const q of s.sides) s.stock[q] = { food: 5000, wood: 5000, bread: 500, stone: 500 }; if (!yard) return s;
@@ -44,7 +46,7 @@ test('an attack on the ruler calls the dachshunds, who bite, and he is not hurt 
 
 test('the ruler falls sooner or later, whoever attacks, wherever he and the playground are', () => {
   const free = (p: P) => !blocked(p) && Math.abs(p.x) < W / 2 - 8 && Math.abs(p.z) < H / 2 - 8;
-  for (const [i, role] of (['knight', 'archer', 'witch', 'thief', 'peasant'] as Role[]).entries()) for (const place of ['home', 'afield', 'walled', 'wall top', 'walking'] as const) {
+  for (const [i, role] of (['knight', 'archer', 'bomber', 'rider', 'peasant'] as Role[]).entries()) for (const place of ['home', 'afield', 'walled', 'wall top', 'walking'] as const) {
     const s = world(), k = s.king(0), ids: number[] = []; k.tough = 0.6; k.hp = maxHp(k);
     if (place === 'afield') { let p = { x: 20 + i * 9, z: 30 }; while (!free(p)) p = { x: p.x + 3, z: p.z }; k.x = p.x; k.z = p.z; }
     if (place === 'walled' || place === 'wall top') { const x = Math.round(k.x / 4) * 4, z = Math.round(k.z / 4) * 4; for (const [ax, az, bx, bz] of [[x + 24, z + 24, x - 24, z - 24], [x - 24, z - 24, x + 24, z + 24]]) s.order(0, { t: 'wall', ids, ax, az, bx, bz }); }
@@ -52,8 +54,8 @@ test('the ruler falls sooner or later, whoever attacks, wherever he and the play
     if (place === 'walled') { const b = s.works(0).find((u) => u.role === 'playground')!, x = Math.round(b.x / 4) * 4, z = Math.round(b.z / 4) * 4; for (const [ax, az, bx, bz] of [[x - 8, z - 8, x + 8, z + 8], [x + 8, z + 8, x - 8, z - 8]]) s.order(0, { t: 'wall', ids, ax, az, bx, bz }); }
     finish(s, 0);
     if (place === 'wall top') { const w = s.works(0).find((u) => u.role === 'wall')!; s.order(0, { t: 'man', ids: [k.id], id: w.id }); run(s, 14); }
-    const who = place === 'wall top' && role !== 'witch' ? 'archer' : role, us = raid(s, who, 8, who === 'archer' || who === 'witch' ? 9 : 3); for (const u of us) { u.tough = 40; u.hp = maxHp(u); }
-    let n = 0; run(s, 400, () => { if (place === 'walking' && n++ % 30 === 0 && k.alive) s.order(0, { t: 'move', ids: [k.id], x: HOMES[0].x + ((n / 30) % 2 ? 40 : -20), z: HOMES[0].z + 30 }); if (n % 40 === 0) { const f = s.view(1).foes.find((q) => q.role === 'king'); if (f) s.order(1, { t: 'attack', ids: us.map((u) => u.id), target: f.id }); } });
+    const who = place === 'wall top' && role !== 'bomber' ? 'archer' : role, us = raid(s, who, 8, who === 'archer' || who === 'bomber' ? 8 : 3); for (const u of us) { u.tough = 40; u.hp = maxHp(u); }
+    let n = 0; run(s, 400, () => { n++; if (place === 'walking' && n % 30 === 0 && k.alive) s.order(0, { t: 'move', ids: [k.id], x: HOMES[0].x + ((n / 30) % 2 ? 40 : -20), z: HOMES[0].z + 30 }); if (n % 40 === 0) { const f = s.view(1).foes.find((q) => q.role === 'king'); if (f) s.order(1, { t: 'attack', ids: us.map((u) => u.id), target: f.id }); } });
     assert.equal(s.over?.reason, 'king', `${who} against a ruler ${place}: ${k.hp.toFixed(0)} left, ${dogs(s).length} dogs`);
   }
 });
@@ -95,4 +97,18 @@ test('rivals learn about dachshunds only what they see', () => {
     }
   }); assert.ok(us.length && seen > 0 && told > 0);
   const f = world(true, ['king'], ['even', 'even', 'even', 'even'], [0, 1, 1, 0]); raid(f, 'knight', 2); run(f, 3); const own = dogs(f).filter((d) => d.side === 0); assert.ok(own.length > 0); assert.equal(f.view(3).dogs!.length, own.length, 'an ally is told of every living one'); assert.equal(f.view(3).foes.some((q) => q.role === 'dog' && q.side === 0), false);
+});
+
+test('every castle of a bot keeps room for its playground, on every land', () => {
+  try {
+    for (const n of [2, 3, 4]) for (const land of choice(n)) {
+      useMap(land); for (let side = 0; side < n; side++) for (let style = 0; style < (n === 2 ? 1 : n); style++) for (const lord of ['baron', 'gromislaw', 'hrabina'] as const) {
+        const c = CASTLES[side], to = (x: number, z: number) => ({ x: c.x + x * (c.x > 0 ? -1 : 1), z: c.z + z * (c.z > 0 ? -1 : 1) }), all: Thing[] = []; let yard: Thing | null = null;
+        for (const p of buildingPlan(style as Side, lord, n)) {
+          if (p.kind === 'wall') all.push(...course(to(...p.a), to(...p.b))); else if (p.kind === 'playground') yard = snap(p.kind, to(p.x, p.z)); else if ('x' in p) all.push(snap(p.kind, to(p.x, p.z), all));
+        }
+        const at = `${land}, seat ${side}, plan ${style}, ${lord}`; assert.ok(yard, at); assert.ok(fits(yard) && within(yard, side as Side), at); assert.ok(!all.some((t) => clash(yard, t)), at);
+      }
+    }
+  } finally { useMap('realm'); }
 });

@@ -2,17 +2,35 @@
 
 Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://kaptury.onrender.com** (pierwsze wejście po przerwie trwa około minuty).
 
-**Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
+**Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Sojusz zawarty dopiero w trakcie partii nie daje wspólnego zwycięstwa: gdy zostaną sami sprzymierzeńcy, gra toczy się dalej, aż któryś go zerwie. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
 
-**Twierdza.** Zaczynasz z samą wieżą i spichlerzem na otwartej mapie z siedmioma krainami. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, młynie i piekarni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. To pierwsza wersja, kolejne dodatki są w planie. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może wejść na nie po drabinie albo rozbić je taranem. Przy każdym zamku mieszkają dwa jamniki, które można pogłaskać. Kto postawi plac zabaw (klawisz Z), wychowa cztery następne: gdy ktoś uderzy króla, jamniki wyskakują, gryzą napastnika i biorą ciosy na siebie, więc najpierw trzeba pokonać je, a dopiero potem króla.
+**Twierdza.** Zaczynasz z samą wieżą i spichlerzem na otwartej mapie z siedmioma krainami. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, kopalni, młynie, piekarni i kuźni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Kopalnia na złożu rudy daje żelazo, a kuźnia robi z niego i z drewna broń dla rycerzy i husarzy. Kamieniołom stoi tylko na jasnych skałach, a kopalnia tylko na rudzie. Małe złoże rudy leży przy każdym zamku, bogate między zamkami. Husarz z rozpędu rozbija łuczników, a tani włócznik zatrzymuje konnych. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. To pierwsza wersja, kolejne dodatki są w planie. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może je rozbić taranem albo katapultą. Przy każdym zamku mieszkają dwa jamniki, które można pogłaskać. Kto postawi plac zabaw (klawisz /), wychowa cztery następne: gdy ktoś uderzy króla, jamniki wyskakują, gryzą napastnika i biorą ciosy na siebie, więc najpierw trzeba pokonać je, a dopiero potem króla.
 
 **Świat żyje obok Ciebie.** Ptaki zrywają się z drzew, wiatr kładzie zboże, a wieczorem okna zapalają się jedno po drugim. Po bitwie zostają strzały i udeptana trawa, a wieśniacy cieszą się z nowego pana, dopóki nie zmienia się on zbyt często. Kto patrzy uważnie, zobaczy też jamnika z pętem kiełbas albo owcę na dachu.
 
+**Rozwój osady.** Otwórz zamek klawiszem H albo kliknij jego nazwę pod paskiem surowców. Podatki dają złoto na rozbudowę i żołd, ale przy wysokich podatkach wolniej przybywa ludzi. Obfitsze racje, jabłka w diecie i działająca karczma poprawiają zadowolenie. Strzałka pokazuje, do jakiej wartości zmierza nastrój mieszkańców. Potrzebują też miejsca w chatach i jedzenia.
+
+W zakładce „Osada” możesz od razu założyć sad. Rozbudowa Grodu do Warowni odblokowuje husarię, targowisko i warzenie piwa. Zbuduj chmielnik i browar, zapewnij browarnikowi drewno i zatrudnij karczmarza. Na targu możesz kupić lub sprzedać jedną partię co pięć sekund. Cytadela pozwala szkolić templariuszy, kupować katapulty i rozbudowywać baszty do ostatniego poziomu.
+
+**Produkcja w Twierdzy.** Kliknij gotowy zakład, żeby wstrzymać albo wznowić produkcję. Jeśli masz kilka takich budynków, przyciski w wierszu „Wszystkie” sterują wszystkimi ukończonymi zakładami tego typu. Nowe budynki ruszają normalnie. Załoga kończy opłaconą partię i odnosi towar, po czym może zmienić zajęcie.
+
+Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest mąka, mogą zacząć od piekarni. Młyn zostawia zboże na wyżywienie mieszkańców. Podczas niedoboru zboża nawet budowa murów zostawia na polu jednego rolnika, o ile jest dostępny. Wstrzymane zakłady czekają na Twój rozkaz wznowienia.
+
+**Dowodzenie w Twierdzy.** Prawy przycisk na minimapie wydaje rozkaz marszu. Przytrzymaj Shift i klikaj prawym, aby dodać do ośmiu kolejnych punktów trasy. Alt i prawy przycisk wyznaczają patrol dla żołnierzy między obecną pozycją a wskazanym miejscem. X lub zwykły rozkaz kończy trasę. Ctrl i prawy przycisk oznaczają miejsce dla sojuszników. Spacja przenosi kamerę do ostatniego zgłoszenia. Zaznacz gotowe koszary i kliknij prawym na ziemi, aby ustawić miejsce zbiórki dla wszystkich nowych rekrutów. X przy zaznaczonych koszarach usuwa zbiórkę.
+
+**Żądania w Twierdzy.** W dyplomacji (`V`) wybierz „Żądaj”. Potrzebujesz trzech żołnierzy w promieniu 30 m od cudzej wsi, w tym jednego przy fladze. Przez 18 sekund twój postęp przy tej fladze stoi. Rywal może oddać wieś, zapłacić 30 drewna lub odmówić. Po ustępstwie przez 90 sekund nie przejmiesz pozostałych mu wsi objętych umową. Oddanej wsi nie może w tym czasie odbić. Walka i ataki innych królestw trwają. Maszyny oblężnicze same nie zajmują wsi i nie blokują flagi.
+
+**Wspólny atak.** Mając ośmiu żołnierzy, wybierz „Atak” obok sojusznika i wskaż wspólnego wroga. Po akceptacji obaj widzicie odliczanie 20 sekund do wymarszu. Sam dowodzisz własną armią. Bot ocenia gotowość wojsk i zagrożenie zamku. Po wysłaniu żądania lub zaproszenia na następne czekasz trzy minuty.
+
+**Katapulty i ogień.** W koszarach możesz zamówić do dwóch katapult, wliczając te w kolejce. Wskaż budynek przeciwnika prawym przyciskiem. Katapulta ostrzeliwuje go z daleka, ale poniżej 12 metrów nie strzela i nie obroni się przed żołnierzami. Uszkodzone warsztaty, chaty i koszary mogą zapalić się po trafieniu kamieniem lub bombą. Ogień gaśnie po kilku sekundach albo z chwilą nadejścia deszczu.
+
+**Gra z botami.** Przycisk pauzy lub klawisz `Pause` zatrzymuje grę. W menu pauzy wybierz „Zapisz grę”. W menu głównym pod „Wczytaj grę” znajdziesz ostatni zapis ręczny i osobny autozapis wykonywany co minutę gry. Zapisy są lokalne dla tej przeglądarki. W Twierdzy chata mieści 6, 8 lub 10 osób. Im bliżej zamku, tym więcej miejsc. Liczbę zobaczysz przed budową.
+
 **Kaptury.** Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
 
-**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo.
+**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i własny styl. Na poziomie normalnym i trudnym Gromisław wcześnie wysyła zwiad, napada na odsłonięte warsztaty i korzysta z okazji do ataku na króla. Hrabina obstawia przeprawy i ostrożniej wybiera drogę po stratach. Baron Lichwa wcześniej rozbudowuje produkcję chleba i szykuje katapultę, gdy zwiad doniesie o basztach.
 
-**Jakość obrazu** zmienisz w ustawieniach. „Ultra” dodaje głębię ostrości, snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej.
+**Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Przy spadku wydajności najpierw wyłącza najdroższe dodatki, zamiast od razu obniżać rozdzielczość.
 
 ![Dolina](reference/gra.jpg)
 
@@ -40,21 +58,50 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 
 **Na stałe.** Gra działa na https://kaptury.onrender.com (Render, plan darmowy, Frankfurt). Push na `main` sam nie wgrywa nowej wersji, dopóki konto GitHub nie jest połączone z Render: w panelu usługi trzeba kliknąć „Manual Deploy”. Wgranie kończy trwające partie. Jeden proces Node obsługuje stronę i WebSocket na porcie z `PORT`, więc wystarczy dowolny hosting z Dockerem lub Node. W repozytorium jest `Dockerfile` i `render.yaml`. Pokoje żyją w pamięci: używaj jednej instancji, a restart serwera kończy trwające partie.
 
+**Kto liczy partię.** Przy stole Twierdzy gospodarz wybiera „serwer” albo „komputer gospodarza”. W drugim przypadku zasady i boty działają u niego w osobnym wątku, a serwer trzyma stół i przekazuje wiadomości. Żaden port się nie otwiera i nikt nie widzi cudzego adresu IP. Komputer gospodarza zna jednak wszystkie tajemnice partii, więc to wybór do gry ze znajomymi. Gdy gospodarz wyjdzie albo odświeży stronę, partia przepada, a reszta wraca do stołu.
+
+## Aplikacja na Windows
+
+Instalator jest w [wydaniach](https://github.com/miskibin/k-game/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
+
+Aplikacja, strona i serwer muszą mieć te same zasady (`shared/`), inaczej serwer odmówi wejścia do stołu. **Przy wydaniu wgraj więc na Render ten sam commit.** Wydanie tworzy tag:
+
+```sh
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start`.
+
 ## Dla programisty
 
 | Polecenie | Działanie |
 | --- | --- |
 | `npm run dev` | serwer (3000) i klient z odświeżaniem na żywo (5173) |
 | `npm test` | zasady, tajność i połączenia |
-| `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; ostatni argument to drużyny, np. `0011` albo `0123` |
+| `node scripts/compare-bots.ts fdd9ea9 2 910 normal` | Porównanie botów z zaufanego lokalnego commita z bieżącym kodem Twierdzy. Po dwa ziarna od 910, trzech władców, trzy mapy i zamiana stron dają 36 meczów. Ostatni argument po poziomie może ograniczyć mapy, np. `realm,pass`. |
+| `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
+| `npm run balance -- 4 200 even even siege 01 baron,hrabina --room` | Próba z zasadami pokoju. Boty mogą wspólnie ruszyć na wroga, ale nie proponują sobie handlu, sojuszy ani trybutu. Wynik pokazuje również, ile razy na mecz wioska została odbita w mniej niż minutę. |
+| `npm run balance -- 4 1200 even even siege 0123 --rotate` | 16 gier na Koronie. Dla każdego z czterech ziaren władcy zamieniają się miejscami. Raport pokazuje m.in. pierwsze eliminacje, stan wsi po 8 minutach i wynik lidera. Opcja `--until=600` skraca próbę do 10 minut. |
+| `npm run balance -- 1 42 even even siege 01 gromislaw,hrabina normal,normal pass --rotate` | Dwa pojedynki na Białej Przełęczy z zamianą stron. Władca zabiera ze sobą swój poziom trudności. Opcja `--rotate` obsługuje także trzech graczy (`012`). |
+| `npm run balance -- 1 4500 even even siege 0123 --cross` | 16 gier na jednym ziarnie. Każdy z czterech uczestników gra na każdej pozycji każdym planem budowy. Raport osobno podaje starty i wygrane władców oraz planów na danej pozycji. |
+| `node scripts/skirmish.ts 20` | 200 potyczek z zamianą stron. Porównanie kontr w walce bez kosztów rozwoju osady. |
+| `node scripts/melee.ts 40 6` | Porządek w dużej walce, 40 na 40. Pokazuje, ile czasu ludzie walczą, a ile stoją, jak często zawracają i zmieniają przeciwnika oraz jak daleko od wroga stają łucznicy. |
+| `node scripts/pressure.ts 701` | Pojedynki z zamianą stron. Rekrutacja samych templariuszy lub husarzy, gospodarka oparta na wsiach i obrona zamku. |
+| `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
 | `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |
 | `npm run build` | kontrola typów i wersja produkcyjna w `dist/` |
 
+Przy porównywaniu władców sprawdzaj wyniki na tej samej mapie i pozycji (`bySeat`) dla wielu ziaren. Władcy mogą różnić się siłą, a pozycje startowe mogą dawać przewagę. W próbach z rotacją `withoutBarracksAt180` liczy żywe królestwa bez gotowych koszar po trzech minutach, również po zniszczeniu budynku. Opcja `--until=180` pozwala szybko sprawdzić otwarcia. Gry przerwane limitem trafiają do `unresolved`.
+
 - `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
-- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`.
+- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `balk` (Miedza) i nierówny `gorge` (Wąwóz, bez wiosek), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
+- `shared/march.ts` – szyk wojska w marszu, także z taranami. Szyk w walce i zachowania żołnierzy są w `shared/siege.ts`.
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.
 - `shared/config.ts` – **wszystkie liczby decydujące o balansie**.
+- `shared/engine.ts` – partia liczona u gospodarza: `Engine` u niego, `Far` w jej miejscu na serwerze.
+- `client/src/desk.ts` – partie na tym komputerze, w workerze: solo i u gospodarza.
+- `desktop/` – aplikacja (Electron) z własnym `package.json`.
 - `server/` – strona i WebSocket.
 - `client/gallery.html` – galeria modeli, przy włączonym `npm run dev` pod adresem http://localhost:5173/gallery.html.
 - `client/` – Three.js, interfejs i dźwięk. Teksty są w `client/src/text.ts` i `screens.ts`, a ich angielskie wersje w `client/src/en.ts`. Język zmienia się w menu, domyślny jest polski.

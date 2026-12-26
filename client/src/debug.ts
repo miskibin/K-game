@@ -1,4 +1,3 @@
-import type { Sim } from '../../shared/sim.ts';
 import type { Weather } from '../../shared/types.ts';
 import { tr } from './lang.ts';
 import { DEFAULTS, type Stage, type Tune } from './world/stage.ts';
@@ -21,8 +20,8 @@ export class Debug {
     for (const [k, n, a, b, s] of SLIDERS) this.box.append(this.slider(n, a, b, s, () => t[k] as number, (v) => { (t[k] as number) = v; stage.applyTune(); }));
     const say = el('input') as HTMLInputElement; say.readOnly = true; say.hidden = true;
     this.box.append(this.row([[tr('Domyślne'), () => { Object.assign(t, DEFAULTS); stage.applyTune(); this.refresh(); }], [tr('Kopiuj ustawienia'), () => { const s = JSON.stringify(t); say.value = s; say.hidden = false; say.select(); navigator.clipboard?.writeText(s).catch(() => undefined); }], [tr('Ukryj interfejs'), () => root.classList.toggle('bare')]]), say);
-    const sim = (f: (s: Sim) => void) => () => (this.link() as Local | null)?.tweak?.(f), speed = (v: number) => () => { const q = this.link() as Local | null; if (q?.solo) q.speed = v; };
-    this.cheats.append(el('span', '', tr('Trening:')), ...this.row([[tr('Pauza'), speed(0)], ['1×', speed(1)], ['3×', speed(3)], [tr('+200 zapasów'), sim((s) => { s.stock[0].food += 200; s.stock[0].wood += 200; })], [tr('Zmień pogodę'), sim((s) => { s.skyAt = s.time; })], [tr('Odsłoń krajobraz'), () => { stage.bare = !stage.bare; }]]).children); this.box.append(this.cheats);
+    const gift = (what: 'stock' | 'sky') => () => { const q = this.link() as Local | null; if (q?.solo) q.cheat(what); }, speed = (v: number) => () => { const q = this.link() as Local | null; if (q?.solo) q.speed = v; };
+    this.cheats.append(el('span', '', tr('Trening:')), ...this.row([[tr('Pauza'), speed(0)], ['1×', speed(1)], ['3×', speed(3)], [tr('+200 zapasów'), gift('stock')], [tr('Zmień pogodę'), gift('sky')], [tr('Odsłoń krajobraz'), () => { stage.bare = !stage.bare; }]]).children); this.box.append(this.cheats);
     addEventListener('keydown', (e) => { if (e.code === 'F3' || (e.code === 'Backquote' && !(e.target instanceof HTMLInputElement && e.target.type === 'text'))) { e.preventDefault(); this.toggle(); } });
   }
   toggle() { this.box.hidden = !this.box.hidden; this.refresh(); }

@@ -1,11 +1,36 @@
+import * as THREE from 'three';
+import { OPEN } from '../../../shared/map.ts';
 import type { Skin } from '../skins.ts';
 import { C, Geo } from './geo.ts';
 
 /** Pieces shared by castles, towers, walls and houses. Everything faces local +z. */
 
+const mix = (a: string, b: string, k: number) => { const n = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, '0')).join('')}`; };
+/**
+ * Worked earth under a building, `w` by `d` around the origin: bumpy, never a plate. Its edge wanders, sinks into the grass and takes the colour `rim` of the land around it.
+ */
+export function soil(g: Geo, r: () => number, w: number, d: number, tones: string[], rim: string, top = 0.17) {
+  const M = 1.5, nx = Math.ceil((w + 2 * M) / 0.72), nz = Math.ceil((d + 2 * M) / 0.72), t0 = r() * 6, t1 = r() * 6, t2 = r() * 6, R = Math.min(1.8, w / 3, d / 3);
+  // Metres outside a rectangle with round corners, plus a wave.
+  const out = (x: number, z: number) => { const a = Math.abs(x) - w / 2 + R, b = Math.abs(z) - d / 2 + R; return Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - R + Math.sin(x * 1.1 + t0 + z * 0.4) * 0.26 + Math.sin(z * 1.3 + t1 - x * 0.5) * 0.26 + Math.sin((x + z) * 2.3 + t2) * 0.24; };
+  const at = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => { const x = -w / 2 - M + ((i + (r() - 0.5) * 0.7) * (w + 2 * M)) / nx, z = -d / 2 - M + ((j + (r() - 0.5) * 0.7) * (d + 2 * M)) / nz, o = out(x, z), k = Math.max(0, Math.min(1, (0.75 - o) / 1.35)); return { p: [x, -0.32 + (top + 0.32) * k * (2 - k) + (r() - 0.5) * 0.07 * k, z], o }; }));
+  // The colour belongs to the corners, not to the faces: one tone runs into the next, and the last one into the land.
+  const edge = new THREE.Color(rim), own = tones.map((t) => new THREE.Color(t)), tint = at.map((row) => row.map(({ p, o }) => { const k = Math.max(0, Math.min(1, (o + 2.8) / 2.5)), q = (0.5 + 0.28 * Math.sin(p[0] * 0.9 + t1 + p[2] * 0.5) + 0.22 * Math.sin(p[2] * 1.2 + t2 - p[0] * 0.4)) * (own.length - 1), i = Math.max(0, Math.min(own.length - 2, Math.floor(q))); return own[i].clone().lerp(own[i + 1], Math.max(0, Math.min(1, q - i))).multiplyScalar(0.97 + r() * 0.06).lerp(edge, k * k * (3 - 2 * k) * 0.88); }));
+  const face = (...v: [number, number][]) => { const [a, b, c] = v.map(([j, i]) => at[j][i]), [ca, cb, cc] = v.map(([j, i]) => tint[j][i]); if (Math.min(a.o, b.o, c.o) <= 0.7) g.soft(a.p, b.p, c.p, ca, cb, cc); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (r() > 0.5) { face([j, i], [j + 1, i], [j + 1, i + 1]); face([j, i], [j + 1, i + 1], [j, i + 1]); } else { face([j, i], [j + 1, i], [j, i + 1]); face([j, i + 1], [j + 1, i], [j + 1, i + 1]); }
+  // Clods on both sides of the edge.
+  for (let i = 0; i < (w + d) * 1.6; i++) { const a = r() * 6.283, x = Math.cos(a) * (w / 2 + 0.9) * (0.8 + r() * 0.3), z = Math.sin(a) * (d / 2 + 0.9) * (0.8 + r() * 0.3), o = out(x, z); if (o < -0.6 || o > 1) continue; g.lump(0.1 + r() * 0.16, mix(tones[i % tones.length], rim, r() * 0.7), x, 0.08, z, 0.3, 0, 0.45); }
+}
+/** A ridge of dug earth along x, uneven in height and width, with ends that run out. */
+export function furrow(g: Geo, r: () => number, x0: number, x1: number, z: number, wide: number, col: string, y = 0.14) {
+  const n = Math.round((x1 - x0) / 1.1), bend = r() * 6; g.loft(Array.from({ length: n + 1 }, (_, i) => { const e = i === 0 || i === n ? 0.45 : 1; return [x0 + ((x1 - x0) * i) / n + (r() - 0.5) * 0.3, y - (1 - e) * 0.08, z + Math.sin(i * 0.9 + bend) * 0.07, wide * e * (0.86 + r() * 0.28), 0.1 * e * (0.8 + r() * 0.5)]; }), 6, col, undefined, 0.12);
+}
+
 /** Plank door under a stone arch. The foot of the door is the origin. */
 export function door(g: Geo, w: number, h: number, wood = '#6f4437', stone = C.stoneLight, dark = '#2a2733') {
+  const start = g.pos.length;
   const n = Math.max(3, Math.round(w / 0.36)), R = w / 2, up = h - R; for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * w - R, t = up + Math.sqrt(Math.max(0, R * R - x * x)) - 0.04; g.box(w / n - 0.03, t, 0.12, wood, x, t / 2, 0.05, undefined, 0.09); }
+  if (OPEN) g.underLedge(start, h - 0.14, h, 0.44);
   for (const y of [0.24, 0.72]) g.box(w * 0.94, 0.1, 0.05, dark, 0, up * y + 0.12, 0.13); for (const x of [-1, 1]) for (const y of [0.24, 0.72]) g.ball(0.055, dark, x * w * 0.36, up * y + 0.12, 0.17); g.cyl(0.1, 0.1, 0.05, 8, C.gold, R * 0.6, up * 0.55, 0.15, [Math.PI / 2, 0, 0]);
   if (stone) { for (const s of [-1, 1]) for (let i = 0, y = 0; y < up - 0.05; i++) { const b = Math.min(0.46, up - y); g.box(i % 2 ? 0.26 : 0.36, b - 0.03, 0.26, stone, s * (R + (i % 2 ? 0.12 : 0.17)), y + b / 2, 0.06, undefined, 0.09); y += b; } const m = 7; for (let i = 0; i < m; i++) { const a = ((i + 0.5) / m) * Math.PI, q = R + 0.15; g.box(((R + 0.3) * Math.PI) / m - 0.03, 0.32, i === 3 ? 0.36 : 0.26, stone, Math.cos(a) * q, up + Math.sin(a) * q, 0.06, [0, 0, a - Math.PI / 2], 0.09); } }
 }
@@ -21,7 +46,7 @@ export function masonry(g: Geo, r: () => number, w: number, d: number, y0: numbe
 /** Roof with flared eaves and courses of tiles, ending in a golden finial. `y` is the height of the eaves. */
 export function spire(g: Geo, x: number, y: number, z: number, r: number, h: number, n: number, col: string, turn = 0, tip = true) {
   const rows = n > 4 ? 6 : 7, ring = (t: number, grow = 0) => { const q = (r + grow) * (1 - t) * (1 + 0.16 * (1 - t) ** 3) + 0.03; return Array.from({ length: n }, (_, i) => { const a = turn + (i / n) * Math.PI * 2; return [x + Math.sin(a) * q, y + h * t, z + Math.cos(a) * q]; }); };
-  for (let k = 0; k < rows; k++) { const a = ring(k / rows, 0.07), b = ring((k + 1) / rows, 0.015), low = a.map((p) => [p[0], p[1] - 0.09, p[2]]); for (let i = 0; i < n; i++) { const j = (i + 1) % n, s = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.96 : 1.03); g.quad(low[i], low[j], a[j], a[i], col, 0.72); g.quad(a[i], a[j], b[j], b[i], col, s); if (k === 0) g.tri(low[j], low[i], [x, y - 0.05, z], C.timberDark, 0.8); } }
+  for (let k = 0; k < rows; k++) { const a = ring(k / rows, 0.07), b = ring((k + 1) / rows, 0.015), low = a.map((p) => [p[0], p[1] - 0.09, p[2]]); for (let i = 0; i < n; i++) { const j = (i + 1) % n, s = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.96 : 1.03); g.quad(low[i], low[j], a[j], a[i], col, 0.72); g.quad(a[i], a[j], b[j], b[i], col, OPEN ? s * (0.78 + 0.5 * k / (rows - 1)) : s); if (k === 0) g.tri(low[j], low[i], [x, y - 0.05, z], C.timberDark, 0.8); } }
   if (tip) { g.cyl(0.05, 0.08, 0.7, 6, C.gold, x, y + h + 0.2, z); g.ball(0.17, C.gold, x, y + h + 0.35, z, 1); g.cone(0.07, 0.45, 5, '#f0cb70', x, y + h + 0.72, z); }
 }
 /** Hanging cloth with a swallow tail and a device. The top edge is the origin. */
@@ -52,15 +77,30 @@ export function ivy(g: Geo, r: () => number, x: number, y: number, z: number, w:
 /** Hipped roof over a rectangle, longer along x, in courses of tiles. */
 export function hip(g: Geo, x: number, y: number, z: number, w: number, d: number, h: number, col: string) {
   const rows = 8, ridge = (w - d) / 2, at = (t: number, up: number) => { const a = (w / 2 - ridge) * (1 - t) + ridge + 0.06 * up, b = (d / 2) * (1 - t) + 0.06 * up, f = y + h * t - 0.5 * (1 - t) ** 3; return [[-a, f, b], [a, f, b], [a, f, -b], [-a, f, -b]].map(([px, py, pz]) => [x + px, py, z + pz]); };
-  for (let k = 0; k < rows; k++) { const a = at(k / rows, 1), b = at((k + 1) / rows, 0); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, q = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.95 : 1.02), lo = (p: number[]) => [p[0], p[1] - 0.12, p[2]]; g.quad(lo(a[i]), lo(a[j]), a[j], a[i], col, 0.7); g.quad(a[i], a[j], b[j], b[i], col, q); } }
+  for (let k = 0; k < rows; k++) { const a = at(k / rows, 1), b = at((k + 1) / rows, 0); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, q = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.95 : 1.02), lo = (p: number[]) => [p[0], p[1] - 0.12, p[2]]; g.quad(lo(a[i]), lo(a[j]), a[j], a[i], col, 0.7); g.quad(a[i], a[j], b[j], b[i], col, OPEN ? q * (0.79 + 0.48 * k / (rows - 1)) : q); } }
   const e = at(0, 1); g.quad(e[3], e[2], e[1], e[0], C.timberDark, 0.8); g.box(ridge * 2 + 0.3, 0.24, 0.3, C.gold, x, y + h + 0.06, z); for (const k of [-1, 1]) { g.ball(0.24, C.gold, x + k * ridge, y + h + 0.25, z, 1); g.cone(0.1, 0.7, 5, '#f0cb70', x + k * ridge, y + h + 0.7, z); }
 }
 /** Two slopes of single tiles or thick thatch, ridge along x. `wall` is the height of the walls, `w` and `d` are half sizes. */
 export function gable(g: Geo, r: () => number, w: number, d: number, wall: number, rise: number, tones: string[], thatch: boolean, snow = 0) {
+  const weathered = OPEN && !snow && tones.some(t => t !== tones[0]);
   const over = 0.75, side = w + 0.62, rows = thatch ? 5 : 9, cols = thatch ? 9 : 13, at = (t: number, s: number, up: number) => { const q = Math.min(t, 1.02), sag = Math.sin(q * Math.PI) * 0.07; return { y: wall + rise + 0.14 - q * (rise + over * 0.6) + up - sag, z: s * q * (d + over) + s * up * 0.5 }; };
   for (const s of [-1, 1]) {
     for (let k = 0; k < rows; k++) for (let c = 0; c < cols; c++) { const o = (k % 2) * 0.5, x0 = Math.max(-side, -side + ((c - o) / (cols - 0.5)) * side * 2), x1 = Math.min(side, -side + ((c + 1 - o) / (cols - 0.5)) * side * 2 - (thatch ? 0 : 0.025)), a = at(k / rows, s, 0.02), b = at((k + 1.12 + r() * (thatch ? 0.2 : 0.09)) / rows, s, thatch ? 0.24 : 0.12 + r() * 0.03), tone = tones[Math.floor(r() * tones.length)], f = 0.92 + r() * 0.16; if (x1 - x0 < 0.05) continue;
-      const A = [x0, a.y, a.z], B = [x1, a.y, a.z], D = [x0, b.y, b.z], E = [x1, b.y, b.z], drop = thatch ? 0.24 : 0.11, D2 = [x0, b.y - drop, b.z - s * 0.03], E2 = [x1, b.y - drop, b.z - s * 0.03]; if (s > 0) { g.quad(D, E, B, A, tone, f); g.quad(D2, E2, E, D, tone, 0.66); } else { g.quad(E, D, A, B, tone, f); g.quad(E2, D2, D, E, tone, 0.66); } }
+      const start = g.pos.length;
+      const A = [x0, a.y, a.z], B = [x1, a.y, a.z], D = [x0, b.y, b.z], E = [x1, b.y, b.z], drop = thatch ? 0.24 : 0.11, D2 = [x0, b.y - drop, b.z - s * 0.03], E2 = [x1, b.y - drop, b.z - s * 0.03]; if (s > 0) { g.quad(D, E, B, A, tone, f); g.quad(D2, E2, E, D, tone, 0.66); } else { g.quad(E, D, A, B, tone, f); g.quad(E2, D2, D, E, tone, 0.66); }
+      if (!OPEN) continue;
+      // Fade from a sunlit ridge to a stained drip edge. The overlap shadows the top of each tile.
+      const edge = k / (rows - 1), patch = Math.sin(x0 * 1.8 + s + wall * 3) + Math.cos(x0 * 3.2 + k * 0.72 + d * 6);
+      const moss = weathered ? Math.max(0, edge * 1.85 + patch * 0.55 - 1.48) * 0.38 : 0;
+      const light = 1.28 - 0.47 * edge + 0.09 * patch;
+      for (let i = start; i < g.col.length; i += 3) {
+        const overlap = g.pos[i + 1] > g.pos[start + 1] + 0.001;
+        const shade = light * (overlap && k > 0 ? 0.67 : 1);
+        g.col[i] = (g.col[i] * (1 - moss) + 0.108 * moss) * shade;
+        g.col[i + 1] = (g.col[i + 1] * (1 - moss) + 0.183 * moss) * shade;
+        g.col[i + 2] = (g.col[i + 2] * (1 - moss) + 0.044 * moss) * shade;
+      }
+    }
     const t = at(0, s, 0), e = at(1, s, 0); if (s > 0) g.quad([-side, t.y - 0.06, 0], [side, t.y - 0.06, 0], [side, e.y - 0.08, e.z], [-side, e.y - 0.08, e.z], '#4a3a34', 0.9); else g.quad([side, t.y - 0.06, 0], [-side, t.y - 0.06, 0], [-side, e.y - 0.08, e.z], [side, e.y - 0.08, e.z], '#4a3a34', 0.9);
     const len = Math.hypot(d + over, rise + over * 0.6), tilt = Math.atan2(rise + over * 0.6, d + over); for (const x of [-1, 1]) g.box(0.12, 0.3, len + 0.14, C.timber, x * (side + 0.03), (t.y + e.y) / 2 - 0.02, (s * (d + over)) / 2, [s * tilt, 0, 0]);
     if (snow) for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9, x = -side + u * side * 2, hw = side / 9 + 0.03, q = snow * (0.7 + r() * 0.3), a = at(0, s, 0.26), m = at(q * 0.6, s, 0.32), b = at(q, s, 0.16); const P = (p: { y: number; z: number }, k: number) => [x + k * hw, p.y, p.z]; if (s > 0) { g.quad(P(m, -1), P(m, 1), P(a, 1), P(a, -1), '#f4f8fd'); g.quad(P(b, -1), P(b, 1), P(m, 1), P(m, -1), '#e3ecf6'); } else { g.quad(P(m, 1), P(m, -1), P(a, -1), P(a, 1), '#f4f8fd'); g.quad(P(b, 1), P(b, -1), P(m, -1), P(m, 1), '#e3ecf6'); } if (i % 2) g.cone(0.05, 0.4 + r() * 0.3, 4, '#cfe8f8', x, at(1.03, s, 0).y - 0.2, at(1.03, s, 0).z, [Math.PI, 0, 0]); }
@@ -69,6 +109,8 @@ export function gable(g: Geo, r: () => number, w: number, d: number, wall: numbe
 }
 /** Window of a house with shutters, a cross and a box of flowers. */
 export function pane(g: Geo, l: Geo, r: () => number, paint: string, box = true) {
+  const start = l.pos.length;
   const glass = () => l.box(0.95, 1.05, 0.08, r() > 0.5 ? '#ffc266' : '#ffd58a', 0, 0, 0.03, undefined, 0); if (l === g) g.shine(glass); else glass(); for (const s of [-1, 1]) { g.box(0.13, 1.25, 0.18, C.timberDark, s * 0.53, 0, 0.07); g.box(1.2, 0.13, 0.18, C.timberDark, 0, s * 0.58, 0.07); g.at(s * 0.86, 0, 0.08, s * 0.25, () => { g.box(0.52, 1.16, 0.07, paint, 0, 0, 0.02, undefined, 0.06); for (const y of [-0.36, 0.36]) g.box(0.46, 0.08, 0.05, C.timberDark, 0, y, 0.07); }); } g.box(0.07, 1.05, 0.12, C.timberDark, 0, 0, 0.07); g.box(0.95, 0.07, 0.12, C.timberDark, 0, 0.08, 0.07);
+  if (OPEN && g === l) g.underLedge(start, 0.53, 1.12, 0.36);
   if (box) { g.box(1.2, 0.22, 0.32, C.timber, 0, -0.76, 0.22); for (let i = 0; i < 6; i++) { g.lump(0.14, '#5f8a4a', -0.48 + i * 0.19, -0.6, 0.24, 0.2, 0); g.ball(0.07, ['#d8586a', '#f0c04a', '#f3ead8'][Math.floor(r() * 3)], -0.45 + i * 0.18, -0.48, 0.28 + r() * 0.08); } }
 }
