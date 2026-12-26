@@ -51,6 +51,7 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 
 - `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
 - `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`.
+- `shared/march.ts` – szyk wojska w marszu, także z taranami. Szyk w walce i zachowania żołnierzy są w `shared/siege.ts`.
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.
 - `shared/config.ts` – **wszystkie liczby decydujące o balansie**.
