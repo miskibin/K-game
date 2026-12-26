@@ -108,7 +108,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -540,13 +540,28 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
     }
     const route = this.snap?.units.find(u => this.selected.has(u.id) && u.route)?.route;
-    const rally = this.snap?.rally;
-    for (const p of [...(rally ? [rally] : []), ...(route ?? [])]) {
+    this.showRally(); for (const p of route ?? []) {
       if (put.length >= 80) break;
       m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(1.7,1,1.7).setPosition(p.x,standY(p.x,p.z)+0.4,p.z));
       m.setColorAt(put.length, new THREE.Color('#72efff')); put.push({ ...p, foe:false });
     }
     m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
+  }
+  private banner: THREE.Group | null = null;
+  /** The place where recruits gather, only while the barracks is selected. */
+  rally(): P | null { return (this.barracksSelected() && this.snap?.rally) || null; }
+  dropRally() { if (this.snap?.rally) this.hud.toast(tr('Nowi żołnierze zostają przy koszarach')); this.send({ t: 'rally', point: null }); }
+  /** A flag on the ground that keeps its size on the screen when the view moves away. */
+  private showRally() {
+    const p = this.rally(); if (!p) { if (this.banner) this.banner.visible = false; return; }
+    if (!this.banner) {
+      const g = (this.banner = new THREE.Group()), paint = (color: string) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 6, 6).translate(0, 3, 0), paint('#4a2f1a')), cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.7, 8, 1).translate(1.45, 5, 0), paint(uiOf(this.side))), foot = new THREE.Mesh(new THREE.RingGeometry(1, 1.35, 32).rotateX(-Math.PI / 2).translate(0, 0.25, 0), paint('#fff0c4'));
+      g.add(pole, cloth, foot); this.stage.scene.add(g);
+    }
+    const g = this.banner, cloth = (g.children[1] as THREE.Mesh).geometry.attributes.position, t = performance.now() / 260;
+    for (let i = 0; i < cloth.count; i++) cloth.setZ(i, Math.sin(cloth.getX(i) * 2 - t) * 0.12 * cloth.getX(i)); cloth.needsUpdate = true;
+    g.visible = true; g.position.set(p.x, standY(p.x, p.z), p.z); g.rotation.y = this.stage.cam.yaw; g.scale.setScalar(Math.max(1, this.stage.cam.d / 75));
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
   labels(): Mark[] {
@@ -644,7 +659,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (e.code === 'KeyV' && this.siege) this.hud.parley.toggle();
       else if (e.code === 'KeyY') { this.edgePan = !this.edgePan; this.onEdge?.(this.edgePan); this.hud.toast(this.edgePan ? tr('Widok jedzie za kursorem') : tr('Widok nie jedzie za kursorem')); }
       else if (e.code === 'KeyK') { const k = this.snap?.units.find((u) => u.role === 'king'); if (k) this.focus(k.id); }
-      else if (e.code === 'KeyX' && this.barracksSelected()) { if (this.snap?.rally) this.hud.toast(tr('Nowi żołnierze zostają przy koszarach')); this.send({ t:'rally', point:null }); }
+      else if (e.code === 'KeyX' && this.barracksSelected()) this.dropRally();
       else if (e.code === 'KeyX' && this.selected.size) this.send({ t: 'stop', ids: [...this.selected] });
       else if (e.code === 'KeyE') { this.selected = new Set(this.snap?.units.map((u) => u.id)); this.refresh(); }
     }, o);
@@ -887,8 +902,6 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const ids = [...this.selected], point = { x:p.x, z:p.z };
     if (e.ctrlKey) { this.send({ t:'ping', ...point }); return; }
     if (this.barracksSelected()) {
-      // A stray click used to send every recruit across the land, and nobody knew why.
-      if (!e.shiftKey && dist(point, HOMES[this.side]) > S.land) return this.refuse(tr('To daleko od zamku. Kliknij z Shiftem, by nowi żołnierze zbierali się tutaj'));
       this.send({ t:'rally', point }); this.hud.toast(tr('Nowi żołnierze zbierają się tutaj. X przy koszarach to usuwa'));
     }
     else if (!ids.length) return;
