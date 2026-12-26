@@ -321,7 +321,7 @@ export class Warlord {
     this.toll = this.toll.filter(q => s.time - q.at < C.over);
 
     // Good players leave a lost fight and spare the wounded.
-    if (clever) { const prey = s.foes.find((f) => f.role === 'king'), lost = this.wits.fight({ ...s, foes }, men, home, (!!prey && men.some((u) => dist(u, prey) < 30)) || foes.some((f) => f.role !== 'peasant' && dist(f, home) < 45), s.towers.filter((t) => t.side !== this.side), out); men = men.filter((u) => !this.wits.resting(u)); spare = spare.filter((u) => !this.wits.resting(u)); if (lost) { if (this.war) this.failed++; this.war = null; this.goal = this.other = null; this.rest = s.time + Math.max(CFG.bots.tactics.pause, CFG.siege.lords[this.lord].rest); this.send(s, rams, out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); } if (this.wits.running(s)) return out; }
+    if (clever) { const prey = s.foes.find((f) => f.role === 'king'), lost = this.wits.fight({ ...s, foes }, men, home, (!!prey && men.some((u) => dist(u, prey) < 30)) || foes.some((f) => f.role !== 'peasant' && dist(f, home) < 45), s.towers.filter((t) => t.side !== this.side), out, CFG.bots.tactics.swap); men = men.filter((u) => !this.wits.resting(u)); spare = spare.filter((u) => !this.wits.resting(u)); if (lost) { if (this.war) this.failed++; this.war = null; this.goal = this.other = null; this.rest = s.time + Math.max(CFG.bots.tactics.pause, CFG.siege.lords[this.lord].rest); this.send(s, rams, out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); } if (this.wits.running(s)) return out; }
     const policy = CFG.bots.campaign;
     // A village just lost is probably still defended. Do not feed reinforcements into it.
     if (!easy) for (const e of s.events) {

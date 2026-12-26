@@ -74,6 +74,7 @@ U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start
 | `npm run balance -- 1 42 even even siege 01 gromislaw,hrabina normal,normal pass --rotate` | Dwa pojedynki na Białej Przełęczy z zamianą stron. Władca zabiera ze sobą swój poziom trudności. Opcja `--rotate` obsługuje także trzech graczy (`012`). |
 | `npm run balance -- 1 4500 even even siege 0123 --cross` | 16 gier na jednym ziarnie. Każdy z czterech uczestników gra na każdej pozycji każdym planem budowy. Raport osobno podaje starty i wygrane władców oraz planów na danej pozycji. |
 | `node scripts/skirmish.ts 20` | 200 potyczek z zamianą stron. Porównanie kontr w walce bez kosztów rozwoju osady. |
+| `node scripts/melee.ts 40 6` | Porządek w dużej walce, 40 na 40. Pokazuje, ile czasu ludzie walczą, a ile stoją, jak często zawracają i zmieniają przeciwnika oraz jak daleko od wroga stają łucznicy. |
 | `node scripts/pressure.ts 701` | Pojedynki z zamianą stron. Rekrutacja samych templariuszy lub husarzy, gospodarka oparta na wsiach i obrona zamku. |
 | `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
 | `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |

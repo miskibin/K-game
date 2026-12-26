@@ -37,7 +37,7 @@ export const WILD = 9 as unknown as Side;
 const F = CFG.fort, BEAST = new Set<Role>(['wolf', 'troll']);
 export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
 /** Nobody attacks these on their own; it takes an order. */
-const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
+export const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
 const PEOPLE: ReadonlySet<Role> = new Set((Object.keys(CFG.hp) as Role[]).filter((r) => !BUILT.has(r) && !BEAST.has(r)));
 export const isPerson = (r: Role) => PEOPLE.has(r);
 export type Work = TowerView['kind'];
@@ -477,6 +477,8 @@ export class Sim {
 
   /** How close a rival has to come before somebody goes at him unasked, and how far he follows. With `crowd` he leaves a rival to others if enough of them are at him. */
   protected temper(_: Unit): { aggro: number; leash: number; crowd: boolean } { return CALM; }
+  /** Has he followed this rival too far from his place? */
+  protected strays(u: Unit, _t: Unit, d: number) { return d > this.temper(u).leash; }
   /** Does he leave the march for a fight? */
   protected eager(_: Unit) { return false; }
   /** A stronghold assault can continue against buildings once the defenders are gone. */
@@ -486,28 +488,14 @@ export class Sim {
     const on = new Map<Unit, number>(); for (const q of this.units) if (q.alive && q.target) on.set(q.target, (on.get(q.target) ?? 0) + 1);
     const prey = this.sides.map((s) => this.units.filter((f) => f.alive && !this.friend(f.side, s) && !QUIET.has(f.role)));
     for (const u of this.units) {
-      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build) continue;
-      const fury = !this.hoods && !u.guard && u.stance === 'fury';
-      const raiding = fury && u.auto && u.target && BUILT.has(u.target.role);
-      if (!raiding && (u.target || (u.mode !== 'idle' && !u.guard && !this.eager(u)))) continue;
-      const king = this.king(u.side), { aggro, crowd } = this.temper(u);
-      const bow = !this.hoods && u.role === 'archer';
-      const scan = bow ? Math.max(aggro + 6, CFG.reach.archer + CFG.siege.hill.reach) : aggro + 6;
-      let best: Unit | null = null, bd = Infinity;
+      if (!u.alive || !isFighter(u.role) || u.site !== null || u.build || u.target || (u.mode !== 'idle' && !u.guard)) continue;
+      const king = this.king(u.side), { aggro, crowd } = this.temper(u); let best: Unit | null = null, bd = Infinity;
       for (const f of prey[u.side]) {
-        if (fury && f.role === 'tower') continue; // ranked with the other buildings
-        if (!u.guard && Math.abs(f.x - u.x) > scan) continue;
-        const distance = dist(u, f);
-        const near = Math.min(distance, u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0);
-        const d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0);
-        if (d >= bd) continue;
-        // Crowd and pursuit limits still rank targets, but should never
-        // prevent a free shot at a visible unit from the archer's position.
-        if ((crowd ? d : near) >= aggro && !(bow && !BUILT.has(f.role) && distance <= scan && distance <= this.reach(u, f))) continue;
-        if (this.visibleTo(u.side, f)) { bd = d; best = f; }
+        if (!u.guard && Math.abs(f.x - u.x) > aggro + 6) continue;
+        const near = Math.min(dist(u, f), u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0), d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0);
+        if (d < bd && (crowd ? d : near) < aggro && this.visibleTo(u.side, f)) { bd = d; best = f; }
       }
-      if (!best && fury && !raiding) best = this.raidTarget(u);
-      if (best) { u.target = best; u.auto = true; if (!raiding) u.post = { x: u.x, z: u.z }; u.repath = 0; }
+      if (best) { u.target = best; u.auto = true; u.post = { x: u.x, z: u.z }; u.repath = 0; }
     }
   }
 
@@ -518,7 +506,7 @@ export class Sim {
     const t = u.target;
     if (t) {
       const home = u.guard ? this.king(u.side) : u.post;
-      if (!t.alive || !this.visibleTo(u.side, t) || (u.auto && home && dist(u, home) > this.temper(u).leash)) this.calm(u);
+      if (!t.alive || !this.visibleTo(u.side, t) || (u.auto && home && this.strays(u, t, dist(u, home)))) this.calm(u);
       else if (dist(u, t) <= this.reach(u, t) + this.bulk(t) + (u.mode === 'fight' ? 1 : 0)) {
         u.path = []; u.mode = 'fight'; u.still = 0;
         if (u.swing <= 0) this.begin(u, t);
@@ -560,10 +548,14 @@ export class Sim {
       if (!by.alive || by.mode !== 'fight') continue; const from = { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
       if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind });
-      else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; q.push = { x: ((q.x - by.x) / d) * CFG.sweepPush, z: ((q.z - by.z) / d) * CFG.sweepPush }; } }
+      else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; const p = this.hoods ? CFG.sweepPush : CFG.siege.fray.sweep; q.push = { x: ((q.x - by.x) / d) * p, z: ((q.z - by.z) / d) * p }; } }
       else if (to.alive && dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
     }
   }
+  /** How far apart these two stand. */
+  protected room(a: Unit, b: Unit): number { return a.role === 'tower' || b.role === 'tower' ? 2.3 : a.role === 'rider' && b.role === 'rider' && a.side === b.side ? HORSES : a.mode === 'fight' || b.mode === 'fight' ? 3 : a.role === 'rider' || b.role === 'rider' ? 2.4 : 1.5; }
+  /** Where `u` ends up when `_by` pushes him `k` metres that way. */
+  protected shove(u: Unit, _by: Unit, dx: number, dz: number, k: number): P { return { x: u.x + dx * k, z: u.z + dz * k }; }
   /** Figures keep a little distance, so that a group never melts into one. */
   protected spread() {
     const us = this.units.filter((u) => u.alive && u.mode !== 'work' && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u)), n = us.length;
@@ -571,9 +563,9 @@ export class Sim {
     if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const ex = xs[i] - xs[j]; if (ex >= HORSES || ex <= -HORSES) continue; const ez = zs[i] - zs[j]; if (ez >= HORSES || ez <= -HORSES) continue;
-      const a = us[i], b = us[j], wide = a.role === 'tower' || b.role === 'tower' ? 2.3 : a.role === 'rider' && b.role === 'rider' && a.side === b.side ? HORSES : a.mode === 'fight' || b.mode === 'fight' ? 3 : a.role === 'rider' || b.role === 'rider' ? 2.4 : 1.5, d = dist(a, b); if (d >= wide) continue;
-      const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang) * k, dz = Math.sin(ang) * k;
-      const p = { x: a.x - dx, z: a.z - dz }, q = { x: b.x + dx, z: b.z + dz };
+      const a = us[i], b = us[j], wide = this.room(a, b), d = dist(a, b); if (d >= wide) continue;
+      const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang), dz = Math.sin(ang);
+      const p = this.shove(a, b, -dx, -dz, k), q = this.shove(b, a, dx, dz, k);
       if (a.role !== 'tower' && !this.shut(a, p)) { xs[i] = a.x = p.x; zs[i] = a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { xs[j] = b.x = q.x; zs[j] = b.z = q.z; }
     }
   }

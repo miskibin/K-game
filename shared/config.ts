@@ -187,10 +187,19 @@ export const CFG = {
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
     stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 28, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
     /**
-     * The line of battle. People sent at the same target within `mates` metres go together, and whoever shoots lets the swords pass (`yield` is his pace until then).
-     * With a rival sword closer than `safe` and own swords within `shelter` metres, those who shoot step `behind` metres back behind them between two shots.
+     * The thick of a fight. So many blades (`ring`) go at one rival and stand `gap` metres from each other around him; whoever finds no place looks
+     * for another rival, and with nobody else about he waits. Whoever strikes stands firm and gives way by only `firm` of a push; friends keep `gap` and rivals `foe` metres.
+     * Somebody on the way to a rival turns to another one only if that one is `stick` metres closer or within reach. Soldiers whose friends fight within
+     * `call` metres, or who have fought within `calm` seconds, look for rivals up to `join` metres away. On the way back to his place he turns only on somebody closer than `back`, and he does not leave
+     * a rival who is within `near` metres because of his leash, up to `far` times its length. Workers are hunted only within `hunt` metres, or a village would stand without its guard. `sweep` is how far the fourth blow of a knight pushes people.
      */
-    line: { mates: 22, yield: 0.5, safe: 6.5, shelter: 14, behind: 5 },
+    fray: { ring: 6, gap: 2.4, foe: 2.8, firm: 0.5, stick: 3.5, call: 8, join: 21, calm: 6, back: 7, near: 7, far: 1.6, hunt: 7, sweep: 1 },
+    /**
+     * The line of battle. People sent at the same target within `mates` metres go together, and whoever shoots lets the swords pass (`yield` is his pace until then).
+     * Those who shoot stop at the end of their range. With own swords within `shelter` metres and a rival sword closer than `safe`, they step back between two shots
+     * at `retreat` of their pace until nobody is closer than `clear`, but never so far that the target gets out of range.
+     */
+    line: { mates: 22, yield: 0.5, safe: 9.5, clear: 12.5, shelter: 16, retreat: 0.7 },
     /**
      * How the lords wage war on normal: seconds before the first march, soldiers for it (`base`, one more every `per` seconds, `top` at most),
      * the time before which they march without a ram, the share of losses that sends them home, the rest after that, and the part that stays to guard.
@@ -232,8 +241,8 @@ export const CFG = {
     siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36 },
     counter: { fell: 8, over: 80, part: 0.6 },
-    /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. */
-    tactics: { weak: 0.3, well: 0.85, nerve: 1.6, near: 26, run: 12, tower: 1.5, shield: 0.4, lesson: 5, pause: 75 },
+    /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. There, whoever has a rival within reach turns to a weaker one only below `swap` of the strength of the first. */
+    tactics: { swap: 0.7, weak: 0.3, well: 0.85, nerve: 1.6, near: 26, run: 12, tower: 1.5, shield: 0.4, lesson: 5, pause: 75 },
     /**
      * The lords in the hooded mode: soldiers for a raid on the rival castle, most towers, guards of the king, peasants, seconds before
      * the first false crown and between two of them, the part of witches among soldiers, and how fresh a trail has to be.

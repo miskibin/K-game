@@ -484,7 +484,7 @@ export class Figure {
   task: Task | null = null; trade: Tool | null = null; /** Carries a bow in the left hand. */ bow = false; /** Called whenever the tool meets its target. */ onBeat: ((t: Task) => void) | null = null; /** Direction worth looking at. */ look: number | null = null;
   /** Wood that has been through the saw. */ sawn = false; /** One of the four kinds of common people. */ kind = 0; private clock = Math.random() * 3; private was = 0; private give = 0; private had: Goods | null = null; private habit = { t: 3 + Math.random() * 12, i: 0, k: 0 }; private gaze = { yaw: 0, nod: 0, t: 0, now: 0, dip: 0 }; private held: Tool | null = null; private size = 1;
   private phase = Math.random() * 6; private open = 0; private lean = 0; private pose: number[] = Array(JOINTS).fill(0); private goal: number[] = Array(JOINTS).fill(0); private turn = Math.floor(Math.random() * 4); private stance = 0;
-  heading = 0; moving = 0; mode: Mode = 'idle'; masked = true; role: Role | null = null; fall = -1;
+  heading = 0; moving = 0; /** Walks backwards, facing a rival. */ astern = false; mode: Mode = 'idle'; masked = true; role: Role | null = null; fall = -1;
   /** The owner always sees faces; the rival sees only hoods. */
   own = false;
   load: Goods | null = null;
@@ -591,7 +591,7 @@ export class Figure {
     const robe = !(bare && (armoured(role) || role === 'thief' || role === 'peasant' || role === 'archer' || role === 'bomber' || role === 'spear' || role === 'rider')), wide = robe ? 0.6 : 1, v = this.moving / (1.12 * this.size), S = Math.min(0.66, 0.24 + v * 0.075) * wide, pace = Math.min(1, v / 5);
     this.lean += ((run ? 0.05 + pace * 0.11 : 0) - this.lean) * Math.min(1, dt * 8); this.stance += ((busy ? 1 : 0) - this.stance) * Math.min(1, dt * 7);
     // Steps follow the ground that is covered, so feet do not slide.
-    this.phase += run ? (Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
+    this.phase += run ? ((this.astern ? -1 : 1) * Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
     const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
     if (this.had && !load) this.give = 0.55; this.had = load; this.give = Math.max(0, this.give - dt);
     const hold = !load ? null : load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;

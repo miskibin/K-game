@@ -8,9 +8,11 @@ export const WILD = 4 as unknown as Side;
 const CAP = 128;
 /** How coarse shadows and silhouettes are, and people so far away that this is about one pixel. In metres. */
 const ROUGH = 0.13, FINE = 0.065;
+/** With more than `MANY` people in the picture, seen from farther than `NEAR` metres, outlines get rougher still (`STUB`), and whatever is smaller than `BIT` metres across has none. */
+const MANY = 55, NEAR = 45, STUB = 0.2, BIT = 0.84;
 /** Which of the three shapes fits when a metre takes `dots` pixels: `was` keeps it from flickering between two. */
-const fit = (dots: number, was: number) => { const px = (cell: number, k: number) => dots * cell < (was >= k ? 1.4 : 1.25); return px(ROUGH, 2) ? 2 : px(FINE, 1) ? 1 : 0; };
-interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; tints: Float32Array; dirty: boolean; shapes: THREE.BufferGeometry[] }
+const fit = (dots: number, was: number, slack = 1) => { const px = (cell: number, k: number) => dots * cell < (was >= k ? 1.4 : 1.25) * slack; return px(ROUGH, 2) ? 2 : px(FINE, 1) ? 1 : 0; };
+interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; tints: Float32Array; dirty: boolean; shapes: THREE.BufferGeometry[]; /** Too small to miss in a crowd. */ bit: boolean }
 interface Batch { shapes: THREE.BufferGeometry[]; parts: Part[] }
 
 /** Keep the depth buffer and the post-process alpha channel intact as the recruits fade. */
@@ -51,19 +53,19 @@ class Crowd {
     this.group.matrixAutoUpdate = this.rings.matrixAutoUpdate = false;
     this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0; this.group.add(this.rings);
   }
-  /** Each source shape owns its two simplified meshes, shared by every side and pass. */
+  /** Each source shape owns its simplified meshes, shared by every side and pass. */
   clear() {
     for (const q of this.parts) {
       this.group.remove(q.m); q.m.dispose();
       if (q.ghost) { this.group.remove(q.ghost); q.ghost.dispose(); }
     }
-    for (const { shapes } of this.sets.values()) { shapes[1].dispose(); shapes[2].dispose(); }
+    for (const { shapes } of this.sets.values()) for (const g of shapes.slice(1)) g.dispose();
     this.sets.clear(); this.parts = [];
   }
   private create(geo: THREE.BufferGeometry): Part {
     let batch = this.sets.get(geo);
     if (!batch) {
-      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH)], parts: [] };
+      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH), coarse(geo, STUB)], parts: [] }; geo.computeBoundingSphere();
       this.sets.set(geo, batch);
     }
     const { shapes } = batch, side = this.side, plain = this.plain;
@@ -73,10 +75,10 @@ class Crowd {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
-    const ghost = plain ? null : new THREE.InstancedMesh(shapes[2], this.ghosts[side], CAP);
+    const ghost = plain ? null : new THREE.InstancedMesh(shapes[this.packed ? 3 : 2], this.ghosts[side], CAP);
     if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
     m.setColorAt(0, this.c); this.group.add(m); if (ghost) this.group.add(ghost);
-    const q = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes };
+    const q = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes, bit: geo.boundingSphere!.radius * 2 < BIT };
     batch.parts[this.slot] = q; this.parts.push(q); return q;
   }
   private grow(q: Part) {
@@ -104,15 +106,18 @@ class Crowd {
     }
     for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
   }
+  /** People in the last picture, and whether they are so many that details no longer count. */
+  private seen = 0; packed = false;
   private frustum = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
     visibility.value = drillVisibility(d);
-    const tiny = (this.tiny = d > 210), level = fit(dots, this.level); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = q.shapes[level]; }
+    const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = q.shapes[packed ? 3 : 2]; } this.seen = 0;
+    const tiny = (this.tiny = d > 210), level = fit(dots, this.level, packed ? 1.5 : 1); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = q.shapes[level]; }
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const q of this.parts) { q.n = 0; q.dirty = false; } let rings = 0;
     for (const p of this.people) {
-      if (!p.root.visible) continue; this.ball.center.copy(p.root.position); this.ball.radius = 11; if (!this.frustum.intersectsSphere(this.ball)) continue;
+      if (!p.root.visible) continue; this.ball.center.copy(p.root.position); this.ball.radius = 11; if (!this.frustum.intersectsSphere(this.ball)) continue; this.seen++;
       const t = (this.tint = p.tint); this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.recruit = !!p.recruit; this.plain = this.recruit || !!p.plain;
       this.slot = p.side * 3 + (this.recruit ? 2 : this.plain ? 1 : 0);
       // A distant actor can still move between poses. Reuse world matrices only while stationary.
@@ -122,7 +127,7 @@ class Crowd {
       if (p.poseDirty !== undefined) p.poseDirty = tiny;
       if (p.ring?.on && rings < 600) { const e = p.root.position; this.m.makeScale(p.ring.size, 1, p.ring.size).setPosition(e.x, e.y + 0.14, e.z); this.rings.setMatrixAt(rings, this.m); this.rings.setColorAt(rings, p.ring.color); rings++; }
     }
-    for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny; q.ghost.count = q.n; } if (q.n) { const c = q.m.instanceColor!; q.m.instanceMatrix.clearUpdateRanges(); q.m.instanceMatrix.addUpdateRange(0, q.n * 16); q.m.instanceMatrix.needsUpdate = true; if (q.dirty) { c.clearUpdateRanges(); c.addUpdateRange(0, q.n * 3); c.needsUpdate = true; } } }
+    for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } if (q.n) { const c = q.m.instanceColor!; q.m.instanceMatrix.clearUpdateRanges(); q.m.instanceMatrix.addUpdateRange(0, q.n * 16); q.m.instanceMatrix.needsUpdate = true; if (q.dirty) { c.clearUpdateRanges(); c.addUpdateRange(0, q.n * 3); c.needsUpdate = true; } } }
     this.rings.count = rings; this.rings.instanceMatrix.needsUpdate = true; if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
   }
 }

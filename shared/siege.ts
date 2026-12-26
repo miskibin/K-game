@@ -3,7 +3,7 @@ import { W, H, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, H
 import { lift } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
-import { BUILT, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
+import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
 import { KINDS_OF_GOODS } from './types.ts';
 
@@ -290,14 +290,103 @@ export class Siege extends Sim {
     return this.mood(u) === 'fury' && !this.homeward(u.side, u.goal);
   }
   protected override minds(u: Unit, by: Unit) { return this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by); }
+  // ---------- who goes at whom ----------
+  /** Blades and bows at each target. Counted afresh with every look around and kept up to date in between. */
+  private onto = new Map<Unit, { blades: Unit[]; bows: number }>();
+  /** Squares of the land where somebody of a team fights a person, see `alert`. */
+  private alarms = new Set<number>();
+  private square(team: number, x: number, z: number) { return (team * 512 + Math.floor((x + W / 2) / S.fray.call)) * 512 + Math.floor((z + H / 2) / S.fray.call); }
+  /** Do friends fight close by, or has he just struck or been struck himself? Then the battle is not over. */
+  private alert(u: Unit) { return this.time - u.hurt < S.fray.calm || this.alarms.has(this.square(this.teams[u.side], u.x, u.z)); }
+  private join(u: Unit, t: Unit) { let q = this.onto.get(t); if (!q) this.onto.set(t, (q = { blades: [], bows: 0 })); if (SHOOTS.has(u.role)) q.bows++; else if (isFighter(u.role) && !q.blades.includes(u)) q.blades.push(u); }
+  /** Fighters without orders look after themselves and their king, and nobody stands idle beside a battle. */
+  protected override watch() {
+    this.onto.clear(); this.alarms.clear();
+    for (const q of this.units) {
+      if (!q.alive || !q.target || q.folk >= 0) continue; this.join(q, q.target);
+      if (q.mode === 'fight' && q.side !== WILD && !BUILT.has(q.role) && !BUILT.has(q.target.role) && !this.above(q)) for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) this.alarms.add(this.square(this.teams[q.side], q.x + x * S.fray.call, q.z + z * S.fray.call));
+    }
+    const prey = this.sides.map((s) => this.prey(s));
+    for (const u of this.units) {
+      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build) continue;
+      const t = u.target, raids = !!t && u.auto && !u.guard && u.stance === 'fury' && BUILT.has(t.role);
+      if (t && !raids) { if (u.mode === 'walk' && !BUILT.has(t.role)) this.rethink(u, t, prey[u.side]); continue; }
+      const back = !t && u.mode === 'walk' && !u.guard && !u.goal && !this.climbs.has(u);
+      if (!t && u.mode !== 'idle' && !u.guard && !back && !this.eager(u)) continue;
+      const best = this.pickFoe(u, prey[u.side], back ? (this.time - u.hurt < S.fray.calm ? S.stance.calm.aggro : S.fray.back) : undefined) ?? (!raids && this.mood(u) === 'fury' ? this.raidTarget(u) : null);
+      if (best) this.engage(u, best, !raids);
+    }
+  }
+  private prey(side: Side) { return this.units.filter((f) => f.alive && !this.friend(f.side, side) && !QUIET.has(f.role)); }
+  private engage(u: Unit, t: Unit, post = true) { u.target = t; u.auto = true; if (post) u.post = { x: u.x, z: u.z }; u.repath = 0; this.join(u, t); }
+  /** Whom somebody goes at unasked: the closest rival who still has room around him. `range` overrides how far he looks; workers are no reason to go farther or to leave the way back. */
+  private pickFoe(u: Unit, prey: readonly Unit[], range?: number, busy = range !== undefined): Unit | null {
+    const mood = this.mood(u), fury = mood === 'fury', bow = SHOOTS.has(u.role), t = this.temper(u), king = u.guard ? this.king(u.side) : null, shot = CFG.reach[u.role];
+    const far = range ?? (mood !== 'hold' && !u.guard && this.alert(u) ? Math.max(t.aggro, S.fray.join) : t.aggro), meek = busy ? 0 : fury || king ? far : Math.min(far, S.fray.hunt + 2), scan = bow ? Math.max(far, shot + S.hill.reach) : far;
+    let best: Unit | null = null, bd = Infinity;
+    for (const f of prey) {
+      if (fury && f.role === 'tower') continue; // ranked with the other buildings
+      if (!king && Math.abs(f.x - u.x) > scan) continue;
+      const d = dist(u, f), near = Math.min(d, king ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0); if (near >= bd) continue;
+      // Up on a wall no sword reaches him.
+      if (!bow && !BUILT.has(f.role) && this.above(f)) continue;
+      const on = this.onto.get(f), n = bow ? on?.bows ?? 0 : on?.blades.length ?? 0, cost = near + (bow ? 0.8 : 1.2) * n + (!bow && n >= S.fray.ring ? 8 : 0); if (cost >= bd) continue;
+      if (t.crowd && !bow && n >= S.fray.ring && f.role !== 'tower') continue;
+      // Whoever shoots never lets a rival go who is within range already.
+      if (near >= (f.role === 'peasant' ? meek : far) && !(bow && !BUILT.has(f.role) && d <= this.reach(u, f))) continue;
+      if (this.visibleTo(u.side, f)) { bd = cost; best = f; }
+    }
+    return best;
+  }
+  /** On the way to one rival somebody may meet another one. He turns only for a good reason, or he would never get anywhere. */
+  private rethink(u: Unit, t: Unit, prey: readonly Unit[]) {
+    if ((this.n + u.id) % 2) return; const bow = SHOOTS.has(u.role), d = dist(u, t);
+    // An order stands, unless there is no room left around the one it names.
+    if (!u.auto) { if (bow || this.mood(u) === 'fury' || d > S.fray.near || (this.onto.get(t)?.blades.filter((q) => q !== u && dist(q, t) < d).length ?? 0) < S.fray.ring) return; const f = this.pickFoe(u, prey); if (f && f !== t) { this.engage(u, f); u.after = t; } return; }
+    const f = this.pickFoe(u, prey); if (!f || f === t) return; const k = dist(u, f); if (k + S.fray.stick < d || (k <= this.reach(u, f) && d > this.reach(u, t) + 1)) this.engage(u, f, false);
+  }
+  /** One rival down: on to the next one, and only then back to where he stood. */
+  protected override calm(u: Unit) {
+    const post = u.post, next = u.after?.alive || !isFighter(u.role) || u.guard || u.build || u.site !== null || this.climbs.has(u) || (u.goal && !this.eager(u)) || !(u.target && !u.target.alive) ? null : this.pickFoe(u, this.prey(u.side), undefined, true);
+    if (next && (!u.auto || !post || !this.strays(u, next, dist(u, post)))) { this.engage(u, next, !u.auto || !post); u.path = []; u.mode = 'walk'; return; }
+    super.calm(u);
+  }
+  /** A rival at arm's length is not left alone because the own place is far. */
+  protected override strays(u: Unit, t: Unit, d: number) { const { leash } = this.temper(u); if (t.role === 'peasant' && this.mood(u) !== 'fury' && !u.guard) return d > Math.min(leash, S.fray.hunt); return d > leash && (this.mood(u) === 'hold' || u.guard || BUILT.has(t.role) || d > leash * S.fray.far || dist(u, t) > S.fray.near); }
+  /** Blades spread around a rival instead of queueing behind each other. */
+  protected override chase(u: Unit, t: Unit) {
+    super.chase(u, t); if (SHOOTS.has(u.role) || BUILT.has(t.role) || t.mode === 'walk' || u.path.length !== 1) return;
+    const d = dist(u, t), r = Math.max(S.fray.foe, this.reach(u, t) - 0.4), others = this.onto.get(t)?.blades; if (!others || d > r + 6) return;
+    const at = Math.atan2(u.z - t.z, u.x - t.x), taken: number[] = [];
+    for (const q of others) if (q !== u && q.alive && q.target === t) { const k = dist(q, t); if (k < r + 1.5 && (q.mode === 'fight' || k < d)) taken.push(Math.atan2(q.z - t.z, q.x - t.x)); }
+    const need = 2 * Math.asin(Math.min(1, S.fray.gap / 2 / r)), free = (a: number) => taken.every((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > need * 0.85), hand = u.id % 2 ? 1 : -1, on = (a: number, k: number) => ({ x: t.x + Math.cos(a) * k, z: t.z + Math.sin(a) * k });
+    for (let i = 0; i < 8; i++) for (const s of i ? [hand, -hand] : [1]) {
+      const a = at + s * i * need * 0.5; if (!free(a)) continue; const p = on(a, r); if (this.shut(u, p)) continue;
+      // Around the others, not through them.
+      u.path = i > 2 ? [on(at + s * i * need * 0.25, r + 1.8), p] : [p]; return;
+    }
+    // No room: he waits a step behind the others.
+    if (d < r + 2.5) u.path = [];
+  }
+  protected override room(a: Unit, b: Unit) {
+    const R = S.fray, wide = super.room(a, b); if (a.role === 'tower' || b.role === 'tower' || (a.mode !== 'fight' && b.mode !== 'fight')) return wide;
+    return this.friend(a.side, b.side) ? Math.max(R.gap, a.role === 'rider' || b.role === 'rider' ? 2.4 : 0) : R.foe;
+  }
+  /** Whoever strikes stands firm, and those who walk go around him. */
+  protected override shove(u: Unit, by: Unit, dx: number, dz: number, k: number) {
+    if (u.mode === 'fight') return super.shove(u, by, dx, dz, k * S.fray.firm);
+    const p = u.path[0]; if (by.mode !== 'fight' || !p) return super.shove(u, by, dx, dz, k);
+    const px = p.x - u.x, pz = p.z - u.z, side = px * -dz + pz * dx || (u.id % 2) - 0.5, s = Math.sign(side) * 0.8;
+    return super.shove(u, by, dx * 0.6 - dz * s, dz * 0.6 + dx * s, k);
+  }
   /** What part of his pace somebody walks at so that the line holds, and where those who shoot step back to. */
   private tempo = new Map<Unit, number>(); private shelter = new Map<Unit, P>();
   /** People sent at one target get there together, swords first. Whoever shoots stays behind the swords. */
   private line() {
-    this.tempo.clear(); this.shelter.clear(); const L = S.line, pace = (u: Unit) => S.pace[u.role] ?? 1, foes: Unit[] = [], blades: Unit[] = [], bows: Unit[] = [], sent = new Map<Unit, Unit[]>();
+    const L = S.line, was = this.shelter; this.tempo.clear(); this.shelter = new Map(); const pace = (u: Unit) => S.pace[u.role] ?? 1, foes: Unit[] = [], blades: Unit[] = [], bows: Unit[] = [], sent = new Map<Unit, Unit[]>();
     for (const u of this.units) {
       if (!u.alive || BUILT.has(u.role) || !isPerson(u.role) || u.folk >= 0) { if (u.alive && u.side === WILD) foes.push(u); continue; } if (this.above(u)) continue;
-      const far = SHOOTS.has(u.role); if (!far && u.role !== 'peasant' && u.role !== 'ram' && u.role !== 'catapult') { foes.push(u); if (u.role !== 'king') blades.push(u); } else if (far && u.mode === 'fight' && !u.guard && !this.mood(u)) bows.push(u);
+      const far = SHOOTS.has(u.role); if (!far && u.role !== 'peasant' && u.role !== 'ram' && u.role !== 'catapult') { foes.push(u); if (u.role !== 'king') blades.push(u); } else if (far && u.mode === 'fight' && !u.guard && this.mood(u) !== 'hold') bows.push(u);
       if (u.target && !u.auto && u.mode === 'walk' && this.mood(u) !== 'fury') { const all = sent.get(u.target); if (all) all.push(u); else sent.set(u.target, [u]); }
     }
     for (const [t, all] of sent) if (all.length > 1) {
@@ -311,9 +400,13 @@ export class Siege extends Sim {
       }
     }
     for (const u of bows) {
-      let f: Unit | null = null, bd: number = L.safe; for (const q of foes) if (Math.abs(q.x - u.x) < bd && !this.friend(q.side, u.side)) { const d = dist(q, u); if (d < bd) { bd = d; f = q; } } if (!f) continue;
-      let n = 0, x = 0, z = 0; for (const q of blades) if (Math.abs(q.x - u.x) < L.shelter && this.friend(q.side, u.side) && dist(q, u) < L.shelter) { n++; x += q.x; z += q.z; } if (!n) continue; x /= n; z /= n;
-      const d = Math.hypot(x - f.x, z - f.z) || 1, a = (x - f.x) / d, b = (z - f.z) / d, w = ((u.id % 5) - 2) * 1.6; this.shelter.set(u, { x: x + a * L.behind + b * w, z: z + b * L.behind - a * w });
+      // Away from every blade that is too close, the closest ones first. Once on the way he goes on until there is room to breathe.
+      const room = was.has(u) ? L.clear : L.safe; let x = 0, z = 0, close = false;
+      for (const q of foes) { if (Math.abs(q.x - u.x) > L.clear || this.friend(q.side, u.side)) continue; const d = dist(q, u) || 0.1; if (d > L.clear) continue; if (d < room) close = true; const k = (L.clear - d) / d; x += (u.x - q.x) * k; z += (u.z - q.z) * k; }
+      const d = Math.hypot(x, z); if (!close || d < 0.01) continue;
+      // Without swords to hide behind he stands and fights, or archers alone would run in circles for ever.
+      if (!blades.some((q) => Math.abs(q.x - u.x) < L.shelter && this.friend(q.side, u.side) && dist(q, u) < L.shelter)) continue;
+      this.shelter.set(u, { x: u.x + (x / d) * 6, z: u.z + (z / d) * 6 });
     }
   }
   private stride(u: Unit) {
@@ -332,10 +425,11 @@ export class Siege extends Sim {
     const p = { x: u.x + (t.x - u.x) * k, z: u.z + (t.z - u.z) * k };
     if (!this.shut(u, p)) { u.x = p.x; u.z = p.z; }
   }
-  /** A step back between two shots. */
+  /** A step back between two shots, never so far that the target gets out of range. */
   private yieldBack(u: Unit, dt: number) {
     const p = this.shelter.get(u), t = u.target; if (!p || !t || u.mode !== 'fight' || u.swing <= 0.1 || u.swing > CFG.strike[u.role] - CFG.wind[u.role] - 0.1) return;
-    const d = dist(u, p), v = CFG.speed * this.stride(u) * dt; if (d < 1) return; const q = { x: u.x + ((p.x - u.x) / d) * v, z: u.z + ((p.z - u.z) / d) * v }; if (!this.shut(u, q) && dist(q, t) < this.reach(u, t) + this.bulk(t)) { u.x = q.x; u.z = q.z; }
+    const d = dist(u, p), v = CFG.speed * this.stride(u) * S.line.retreat * dt; if (d < 0.5) return; const q = { x: u.x + ((p.x - u.x) / d) * v, z: u.z + ((p.z - u.z) / d) * v };
+    if (!this.shut(u, q) && dist(q, t) < Math.max(dist(u, t), this.reach(u, t) + this.bulk(t) - 0.5)) { u.x = q.x; u.z = q.z; }
   }
   /** Bombs of those who fell with one in their hands. */
   private fuses: { at: number; p: P; side: Side }[] = [];

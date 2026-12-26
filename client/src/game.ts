@@ -1,5 +1,6 @@
 import { Damage } from './world/damage.ts';
 import { daylight, natureMix } from './daylight.ts';
+import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
 import type { Line } from './voices.ts';
 import * as THREE from 'three';
@@ -45,7 +46,9 @@ export const CASTLE = -1;
 const INDOORS = new Set<string | null>(['pour', 'scoop', 'knead', 'bake', 'lay', 'stroke', 'blow', 'forge', 'quench']);
 /** What flies up when a building is touched. */
 const PUFF: Partial<Record<string, [string, number]>> = { mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
-interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number }
+interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number; key: string; /** Smoothed speed, so that a shove does not turn anybody. */ wx: number; wz: number; /** Whom the last blow in this fight was meant for. */ aim: { x: number; z: number; who: Actor | null; key: string } | null }
+/** Numbers over a fight: blows on one person within `gather` ms add up, each number stays for `stay` ms, and there are at most `most` of them, or `few` once more than `fray` people fight, `apart` metres from each other. */
+const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
 export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy'; text: string; at: P | null; pick?: number[]; urgent?: boolean }
@@ -118,7 +121,7 @@ export class Game {
       seen.add(key);
       let a = this.actors.get(key);
       if (!a) {
-        a = { fig: role === 'wolf' || role === 'troll' ? new Beast(role, u) : role === 'ram' || role === 'catapult' ? new Ram(side,role) : role === 'rider' ? new Rider(side, Number(/\d+/.exec(key)?.[0] ?? 0)) : new Figure(side), buf: [], gone: 0, mine: null, foe: null, mate: null, step: 0, chop: 0, hold: 0, wait: 0, nap: this.actors.size % 3, ground: standY(u.x, u.z), x: u.x, z: u.z, lift: 0, shot: 0, id: Number(/\d+/.exec(key)?.[0] ?? 0), px: u.x, pz: u.z, ox: 0, oz: 0, duty: null, think: Math.random() * 0.3, leap: 0 }; a.fig.root.position.set(u.x, a.ground, u.z); a.fig.heading = Math.atan2(-u.x, -u.z); a.fig.root.rotation.y = a.fig.heading;
+        a = { fig: role === 'wolf' || role === 'troll' ? new Beast(role, u) : role === 'ram' || role === 'catapult' ? new Ram(side,role) : role === 'rider' ? new Rider(side, Number(/\d+/.exec(key)?.[0] ?? 0)) : new Figure(side), buf: [], gone: 0, mine: null, foe: null, mate: null, step: 0, chop: 0, hold: 0, wait: 0, nap: this.actors.size % 3, ground: standY(u.x, u.z), x: u.x, z: u.z, lift: 0, shot: 0, id: Number(/\d+/.exec(key)?.[0] ?? 0), px: u.x, pz: u.z, ox: 0, oz: 0, duty: null, think: Math.random() * 0.3, leap: 0, wx: 0, wz: 0, aim: null, key }; a.fig.root.position.set(u.x, a.ground, u.z); a.fig.heading = Math.atan2(-u.x, -u.z); a.fig.root.rotation.y = a.fig.heading;
         a.fig.masked = u.masked; // whoever comes into view has not just dropped a hood, so nothing is heard
         this.actors.set(key, a); if (a.fig instanceof Figure) { const who = a, f = a.fig; f.kind = Math.floor(Math.abs(Math.sin(a.id * 12.9898 + 4.1) * 43758.5)) % 4; f.trade = this.siege && role === 'peasant' ? 'none' : null; f.onBeat = (t) => this.beat(who, t); } else if (a.fig instanceof Rider) { const who = a; a.fig.onHoof = (hard) => this.hoof(who, hard); } a.fig.ring = { size: role === 'troll' || role === 'ram' ? 1.9 : role === 'rider' ? 1.65 : 1, color: new THREE.Color(isBeast(role) ? '#f0dcb0' : uiOf(side)) }; a.fig.show();
       }
@@ -175,6 +178,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.stage.setHamlets(s.hamlets);
     U.uZone.value = s.zone ?? 999;
     const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
+    this.fighters = 0; for (const list of [s.units, s.foes, s.mates]) for (const u of list) if (u.mode === 'fight') this.fighters++;
     for (const e of s.events) this.event(e);
     const kf = s.foes.find((f) => f.role === 'king'); if (kf) this.kingSeen = { at: { x: kf.x, z: kf.z }, time: s.time, name: 'w polu widzenia' };
     this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null);
@@ -184,7 +188,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Our whole team is out, and we watch the rest from above. */
   private lost(s: Snapshot) { return s.out.every((o, q) => o || !this.friend(q)); }
   private cardId = 0; private held: (Side | null)[] = []; /** Is the own ruler a queen? */ private get queen() { return this.realms[this.side].look.queen; }
-  private swept = ''; private told = { ids: new Set<number>(), t: -9999 };
+  private swept = ''; /** How many people fight in the newest snapshot. */ private fighters = 0; private told = { ids: new Set<number>(), t: -9999 };
   private near(p: P) { return Math.max(0, 1 - Math.hypot(p.x - this.stage.cam.x, p.z - this.stage.cam.z) / (40 + this.stage.cam.d * 0.7)) * Math.max(0.5, 1 - this.stage.cam.d / 380); }
   private towerShot(x: number, z: number, fire: boolean) {
     const cam = this.stage.cam;
@@ -220,7 +224,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const fx = this.stage.fx, h = this.hud;
     if ('x' in e) this.lastEvent = { x: e.x, z: e.z };
     switch (e.e) {
-      case 'wind': { const a = this.actorNear(e.fx, e.fz); if (a && isBeast(a.fig.role)) this.sfx.voices.world(a.fig.role === 'wolf' ? 'beast-wolf' : Math.random() < 0.45 ? 'troll-spot' : 'troll-roar', (a.fig.role === 'wolf' ? 0.3 : 0.75) * this.near(e), a.fig.role === 'wolf' ? 1 : 2.5); if (a) { a.fig.strike(e.kind, e.t); a.fig.heading = Math.atan2(e.x - e.fx, e.z - e.fz); } if (e.kind === 'stone') { fx.stone(e.fx,e.fz,e.x,e.z,e.t); this.sfx.ram(this.near(a ?? e),0); } else if (e.kind === 'magic') { fx.target(e.x, e.z, CFG.fireRadius, e.t, uiOf(e.side)); fx.shot(e.fx, e.fz, e.x, e.z, true, this.siege, e.t); if (this.siege) this.towerShot(e.fx, e.fz, true); else this.sfx.shot(this.near(e), true); } else if (e.kind === 'bomb') { fx.target(e.x, e.z, S.bomb.radius, e.t, uiOf(e.side)); fx.bomb(e.fx, e.fz, e.x, e.z, e.t); } break; }
+      case 'wind': { const a = this.actorNear(e.fx, e.fz); if (a && isBeast(a.fig.role)) this.sfx.voices.world(a.fig.role === 'wolf' ? 'beast-wolf' : Math.random() < 0.45 ? 'troll-spot' : 'troll-roar', (a.fig.role === 'wolf' ? 0.3 : 0.75) * this.near(e), a.fig.role === 'wolf' ? 1 : 2.5); if (a) { a.fig.strike(e.kind, e.t); const who = this.actorNear(e.x, e.z), rival = who && who.fig.side !== a.fig.side ? who : null; a.aim = { x: e.x, z: e.z, who: rival, key: rival?.key ?? '' }; } if (e.kind === 'stone') { fx.stone(e.fx,e.fz,e.x,e.z,e.t); this.sfx.ram(this.near(a ?? e),0); } else if (e.kind === 'magic') { fx.target(e.x, e.z, CFG.fireRadius, e.t, uiOf(e.side)); fx.shot(e.fx, e.fz, e.x, e.z, true, this.siege, e.t); if (this.siege) this.towerShot(e.fx, e.fz, true); else this.sfx.shot(this.near(e), true); } else if (e.kind === 'bomb') { fx.target(e.x, e.z, S.bomb.radius, e.t, uiOf(e.side)); fx.bomb(e.fx, e.fz, e.x, e.z, e.t); } break; }
       case 'blast': fx.blast(e.x, e.z, e.small ? S.bomb.radius : CFG.fireRadius); this.sfx.blast(this.near(e) * (e.small ? 0.6 : 1)); this.stage.shake((e.small ? 0.07 : 0.16) * this.near(e)); break;
       case 'hit': {
         if (e.kind === 'fire') break;
@@ -235,8 +239,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         if (melee) { const stop = e.kind === 'blade' || e.kind === 'thrust' ? 0.05 : 0.085; if (hit) hit.hold = stop; if (by) by.hold = stop; }
         // Every person cries out alike, hooded or not, so a cry tells nothing about the role.
         if (hit && !isBeast(hit.fig.role) && hit.fig.role !== 'ram' && Math.random() < 0.15) this.sfx.voices.world('cry-hurt', 0.078 * near, 1.7, 0.95 + Math.random() * 0.1);
-        if (this.pops.length > 12) this.pops.splice(0, this.pops.length - 12);
-        this.pops.push({ x: e.x + (Math.random() - 0.5) * 1.2, z: e.z, t: performance.now(), el: String(e.n), kind: `dmg ${own ? 'ours' : 'theirs'} ${e.kind === 'stab' || e.kind === 'sweep' || e.kind === 'charge' ? 'big' : ''}` });
+        // One number for everybody a sweep has caught.
+        this.wound(e, e.kind === 'sweep' ? `s${key}` : building ? building.key : hit ?? `${e.x},${e.z}`, own, e.kind === 'stab' || e.kind === 'sweep' || e.kind === 'charge');
         if (building) {
           this.structureHit(building, e, pan, by?.fig.role === 'ram');
           break;
@@ -248,7 +252,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
           else this.sfx.shot(near, false, pan);
           break;
         }
-        if (e.kind === 'magic' || e.kind === 'bomb') break; fx.sparks(e.fx, e.fz, e.x, e.z, e.king ? '#ffc65a' : '#ffe0a8', e.kind === 'blade' ? 4 : 8);
+        if (e.kind === 'magic' || e.kind === 'bomb') break; fx.sparks(e.fx, e.fz, e.x, e.z, e.king ? '#ffc65a' : '#ffe0a8', (e.kind === 'blade' ? 4 : 8) >> (this.fighters > WOUND.fray ? 1 : 0));
         if (e.kind === 'sweep') { if (this.swept !== key) { this.swept = key; fx.slash(e.fx, e.fz, e.x, e.z, uiOf(by?.fig.side ?? this.side), true); this.sfx.hit(near, pan, true); this.stage.shake(0.2 * near); } }
         else if (e.kind === 'thrust') { fx.pierce(e.fx, e.fz, e.x, e.z, '#e8dcc0'); this.sfx.thrust(near, pan); }
         // A lance at full gallop: splinters, dust, and a jolt.
@@ -343,7 +347,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Finds everybody something to do, a few times a second. */
   private employ(a: Actor, f: Figure, dt: number) {
-    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { x: g.root.position.x, z: g.root.position.z } : null; }); a.duty = d; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'dmg love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
+    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { x: g.root.position.x, z: g.root.position.z } : null; }); a.duty = d; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
     const d = a.duty; if (d && d.face !== null && f.moving < 0.4 && f.mode !== 'fight') f.heading = d.face;
   }
   /** Where the own ruler walks right now; nobody bows to one who has been standing around for an hour. */
@@ -351,7 +355,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Hens, the cat, wild animals and the doors of the store react to a click. */
   private fondle(px: number, py: number): boolean {
     const p = this.stage.pick(px, py), g = GRANARIES[this.side]; if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
-    const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'dmg love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(`beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
+    const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(`beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
     // Somebody who is giving orders is not looking for hedgehogs.
     const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { v.world(`beast-${wild.kind}`, 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
     if (!this.selected.size && Math.abs(p.x - g.x) < 8 && p.z - g.z > -3.5 && p.z - g.z < 5) { this.stage.stores?.knock(this.side, p.x < g.x); this.sfx.build(0.35); return true; }
@@ -391,7 +395,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const q = b[i], p = b[Math.max(0, i - 1)], k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 1, f = a.fig; let x = p.x + (q.x - p.x) * k, z = p.z + (q.z - p.z) * k; a.px = x; a.pz = z;
     // People at work step up to the very tree or row, a few feet from where the rules have them.
     if (f instanceof Figure && f.role === 'peasant') { this.employ(a, f, dt); const to = a.duty?.at, gx = to ? to.x - x : 0, gz = to ? to.z - z : 0, ex = gx - a.ox, ez = gz - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (to ? 3.2 : 4.5)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
-    const vx = x - a.x, vz = z - a.z, sp = Math.hypot(vx, vz) / Math.max(dt, 0.001); f.moving += (sp - f.moving) * Math.min(1, dt * 12); if (sp > 0.6) f.heading = Math.atan2(vx, vz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
+    const vx = x - a.x, vz = z - a.z, step = Math.max(dt, 0.001), raw = Math.hypot(vx, vz) / step, ease = Math.min(1, dt * 9); a.wx += (vx / step - a.wx) * ease; a.wz += (vz / step - a.wz) * ease;
+    // Being jostled is not walking: whoever fights keeps his eyes on his rival and his feet on the ground until he really goes somewhere.
+    const pace = Math.hypot(a.wx, a.wz), fights = f.mode === 'fight', sp = (fights && pace < 2.4) || (f.mode === 'idle' && pace < 1) ? 0 : raw; f.moving += (sp - f.moving) * Math.min(1, dt * 12);
+    if (!fights) a.aim = null; else if (a.aim?.who && this.actors.get(a.aim.key) === a.aim.who) { a.aim.x = a.aim.who.x; a.aim.z = a.aim.who.z; }
+    if (a.aim) f.heading = Math.atan2(a.aim.x - x, a.aim.z - z); else if (pace > (f.mode === 'walk' || f.mode === 'work' ? 0.6 : 1.5)) f.heading = Math.atan2(a.wx, a.wz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
+    if (f instanceof Figure) f.astern = !!a.aim && Math.sin(f.heading) * a.wx + Math.cos(f.heading) * a.wz < 0;
     if (vx || vz) a.ground = standY(x, z);
     a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && INDOORS.has(f.task)); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
@@ -402,8 +411,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (a.step > 2.1) {
       a.step = 0;
       if (!(f instanceof Rider) && c.d < (this.siege ? 135 : 95)) {
-        const gain = this.siege ? Math.min(1, (135 - c.d) / 50) : 1;
-        this.sfx.step(this.near(a) * gain, surface(a));
+        // What lies under the feet takes a while to find out, so ask only for steps that will be heard.
+        const vol = this.near(a) * (this.siege ? Math.min(1, (135 - c.d) / 50) : 1); if (vol > 0.15) this.sfx.step(vol, surface(a));
       }
     }
     const sel = !!a.mine && this.selected.has(a.mine.id), ring = a.fig.ring; if (ring) { const k = f.role === 'troll' || f.role === 'ram' || f.role === 'catapult' ? 1.9 : f.role === 'rider' ? 1.65 : 1; ring.size = (sel ? 1.12 : 1.18) * k; ring.on = sel || a === this.hot; if (ring.on) ring.color.set(sel ? '#fff0c4' : uiOf(f.side)); }
@@ -488,7 +497,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.placing === 'shaft') ORES.forEach((q, i) => add(`o${i}`, q, 6, 'place seen', 'iron', q.rich ? tr('bogate złoże') : tr('małe złoże')));
     if (this.lineCost) add('cost', this.lineCost.at, 6, `place ${this.lineCost.ok ? '' : 'no'}`, 'wood', String(this.lineCost.n * (this.siege ? S.cost.wall.wood : CFG.wall.cost)));
     if (this.kingSeen && s.time - this.kingSeen.time < 60) add('k', this.kingSeen.at, 15, 'place seen foe', 'king', `${Math.round(s.time - this.kingSeen.time)} s`);
-    this.pops = this.pops.filter((p) => now - p.t < (p.kind.startsWith('dmg') && !p.kind.endsWith('love') ? 900 : 1500)); this.pops.forEach((p) => add(`p${p.t}${p.x}`, p, 5 + (now - p.t) / (p.kind.startsWith('dmg') ? 330 : 450), `pop ${p.kind}`, p.kind.startsWith('dmg') ? null : (p.kind as 'food' | 'wood' | 'stone'), p.el));
+    this.pops = this.pops.filter((p) => now - p.t < 1500); this.pops.forEach((p) => add(`p${p.t}${p.x}`, p, 5 + (now - p.t) / 450, `pop ${p.kind}`, p.kind === 'love' ? null : (p.kind as 'food' | 'wood' | 'stone'), p.el));
     return out;
   }
   /** The fight that matters most right now, and how it is going. */
@@ -524,16 +533,30 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
-  labels() {
-    const out: { key: string; x: number; y: number; role: Role | 'unknown'; cls: string; hp: number | null; icon: boolean }[] = [];
-    for (const [key, a] of this.actors) {
-      const p = this.stage.project(a.x, a.fig.root.position.y + (a.fig.role === 'troll' ? 7.4 : a.fig.role === 'ram' ? 5.6 : a.fig.role === 'rider' ? 5.9 : a.fig.role === 'wolf' ? 3.2 : 4.3), a.z); if (!p.ok) continue; const m = a.mine;
-      if (m) { const sel = this.selected.has(m.id), hurt = m.hp < 1; out.push({ key, x: p.x, y: p.y, role: m.role, cls: `ours ${CORNER[this.side]} ${sel ? 'sel' : ''} ${m.outside > 0 || (m.role === 'king' && !m.masked) ? 'warn' : ''} ${m.shield ? 'shield' : ''} ${m.vet ? 'vet' : ''}`, hp: hurt || sel ? m.hp : null, icon: true }); }
-      else if (a.foe) { const hurt = a.foe.hp !== undefined && a.foe.hp < 1; out.push({ key, x: p.x, y: p.y, role: a.foe.role ?? 'unknown', cls: isBeast(a.foe.role) ? 'foe wild' : `foe ${CORNER[a.foe.side]} ${a.foe.vet ? 'vet' : ''}`, hp: hurt ? a.foe.hp! : null, icon: true }); }
-      else if (a.mate) out.push({ key, x: p.x, y: p.y, role: a.mate.role ?? 'unknown', cls: `mate ${CORNER[a.mate.side]}`, hp: (a.mate.hp ?? 1) < 1 ? a.mate.hp! : null, icon: true });
+  labels(): Mark[] {
+    const out: Mark[] = [];
+    for (const a of this.actors.values()) {
+      const r = a.fig.role, u = a.mine ?? a.foe ?? a.mate; if (!u) continue;
+      const p = this.stage.project(a.x, a.fig.root.position.y + (r === 'troll' ? 7.4 : r === 'ram' ? 5.6 : r === 'rider' ? 5.9 : r === 'wolf' ? 3.2 : 4.3), a.z); if (!p.ok) continue;
+      const m = a.mine, sel = !!m && this.selected.has(m.id), hp = u.hp ?? 1, role = u.role ?? 'unknown';
+      out.push({ x: p.x, y: p.y, side: m ? this.side : isBeast(role as Role) ? -1 : (a.foe ?? a.mate)!.side, role, hp: hp < 1 || sel ? hp : null, faint: !a.foe, sel, warn: !!m && (m.outside > 0 || (m.role === 'king' && !m.masked && !this.siege)), shield: !!m?.shield, vet: !!u.vet });
     }
-    for (const [k, { t, v }] of this.keeps) if ((v.hp < 1 && v.built === 1) || (v.id !== null && v.id === this.tower)) { const p = this.stage.project(v.x, t.root.position.y + t.top + 4, v.z); if (p.ok) out.push({ key: `w${k}`, x: p.x, y: p.y, role: 'tower', cls: v.side === this.side ? 'ours' : 'foe', hp: v.hp, icon: false }); }
-    this.stand.forEach((q, i) => { const hp = this.stage.stands?.hp(i) ?? 1; if (hp >= 1 || hp <= 0) return; const p = this.stage.project(q.x, 9, q.z); if (p.ok) out.push({ key: `s${i}`, x: p.x, y: p.y, role: 'tower', cls: 'foe', hp, icon: false }); });
+    for (const { t, v } of this.keeps.values()) if ((v.hp < 1 && v.built === 1) || (v.id !== null && v.id === this.tower)) { const p = this.stage.project(v.x, t.root.position.y + t.top + 4, v.z); if (p.ok) out.push({ x: p.x, y: p.y, side: v.side, role: 'tower', hp: v.hp, bare: true }); }
+    this.stand.forEach((q, i) => { const hp = this.stage.stands?.hp(i) ?? 1; if (hp >= 1 || hp <= 0) return; const p = this.stage.project(q.x, 9, q.z); if (p.ok) out.push({ x: p.x, y: p.y, side: -1, role: 'tower', hp, bare: true }); });
+    return out;
+  }
+  /** What blows have cost lately. Blows on one person add up in one number instead of raining over him. */
+  private wounds: { x: number; z: number; n: number; t: number; last: number; key: unknown; own: boolean; big: boolean }[] = [];
+  private wound(e: Extract<GameEvent, { e: 'hit' }>, key: unknown, own: boolean, big: boolean) {
+    const now = performance.now(), was = this.wounds.find((w) => w.key === key && now - w.t < WOUND.gather);
+    if (was) { was.n = e.kind === 'sweep' ? Math.max(was.n, e.n) : was.n + e.n; was.last = now; was.big ||= big; return; }
+    // In a skirmish every number is worth reading. In a battle only the heavy blows and the king are, and never many at once.
+    const fray = this.fighters > WOUND.fray; if (fray && !big && !e.king) return; if (this.near(e) < 0.12 || this.wounds.length >= (fray ? WOUND.few : WOUND.most) || this.wounds.some((w) => dist(w, e) < WOUND.apart)) return;
+    this.wounds.push({ x: e.x, z: e.z, n: e.n, t: now, last: now, key, own, big: big || e.king });
+  }
+  losses(): Loss[] {
+    const now = performance.now(), out: Loss[] = []; this.wounds = this.wounds.filter((w) => now - w.last < WOUND.stay);
+    for (const w of this.wounds) { const p = this.stage.project(w.x, standY(w.x, w.z) + 5 + (now - w.t) / 700, w.z); if (p.ok) out.push({ x: p.x, y: p.y, n: w.n, k: (now - w.last) / WOUND.stay, own: w.own, big: w.big }); }
     return out;
   }
   /** Who stands on this spot. Events speak of the newest snapshot, while figures are drawn a moment late, so the newest position counts. */
@@ -564,7 +587,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
       if (hit && !a) { this.poke('peasant'); this.sfx.voices.reply(this.mood(hit)); }
-      if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), pet = q && this.stage.dogs.pet(q); if (pet) { this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'dmg love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
+      if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), pet = q && this.stage.dogs.pet(q); if (pet) { this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
       const keep = a ? null : this.towerAt(e.clientX, e.clientY, true); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE; }
