@@ -41,7 +41,7 @@ function seam(x: number, z: number): { b: Biome; next: Biome; mix: number } {
 /** What grows at a point. In the open lands plants follow the painted border. */
 export const landAt = (p: P): Biome => (OPEN ? seam(p.x, p.z).b : biomeAt(p));
 /** Green lands have dry places. */
-const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biome, string>> = { meadow: '#93905a', blossom: '#a09a68', heath: '#8f8258', swamp: '#6b6c48' };
+const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biome, string>> = { meadow: '#8a9456', blossom: '#98a066', heath: '#8f8258', swamp: '#6b6c48' };
 
 /** What stands on the ground: its shade, and the colour of what it sheds. */
 export interface Shade { x: number; z: number; s: number; drop?: string }
@@ -50,7 +50,7 @@ function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   const X = GROUND.x, N = GROUND.n, S = GROUND.s, step = 2.3, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
   const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
   const ground = (px: number, pz: number): string => { const s = shore(px, pz); if (s < 1) return 'wet'; const e = seam(px, pz); if (s + (noise2(px * 0.2 + 5, pz * 0.2) - 0.5) * 6 < 7.5) return `sand/${e.b}`;
-    if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4; return d > 0.68 ? `${e.b}~dry~2` : d > 0.59 ? `${e.b}~dry~1` : e.b; };
+    if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4; return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
   const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], hex = (c: string) => `#${c.split(',').map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`, all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
     // Grass by the snow is withered first and white later.
     const to = next === 'dry' ? DRY[own as Biome]! : next === 'snow' ? '#b3b49a' : LAND[next as Biome].ground, m = (own === 'snow' ? 0.14 : 0.21) * Number(n); return all.map((c) => blend(c, to, m)) as [string, string, string]; };
