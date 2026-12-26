@@ -5,6 +5,7 @@ import type { P } from '../../../shared/types.ts';
 import { C, Geo, duskify, rng, solidMat } from './geo.ts';
 import { keg } from './buildings.ts';
 import { gable } from './parts.ts';
+import { landmark, prop, themeOf } from './villages.ts';
 import { height } from './terrain.ts';
 
 import { ponds } from './ground.ts';
@@ -16,9 +17,9 @@ function stall(g: Geo, r: () => number, tone: string) {
   for (let i = 0; i < 6; i++) g.box(0.5, 0.08, 2.1, i % 2 ? '#efe6d2' : tone, -1.25 + i * 0.5, 2.42, 0, [0.27, 0, 0]); for (let i = 0; i < 6; i++) g.box(0.5, 0.26, 0.05, i % 2 ? '#efe6d2' : tone, -1.25 + i * 0.5, 2.03, 1.02);
   for (let i = 0; i < 14; i++) g.ball(0.13, ['#d0402f', '#e0a035', '#86a94a'][Math.floor(i / 5)], -1.1 + (i % 5) * 0.2 + Math.floor(i / 5) * 0.72, 1.1, 0.05 + (i % 3) * 0.2); keg(g, 1.9, 0, 0.3); void r;
 }
-function well(g: Geo, r: () => number, snow: boolean) {
+function well(g: Geo, r: () => number, snow: boolean, roof: string[]) {
   g.cyl(1, 1.17, 1.45, 12, C.stoneDark, 0, 0.2, 0); for (let y = 0; y < 2; y++) for (let i = 0; i < 10; i++) g.at(0, 0, 0, (i + (y % 2) / 2) * 0.628, () => g.box(0.6, 0.39, 0.25, [C.stone, C.stoneLight, '#8b8e9b'][Math.floor(r() * 3)], 0, 0.17 + y * 0.4, 1.05, undefined, 0.09)); g.cyl(1.16, 1.16, 0.15, 12, C.stoneLight, 0, 0.98, 0); g.cyl(0.8, 0.8, 0.05, 12, '#2b4d66', 0, 1.05, 0);
-  for (const x of [-1, 1]) g.box(0.17, 2.2, 0.17, C.timberDark, x, 2, 0); g.cyl(0.1, 0.1, 2.1, 7, C.timber, 0, 2.4, 0, [0, 0, Math.PI / 2]); g.cyl(0.2, 0.15, 0.3, 8, C.timber, 0.15, 1.7, 0); g.box(0.04, 0.6, 0.04, '#c0a67c', 0.15, 2.1, 0); gable(g, r, 1.35, 0.8, 2.95, 0.7, ['#8f5a48', '#9c6552'], false, snow ? 0.85 : 0);
+  for (const x of [-1, 1]) g.box(0.17, 2.2, 0.17, C.timberDark, x, 2, 0); g.cyl(0.1, 0.1, 2.1, 7, C.timber, 0, 2.4, 0, [0, 0, Math.PI / 2]); g.cyl(0.2, 0.15, 0.3, 8, C.timber, 0.15, 1.7, 0); g.box(0.04, 0.6, 0.04, '#c0a67c', 0.15, 2.1, 0); gable(g, r, 1.35, 0.8, 2.95, 0.7, roof, false, snow ? 0.85 : 0);
 }
 function cart(g: Geo, r: () => number, load: string) {
   g.box(1.7, 0.13, 2.8, C.timber, 0, 0.95, 0); for (const x of [-0.85, 0.85]) { g.box(0.1, 0.55, 2.8, C.timber, x, 1.28, 0); for (const z of [-0.8, 0.8]) { g.cyl(0.6, 0.6, 0.13, 10, C.timberDark, x * 1.2, 0.6, z, [0, 0, Math.PI / 2]); g.cyl(0.4, 0.4, 0.15, 10, C.timber, x * 1.2, 0.6, z, [0, 0, Math.PI / 2]); } g.box(0.1, 0.1, 1.9, C.timber, x * 0.6, 0.85, 2.2, [0.18, 0, 0]); } for (let i = 0; i < 6; i++) g.lump(0.42, load, (i % 2 - 0.5) * 0.8, 1.35 + r() * 0.15, -1 + Math.floor(i / 2) * 0.85, 0.15, 1, 0.8);
@@ -143,26 +144,29 @@ export function buildDetails() {
   if (!OPEN) return { group, footprints, yards };
 
   HAMLETS.forEach((h, k) => {
-    const g = new Geo(90 + k);
+    const g = new Geo(90 + k), t = themeOf(k), snow = biomeAt(h) === 'snow';
     // Place the well first. Search around the square if the original slot faces a road or a door.
-    for (let what = 0; what < 4; what++) {
-      const start = 85 + 90 * (what - k) + (k % 2) * 6;
+    for (let what = 0; what < 5; what++) {
+      const start = 85 + 90 * (what - k) + (k % 2) * 6 + (what === 4 ? 45 : 0);
       let p: P | undefined;
       for (let j = 0; j < 72; j++) {
         const a = (start + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 5) * Math.PI / 180;
-        const q = { x: h.x + Math.cos(a) * 12.6, z: h.z + Math.sin(a) * 12.6 };
+        const far = (what === 4 ? 10.6 : 11.6) + ((k * 3 + what * 2) % 4) * 0.7, q = { x: h.x + Math.cos(a) * far, z: h.z + Math.sin(a) * far };
         if (roadDist(q) < 2.6 || HOUSES.some(house => dist(house, q) < 6.3)) continue;
         if (yards[k].some(other => dist(other, q) < 5.2) || !levelSite(q, 2, 0.06)) continue;
         p = q;
         break;
       }
-      if (!p) break;
+      if (!p) continue;
       yards[k].push(p);
       const face = Math.atan2(h.x - p.x, h.z - p.z);
       g.at(p.x, height(p.x, p.z), p.z, face, () => {
-        if (what === 0) well(g, r, biomeAt(h) === 'snow');
-        else if (what === 1) stall(g, r, CLOTH[k % 4]);
-        else if (what === 2) cart(g, r, biomeAt(h) === 'desert' ? '#c98a4a' : '#d9b45c');
+        const thing = t.props[what - 1];
+        if (what === 0) well(g, r, snow, t.roof);
+        else if (what === 4) landmark(g, r, t.mark, t, snow);
+        else if (thing === 'stall') stall(g, r, CLOTH[k % 4]);
+        else if (thing === 'cart') cart(g, r, biomeAt(h) === 'desert' ? '#c98a4a' : '#d9b45c');
+        else if (thing !== 'kegs') prop(g, r, thing, snow);
         else { for (const [x, z] of [[0, 0], [0.9, 0.2], [0.4, 0.9]]) keg(g, x, 0, z); g.box(0.9, 0.8, 0.9, '#a07a50', -1.1, 0.4, 0.2, [0, 0.3, 0]); g.box(0.7, 0.6, 0.7, '#8f6b47', -1, 1.1, 0.2, [0, 0.6, 0]); }
       });
       footprints.push({ x: p.x, z: p.z, r: 2.3 });

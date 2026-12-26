@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { themeOf, type Build } from './villages.ts';
 import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
 import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
@@ -111,11 +112,12 @@ const STYLE: Record<Biome, { plaster: string; tile: string[]; thatch: string[]; 
 };
 function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
   const village = HOUSE_OF[HOUSES.indexOf(h)] ?? 0;
-  const style = (village + Math.floor(village / 4)) % 4;
-  const r = rng(90 + (i % 14)), y0 = height(h.x, h.z) - 0.1, wall = [3.1, 3.55, 3.25, 3.7][style], land = biomeAt(h), st = STYLE[land];
-  const thatch = style === 2 || (style !== 1 && h.kind === 3);
+  // On open land every village has a way of building of its own; in the valley four ways go round.
+  const own = OPEN ? themeOf(village) : null, style = own ? ({ braced: 1, thatched: 2, porch: 3 } as Partial<Record<Build, number>>)[own.build] ?? 0 : (village + Math.floor(village / 4)) % 4;
+  const r = rng(90 + (i % 14)), y0 = height(h.x, h.z) - 0.1, wall = [3.1, 3.55, 3.25, 3.7][style], land = biomeAt(h), st = own ? { ...STYLE[land], plaster: own.plaster, tile: own.roof, thatch: own.roof } : STYLE[land];
+  const thatch = own ? own.build === 'thatched' || own.build === 'turf' : style === 2 || (style !== 1 && h.kind === 3);
   const rise = h.d * (land === 'snow' ? 0.82 : [0.64, 0.76, 0.59, 0.7][style]);
-  const paint = st.shutter[(village + Math.floor(village / 4)) % 2];
+  const paint = own ? own.paint : st.shutter[(village + Math.floor(village / 4)) % 2];
   g.at(h.x, y0, h.z, h.rot, () => l.at(h.x, y0, h.z, h.rot, () => {
     const w = h.w / 2, d = h.d / 2, top = 0.8 + wall, beam = (x: number, y: number, z: number, a: number, len: number) => g.box(0.18, len, 0.14, C.timber, x, y, z, [0, 0, a]);
     g.box(h.w + 0.3, 1.0, h.d + 0.3, C.stoneDark, 0, 0.25, 0); for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { const len = k % 2 ? h.d : h.w, f = (k % 2 ? w : d) + 0.15; for (let y = 0; y < 2; y++) for (let x = -len / 2 + 0.1 + y * 0.35; x < len / 2; x += 0.78) g.box(0.7, 0.36, 0.16, [C.stone, C.stoneLight, '#8d90a0'][Math.floor(r() * 3)], x + 0.2, 0.22 + y * 0.38, f, undefined, 0.09); });
@@ -127,6 +129,15 @@ function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
     const win = (x: number, y: number, z: number, ry: number, box = true) => g.at(x, y, z, ry, () => l.at(x, y, z, ry, () => pane(g, l, r, paint, box && land !== 'snow' && land !== 'desert')));
     win(w * 0.42, 2.45, d + 0.02, 0); win(w * 0.35, 2.45, -d - 0.02, Math.PI); win(-w * 0.55, 2.45, -d - 0.02, Math.PI, false); win(w + 0.02, 2.45, d * 0.45, Math.PI / 2); win(-w - 0.02, 2.45, -d * 0.45, -Math.PI / 2); g.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => l.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => { l.cyl(0.26, 0.26, 0.06, 8, C.glow, 0, 0, 0.08, [Math.PI / 2, 0, 0], 0); g.add(new THREE.TorusGeometry(0.31, 0.07, 4, 9), C.timberDark, 0, 0, 0.1); }));
     gable(g, r, w, d, top, rise, thatch ? st.thatch : st.tile, thatch, land === 'snow' ? 0.72 : 0); if (land === 'swamp') for (let k = 0; k < 7; k++) { const t = 0.2 + r() * 0.7, s = r() > 0.4 ? 1 : -1; g.lump(0.3 + r() * 0.3, '#7f9a56', (r() - 0.5) * h.w, top + rise + 0.24 - t * (rise + 0.45), s * t * (d + 0.75), 0.25, 1, 0.45); }
+    if (own?.build === 'log') {
+      // Round logs with crossed ends.
+      for (let y = 1.05, k = 0; y < top - 0.1; y += 0.36, k++) for (const s of [-1, 1]) { g.cyl(0.17, 0.17, h.w + 0.7, 6, k % 2 ? '#9a7450' : '#845f40', 0, y, s * (d - 0.02), [0, 0, Math.PI / 2]); g.cyl(0.17, 0.17, h.d + 0.7, 6, k % 2 ? '#8d6846' : '#7a573b', s * (w - 0.02), y + 0.18, 0, [Math.PI / 2, 0, 0]); }
+    } else if (own?.build === 'stone') masonry(g, r, h.w + 0.12, h.d + 0.12, 0.85, top - 0.1, 34);
+    else if (own?.build === 'turf') for (let k = 0; k < 26; k++) { const t = 0.08 + r() * 0.85, s = k % 2 ? 1 : -1; g.lump(0.2 + r() * 0.28, land === 'snow' ? '#eef3fa' : ['#7f9a56', '#6d8a4a', '#94a862'][k % 3], (r() - 0.5) * h.w * 1.1, top + rise + 0.3 - t * (rise + 0.45), s * t * (d + 0.75), 0.3, 0, 0.4); if (k % 5 === 0 && land !== 'snow') g.ball(0.09, '#f3ead8', (r() - 0.5) * h.w, top + rise + 0.45 - t * (rise + 0.45), s * t * (d + 0.75)); }
+    else if (own?.build === 'turret' && i % 2 === 0) {
+      // A round stair at the back corner.
+      g.cyl(1.05, 1.15, top + 1.5, 10, st.plaster, -w + 0.1, (top + 1.5) / 2, -d + 0.1); g.cyl(1.22, 1.22, 0.9, 10, C.stoneDark, -w + 0.1, 0.4, -d + 0.1); g.cyl(1.16, 1.16, 0.16, 10, C.timber, -w + 0.1, top, -d + 0.1); for (const a of [2.4, 3.6, 4.6]) l.box(0.26, 0.6, 0.26, C.glow, -w + 0.1 + Math.sin(a) * 0.98, top + 0.85, -d + 0.1 + Math.cos(a) * 0.98, [0, a, 0], 0); spire(g, -w + 0.1, top + 1.5, -d + 0.1, 1.35, 2.3, 10, st.tile[0]); if (land === 'snow') g.cone(0.75, 1.4, 10, '#f4f8fd', -w + 0.1, top + 3.2, -d + 0.1);
+    }
     if (style === 1) {
       // Cross braces in the high gables.
       for (const sign of [-1, 1]) for (const k of [-1, 1])

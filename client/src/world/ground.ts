@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, borderAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
+import { H, MAP, OPEN, GRANARIES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, W, WONDERS, bank, biomeAt, borderAt, dist, inSite, roadDist, type Biome } from '../../../shared/map.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
 import { SAND, noise2, shore } from './coast.ts';
 import { GROVE, LAND } from './theme.ts';
+import { themeOf } from './villages.ts';
 
 /** The painted ground: soft grass, winding paths and shade under everything that stands on it. */
 export const groundTexture: { value: THREE.Texture | null } = { value: null };
@@ -20,7 +21,7 @@ export function ponds(): Pond[] {
   }
   return all;
 }
-const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * k)).join()})`; };
+const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, blend = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `#${p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('')}`; };
 
 /** Two lands grow into each other over this many metres on either side of the border. */
 const SEAM = 13, ORDER: Biome[] = ['swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'];
@@ -45,13 +46,46 @@ const GREENS = ['meadow', 'blossom', 'heath', 'swamp'], DRY: Partial<Record<Biom
 
 /** What stands on the ground: its shade, and the colour of what it sheds. */
 export interface Shade { x: number; z: number; s: number; drop?: string }
+const hex = (c: string) => `#${c.split(',').map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+/**
+ * Bare earth, leaves or gravel over the ground of the open lands. `far` says how many metres a point lies outside; the edge wanders, thins out over `soft` metres and leaves crumbs behind,
+ * so nothing ends along a line. Pieces of one colour are filled together.
+ */
+function cover(x: CanvasRenderingContext2D, r: () => number, q: P, R: number, far: (p: P) => number, tones: string[], soft = 5, grain = 0.85) {
+  const heaps = new Map<string, { m: number; col: string; path: Path2D }>(), step = grain * 0.95;
+  for (let j = -R; j <= R; j += step) for (let i = -R; i <= R; i += step) {
+    const p = { x: q.x + i + (r() - 0.5) * step, z: q.z + j + (r() - 0.5) * step }, out = far(p); if (out > soft * 1.3) continue;
+    const n = noise2(p.x * 0.17 + 50, p.z * 0.17 + 9) * 0.5 + noise2(p.x * 0.5 + 5, p.z * 0.5 + 70) * 0.3 + noise2(p.x * 1.4, p.z * 1.4 + 30) * 0.2 - 0.5, e = out - soft * 0.22 + n * soft * 2.2; let rad = grain * (0.85 + r() * 0.45);
+    if (e > 0) { if (e > soft * 0.5 || r() > 0.16 * (1 - e / (soft * 0.5))) continue; rad *= 0.45; }
+    // Three steps from the ground around it to its own colour.
+    const under = LAND[landAt(p)].ground, m = e > -soft * 0.12 ? 0.62 : e > -soft * 0.3 ? 0.36 : e > -soft * 0.5 ? 0.16 : 0, t = Math.max(0, Math.min(tones.length - 1, Math.floor((0.5 + (noise2(p.x * 0.24 + 31, p.z * 0.24) - 0.5) * 1.5 + (r() - 0.5) * 0.45) * tones.length))), col = blend(tones[t], under, m);
+    let own = heaps.get(col); if (!own) heaps.set(col, (own = { m, col, path: new Path2D() })); const heap = own.path, n2 = 5 + Math.floor(r() * 3), a0 = r() * 6.283; for (let k = 0; k < n2; k++) { const a = a0 + (k / n2) * 6.283, d = rad * (0.75 + r() * 0.4), ax = p.x + Math.cos(a) * d, az = p.z + Math.sin(a) * d * 0.85; if (k) heap.lineTo(ax, az); else heap.moveTo(ax, az); } heap.closePath();
+  }
+  // The blended pieces first: what lies thick covers their edges.
+  for (const h of [...heaps.values()].sort((a, b) => b.m - a.m)) { x.fillStyle = h.col; x.fill(h.path); }
+}
+const shades = (c: string) => [blend(c, '#2c2418', 0.13), blend(c, '#2c2418', 0.05), blend(c, '#fff2d0', 0.03), blend(c, '#fff2d0', 0.13)];
+/** Metres outside a rectangle that is turned like a site. */
+const outside = (q: { x: number; z: number; rot: number; w: number; d: number }, p: P) => { const dx = p.x - q.x, dz = p.z - q.z, s = Math.sin(q.rot), k = Math.cos(q.rot); return Math.max(Math.abs(dx * k - dz * s) - q.w / 2, Math.abs(dx * s + dz * k) - q.d / 2); };
+/** Metres from a line between two points. */
+const along = (a: P, b: P, p: P) => { const vx = b.x - a.x, vz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(p.x - a.x - t * vx, p.z - a.z - t * vz); };
+/** The ground people of a village trod: the square, the yards and the ways between them, so its shape follows the houses. */
+function villageGround(x: CanvasRenderingContext2D, r: () => number, h: P, k: number) {
+  const land = LAND[biomeAt(h)].ground, own = HOUSES.filter((_, i) => HOUSE_OF[i] === k), t = themeOf(k), cold = biomeAt(h) === 'snow';
+  cover(x, r, h, 24, (p) => Math.min(dist(h, p) - 8.6, ...own.map((q) => Math.min(outside(q, p) - 2.1, along(h, q, p) - 2.6))), shades(blend(cold ? '#a39a88' : '#96805a', land, 0.24)), 4);
+  const inner = 7.6; if (t.square === 'green') { cover(x, r, h, 11, (p) => dist(h, p) - 5, shades(cold ? '#cfd9e2' : blend('#6f8a4c', land, 0.45)), 3, 0.7); return; }
+  cover(x, r, h, 12, (p) => dist(h, p) - inner, shades(blend(t.square === 'earth' ? '#b89a6c' : '#a2937c', land, 0.1)), 3, 0.7); if (t.square === 'earth') return;
+  // Stones laid in rings, with gaps where they were carried off.
+  const big = t.square === 'slabs', heaps = [new Path2D(), new Path2D(), new Path2D()], step = big ? 1.15 : 0.78; for (let R = 0.9; R < inner; R += step) { const n = Math.round((R * 6.283) / (step * 1.12)), o = r() * 6; for (let i = 0; i < n; i++) { const a = o + (i / n) * 6.283, p = { x: h.x + Math.cos(a) * R, z: h.z + Math.sin(a) * R }; if (noise2(p.x * 0.5 + 9, p.z * 0.5) * 0.7 + r() * 0.3 > 1.05 - (R / inner) * 0.42) continue; const c = heaps[Math.floor(r() * 3)], u = step * 0.4, v = (3.1416 * R) / n * 0.84, C = Math.cos(a), S = Math.sin(a); [[-u, -v], [u, -v], [u, v], [-u, v]].forEach(([f, g], j) => { const F = f + (r() - 0.5) * 0.14, G = g + (r() - 0.5) * 0.14, ax = p.x + C * F - S * G, az = p.z + S * F + C * G; if (j) c.lineTo(ax, az); else c.moveTo(ax, az); }); c.closePath(); } }
+  (big ? ['#b9b4a8', '#a9a59b', '#c4beb0'] : ['#a19c92', '#918d86', '#b0a99b']).forEach((c, i) => { x.fillStyle = blend(c, land, 0.08); x.fill(heaps[i]); });
+}
 /** Ground of the open lands: a mosaic of small facets in a few clean tones, with cut edges between the regions instead of a blur. */
 function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, trees: Shade[]) {
   const X = GROUND.x, N = GROUND.n, S = GROUND.s, step = 2.3, nx = Math.ceil((2 * X) / step), nz = Math.ceil((N + S) / step), any = () => ({ x: (r() - 0.5) * 2 * X, z: r() * (N + S) - N });
   const trace = (to: CanvasRenderingContext2D | Path2D, px: number, pz: number, rad: number, sq: number) => { const n = 6 + Math.floor(r() * 4), a0 = r() * 6.283, t = r() * 3.14, c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, d = rad * (0.68 + r() * 0.42), u = Math.cos(a) * d, v = Math.sin(a) * d * sq; const ax = px + u * c - v * s, az = pz + u * s + v * c; if (i) to.lineTo(ax, az); else to.moveTo(ax, az); } to.closePath(); }, shard = (px: number, pz: number, rad: number, col: string, sq = 0.7) => { x.fillStyle = col; x.beginPath(); trace(x, px, pz, rad, sq); x.fill(); };
   const ground = (px: number, pz: number): string => { const s = shore(px, pz); if (s < 1) return 'wet'; const e = seam(px, pz); if (s + (noise2(px * 0.2 + 5, pz * 0.2) - 0.5) * 6 < 7.5) return `sand/${e.b}`;
     if (e.mix) return `${e.b}~${e.next}~${e.mix}`; if (!GREENS.includes(e.b)) return e.b; const d = noise2(px * 0.035 + 70, pz * 0.045 + 15) * 0.6 + noise2(px * 0.13 + 9, pz * 0.13 + 80) * 0.4; return d > 0.71 ? `${e.b}~dry~2` : d > 0.62 ? `${e.b}~dry~1` : e.b; };
-  const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], hex = (c: string) => `#${c.split(',').map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`, all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
+  const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const [own, next, n] = k.split('~'), l = LAND[own as Biome], all: [string, string, string] = [hex(l.spots[1]), l.ground, hex(l.spots[0])]; if (!next) return all;
     // Grass by the snow is withered first and white later.
     const to = next === 'dry' ? DRY[own as Biome]! : next === 'snow' ? '#b3b49a' : LAND[next as Biome].ground, m = (own === 'snow' ? 0.14 : 0.21) * Number(n); return all.map((c) => blend(c, to, m)) as [string, string, string]; };
   const gx = new Float32Array((nx + 1) * (nz + 1)), gz = new Float32Array(gx.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { gx[j * (nx + 1) + i] = -X + (i + (r() - 0.5) * 0.75) * step; gz[j * (nx + 1) + i] = -N + (j + (r() - 0.5) * 0.75) * step; }
@@ -79,11 +113,10 @@ function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   // Dunes and drifts: a lit back and a shaded lee side, in groups.
   const dune = (px: number, pz: number, l: number, hi: string, lo: string) => { const b = l * (0.16 + r() * 0.08), back = [[-0.28, -0.75], [-0.05, -1], [0.2, -0.7]], keel = [[0.2, -0.35], [-0.05, -0.5], [-0.28, -0.35]], lee = [[0.2, 0.3], [-0.05, 0.45], [-0.28, 0.3]]; x.save(); x.translate(px, pz); x.rotate(0.25 * Math.sin(px * 0.03) + (r() - 0.5) * 0.25); const shape = (col: string, pts: number[][]) => { x.fillStyle = col; x.beginPath(); for (const [u, v] of pts) x.lineTo(u * l, v * b); x.fill(); }; shape(lo, [[-0.5, 0], ...keel.slice().reverse(), [0.5, 0], ...lee]); shape(hi, [[-0.5, 0], ...back, [0.5, 0], ...keel]); x.restore(); };
   for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, 'rgba(246,218,158,.75)', 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
-  // The floor of a forest, gravel around the rocks, bare earth before a lair, mud around still water.
-  const patch = (q: P, R: number, n: number, cols: string[]) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R; shard(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, 0.7 + r() * 1.7, cols[i % cols.length], 0.75); } };
-  for (const f of FORESTS) { const c = GROVE[f.grove].ground.split(',').map(Number), tone = (k: number) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join()})`; for (let i = 0; i < 46; i++) { const g = i * 2.4, d = Math.sqrt((i + 0.5) / 46) * f.r * 1.08; shard(f.x + Math.cos(g) * d, f.z + Math.sin(g) * d, 3.2, tone(1), 0.9); } patch(f, f.r * 1.1, 130, [tone(f.grove === 'snow' ? 0.94 : 0.88), tone(1.1)]); }
-  for (const q of ROCKS) { patch(q, 9.4, 26, ['rgba(150,148,140,.7)']); patch(q, 7.6, 60, ['#a8a69c', '#96958e', '#b8b5a8']); } for (const q of PACKS) patch(q, 5.4, 34, ['rgba(128,104,76,.8)', 'rgba(150,124,90,.8)']);
-  for (const q of ponds()) for (let i = 0; i < 22; i++) { const a = i * 0.286; shard(q.x + Math.cos(a) * (q.r + 0.3), q.z + Math.sin(a) * (q.r + 0.3) * 0.86, 0.9 + r() * 0.5, i % 2 ? '#5e5a40' : '#6d6848', 0.8); }
+  // The floor of a forest reaches as far as its trees do, gravel lies around the rocks, bare earth before a lair, mud around still water.
+  for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
+  for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
+  for (const q of ponds()) cover(x, r, q, q.r + 5, (p) => Math.hypot(p.x - q.x, (p.z - q.z) / 0.86) - q.r - 1.2, shades('#66614a'), 2.6, 0.6);
   // Shade under everything, with what the trees let fall.
   for (const t of trees) { shard(t.x + 0.45 * t.s, t.z + 0.12 * t.s, 2.1 * t.s, 'rgba(30,44,40,.2)', 0.85); shard(t.x + 0.2 * t.s, t.z, 1.25 * t.s, 'rgba(30,44,40,.22)', 0.9); if (t.drop) for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 3; shard(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.16 + r() * 0.2, t.drop, 0.6); } }
 }
@@ -116,15 +149,17 @@ export function paintGround(trees: Shade[]) {
   // In the open realm people only trod the grass a little; the valley has real roads.
   const trod = OPEN; if (trod) { roads('rgba(122,98,66,.12)', 2.4, 0, 0.7); roads('rgba(122,98,66,.1)', 1.5, 0, 0.7); for (const o of [-0.55, 0.55]) roads('rgba(112,88,60,.13)', 0.4, o, 0.25); } else { x.filter = 'blur(7px)'; roads('rgba(70,64,44,.34)', 6.4); x.filter = 'none'; }
   const round = (rad: number, col: string) => { if (OPEN) return; x.fillStyle = col; for (const [h, k] of [...HOMES.map((q) => [q, 1.7] as const)]) { x.beginPath(); for (let i = 0; i <= 30; i++) { const a = (i / 30) * Math.PI * 2, d = rad * k * (0.95 + ((i * 7) % 5) * 0.025); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d * 0.95); } x.fill(); } };
-  const yard = (g: number, col: string) => { x.fillStyle = col; for (const q of CASTLES) { if (OPEN) { x.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, d = g * 1.55 * (0.95 + ((i * 7) % 5) * 0.022); x.lineTo(q.x + Math.cos(a) * d, q.z + (q.rot ? -1 : 1) * 0.6 + Math.sin(a) * d); } x.fill(); continue; } x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.fillRect(-g, -g, 2 * g, 2 * g); x.restore(); } };
+  const yard = (g: number, col: string) => { if (OPEN) return; x.fillStyle = col; for (const q of CASTLES) { x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.fillRect(-g, -g, 2 * g, 2 * g); x.restore(); } };
   if (!OPEN) for (const h of HOMES) { blob(h.x, h.z, HOME_R + 3, '196,190,120', 0.5); }
-  // Each village stands on its own trodden ground, so that its edge is plain to see.
-  HAMLETS.forEach((h, k) => { const R = VILLAGE_R[k], own = (c: string, m: number) => blend(c, LAND[biomeAt(h)].ground, m); const ring = (rad: number, col: string) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * Math.PI * 2, d = rad * (OPEN ? 0.92 + ((i * 7) % 5) * 0.01 + noise2(h.x + Math.cos(a) * 3, h.z + Math.sin(a) * 3) * 0.1 : 0.985 + ((i * 7) % 5) * 0.008); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d); } x.fill(); }; if (k === ISLE) { ring(R - 1.5, '#9a8f5c'); ring(R - 2.4, '#a99a66'); } else { ring(R, OPEN ? own('#8d7a55', 0.5) : '#8d8257'); ring(R - 0.8, OPEN ? own('#ac946a', 0.42) : '#a59763'); } ring(9.2, '#a78c62'); ring(8.6, '#bda077'); for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 8.3; x.fillStyle = r() > 0.5 ? 'rgba(226,202,160,.5)' : 'rgba(122,100,78,.32)'; x.beginPath(); x.ellipse(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d, 0.34 + r() * 0.3, 0.26 + r() * 0.2, r() * 3, 0, 7); x.fill(); } });
+  if (OPEN) { HAMLETS.forEach((h, k) => villageGround(x, r, h, k)); for (const q of CASTLES) cover(x, r, q, 21, (p) => dist(q, p) - 14.2, shades('#9c8462'), 5); }
+  // In the valley each village stands on its own trodden ground, so that its edge is plain to see.
+  else HAMLETS.forEach((h, k) => { const R = VILLAGE_R[k], ring = (rad: number, col: string) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * Math.PI * 2, d = rad * (0.985 + ((i * 7) % 5) * 0.008); x.lineTo(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d); } x.fill(); }; if (k === ISLE) { ring(R - 1.5, '#9a8f5c'); ring(R - 2.4, '#a99a66'); } else { ring(R, '#8d8257'); ring(R - 0.8, '#a59763'); } ring(9.2, '#a78c62'); ring(8.6, '#bda077'); for (let i = 0; i < 240; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 8.3; x.fillStyle = r() > 0.5 ? 'rgba(226,202,160,.5)' : 'rgba(122,100,78,.32)'; x.beginPath(); x.ellipse(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d, 0.34 + r() * 0.3, 0.26 + r() * 0.2, r() * 3, 0, 7); x.fill(); } });
   const solid = (col: string, w: number, off = 0, wob = 0) => { if (!trod) roads(col, w, off, wob); };
   solid('#8a6d4c', 5, 0, 0.25); round(6, '#8a6d4c'); yard(9.6, '#8f7a5e'); solid('#a98760', 4.3, 0, 0.3); round(5.6, '#a98760'); yard(9, '#a08a68'); solid('#c09c70', 3.4, 0, 0.35); round(4.8, '#c09c70');
   // Wheat fields in ploughed rows, and trodden earth around the mines and ruins.
   for (const q of FIELDS) {
-    x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = OPEN ? 'none' : 'blur(6px)'; x.fillStyle = OPEN ? 'rgba(84,66,42,.4)' : 'rgba(96,72,44,.55)'; x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
+    if (OPEN) cover(x, r, q, q.r + 7, (p) => outside(q, p) - 1.6, shades('#86694a'), 3.4);
+    x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = 'blur(6px)'; x.fillStyle = 'rgba(96,72,44,.55)'; if (!OPEN) x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
     const winter = biomeAt(q) === 'snow';
     x.fillStyle = winter ? '#dce6ef' : '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); for (let i = 0; i * 1.25 < q.d; i++) { x.fillStyle = winter ? '#73583f' : '#b98f50'; x.fillRect(-w, -d + i * 1.25, q.w, 0.72); x.fillStyle = winter ? '#f0f5ff' : 'rgba(70,46,28,.45)'; x.fillRect(-w, -d + i * 1.25 + 0.78, q.w, 0.34); } x.restore();
   }
