@@ -17,7 +17,7 @@ export const LAND: Record<Biome, Land> = {
 
 /** The stronghold lands are bare, so their ground carries the picture: clear colours, and shapes cut as cleanly as the things that stand on them. */
 const BRIGHT: Record<Biome, Partial<Land>> = {
-  meadow: { ground: '#5f8a4c', spots: ['106,150,82', '76,118,70'], tuft: '#82a65c', bush: '#74a052' },
+  meadow: { ground: '#578648', spots: ['120,157,76', '53,106,65'], tuft: '#79a151', bush: '#74a052' },
   autumn: { ground: '#b0894c', spots: ['192,154,90', '158,114,62'], tuft: '#e2ae48', bush: '#d2813a' },
   blossom: { ground: '#6d965c', spots: ['130,166,106', '90,128,80'], tuft: '#92b26e', bush: '#dc8fb2' },
   snow: { ground: '#dde6f1', spots: ['248,251,255', '196,212,232'], tuft: '#c3d2d6' },
