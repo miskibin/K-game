@@ -169,7 +169,8 @@ test('at the market no kingdom has everything: two have the stone, two have more
 test('at the three wells every kingdom has the same way to stone, villages and the great oasis', () => {
   useMap('wells'); assert.equal(CASTLES.length, 3); assert.equal(HAMLETS.length, 6); assert.equal(BRIDGES.length, 0); assert.ok(bank({ x: 0, z: 40 }) < 0, 'the lake lies in the middle');
   const far = (a: { x: number; z: number }, b: { x: number; z: number }) => { let at = a, d = 0; for (const p of findPath(a, b)) { d += dist(at, p); at = p; } assert.ok(dist(at, b) < 4, `cut off ${b.x},${b.z}`); return d; };
-  for (const goals of [HAMLETS, ROCKS]) { const near = HOMES.map((h) => Math.min(...goals.map((q) => far(h, q)))); assert.ok(Math.max(...near) / Math.min(...near) < 1.1, near.join(' ')); }
+  // From the castles, not from the gates: those all face the same way.
+  for (const goals of [HAMLETS, ROCKS]) { const near = CASTLES.map((h) => Math.min(...goals.map((q) => far(h, q)))); assert.ok(Math.max(...near) / Math.min(...near) < 1.1, near.join(' ')); }
   for (const q of ROCKS) assert.ok(fits(snap('quarry', q)), `${q.x},${q.z}`); useMap('realm');
 });
 
@@ -177,7 +178,7 @@ test('the gorge gives one lord stone and the other room and timber', () => {
   useMap('gorge'); assert.equal(CASTLES.length, 2); assert.equal(HAMLETS.length, 0); assert.ok(findPath(HOMES[0], HOMES[1]).length); for (const q of ROCKS) { assert.ok(findPath(HOMES[0], q).length); assert.ok(findPath(HOMES[1], q).length); assert.ok(fits(snap('quarry', q)), `${q.x},${q.z}`); }
   const near = (list: readonly { x: number; z: number }[], r: number) => CASTLES.map((c) => list.filter((q) => dist(q, c) < r).length), stone = near(ROCKS, 80), wood = near(FORESTS, 95); assert.ok(stone[0] > 0 && stone[1] === 0, `stone ${stone}`); assert.ok(wood[1] > wood[0], `wood ${wood}`);
   const room = CASTLES.map((c) => { let n = 0; for (let x = -60; x <= 60; x += 6) for (let z = -60; z <= 60; z += 6) if (Math.hypot(x, z) < 60 && fits(snap('cottage', { x: c.x + x, z: c.z + z }))) n++; return n; }); assert.ok(room[1] > room[0], `room ${room}`); assert.ok(lift(CASTLES[1].x, CASTLES[1].z) > lift(CASTLES[0].x, CASTLES[0].z) + 4);
-  const s = new Siege(4, S.start, ['even', 'even'], undefined, 'gorge'), b = [0, 1].map((i) => new Warlord(i as 0 | 1, 'normal', () => 0.5, [0, 1], 'baron', 'gorge')); while (s.time < 240) { s.step(); for (const q of b) if (q.due(s.time)) for (const o of q.think(s.view(q.side))) s.order(q.side, o); } for (const i of [0, 1]) assert.ok(s.works(i as 0 | 1).filter((u) => u.role !== 'wall').length >= 7, `side ${i}`);
+  const s = new Siege(4, S.start, ['even', 'even'], undefined, 'gorge'), b = [0, 1].map((i) => new Warlord(i as 0 | 1, 'normal', () => 0.5, [0, 1], 'baron', 'gorge')); while (s.time < 240) { s.step(); b.forEach((q, i) => { if (q.due(s.time)) for (const o of q.think(s.view(i as 0 | 1))) s.order(i as 0 | 1, o); }); } for (const i of [0, 1]) assert.ok(s.works(i as 0 | 1).filter((u) => u.role !== 'wall').length >= 7, `side ${i}`);
   useMap('realm');
 });
 
