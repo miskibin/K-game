@@ -15,7 +15,7 @@ const id=(s:Siege)=>s.view(1).offers![0].id;
 const army=(s:Siege,side:Side,n:number,p:P=CASTLES[side])=>Array.from({length:n},(_,i)=>
   s.add(side,'knight',{x:p.x+(i%3)*1.5,z:p.z+Math.floor(i/3)*1.5}));
 function siege(n=d.pressure as number) {
-  const s=new Siege(5,['king'],['even','even','even'],[0,1,2]);
+  const s=new Siege(5,['king'],['even','even','even'],[0,1,2],'crown');
   s.owners[0]=s.owners[1]=1;
   const us=army(s,0,n,HAMLETS[0]);
   return {s,us};
@@ -66,7 +66,7 @@ test('tribute is atomic, cannot be replayed and protects flags even across a rel
   for(let i=0;i<50;i++)s.order(1,reply);
   assert.equal(s.stock[0].wood,before+d.tribute);assert.equal(s.stock[1].wood,0);
   assert.deepEqual(s.view(1).accords![0].protected,[0,1]);
-  const loaded=new Siege(5,['king'],['even','even','even'],[0,1,2]);
+  const loaded=new Siege(5,['king'],['even','even','even'],[0,1,2],'crown');
   loaded.restore(structuredClone(s.checkpoint()));
   run(loaded,d.protection-1);
   assert.equal(loaded.owners[0],1);assert.ok(!loaded.friend(0,1));
@@ -108,7 +108,7 @@ test('bot refuses a bluff, pays only out of surplus and will not fund repeated d
     const v=s.view(1);
     v.stock.wood=response==='reserve'?45:200;
     if(response==='traitor')v.traitors=[0];
-    const b=new Warlord(1,'normal',()=>0.5,[0,1,2]);
+    const b=new Warlord(1,'normal',()=>0.5,[0,1,2],'baron','crown');
     const answer=b.think(v).find(o=>o.t==='answer');
     assert.equal(answer?.yes,response==='pay',response);
     if (response==='pay') {
@@ -121,18 +121,18 @@ test('bot refuses a bluff, pays only out of surplus and will not fund repeated d
 });
 test('a bot facing two losses can cede one, and can send its own demand without moving off the flag',()=>{
   const {s}=siege(); run(s,1);
-  const a=new Warlord(0,'normal',()=>0.5,[0,1,2]);
+  const a=new Warlord(0,'normal',()=>0.5,[0,1,2],'baron','crown');
   const v=s.view(0);v.time=300;v.stock.wood=30;
   const proposal=a.think(v).find(o=>o.t==='propose');
   assert.deepEqual(proposal,demand);s.order(0,proposal!);
   run(s,4);
-  const b=new Warlord(1,'normal',()=>0.5,[0,1,2]), w=s.view(1);
+  const b=new Warlord(1,'normal',()=>0.5,[0,1,2],'baron','crown'), w=s.view(1);
   w.stock.wood=15; w.hamlets[1].flag={side:0,k:0.6,paused:false};
   const reply=b.think(w).find(o=>o.t==='answer');
   assert.ok(reply?.yes && !reply.tribute);
 });
 test('allied bots coordinate their march from their own snapshots and refuse while under attack',()=>{
-  const s=pair(), minds=([0,1] as const).map(q=>new Warlord(q,'normal',()=>0.5,s.teams));
+  const s=pair(), minds=([0,1] as const).map(q=>new Warlord(q,'normal',()=>0.5,s.teams,'baron',s.map));
   const think=(q:0|1)=>{const v=s.view(q);v.time+=400;return minds[q].think(v);};
   const proposed=think(0).find(o=>o.t==='propose');
   assert.deepEqual(proposed,joint);s.order(0,proposed!);run(s,4);
@@ -172,7 +172,7 @@ test('a bot will not launch a ram with only archers, or coordinate two incompati
   const s=pair();
   for(const u of s.units)if(u.side===1 && u.role==='knight')u.role='archer';
   s.order(0,joint);run(s,4);
-  const bot=new Warlord(1,'normal',()=>0.5,s.teams);
+  const bot=new Warlord(1,'normal',()=>0.5,s.teams,'baron',s.map);
   assert.equal(bot.think(s.view(1)).find(o=>o.t==='answer')?.yes,false);
   const w=new Siege(11,['king'],['even','even','even','even'],[0,0,1,0]);
   army(w,0,10); army(w,1,10);
@@ -186,12 +186,12 @@ test('a bot will not launch a ram with only archers, or coordinate two incompati
 test('one defender holding the flag prevents a payout even if three knights are nearby',()=>{
   const {s}=siege();s.order(0,demand);run(s,4);
   s.add(1,'spear',HAMLETS[0]);s.stock[1].wood=400;
-  const b=new Warlord(1,'normal',()=>0.5,s.teams);
+  const b=new Warlord(1,'normal',()=>0.5,s.teams,'baron',s.map);
   assert.equal(b.think(s.view(1)).find(o=>o.t==='answer')?.yes,false);
 });
 
 test('a blocked request does not keep an allied field army waiting or reveal private talks',()=>{
-  const s=pair(), bot=new Warlord(0,'normal',()=>0.5,s.teams);
+  const s=pair(), bot=new Warlord(0,'normal',()=>0.5,s.teams,'baron',s.map);
   bot.kin=s.sides.slice();
   const v=s.view(0);v.time=450;
   assert.ok(bot.think(v).some(o=>o.t==='propose'));
@@ -203,7 +203,7 @@ test('a blocked request does not keep an allied field army waiting or reveal pri
 
 test('room bots cannot form an extortion circle against one another',()=>{
   const {s}=siege();run(s,1);
-  const a=new Warlord(0,'hard',()=>0.5,s.teams);a.kin=s.sides.slice();
+  const a=new Warlord(0,'hard',()=>0.5,s.teams,'baron',s.map);a.kin=s.sides.slice();
   const v=s.view(0);v.time=300;v.stock.wood=30;
   assert.ok(!a.think(v).some(o=>o.t==='propose'));
 });
@@ -228,7 +228,7 @@ test('a concurrent trade cannot spend the same timber as a tribute',()=>{
   s.order(2,{t:'offer',to:1,give:{arms:100},want:{wood:80}});
   s.order(0,demand);run(s,4);
   const v=s.view(1);v.stock.wood=100;
-  const answers=new Warlord(1,'normal',()=>0.5,s.teams).think(v).filter(o=>o.t==='answer');
+  const answers=new Warlord(1,'normal',()=>0.5,s.teams,'baron',s.map).think(v).filter(o=>o.t==='answer');
   assert.equal(answers.length,2);
   assert.ok(answers.some(o=>o.tribute && o.yes));
   assert.ok(answers.some(o=>!o.tribute && !o.yes));

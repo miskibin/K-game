@@ -1,5 +1,6 @@
+import { wearMap } from './wear.ts';
 import * as THREE from 'three';
-import { OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -28,10 +29,31 @@ export function standY(x: number, z: number): number {
 function mottled(mat: THREE.MeshLambertMaterial) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
-    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+    base.call(mat, s, r);
+    s.uniforms.uWear = wearMap;
+    s.fragmentShader = 'uniform sampler2D uWear;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
-        float mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
-        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);`);
+        float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
+        float mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
+        vec4 marks = texture2D(uWear, vW.xz / uLand + 0.5);
+        float traffic = max(marks.r, marks.g);
+        // Break up the edges with the existing grass grain. Keep stone and snow visible.
+        float dirt = smoothstep(0.06, 0.88, traffic + mot * 0.76 - 0.035);
+        float dust = marks.b * 2.0 - 1.004;
+        vec3 soil = vec3(0.36, 0.211, 0.102) * (0.83 + mot * 0.54 + 0.18 * patchNoise);
+        soil *= 1.0 - 0.38 * uWet;
+        soil *= 1.0 + min(dust, 0.0) * 0.85;
+        soil += vec3(0.43, 0.345, 0.21) * max(dust, 0.0) * (grain + 0.37);
+        float path = dirt * smoothstep(0.0, 0.22, traffic);
+        paint = mix(paint, soil, path * (0.52 + 0.39 * green3));
+        // Rain collects in shallow, compacted patches and subsides with the existing wetness.
+        float puddle = smoothstep(0.745, 0.88, patchNoise + mot * 0.12) * path * smoothstep(0.24, 0.83, uWet);
+        paint = mix(paint, vec3(0.124, 0.143, 0.163) * (0.85 + grain * 0.3), puddle * 0.82);`)
+      .replace('gl_FragColor.rgb = dusk(', `
+        gl_FragColor.rgb += (vec3(0.63, 0.26, 0.058) * marks.a * uDusk * uDusk
+          + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
+        gl_FragColor.rgb = dusk(`);
   };
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }
@@ -119,8 +141,10 @@ function water() {
           float caps = smoothstep(0.80, 0.87, noise(p * vec2(0.16, 0.34) + vec2(t * 0.4, t * 0.2))) * smoothstep(0.5, 0.75, fine) * smoothstep(-8.0, -20.0, vB), wash = smoothstep(-1.9, -0.2, vB + sin(uTime * 0.7 + noise(p * 0.08) * 9.0) * 0.8) * smoothstep(0.3, 0.62, noise(p * 0.9 + t * 0.3) + 0.12);
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
+        ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
+        vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.
-        gl_FragColor = vec4(dusk(c, vW), uPlain);
+        gl_FragColor = vec4(cool, uPlain);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -145,18 +169,18 @@ function water() {
 function bridges() {
   const g = new Geo(8);
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
-    const n = 15, L = b.len + 0.8, y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
+    const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
       const l = -L / 2 + (L * (i + 0.5)) / n, tilt = Math.atan((-2 * 1.15 * l) / (L / 2) ** 2);
       g.box(b.w, 0.2, L / n - 0.07, C.timber, 0, y(l), l, [-tilt, 0, 0], 0.12);
     }
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= 6; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / 6; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
-      for (let i = 0; i < 6; i++) {
-        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / 6, c = a + (L - 0.6) / 6, t = Math.atan2(y(c) - y(a), c - a);
+      for (let i = 0; i <= m; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / m; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
+      for (let i = 0; i < m; i++) {
+        const a = -L / 2 + 0.3 + ((L - 0.6) * i) / m, c = a + (L - 0.6) / m, t = Math.atan2(y(c) - y(a), c - a);
         for (const h of [1.12, 0.62]) g.box(0.16, 0.17, (c - a) * 1.06, C.timber, s * (b.w / 2 - 0.1), (y(a) + y(c)) / 2 + h, (a + c) / 2, [-t, 0, 0]);
       }
-      for (const l of [-3.2, 3.2]) g.box(0.42, 3.4, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l);
+      const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }
   });
   const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true;

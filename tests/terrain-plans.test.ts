@@ -18,7 +18,7 @@ test('both keeps can actually finish displaced barracks on Pass, without queuing
   for (const side of [0,1] as const) {
     const s=duel(), v=s.view(side), yard=CASTLES[side], sign=side===0?1:-1;
     const plot=snap('barracks',{x:yard.x+sign*hillside.x,z:yard.z+sign*hillside.z});
-    assert.ok(steep(plot) && within(plot,yard));
+    assert.ok(steep(plot) && within(plot,side));
     const o=builder(side).think(v).find(o=>o.t==='build');
     assert.ok(o && o.what==='barracks');
     assert.ok(fits(snap(o.what,o)) && dist(o,plot)>0);

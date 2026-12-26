@@ -1,6 +1,6 @@
 import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, Reckon, ServerMsg, Side, Summary } from '../../shared/types.ts';
 import { readSaves, type Save } from './saves.ts';
-import { CHOICE, HAMLETS, MAP, useMap, type MapId } from '../../shared/map.ts';
+import { choice, HAMLETS, MAP, useMap, type MapId } from '../../shared/map.ts';
 import { btn, el } from './dom.ts';
 import { APP, site } from './home.ts';
 import { LANG, tr, type Lang } from './lang.ts';
@@ -77,8 +77,8 @@ export class Screens {
     setTimeout(() => { const was = MAP; useMap(id); drawValley(v, 176); useMap(was); }, 60 * this.views.size); return c;
   }
   /** Lands for this many kingdoms. The row is always there and always as high, so that nothing below it moves. */
-  private lands(m: Extract<ServerMsg, { m: 'room' }>, many: boolean, pick?: (l: Land) => void) {
-    const all: Land[] = m.game === 'hoods' ? [many ? 'glen' : 'valley'] : [...CHOICE[many ? 1 : 0]]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
+  private lands(m: Extract<ServerMsg, { m: 'room' }>, n: number, pick?: (l: Land) => void) {
+    const all: Land[] = m.game === 'hoods' ? [n > 2 ? 'glen' : 'valley'] : [...choice(n)]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
     return el('div', { class: 'lands', role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0]))));
   }
   /** Dressing room: the whole team stands in front of the castle. */
@@ -125,7 +125,7 @@ export class Screens {
     const mine = m.reckon === 'host', reckon = solo || !m.reckon ? null : el('div', { class: `reckon ${m.game === 'siege' ? '' : 'unseen'}` }, el('span', {}, tr('Partię liczy')), pick(tr('Partię liczy'), m.reckon, [['server', tr('serwer')], ['host', tr('komputer gospodarza')]], (v) => { this.p.reckon = v as Reckon; this.a.prefs(this.p); tell({ m: 'reckon', by: v as Reckon }); }, host),
       el('p', { class: 'fine' }, mine ? tr('Odciąża serwer, ale ten komputer zna wszystkie tajemnice partii. Gdy gospodarz wyjdzie, partia przepada.') : tr('Nikt nie może podejrzeć tajemnic rywala.')));
     this.show('room', 'mid', el('div', { class: 'panel sheet table' }, el('h2', {}, tr('Kto gra?')), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null, solo ? null : el('div', { class: 'copy' }, link, copy), this.modes(m.game, host ? (g) => { this.p.game = g; this.a.prefs(this.p); tell({ m: 'game', game: g }); } : undefined),
-      this.lands(m, used.length > 2, host ? (l) => { this.p.land = l; this.a.prefs(this.p); tell({ m: 'land', land: l }); } : undefined), plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), reckon, el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
+      this.lands(m, used.length, host ? (l) => { this.p.land = l; this.a.prefs(this.p); tell({ m: 'land', land: l }); } : undefined), plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), reckon, el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
       el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table())), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 

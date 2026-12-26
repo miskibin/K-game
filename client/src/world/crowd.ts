@@ -1,3 +1,4 @@
+import { buildingMaterial } from './fractures.ts';
 import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
 import { coarse } from './coarse.ts';
@@ -37,7 +38,7 @@ function fading(mat: THREE.Material) {
  */
 class Crowd {
   group = new THREE.Group();
-  readonly people = new Set<{ root: THREE.Object3D; side: Side; tint: number; ring: { size: number; color: THREE.Color; on?: boolean } | null; plain?: boolean; recruit?: boolean; poseDirty?: boolean }>();
+  readonly people = new Set<{ root: THREE.Object3D; side: Side; tint: number; damage?: number; ring: { size: number; color: THREE.Color; on?: boolean } | null; plain?: boolean; recruit?: boolean; poseDirty?: boolean }>();
   private sets = new Map<THREE.BufferGeometry, Batch>(); private parts: Part[] = []; private level = 0; private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
   private rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.98, 1.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 600);
   private c = new THREE.Color(); private m = new THREE.Matrix4();
@@ -69,7 +70,7 @@ class Crowd {
       this.sets.set(geo, batch);
     }
     const { shapes } = batch, side = this.side, plain = this.plain;
-    const m = new THREE.InstancedMesh(shapes[this.level], this.recruit ? this.trainees[side] : this.mats[side], CAP);
+    const m = new THREE.InstancedMesh(shapes[this.level], geo.userData.structure ? buildingMaterial() : this.recruit ? this.trainees[side] : this.mats[side], CAP);
     if (this.recruit) m.customDepthMaterial = this.depth;
     m.frustumCulled = m.matrixAutoUpdate = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -101,7 +102,7 @@ class Crowd {
       o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16);
       if (q.tints[i] !== t) {
         const tone = q.m.instanceColor!.array;
-        q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
+        q.tints[i] = t; tone[i * 3] = g.userData.structure ? t : this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
       }
     }
     for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
@@ -118,7 +119,10 @@ class Crowd {
     for (const q of this.parts) { q.n = 0; q.dirty = false; } let rings = 0;
     for (const p of this.people) {
       if (!p.root.visible) continue; this.ball.center.copy(p.root.position); this.ball.radius = 11; if (!this.frustum.intersectsSphere(this.ball)) continue; this.seen++;
-      const t = (this.tint = p.tint); this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.recruit = !!p.recruit; this.plain = this.recruit || !!p.plain;
+      // Only building hulls read damage. Their animated parts retain the ordinary tint.
+      const t = p.tint;
+      this.tint = p.damage ?? t;
+      this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.recruit = !!p.recruit; this.plain = this.recruit || !!p.plain;
       this.slot = p.side * 3 + (this.recruit ? 2 : this.plain ? 1 : 0);
       // A distant actor can still move between poses. Reuse world matrices only while stationary.
       const pos = p.root.position, last = p.root.matrixWorld.elements;

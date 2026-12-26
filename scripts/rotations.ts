@@ -1,4 +1,4 @@
-import { CHOICE, type MapId } from '../shared/map.ts';
+import { choice, type MapId } from '../shared/map.ts';
 import { castleStyle } from '../shared/warlord.ts';
 import type { Lord, Side, Skill } from '../shared/types.ts';
 
@@ -7,7 +7,7 @@ const rulers: Lord[] = ['baron','gromislaw','hrabina'];
 /** Keep the terrain seed fixed within a block. Crossed trials also rotate the four
  * castle plans independently, preserving one of each plan at the table. */
 export function rotation(teams: number[], land: MapId | undefined, cross: boolean, lords: Lord[], skills: Skill[]) {
-  const size = teams.length, maps = CHOICE[size > 2 ? 1 : 0], map = land ?? maps[0];
+  const size = teams.length, maps = choice(size), map = land ?? maps[0];
   if (![2,3,4].includes(size) || teams.some((t,i)=>t!==i) || !maps.includes(map))
     throw Error('Use 01, 012 or 0123 with a compatible stronghold map: '+maps.join(', '));
   if (cross && size !== 4) throw Error('--cross requires four independent castle plans (0123)');

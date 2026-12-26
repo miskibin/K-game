@@ -8,7 +8,7 @@ Browser game for two to four players. Read README.md for commands and DECISIONS.
 - Hooded figures must stay identical for every role, in mesh, movement, sound and data.
 - Two modes: `Sim` (hoods) and `Siege` (stronghold) in `shared/siege.ts`. Map values are live bindings that change between matches: read them inside functions, never at module level.
 - A side is a kingdom (0–3), a team is who it plays with. Never write `1 - side`: ask `sim.friend()`, `foesOf()` or, on the page, `game.friend()` and `game.rivals()`. `Summary.winner` is a team.
-- Three or four kingdoms play on the square lands `glen` and `crown`. `OPEN` tells the stronghold lands from the others. The stronghold lands to choose from are in `CHOICE`; the host picks one at the table.
+- Three or four kingdoms play on lands of their own: `glen` and `crown` for both, `mire` for three, `market` for four. `OPEN` tells the stronghold lands from the others. `choice(n)` lists the stronghold lands for `n` kingdoms; the host picks one at the table.
 - A match runs in one of three places: the server (`Room.sim`), a worker of the page (solo, `client/src/desk.ts`) or the host's worker (`Room.far` and `Engine`). In `Room` ask `core`, not `sim`, for what all of them have.
 - `desktop/` is the installed game. A tag `v*` releases it; Render must then run the same `shared/`, or the two refuse to play together.
 - The game runs on Render (service `kaptury`). A push does not deploy by itself; a manual deploy does, and it ends running matches.

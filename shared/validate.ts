@@ -47,6 +47,8 @@ function order(o: any): Order | null {
       return { t:'answer',id:o.id,yes:o.yes };
     case 'choose': return ids([o.id]) && (o.pick === 0 || o.pick === 1) ? { t: 'choose', id: o.id, pick: o.pick } : null;
     case 'betray': return { t: 'betray' };
+    case 'production': return Number.isSafeInteger(o.id) && o.id > 0 && typeof o.paused === 'boolean' && typeof o.all === 'boolean'
+      ? { t:'production', id:o.id, paused:o.paused, all:o.all } : null;
     case 'raze': return ids([o.id]) ? { t: 'raze', id: o.id } : null;
     case 'crown': return ids([o.id]) ? { t: 'crown', id: o.id } : null;
   }
@@ -76,7 +78,7 @@ export function parse(text: string): ClientMsg | null {
     case 'lord': return seat(v.seat) && (v.lord === 'baron' || v.lord === 'gromislaw' || v.lord === 'hrabina') ? { m: 'lord', seat: v.seat, lord: v.lord } : null;
     case 'level': return seat(v.seat) && ['light', 'even', 'heavy'].includes(v.level) ? { m: 'level', seat: v.seat, level: v.level } : null;
     case 'game': return v.game === 'hoods' || v.game === 'siege' ? { m: 'game', game: v.game } : null;
-    case 'land': return v.land === 'any' || CHOICE.some((q) => q.includes(v.land)) ? { m: 'land', land: v.land } : null;
+    case 'land': return v.land === 'any' || CHOICE.includes(v.land) ? { m: 'land', land: v.land } : null;
     case 'reckon': return v.by === 'server' || v.by === 'host' ? { m: 'reckon', by: v.by } : null;
     case 'lost': return { m: 'lost' };
     case 'ready': return { m: 'ready', on: v.on === true };

@@ -118,7 +118,9 @@ export const CFG = {
       hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
-    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
+    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | 'iron' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
+    /** Grain above the minimum in batches, emergency food horizon in seconds and a timber surplus. */
+    reserveBatches: 3, foodHorizon: 40, timberSurplus: 400, /** With so many arms in store the smith rests and burns no more timber. */ plenty: 30,
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
     arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** So many build at one site, the second one adds `hand` of the first. When everybody has a place, up to `draft` workers leave theirs to build. */ hands: 2, hand: 0.5, draft: 2, eat: 60, starve: 12,
     /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
@@ -227,6 +229,9 @@ export const CFG = {
   bots: {
     skill: { easy: { think: 3, army: 14, towers: 2, stone: false, clever: false }, normal: { think: 1.15, army: 99, towers: 99, stone: true, clever: false }, hard: { think: 0.6, army: 99, towers: 99, stone: true, clever: true } },
     /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
+    // Review one workshop at a time. Leave a buffer between standing down and reopening.
+    workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
+    prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
     relations: {
       goodwill: 180, grudge: 240, pause: 75, gift: 35, trade: 30,
       // Price in units of wheat. Honoured trades help, but never buy goods below cost.
@@ -234,11 +239,22 @@ export const CFG = {
       price: { ally: 1, rival: 1.25, partner: 1.1, offended: 1.55, traitor: 1.8 },
       stance: { baron: { wait: 150, memory: 1 }, gromislaw: { wait: 90, memory: 0.75 }, hrabina: { wait: 240, memory: 1.5 } },
     },
-    // Send a detachment for flags, regroup after a failed assault and avoid chasing decoys.
-    // Distances are in metres. Only known village owners and visible defences count.
+    // Decisions use map geometry and recent reports from this kingdom's own view.
+    strategy: {
+      memory: 210, patrolMemory: 40, radius: 32, reports: 36, losses: 3, danger: 68, tower: 85,
+      guard: 3, climb: 2, bridge: 14, margin: 8, scoutTime: 50, scoutRange: 54, interval: 120,
+      commit: 110, relief: 150, invasion: 8, detachment: 4, minimum: 7, safe: 0.65, observe: 26, watch: 40,
+      food: 30, reserve: 100, surplus: 230, opening: 100, hold: 6,
+      style: {
+        gromislaw: { bodyguards: 1, scout: 140, raid: 175, risk: 0.65, blockade: 0, prize: 42, window: 50 },
+        hrabina: { bodyguards: 2, scout: 320, raid: 700, risk: 1.4, blockade: 180, prize: 0, window: 35 },
+        baron: { bodyguards: 2, scout: 240, raid: 390, risk: 1, blockade: 85, prize: 15, window: 40 },
+      },
+    },
     negotiation: { first: 180, reserve: 65, force: 8, ratio: 2, recover: 0.6, nearby: 70, decide: 3 },
     fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
     siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
+    // Detachments for flags, regrouping after a failed assault and avoiding decoys.
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36 },
     counter: { fell: 8, over: 80, part: 0.6 },
     /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. There, whoever has a rival within reach turns to a weaker one only below `swap` of the strength of the first. */

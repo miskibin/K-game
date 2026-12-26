@@ -27,6 +27,8 @@ export function natureMix(biome: Biome, near: number, woods: number, weather: We
     forest: day * woods * 0.19,
     meadow: green ? day * (1 - woods) * 0.12 : 0,
     desert: desert ? near * (wet ? 0.05 : 0.15) : 0,
+    swamp: biome === 'swamp' ? near * (wet ? 0.05 : 0.15) * (1 - dusk * 0.4) : 0,
+    snow: biome === 'snow' ? near * (wet ? 0.06 : 0.13) : 0,
     rain: wet ? (weather === 'storm' ? 0.21 : 0.16) * (0.65 + near * 0.35) : 0,
     night: wildlife * dusk * 0.14,
     dawn: wildlife * dawn * 0.16,

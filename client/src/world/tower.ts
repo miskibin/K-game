@@ -1,3 +1,4 @@
+import { buildingMaterial } from './fractures.ts';
 import * as THREE from 'three';
 import { watchPost } from './architecture.ts';
 import { OPEN } from '../../../shared/map.ts';
@@ -46,8 +47,9 @@ export class Tower {
   root = new THREE.Group(); private walls = new THREE.Group(); private poles = new THREE.Mesh((frame ??= scaffold()), mat); private level = -1; private fall = -1; top = 5;
   readonly side: Side;
   constructor(side: Side, x: number, y: number, z: number) { this.side = side; this.root.position.set(x, y - 0.1, z); this.root.rotation.y = side ? Math.PI : 0; this.poles.castShadow = true; this.root.add(this.walls, this.poles); }
-  set(level: number, built: number, busy: boolean) {
+  set(level: number, built: number, busy: boolean, damage = 0) {
     if (level !== this.level) { this.level = level; for (const c of this.walls.children) (c as THREE.Mesh).geometry.dispose(); this.walls.clear(); const q = shape(this.side, level), m = new THREE.Mesh(q.body, mat); m.castShadow = m.receiveShadow = true; this.walls.add(m, new THREE.Mesh(q.light, glow)); this.top = q.top; }
+    if (OPEN) (this.walls.children[0] as THREE.Mesh).material = buildingMaterial(damage);
     if (this.done < 1 && built >= 1) { this.pop = 1; this.onDone?.(); } this.done = built; this.walls.visible = built >= 1; this.poles.visible = built < 1 || busy; this.poles.scale.set(1, built < 1 ? 0.45 + Math.min(1, Math.floor(built * 3 + 1) / 3) * 0.75 : 1.2, 1);
   }
   collapse() { this.fall = 0; }

@@ -12,6 +12,8 @@
 
 Cries of soldiers (`voice/cry-*.ogg`): made with ElevenLabs sound effects, trimmed and some of them lowered.
 
+Storks, herons, turtles, ibexes, donkeys, penguins, foxes, ducks and hedgehogs (`voice/beast-*.ogg`) and the ambience of the marsh, the market, the snow and the windmill (`ambient/swamp`, `market`, `snow`, `windmill`): made with ElevenLabs sound effects on a paid plan.
+
 Barks of the dachshunds (`voice/dachshund-*.ogg`): made with ElevenLabs sound effects.
 
 Workshop ambience (`ambient/hut`, `farm`, `quarry`, `mill`, `bakery`): original sound effects generated with OpenAI Sound, layered and edited for seamless playback.
@@ -21,3 +23,7 @@ Weather and landscape ambience (wind, forest, rain, meadow, desert, night and da
 Battle ambience (`ambient/battle-line`, `battle-crowd`) and impacts (`sfx/parry`, `shield`, `flight`, `ram`, `charge`) generated with OpenAI Sound, edited and mixed for the game.
 
 Watchtower releases and building hits (`sfx/tower`, `timber`, `masonry`): generated with OpenAI Sound. The releases also layer the existing bow and flight recordings.
+
+Standing troops and marching infantry (`ambient/army-gear`, `army-talk`, `army-march`) and resting horses (`sfx/horse-blow`, `horse-tack`): original effects generated with OpenAI Sound, edited and mixed for Kaptury.
+
+Town life (`ambient/town-square`, `town-street`, `town-build`): original ambience generated with OpenAI Sound, edited and crossfaded. The builders also use the existing hand saw recording.

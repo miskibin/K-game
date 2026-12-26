@@ -108,3 +108,20 @@ test('a guest pays tribute once through the host and a fresh snapshot keeps the 
   assert.deepEqual(last(t.log[1]).accords,last(t.own).accords);
   assert.deepEqual(last(t.log[1]).accords![0].protected,[0]);
 });
+
+test('a guest can pause their mills through the host and resume just one',()=>{
+  const t=table();assert.ok(t.attach());t.run(5);
+  const sim=t.engine.sim,owner=last(t.log[1]).side,other=last(t.own).side;
+  const a=sim.add(owner,'mill',HAMLETS[0]),b=sim.add(owner,'mill',HAMLETS[1]);
+  const foreign=sim.add(other,'mill',HAMLETS[2]);
+  const set=(id:number,all:boolean,paused:boolean)=>{
+    const msg=parse(JSON.stringify({m:'order',o:{t:'production',id,all,paused}}));
+    assert.ok(msg);
+    t.room.handle(1,msg);t.run(5);
+    return last(t.log[1]).towers.filter(w=>w.paused).map(w=>w.id);
+  };
+  assert.deepEqual(set(foreign.id,true,true),[]);
+  assert.deepEqual(set(a.id,true,true),[a.id,b.id]);
+  assert.deepEqual(set(a.id,false,false),[b.id]);
+  assert.ok(!foreign.paused);
+});

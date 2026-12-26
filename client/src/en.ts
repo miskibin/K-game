@@ -1,5 +1,11 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Wstrzymaj produkcję': 'Pause production', 'Wznów produkcję': 'Resume production',
+  'Wstrzymaj produkcję we wszystkich budynkach tego typu': 'Pause production in all buildings of this type',
+  'Wznów produkcję we wszystkich budynkach tego typu': 'Resume production in all buildings of this type',
+  'Wszystkie ({n})': 'All ({n})', 'Kończy partię': 'Finishing batch', 'Wstrzymano': 'Paused',
+  'Produkcja wstrzymana': 'Production paused',
+  'Załoga dokończy opłaconą partię i odda towar.': 'Workers finish any paid batch and deliver the goods.',
   '{who} · Wymarsz na {name} za {n} s': '{who} · March against {name} in {n} s',
   '{who} · Atak na {name} · {n} s': '{who} · Attack on {name} · {n} s',
   '{who} · Ochrona wsi · {n} s': '{who} · Village protection · {n} s',
@@ -174,8 +180,9 @@ export const EN: Record<string, string> = {
   'królowa': 'queen',
   'Drużyna': 'Team',
   'Drużyna {n}': 'Team {n}',
-  'Mapa': 'Map', 'Wielka rzeka': 'Great River', 'Wszystkie krainy i rzeka między zamkami. Dużo miejsca.': 'Every kind of land and a river between the castles. Plenty of room.', 'Biała przełęcz': 'White Pass', 'Śnieg. Płaskowyż w środku pilnuje obu przejść i ma kamień.': 'Snow. The plateau in the middle guards both ways through and has stone.',
-  'Miedza': 'The Balk', 'Zamki stoją blisko siebie. Mało ziemi i szybka wojna.': 'The castles stand close together. Little land and a quick war.', 'Korona': 'The Crown', 'Cztery krainy wokół wyspy.': 'Four lands around an isle.', 'Dolina': 'The Valley', 'Kręta rzeka i wyspa pośrodku.': 'A winding river with an isle in the middle.', 'Rozstaje': 'Crossroads', 'Dwie rzeki, które się krzyżują.': 'Two rivers that cross.', 'Losowa': 'Random', 'Jedna z map, dowiesz się na miejscu.': 'One of the maps; you will see which.',
+  "Wiśniowa Wioska": "Cherry Village", "Ogrodowa Wioska": "Garden Village", "Pszczela Wioska": "Bee Village", "Dzielnica Piekarzy": "Bakers' Quarter", "Dzielnica Tkaczy": "Weavers' Quarter", "Dzielnica Kowali": "Smiths' Quarter", "Dzielnica Rybaków": "Fishers' Quarter", "Morelowe Pole": "Apricot Field", "Śliwkowe Pole": "Plum Field", "Różane Pole": "Rose Field", "Jabłoniowe Pole": "Apple Field", "Rozlewisko": "The Mire", "Targowisko": "The Market", "Prawie sama woda. Każdy ma wyspę, a las, skały i wioska są za mostami.": "Almost all water. Everyone has an island; woods, rocks and the village lie across the bridges.", "Bogate miasto w środku. Dwa zamki mają kamień, dwa drewno.": "A rich town in the middle. Two castles have stone, two have timber.",
+  'Mapa': 'Map', 'Wielka rzeka': 'Great River', 'Wszystkie krainy i rzeka między zamkami. Dużo miejsca.': 'Every kind of land and a river between the castles. Plenty of room.', 'Biała przełęcz': 'White Pass', 'Śnieg i dwie zielone łąki. Jedyne skały leżą na płaskowyżu między zamkami.': 'Snow and two green meadows. The only rocks lie on the plateau between the castles.',
+  'Miedza': 'The Balk', 'Złote pola i zamki blisko siebie. Skał prawie nie ma, więc o kamień trudno.': 'Golden fields and castles close together. Hardly any rocks, so stone comes slowly.', 'Korona': 'The Crown', 'Cztery krainy wokół wyspy.': 'Four lands around an isle.', 'Dolina': 'The Valley', 'Kręta rzeka i wyspa pośrodku.': 'A winding river with an isle in the middle.', 'Rozstaje': 'Crossroads', 'Dwie rzeki, które się krzyżują.': 'Two rivers that cross.', 'Losowa': 'Random', 'Jedna z map, dowiesz się na miejscu.': 'One of the maps; you will see which.',
   'Roztopiona Wioska': 'Thaw Village', 'Zaspana Wioska': 'Sleepy Village', 'Brzozowa Wioska': 'Birch Village', 'Zawiana Wioska': 'Drift Village', 'Mroźna Wioska': 'Frost Village', 'Klonowa Wioska': 'Maple Village', 'Polna Wioska': 'Field Village', 'Rdzawa Wioska': 'Russet Village', 'Sporna Wioska': 'Disputed Village',
   'Trudność': 'Difficulty', 'Władca': 'Lord',
   'Miejsce {n}': 'Seat {n}',

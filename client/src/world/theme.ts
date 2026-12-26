@@ -1,4 +1,4 @@
-import { OPEN, onMap, type Biome, type Grove } from '../../../shared/map.ts';
+import { MAP, OPEN, onMap, type Biome, type Grove, type MapId } from '../../../shared/map.ts';
 /** Tree kinds of `nature.ts` by grove, and the look of every region. */
 export const GROVE: Record<Grove, { ground: string; trees: number[] }> = {
   oak: { ground: '84,116,62', trees: [3, 4, 5] }, autumn: { ground: '150,104,54', trees: [6, 7, 6, 9] }, birch: { ground: '150,140,70', trees: [8, 9] }, blossom: { ground: '140,120,120', trees: [10, 11] },
@@ -17,7 +17,7 @@ export const LAND: Record<Biome, Land> = {
 
 /** The stronghold lands are bare, so their ground carries the picture: clear colours, and shapes cut as cleanly as the things that stand on them. */
 const BRIGHT: Record<Biome, Partial<Land>> = {
-  meadow: { ground: '#5f8a4c', spots: ['106,150,82', '76,118,70'], tuft: '#82a65c', bush: '#74a052' },
+  meadow: { ground: '#578648', spots: ['120,157,76', '53,106,65'], tuft: '#79a151', bush: '#74a052' },
   autumn: { ground: '#b0894c', spots: ['192,154,90', '158,114,62'], tuft: '#e2ae48', bush: '#d2813a' },
   blossom: { ground: '#6d965c', spots: ['130,166,106', '90,128,80'], tuft: '#92b26e', bush: '#dc8fb2' },
   snow: { ground: '#dde6f1', spots: ['248,251,255', '196,212,232'], tuft: '#c3d2d6' },
@@ -25,5 +25,11 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
   swamp: { ground: '#50724e', spots: ['92,130,84', '60,92,68'], tuft: '#769658', bush: '#628a4c' },
   heath: { ground: '#87935c', spots: ['152,154,102', '138,122,122'], tuft: '#b996b0', bush: '#a5709c' },
 };
+/** Some lands have a palette of their own, so that no two of them look alike. */
+const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
+  mire: { swamp: { ground: '#45604e', spots: ['82,116,84', '48,74,66'], tuft: '#7d9c58', bush: '#4f7a52', flowers: ['#a98be8', '#8fe0c8', '#d8f07a'] } },
+  market: { blossom: { ground: '#86a066', spots: ['196,178,150', '112,146,92'], tuft: '#d79ab0', bush: '#e58fb0', trees: [10, 11], flowers: ['#f7b8d2', '#fff3e0', '#f08cb0'] } },
+  balk: { meadow: { ground: '#8c9c50', spots: ['172,168,92', '108,136,72'], tuft: '#b4b45c', bush: '#8a9a40', trees: [8, 9, 8, 5], flowers: ['#d2483c', '#5a78c8', '#fff3e0'] } },
+};
 const TAME = Object.fromEntries(Object.entries(LAND).map(([k, l]) => [k, { ...l }])) as Record<Biome, Land>;
-onMap(() => { for (const k of Object.keys(LAND) as Biome[]) Object.assign(LAND[k], TAME[k], OPEN ? BRIGHT[k] : {}); });
+onMap(() => { for (const k of Object.keys(LAND) as Biome[]) Object.assign(LAND[k], TAME[k], OPEN ? BRIGHT[k] : {}, OWN[MAP]?.[k] ?? {}); });
