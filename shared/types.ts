@@ -3,13 +3,17 @@ import type { MapId } from './map.ts';
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
-export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market';
+export const ARSENAL = ['bowyer','shieldmaker','armorer','engineer'] as const;
+export type ArsenalShop = typeof ARSENAL[number];
+export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
+export type Equipment = typeof EQUIPMENT[number];
+export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop;
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop;
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -19,11 +23,11 @@ export type Skill = 'easy' | 'normal' | 'hard';
 /** `food` is grain, `arms` are swords and lances from the smithy. */
 export const GARDEN_CROPS = ['apples', 'vegetables', 'pears', 'pumpkins'] as const;
 export type GardenCrop = typeof GARDEN_CROPS[number];
-export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold';
+export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold' | Equipment;
 /** New kinds go to the end: the books of a match keep them by their place here. */
-export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms', 'apples', 'hops', 'ale', 'gold'];
+export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms', 'apples', 'hops', 'ale', 'gold', ...EQUIPMENT];
 /** All but grain and timber exist only in the stronghold mode. */
-export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number; apples?: number; hops?: number; ale?: number; gold?: number };
+export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number; apples?: number; hops?: number; ale?: number; gold?: number } & Partial<Record<Equipment,number>>;
 /** An amount of each kind of goods. */
 export type Bag = Partial<Record<Goods, number>>;
 /** Something one kingdom proposed to another. Only the two of them know about it. */
@@ -43,7 +47,7 @@ export interface P { x: number; z: number }
 
 /** Intentions a client may send. Everything is validated on the server. */
 export type Rate = 0 | 1 | 2;
-export type Commodity = Exclude<Goods,'gold'>;
+export type Commodity = Exclude<Goods,'gold' | Equipment>;
 export interface Council { tax: Rate; ration: Rate; mood: number; target: number; served: boolean; varied: boolean }
 export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', 'post'] as const;
 export type VillageWork = typeof VILLAGE_WORKS[number];
@@ -88,6 +92,7 @@ export type Order =
   | { t: 'betray' };
 
 export interface MyUnit extends P {
+  kit?: Equipment;
   id: number; role: Role; mode: Mode; hp: number; masked: boolean; guard: boolean; shield: boolean; vet: boolean;
   crown: number; hidden: boolean; outside: number; seen: boolean; site: number | null; load: Goods | null;
   /** Where this unit is heading, or whom it fights. */
@@ -156,7 +161,7 @@ export interface Snapshot {
   nextCrop?: GardenCrop;
   rally?: P;
   time: number; side: Side;
-  stock: Stock; queue: { role: Role; left: number }[];
+  stock: Stock; queue: { role: Role; left: number; kit?: Equipment }[];
   units: MyUnit[]; foes: Foe[]; /** People of allies. */ mates: Foe[]; towers: TowerView[]; weather: Weather;
   /** Chests in sight. */
   chests: P[];

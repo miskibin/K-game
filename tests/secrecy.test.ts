@@ -246,3 +246,21 @@ test('garden crops follow building visibility, each player previews only their o
   assert.equal(far.nextCrop,next);
   assert.ok(!('gardenSeeds' in far));
 });
+
+test('equipment on a visible soldier, reserves and queued kits stay private',()=>{
+  const s=new Siege(7);
+  const u=s.add(0,'archer',HOMES[1]);
+  u.kit='bows';
+  for(let i=0;i<5;i++)s.step();
+  s.stock[0].bows=3;
+  s.queue[0].push({role:'archer',kit:'bows',left:3});
+  const owner=s.view(0), rival=s.view(1);
+  assert.equal(owner.units.find(a=>a.id===u.id)?.kit,'bows');
+  assert.equal(owner.queue[0].kit,'bows');
+  assert.equal(owner.stock.bows,3);
+  const visible=rival.foes.find(a=>a.role==='archer');
+  assert.ok(visible);
+  assert.equal('kit' in visible,false);
+  assert.equal(rival.stock.bows,0);
+  assert.equal(rival.queue.length,0);
+});

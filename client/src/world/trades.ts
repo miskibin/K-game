@@ -34,6 +34,17 @@ export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerVie
     if (own?.kind === 'quarry') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `m0${own.key}` && h.duty?.key !== `m0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? -0.35 : 1.75), z: own.z - 0.55 }, face: Math.PI + (slot ? 0.1 : -0.1), tree: -1, key: `m${slot}${own.key}` }; }
     // One miner on either side of the mouth, at the seams of ore.
     if (own?.kind === 'shaft') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `s0${own.key}` && h.duty?.key !== `s0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? 2.3 : -2.3), z: own.z + 1.05 }, face: Math.PI + (slot ? -0.08 : 0.08), tree: -1, key: `s${slot}${own.key}` }; }
+    if(own && (own.kind==='armorer' || own.kind==='engineer' || own.kind==='bowyer' || own.kind==='shieldmaker')){
+      const t0=h.duty?.t0??time,t=time-t0,o=own;
+      const job=(task:Task,x:number,z:number,face=0):Duty=>({
+        task,at:{x:o.x+x,z:o.z+z},face,tree:-1,key:'work'+o.key,t0
+      });
+      if(o.kind==='armorer')return t<3.6 ? job('blow',1.96,.79,Math.PI)
+        : t<11.5 ? job('forge',1.38,1.22) : job('quench',2.92,1.24);
+      if(o.kind==='engineer')return t<12 ? job('build',-.86,1.48) : job('blow',1.98,3.42,Math.PI);
+      if(o.kind==='bowyer')return t<9.5 ? job('knead',.06,1.55) : job('reach',2.08,1.63,Math.PI/2);
+      return t<7.2 ? job('build',.23,1.27) : job('knead',2.68,3.6,Math.PI);
+    }
     // The smith fans the coals, hammers the glowing iron, and cools it in the barrel.
     if (own?.kind === 'smithy') { const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 }); return t < 3.6 ? job('blow', 0.35, -0.1, Math.PI) : t < 9.8 ? job('forge', 1.42, 0.38, 0) : job('quench', 2.3, 0.4, 0.1); }
     // The miller empties a sack into the hopper and then shovels flour. The baker kneads, bakes and lays out the loaves.
