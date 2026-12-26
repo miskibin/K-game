@@ -96,7 +96,9 @@ export const CFG = {
     clearSeconds: [190, 290], badWeatherSeconds: [25, 40],
     civic: {
       bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
-        low: 55, high: 180, target: 110, bread: 15 },
+        low: 55, high: 180, target: 110, bread: 15,
+        /** From `save` seconds on, timber for the first extension and the market comes before rams and spears. A market first when so much gold lies idle (`idle`). At the market: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
+        save: 420, idle: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
       gold: 35, tax: [0, 0.65, 1.4], rations: [0.6, 1, 1.5], fruitShare: 0.4,
       base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
       serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, cooldown: 5,
@@ -273,7 +275,11 @@ export const CFG = {
     fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
     siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     // Detachments for flags, regrouping after a failed assault and avoiding decoys.
-    campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36 },
+    campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36, recruits: 20, near: 110 },
+    /** The answer to a village taken away: `step` more people after every loss, `odds` times those seen within `near` metres of it, never over `most` or this `share` of the army. The winners stay for `stay` seconds, and after `forget` seconds all is forgotten. */
+    grudge: { step: 4, odds: 1.4, near: 30, most: 22, share: 0.7, stay: 45, forget: 480 },
+    /** At the side of a rival king `unguard` people go for each fighter who shields him, then `most` for him and the others for guards within `cover` metres of him. Each man already sent at a guard makes him look `spread` metres farther away; the present rival counts as `stick` metres closer. */
+    storm: { unguard: 2, most: 8, cover: 26, spread: 4, stick: 6 },
     counter: { fell: 8, over: 80, part: 0.6 },
     /** Wounded people leave below `weak` and come back above `well`. A fight is lost when the rival is `nerve` times stronger within `near` metres; then everybody runs for `run` seconds. A tower counts as `tower` knights. In the last circle the king keeps this `shield` of the army. In the stronghold mode a march that failed teaches: the next one waits for `lesson` more soldiers and at least `pause` seconds. There, whoever has a rival within reach turns to a weaker one only below `swap` of the strength of the first. */
     tactics: { swap: 0.7, weak: 0.3, well: 0.85, nerve: 1.6, near: 26, run: 12, tower: 1.5, shield: 0.4, lesson: 5, pause: 75 },
