@@ -1,3 +1,4 @@
+import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
@@ -28,10 +29,31 @@ export function standY(x: number, z: number): number {
 function mottled(mat: THREE.MeshLambertMaterial) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
-    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+    base.call(mat, s, r);
+    s.uniforms.uWear = wearMap;
+    s.fragmentShader = 'uniform sampler2D uWear;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
-        float mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
-        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);`);
+        float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
+        float mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
+        vec4 marks = texture2D(uWear, vW.xz / uLand + 0.5);
+        float traffic = max(marks.r, marks.g);
+        // Break up the edges with the existing grass grain. Keep stone and snow visible.
+        float dirt = smoothstep(0.06, 0.88, traffic + mot * 0.76 - 0.035);
+        float dust = marks.b * 2.0 - 1.004;
+        vec3 soil = vec3(0.36, 0.211, 0.102) * (0.83 + mot * 0.54 + 0.18 * patchNoise);
+        soil *= 1.0 - 0.38 * uWet;
+        soil *= 1.0 + min(dust, 0.0) * 0.85;
+        soil += vec3(0.43, 0.345, 0.21) * max(dust, 0.0) * (grain + 0.37);
+        float path = dirt * smoothstep(0.0, 0.22, traffic);
+        paint = mix(paint, soil, path * (0.52 + 0.39 * green3));
+        // Rain collects in shallow, compacted patches and subsides with the existing wetness.
+        float puddle = smoothstep(0.745, 0.88, patchNoise + mot * 0.12) * path * smoothstep(0.24, 0.83, uWet);
+        paint = mix(paint, vec3(0.124, 0.143, 0.163) * (0.85 + grain * 0.3), puddle * 0.82);`)
+      .replace('gl_FragColor.rgb = dusk(', `
+        gl_FragColor.rgb += (vec3(0.63, 0.26, 0.058) * marks.a * uDusk * uDusk
+          + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
+        gl_FragColor.rgb = dusk(`);
   };
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }

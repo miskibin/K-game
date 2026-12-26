@@ -1,3 +1,4 @@
+import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
 import { clear, plants, sow } from './drifts.ts';
@@ -259,7 +260,18 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   if (!wide) paintGround(spots.map((p) => ({ x: p.x, z: p.z, s: 1 }))); const shade: Shade[] = [], still = (x: number, z: number, pad = 0.4) => ponds().every((q) => dist(q, { x, z }) > q.r + pad);
   const grassMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, grass: true, rooted: { ground: groundTexture, top: 0.5, keep: 0.72 } }), stoneMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { rooted: { ground: groundTexture, top: 0.55, keep: 0.72 } });
   const leafMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014 });
-  if (wide) windy(grassMat, 1);
+  if (wide) {
+    windy(grassMat, 1);
+    const base = grassMat.onBeforeCompile;
+    grassMat.onBeforeCompile = (s, r) => {
+      base.call(grassMat, s, r);
+      s.uniforms.uWear = wearMap;
+      s.vertexShader = 'uniform sampler2D uWear; uniform vec2 uLand;\n' + s.vertexShader.replace('#include <project_vertex>', `
+        vec2 trail = texture2D(uWear, root.xz / uLand + 0.5).rg;
+        transformed.y *= 1.0 - smoothstep(0.02, 0.65, max(trail.x, trail.y));
+        #include <project_vertex>`);
+    };
+  }
   const bloom = wide ? windy(duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 0.7) : leafMat;
   // Low things lie along the slope; tall ones stand upright on it.
   const UP = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(), slant = new THREE.Quaternion();
