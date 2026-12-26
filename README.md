@@ -71,11 +71,15 @@ U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start
 | `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
 | `npm run balance -- 4 200 even even siege 01 baron,hrabina --room` | Próba z zasadami pokoju. Boty mogą wspólnie ruszyć na wroga, ale nie proponują sobie handlu, sojuszy ani trybutu. Wynik pokazuje również, ile razy na mecz wioska została odbita w mniej niż minutę. |
 | `npm run balance -- 4 1200 even even siege 0123 --rotate` | 16 gier na Koronie. Dla każdego z czterech ziaren władcy zamieniają się miejscami. Raport pokazuje m.in. pierwsze eliminacje, stan wsi po 8 minutach i wynik lidera. Opcja `--until=600` skraca próbę do 10 minut. |
+| `npm run balance -- 1 42 even even siege 01 gromislaw,hrabina normal,normal pass --rotate` | Dwa pojedynki na Białej Przełęczy z zamianą stron. Władca zabiera ze sobą swój poziom trudności. Opcja `--rotate` obsługuje także trzech graczy (`012`). |
+| `npm run balance -- 1 4500 even even siege 0123 --cross` | 16 gier na jednym ziarnie. Każdy z czterech uczestników gra na każdej pozycji każdym planem budowy. Raport osobno podaje starty i wygrane władców oraz planów na danej pozycji. |
 | `node scripts/skirmish.ts 20` | 200 potyczek z zamianą stron. Porównanie kontr w walce bez kosztów rozwoju osady. |
 | `node scripts/pressure.ts 701` | Pojedynki z zamianą stron. Rekrutacja samych templariuszy lub husarzy, gospodarka oparta na wsiach i obrona zamku. |
 | `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
 | `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |
 | `npm run build` | kontrola typów i wersja produkcyjna w `dist/` |
+
+Przy porównywaniu władców sprawdzaj wyniki na tej samej mapie i pozycji (`bySeat`) dla wielu ziaren. Władcy mogą różnić się siłą, a pozycje startowe mogą dawać przewagę. W próbach z rotacją `withoutBarracksAt180` liczy żywe królestwa bez gotowych koszar po trzech minutach, również po zniszczeniu budynku. Opcja `--until=180` pozwala szybko sprawdzić otwarcia. Gry przerwane limitem trafiają do `unresolved`.
 
 - `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
 - `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz) i `balk` (Miedza).
