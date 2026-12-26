@@ -57,12 +57,11 @@ test('a lone fighter elsewhere does not hide a second battle', () => {
   assert.equal(t.front?.size, 6);
 });
 
-test('both sides hear the approach once, with the score silent from the first volley', () => {
+test('neither side gets a music cue on approach and the first volley silences the score', () => {
   const match = new Siege(1, ['king']), keep = CASTLES[1];
   const ids = Array.from({ length: 12 }, (_, i) => match.add(0, 'knight', { x: keep.x - 60, z: keep.z - 11 + i * 2 }).id);
   match.order(0, { t: 'move', ids, x: keep.x - 18, z: keep.z });
   const listeners = [new Tension(), new Tension()];
-  const heard = [false, false];
   let contact = false;
   for (let i = 0; i < 110; i++) {
     match.step();
@@ -70,15 +69,13 @@ test('both sides hear the approach once, with the score silent from the first vo
       const s = match.view(side);
       if (s.events.some(e => e.e === 'hit')) contact = true;
       const level = listeners[side].read(s, HOMES[side], -99);
-      if (contact) assert.equal(level, 2);
-      else if (level === 1) heard[side] = true;
+      assert.equal(level, contact ? 2 : 0);
     }
   }
   assert.ok(contact);
-  assert.deepEqual(heard, [true, true]);
 });
 
-test('a closing field army gets at most five seconds, with no repeat on a second approach', () => {
+test('a field army closing in never triggers a music cue', () => {
   const match = new Siege(1, ['king']), t = new Tension(), s = match.view(0);
   s.units = Array.from({ length: 5 }, (_, i) => ({ ...s.units[0], x: 0, z: i, role: 'knight', mode: 'walk' }));
   s.foes = Array.from({ length: 4 }, (_, i) => ({ id: String(i), side: 1, x: 24, z: i, mode: 'idle', masked: false, role: 'knight', load: null }));
@@ -89,8 +86,7 @@ test('a closing field army gets at most five seconds, with no repeat on a second
   };
   assert.equal(move(0, 0), 0);
   assert.equal(move(1, -3), 0);
-  assert.equal(move(2, 0), 1);
-  assert.equal(move(6.9, 2), 1);
+  assert.equal(move(2, 0), 0);
   assert.equal(move(7, 3), 0);
   assert.equal(move(9, -3), 0);
   assert.equal(move(11, 0), 0);
