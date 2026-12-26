@@ -1,3 +1,4 @@
+import { villagePlots } from '../../../shared/plots.ts';
 import { keepHip, keepSpire } from './roofs.ts';
 import * as THREE from 'three';
 import { themeOf, type Build } from './villages.ts';
@@ -270,7 +271,7 @@ export function buildVillages(): { group: THREE.Group; cloth: THREE.MeshLambertM
     }));
     // Strings of pennants from the flagpole to short posts around the square.
     const y0 = height(h.x, h.z); for (let i = 0; i < 4 + k % 4; i++) {
-      const a = (i / (4 + k % 4)) * Math.PI * 2 + 0.52 + k * 0.27, x = h.x + Math.cos(a) * 8.4, z = h.z + Math.sin(a) * 8.4; if (bank({ x, z }) < 1.5 || HOUSES.some((house) => dist(house, { x, z }) < 5.3) || GATES.some((q) => q.hamlet === k && Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.z - h.z, q.x - h.x)), Math.cos(a - Math.atan2(q.z - h.z, q.x - h.x)))) < 0.32)) continue; const y1 = height(x, z);
+      const a = (i / (4 + k % 4)) * Math.PI * 2 + 0.52 + k * 0.27, x = h.x + Math.cos(a) * 8.4, z = h.z + Math.sin(a) * 8.4; if ((OPEN && villagePlots(k).some(p=>dist(p,{x,z})<3.65)) || bank({ x, z }) < 1.5 || HOUSES.some((house) => dist(house, { x, z }) < 5.3) || GATES.some((q) => q.hamlet === k && Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.z - h.z, q.x - h.x)), Math.cos(a - Math.atan2(q.z - h.z, q.x - h.x)))) < 0.32)) continue; const y1 = height(x, z);
       g.at(x, y1, z, 0, () => { g.box(0.2, 3.9, 0.2, C.timberDark, 0, 1.9, 0); g.ball(0.18, C.gold, 0, 3.95, 0); });
       const m = 9, at = (t: number) => [h.x + (x - h.x) * t, y0 + 5.6 + (y1 + 3.7 - y0 - 5.6) * t - Math.sin(t * Math.PI) * 0.9, h.z + (z - h.z) * t];
       for (let j = 0; j < m; j++) { const p = at((j + 0.1) / m), q = at((j + 0.72) / m), o = at((j + 0.41) / m); both(p, [o[0], o[1] - 0.62, o[2]], q, j % 2 ? 0.8 : 1.05); }

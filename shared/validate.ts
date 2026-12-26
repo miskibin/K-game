@@ -1,4 +1,4 @@
-import { KINDS_OF_GOODS } from './types.ts';
+import { KINDS_OF_GOODS, VILLAGE_WORKS } from './types.ts';
 import { CHOICE } from './map.ts';
 import type { Say } from './engine.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
@@ -31,6 +31,9 @@ function order(o: any): Order | null {
     case 'trade': return o.good !== 'gold' && KINDS_OF_GOODS.includes(o.good) && typeof o.buy === 'boolean' ? { t:'trade', good:o.good, buy:o.buy } : null;
     case 'fort': return { t: 'fort' };
     case 'help': return ids(o.ids) && ids([o.id]) ? { t: 'help', ids: o.ids, id: o.id } : null;
+    case 'develop':
+      return Number.isSafeInteger(o.hamlet) && o.hamlet >= 0 && VILLAGE_WORKS.includes(o.work)
+        ? { t: 'develop', hamlet: o.hamlet, work: o.work } : null;
     case 'upgrade': return ids([o.id]) ? { t: 'upgrade', id: o.id } : null;
     case 'man': return ids(o.ids) && ids([o.id]) ? { t: 'man', ids: o.ids, id: o.id } : null;
     case 'offer': { const give = bag(o.give), want = bag(o.want); return seat(o.to) && give && want && Object.keys(give).length + Object.keys(want).length ? { t: 'offer', to: o.to as 0, give, want } : null; }

@@ -20,7 +20,7 @@ export const good = (k: Goods, n: number | string) => el('span', { class: 'good'
 export const price = (c: Partial<Stock>) => el('em', {}, ...COINS.flatMap((k) => (c[k] ? [el('u', { html: ICON[k] }), String(c[k])] : [])));
 const wage = (r: Buyable, siege: boolean): Partial<Stock> => (r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || (siege && r !== 'peasant' && r !== 'witch' && r !== 'thief') ? S.hire[r] : CFG.cost[r]);
 /** Twelve wheat in, six flour out, in pictures. */
-export function recipe(k: string) { if (k==='inn') return el('div',{class:'recipe'},good('ale',S.jobs.inn.take),'→',tr('Zadowolenie')); if (!isShop(k)) return null; const j = S.jobs[k]; return el('div', { class: 'recipe' }, ...(j.from ? [good(j.from, j.take), ...Object.entries(j.also ?? {}).map(([q, n]) => good(q as Goods, n)), el('span', {}, '→')] : []), good(j.makes, j.load)); }
+export function recipe(k: string, level = 0) { if (k==='inn') return el('div',{class:'recipe'},good('ale',S.jobs.inn.take),'→',tr('Zadowolenie')); if (!isShop(k)) return null; const j = S.jobs[k]; return el('div', { class: 'recipe' }, ...(j.from ? [good(j.from, j.take), ...Object.entries(j.also ?? {}).map(([q, n]) => good(q as Goods, n)), el('span', {}, '→')] : []), good(j.makes, j.load + (k === 'mill' && level ? S.extraFlour : 0))); }
 type Tip = () => (Node | string | null)[];
 /** Hints with more than one line in them. */
 export const TIPS = new WeakMap<Element, Tip>();

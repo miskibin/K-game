@@ -45,6 +45,9 @@ export interface P { x: number; z: number }
 export type Rate = 0 | 1 | 2;
 export type Commodity = Exclude<Goods,'gold'>;
 export interface Council { tax: Rate; ration: Rate; mood: number; target: number; served: boolean; varied: boolean }
+export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', 'post'] as const;
+export type VillageWork = typeof VILLAGE_WORKS[number];
+export interface Improvement { kind: VillageWork; left: number }
 export type Order =
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }
@@ -64,6 +67,7 @@ export type Order =
   | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number }
   /** Strengthen the castle. */
   | { t: 'fort' }
+  | { t: 'develop'; hamlet: number; work: VillageWork }
   /** Finish or repair an own building. */
   | { t: 'help'; ids: number[]; id: number }
   | { t: 'upgrade'; id: number }
@@ -145,7 +149,7 @@ export type GameEvent =
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
-export interface HamletView { owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
+export interface HamletView { works?: Improvement[]; owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
 export interface Snapshot {
   /** The owner's next isolated garden, for the placement preview. */
