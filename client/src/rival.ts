@@ -16,7 +16,7 @@ const SOON = 25;
 export class Rival {
   paused = false;
   private many: boolean;
-  private spoke = -999; private calm = 0; private met = false; private owners: (Side | null)[] = []; private last = new Map<Cue, number>(); private wait = 0; private over = false;
+  private spoke = -999; private calm = 0; private met = false; private last = new Map<Cue, number>(); private wait = 0; private over = false;
   private side: Side; private voices: Voices; private show: (text: string, speech: Speech | null) => void; private time = 0; readonly lord: Lord; private herald: () => number; private foe: Side;
   /** Own pits and people in the last two snapshots, and the largest own troop seen under his walls. */
   private pits: P[][] = [[], []]; private men: P[][] = [[], []]; private raid = { most: 0, all: 0 };
@@ -28,7 +28,7 @@ export class Rival {
   }
 
   receive(s: Snapshot) {
-    this.time = s.time; const now = s.hamlets.map((h) => h.owner), was = this.owners; this.owners = now;
+    this.time = s.time;
     if (this.many && (s.out[this.foe] || (s.teams && s.teams[this.foe] === s.teams[this.side]))) { this.dispose(); return; }
     if (!this.met) {
       if (s.time >= 3) {
@@ -37,14 +37,18 @@ export class Rival {
       }
       return;
     }
-    now.forEach((o, i) => { if (was[i] === undefined || was[i] === null || was[i] === o || o === null) return; this.calm = s.time;
-      if (o === this.side && was[i] === this.foe) this.say('lost');
-      if (o === this.foe && was[i] === this.side) this.say('took'); });
     if (s.time - this.calm > BORED && s.time - this.spoke > BORED) this.say('bored');
     if (this.many) return; // Cannot attribute pits and casualties to a particular opponent.
     this.pits = [this.pits[1], s.towers.filter((t) => t.kind === 'trap' && t.side === this.side)]; this.men = [this.men[1], s.units];
     const army = s.units.filter((u) => u.role !== 'peasant' && u.role !== 'king'), there = army.filter((u) => dist(u, CASTLES[this.foe]) < 70).length, r = this.raid;
     if (there >= r.most) this.raid = { most: there, all: army.length }; else if (there <= r.most * 0.3) { if (r.most >= 5 && r.all - army.length >= 3) this.say('routed'); this.raid = { most: there, all: army.length }; }
+  }
+  /** A lord only comments on a village exchanged directly with this player. */
+  village(previous: Side | null | undefined, owner: Side, narrator: boolean) {
+    this.calm = this.time;
+    const cue = owner === this.side && previous === this.foe ? 'lost' : owner === this.foe && previous === this.side ? 'took' : null;
+    if (!cue || !this.met || !this.voices.has(`${this.lord}-${cue}`) || (narrator && Math.random() < 0.5)) return false;
+    return this.say(cue);
   }
   /** Somebody fell into a pit. Only his own pits and the player's people amuse him. */
   pit(at: P) { if (!this.pits.flat().some((p) => dist(p, at) < 1.5) && this.men.flat().some((p) => dist(p, at) < 5)) this.say('pit'); }
@@ -55,7 +59,7 @@ export class Rival {
   dispose() { this.over = true; clearTimeout(this.wait); }
 
   private say(cue: Cue, now = false) {
-    const who = LORDS[this.lord], all = (who.lines as Partial<Record<Cue, readonly string[]>>)[cue]; if (!all || this.over || (!now && this.time - this.spoke < (cue === 'pit' || cue === 'routed' ? SOON : GAP))) return; this.spoke = this.time;
+    const who = LORDS[this.lord], all = (who.lines as Partial<Record<Cue, readonly string[]>>)[cue]; if (!all || this.over || (!now && this.time - this.spoke < (cue === 'pit' || cue === 'routed' ? SOON : GAP))) return false; this.spoke = this.time;
     const prev = this.last.get(cue), pick = all.map((_, i) => i).filter((i) => all.length < 2 || i !== prev), n = pick[Math.floor(Math.random() * pick.length)]; this.last.set(cue, n);
     // The advisor has the first word. The lord waits for silence, and a remark that is late is worth nothing.
     clearTimeout(this.wait);
@@ -71,5 +75,6 @@ export class Rival {
       this.show(all[n], this.voices.exact(line, n + 1));
     };
     this.wait = window.setTimeout(go, now ? 2200 : 700);
+    return true;
   }
 }

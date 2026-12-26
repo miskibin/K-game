@@ -33,7 +33,13 @@ const veil = el('div', { class: 'veil' }); ui.append(veil);
 const invite = () => { const c = new URLSearchParams(location.search).get('r'); return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null; };
 const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? `?r=${c}` : location.pathname); } catch { /* embedded page */ } };
 
-function apply(p: Prefs) { savePrefs(p); sound.setVolume(p.mute ? 0 : p.music, p.mute ? 0 : p.sfx); sfx.volume(p.mute ? 0 : p.sfx); sfx.voices.on = p.voices; if (p.quality !== quality) { quality = p.quality; stage.setQuality(quality); } if (game) game.edgePan = p.edge; }
+function apply(p: Prefs) {
+  savePrefs(p);
+  const gain = p.mute ? 0 : 1;
+  sound.setVolume(gain * p.music, gain * p.world);
+  sfx.volume(gain * p.sfx, gain * p.world, gain * p.voices);
+  if (p.quality !== quality) { quality = p.quality; stage.setQuality(quality); } if (game) game.edgePan = p.edge;
+}
 let quality: Prefs['quality'] = 'medium';
 const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege); };
 
@@ -126,7 +132,7 @@ function receive(m: ServerMsg) {
           const foe = pool[Math.floor(Math.random() * pool.length)], lord = realms[foe].lord;
           hud.portrait.prepare(lord);
           game.rival = new Rival(lord, m.side, foe, sfx.voices,
-            (text, speech) => hud.portrait.show(lord, 0, text, prefs.mute || !prefs.sfx ? null : speech),
+            (text, speech) => hud.portrait.show(lord, 0, text, prefs.mute || !prefs.voices ? null : speech),
             () => {
               const lead = sfx.herald(lord);
               hud.portrait.show(lord, lead + .45);

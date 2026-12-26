@@ -58,7 +58,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.autoUpdate = false; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.visTex = new THREE.DataTexture(new Uint8Array(VW * VH), VW, VH, THREE.RedFormat); this.visTex.magFilter = this.visTex.minFilter = THREE.LinearFilter; this.visTex.needsUpdate = true; U.uVis.value = this.visTex;
-    const s = this.scene; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
+    const s = this.scene; s.matrixAutoUpdate = false; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
     s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
     const fill = new THREE.DirectionalLight('#a9c4ff', 0.35); fill.position.set(60, 40, -50); s.add(fill);
@@ -74,10 +74,10 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
-    const s = this.scenery, from = painted(); this.scene.add(s);
+    const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
-    const terrain = buildTerrain(); this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
+    const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Group[][]; folk: Iterable<P> = [];
@@ -135,10 +135,10 @@ export class Stage {
   setVision(src: { x: number; z: number; r: number }[] | null) {
     U.uFull.value = src ? 0 : 1;
     if (!src) return;
-    this.visGoal.fill(0); const sx = W / VW, sz = H / VH;
+    this.visGoal.fill(0); const soft = OPEN ? 9 : 3.2, sx = W / VW, sz = H / VH;
     for (const s of src) {
       const i0 = Math.max(0, Math.floor((s.x - s.r + W / 2) / sx)), i1 = Math.min(VW - 1, Math.ceil((s.x + s.r + W / 2) / sx)), j0 = Math.max(0, Math.floor((s.z - s.r + H / 2) / sz)), j1 = Math.min(VH - 1, Math.ceil((s.z + s.r + H / 2) / sz));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / 3.2; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / soft; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
     }
   }
 
@@ -167,7 +167,7 @@ export class Stage {
     this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera);
     const { origin: o, direction: d } = this.ray.ray; if (d.y > -0.02) return null;
     // Crags may hide the ground behind them, so there the ray is followed step by step.
-    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
+    if (MOUNDS.length) { const top = Math.max(...MOUNDS.map((m) => m.h + m.peak * 1.3)) + 6; let a = Math.max(0, (top - o.y) / d.y); const end = (-3 - o.y) / d.y, under = (t: number) => o.y + d.y * t < standY(o.x + d.x * t, o.z + d.z * t); while (a < end && !under(a)) a += 0.8; let lo = a - 0.8; for (let i = 0; i < 6; i++) { const m = (lo + a) / 2; if (under(m)) a = m; else lo = m; } return { x: o.x + d.x * a, z: o.z + d.z * a }; }
     let t = -o.y / d.y; for (let i = 0; i < 7; i++) t = (standY(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }

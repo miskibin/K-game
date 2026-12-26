@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { FORESTS } from '../../../shared/map.ts';
-import type { Print, Side } from '../../../shared/types.ts';
+import type { P, Print, Side } from '../../../shared/types.ts';
 import type { Built, Glow } from './buildings.ts';
 import { Geo, TEAM, U, duskify, radialTexture, rng } from './geo.ts';
 import { height, standY } from './terrain.ts';
 
+type Shot = { target?: P & { lift: number } | null; land?: () => void };
 const MAXP = 1400;
 /** A burning head with a tail of fire behind it, looking along +z. */
 function fireball() {
@@ -35,7 +36,7 @@ export class Effects {
   private built: Built;
   private d = new THREE.Object3D(); private c = new THREE.Color();
   mists: THREE.Sprite[] = [];
-  private foe = { value: new THREE.Color('#d8323c') }; private shots: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; arc: number }[] = [];
+  private foe = { value: new THREE.Color('#d8323c') }; private shots: (Shot & { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; arc: number })[] = [];
   /** Footprints wear the rival's colour; those of a king are golden. */
   setFoe(side: Side) { this.foe.value.set(TEAM[side]); }
 
@@ -86,9 +87,9 @@ export class Effects {
   /** Newest rival footprints near a point, for the hover hint. */
   printNear(x: number, z: number) { let best: { p: Print; age: number } | null = null, d = 2.8; for (const q of this.list) { const k = Math.hypot(q.p.x - x, q.p.z - z); if (k < d) { d = k; best = { p: q.p, age: this.time() - q.born }; } } return best; }
 
-  private nth = 0; private scorch: { m: THREE.Mesh; t: number }[] = []; private slashes: { m: THREE.Mesh; t: number; life: number; turn: number; grow: number }[] = []; private marks: { m: THREE.Mesh; t: number; life: number }[] = []; private blasts: { m: THREE.Mesh; t: number }[] = []; private souls: { m: THREE.Mesh; t: number }[] = [];
+  private nth = 0; private scorch: { m: THREE.Mesh; t: number }[] = []; private slashes: { m: THREE.Mesh; t: number; life: number; turn: number; grow: number; size?: number }[] = []; private marks: { m: THREE.Mesh; t: number; life: number }[] = []; private blasts: { m: THREE.Mesh; t: number }[] = []; private souls: { m: THREE.Mesh; t: number }[] = [];
   /** Makes one of each effect up front, so that the first fight does not wait for shaders. */
-  warm() { this.slash(0, 0, 1, 0, '#ffffff'); this.slash(0, 0, 1, 0, '#ffffff', true); this.target(0, 0, 1, 0.01, '#ffffff'); this.blast(0, 0, 1); this.soul(0, 0, '#ffffff'); this.shot(0, 0, 1, 1, true, false); this.shot(0, 0, 1, 1, false, true); }
+  warm() { this.pierce(0, 0, 1, 0, '#ffffff'); this.slash(0, 0, 1, 0, '#ffffff'); this.slash(0, 0, 1, 0, '#ffffff', true); this.target(0, 0, 1, 0.01, '#ffffff'); this.blast(0, 0, 1); this.soul(0, 0, '#ffffff'); this.shot(0, 0, 1, 1, true, false); this.shot(0, 0, 1, 1, false, true); }
   /** A crescent of light along the path of a blade. */
   slash(fx: number, fz: number, x: number, z: number, color: string, full = false) {
     const m = this.take(full ? 'sweep' : 'slash', () => {
@@ -98,6 +99,16 @@ export class Effects {
         fragmentShader: 'varying vec2 k; uniform vec3 uC; uniform float uK; void main() { float along = smoothstep(uK * 0.75, uK * 0.75 + 0.35, k.x), inner = 1.0 - pow(k.x, 0.7) * 0.95, body = smoothstep(inner, 1.0, k.y), rim = smoothstep(0.72, 0.9, k.y) * (1.0 - smoothstep(0.93, 1.0, k.y)); float a = along * (body * body * 0.42 + rim * 0.75) * (1.0 - uK * uK); if (a < 0.004) discard; gl_FragColor = vec4(mix(uC, vec3(1.5, 1.42, 1.25), rim * 0.7), a); }' }));
     }), ang = Math.atan2(z - fz, x - fx); (m.material as THREE.ShaderMaterial).uniforms.uC.value.set(color).multiplyScalar(0.85); m.scale.setScalar(1);
     m.position.set(fx, standY(fx, fz) + 1.45 + this.lift(fx, fz), fz); const lean = full ? 0 : ((this.nth++ % 3) - 1) * 0.42; m.rotation.set(full ? 0.06 : 0.22, -ang - (full ? 0 : 1.25), lean, 'YXZ'); (m.material as THREE.ShaderMaterial).uniforms.uK.value = 0; m.renderOrder = 8; this.slashes.push({ m, t: 0, life: full ? 0.42 : 0.24, turn: full ? 7 : 5, grow: full ? 0.25 : 0.12 });
+  }
+  /** A streak of light that runs along a spear or a lance into its target. */
+  pierce(fx: number, fz: number, x: number, z: number, color: string, big = false) {
+    const m = this.take('pierce', () => {
+      const p: number[] = [], k: number[] = [], n = 10, at = (i: number, s: number) => { const t = i / n; p.push(t * 3.4, 0, s * 0.3 * Math.sin(Math.PI * t ** 1.6) ** 0.8); k.push(t, s ? 0.25 : 0.9); };
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) { at(i, 0); at(i + 1, 0); at(i + 1, s); at(i, 0); at(i + 1, s); at(i, s); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 2));
+      return new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 } }, vertexShader: 'attribute vec2 aK; varying vec2 k; void main() { k = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 k; uniform vec3 uC; uniform float uK; void main() { float along = smoothstep(uK * 0.9, uK * 0.9 + 0.4, k.x), core = smoothstep(0.6, 0.9, k.y), a = along * (smoothstep(0.25, 0.9, k.y) * 0.4 + core * 0.6) * (1.0 - uK * uK); if (a < 0.004) discard; gl_FragColor = vec4(mix(uC, vec3(1.5, 1.42, 1.25), core * 0.75), a); }' }));
+    }), d = Math.hypot(x - fx, z - fz) || 1, s = big ? 1.45 : 1; (m.material as THREE.ShaderMaterial).uniforms.uC.value.set(color).multiplyScalar(0.9); (m.material as THREE.ShaderMaterial).uniforms.uK.value = 0; m.scale.setScalar(s);
+    const back = 2.4 * s; m.position.set(x - ((x - fx) / d) * back, standY(x, z) + (big ? 2 : 1.7) + this.lift(x, z), z - ((z - fz) / d) * back); m.rotation.set(0.5, -Math.atan2(z - fz, x - fx), big ? -0.1 : 0, 'YXZ'); m.renderOrder = 8; this.slashes.push({ m, t: 0, life: big ? 0.34 : 0.22, turn: 0, grow: 0.2, size: s });
   }
   /** Warns where fire is about to fall. */
   target(x: number, z: number, r: number, life: number, color: string) {
@@ -132,9 +143,9 @@ export class Effects {
     m.position.copy(a); m.visible = false;
     this.shots.push({m,a,b,t:-0.46,life:sec-0.46,arc:Math.max(4,a.distanceTo(b)*0.26)});
   }
-  shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0) {
+  shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0, shot?: Shot) {
     const m = this.take(magic ? 'fire' : 'arrow', () => new THREE.Mesh(magic ? fireball() : new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: magic ? '#ffffff' : '#3a2a20', vertexColors: magic, toneMapped: false, side: THREE.DoubleSide }))), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
-    m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2 });
+    m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2, target: shot?.target, land: shot?.land });
   }
   /** A bomb flies high and tumbles; it lands when the blow does. */
   bomb(fx: number, fz: number, x: number, z: number, sec: number) {
@@ -179,9 +190,16 @@ export class Effects {
     this.list.forEach((q, i) => { d.position.set(q.p.x, height(q.p.x, q.p.z) + 0.1, q.p.z); d.rotation.set(0, q.p.a, 0); const s = (q.p.king ? 1.75 : 1.45) * big; d.scale.set(s, 1, s); d.updateMatrix(); this.prints.setMatrixAt(i, d.matrix); const f = 1 - (now - q.born) / 60; this.pInfo.setXY(i, (q.p.king ? 0.95 : 0.62) * Math.min(1, f * 1.5 + 0.1), q.p.king ? 1 : 0); });
     this.prints.count = this.list.length; this.prints.instanceMatrix.needsUpdate = true; this.pInfo.needsUpdate = true;
 
-    this.shots = this.shots.filter((q) => { q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) return this.put(q.m); return true; });
+    this.shots = this.shots.filter((q) => {
+      // The hit was already resolved. End the arrow on the rendered soldier
+      // instead of the old snapshot position left behind by a running target.
+      if (q.target) {
+        const { x, z, lift } = q.target;
+        q.b.set(x, standY(x, z) + 1.4 + lift, z);
+      }
+      q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) { q.land?.(); return this.put(q.m); } return true; });
     const gone = (m: THREE.Mesh) => this.put(m);
-    this.slashes = this.slashes.filter((q) => { q.t += dt; const k = q.t / q.life; if (k >= 1) return gone(q.m); q.m.rotation.y -= q.turn * dt; q.m.scale.setScalar(1 + k * q.grow); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = k; return true; });
+    this.slashes = this.slashes.filter((q) => { q.t += dt; const k = q.t / q.life; if (k >= 1) return gone(q.m); q.m.rotation.y -= q.turn * dt; q.m.scale.setScalar((q.size ?? 1) * (1 + k * q.grow)); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = k; return true; });
     this.marks = this.marks.filter((q) => { q.t += dt; if (q.t >= q.life) return gone(q.m); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = q.t / q.life; return true; });
     this.blasts = this.blasts.filter((q) => { q.t += dt; const k = q.t / 0.4; if (k >= 1) return gone(q.m); q.m.scale.setScalar(q.m.userData.r * (0.35 + 0.65 * (1 - (1 - k) ** 3))); (q.m.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k) ** 1.5; return true; });
     this.scorch = this.scorch.filter((q) => { q.t += dt; (q.m.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.min(1, (9 - q.t) / 4); return q.t < 9 || gone(q.m); });

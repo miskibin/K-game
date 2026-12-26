@@ -19,7 +19,10 @@ function range(distance=34, kind: 'farm'|'wall'|'gate' = 'farm', teams=[0,1]) {
 
 test('buying checks the queue and live cap atomically, charges stone, and is forbidden among hoods', () => {
   const s=new Siege(5,['king','peasant','peasant','peasant']);
-  s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-80});run(s,100);
+  s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-80});
+  const site=s.works(0)[0];
+  for (let i=0; i<30*CFG.tick && site.built<1; i++) s.step();
+  assert.equal(site.built,1);
   const buy=()=>s.order(0,{t:'buy',role:'catapult'});
   s.stock[0].wood=300; s.stock[0].stone=0;
   buy(); assert.equal(s.queue[0].length,0); assert.equal(s.stock[0].wood,300);
@@ -89,4 +92,15 @@ test('a single bomb can start a fire, repeated damage never creates parallel fir
   run(s,12);s.order(0,{t:'stop',ids});assert.ok(s.view(0).towers[0].burning);
   const hp=t.hp;run(s,70);
   assert.equal(hp-t.hp,CFG.siege.fire.damage*CFG.siege.fire.seconds);
+});
+
+test('a survey stake is hidden until construction starts, then stone hits the fragile scaffold', () => {
+  const {s,t,gun}=range(34,'wall');
+  t.built=0;run(s,6);
+  assert.ok(!s.view(0).towers.some(v=>v.side===1));
+  t.built=0.4;t.hp=CFG.dmg.catapult+1;
+  run(s,6);
+  const target=s.view(0).towers.find(v=>v.side===1)!;
+  s.order(0,{t:'attack',ids:[gun.id],target:target.key});
+  run(s,24);assert.equal(t.alive,false);
 });

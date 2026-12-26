@@ -42,7 +42,7 @@ test('a ruler making the offer never rounds a rate down to a resale discount', (
   const b = lord(), s = setup();
   b.think({ ...s, time:2 });
   // 60 wood used to cost 80 food while the reverse transaction valued it at 84.
-  s.stock = { wood:300, food:5, bread:80, stone:70 };
+  s.stock = { wood:300, food:5, bread:80, stone:70, iron:65 };
   b.kin = [0,2,3];
   s.teams = [0,0,1,1];
   const offer = b.think({ ...s, time:450 }).find(o => o.t === 'offer');
@@ -50,4 +50,11 @@ test('a ruler making the offer never rounds a rate down to a resale discount', (
   assert.equal(offer.to,1);
   assert.equal(offer.give.wood,60);
   assert.equal(offer.want.food,84);
+});
+
+test('iron and weapons have a trade value and the armoury cannot be drained below reserve', () => {
+  const s = setup();
+  s.stock.arms = 15;
+  const trade = (from: Side, iron:number): Offer => ({ ...pact(from), kind:'trade', give:{ iron }, want:{ arms:5 } });
+  assert.deepEqual(answers(lord(),s,50,[trade(1,10),trade(2,80),trade(3,80)]), [false,true,false]);
 });

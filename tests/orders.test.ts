@@ -48,7 +48,10 @@ test('a shared rally requires a finished barracks and clears on demolition', () 
   const s = new Siege(5,['king','peasant']);
   s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-80});
   s.order(0,{t:'rally',point:b}); assert.equal(s.view(0).rally,undefined);
-  run(s,10); s.order(0,{t:'rally',point:b});
+  const site=s.works(0)[0];
+  for (let i=0; i<30*CFG.tick && site.built<1; i++) s.step();
+  assert.equal(site.built,1);
+  s.order(0,{t:'rally',point:b});
   assert.deepEqual(s.view(0).rally,b);
   s.order(0,{t:'buy',role:'knight'}); run(s,18);
   assert.ok(dist(s.view(0).units.find(q=>q.role==='knight')!,b)<4);
@@ -81,5 +84,23 @@ test('out-of-map waypoints and pings have no effect on any stronghold map', () =
     s.order(0,{t:'move',ids:[k.id],x:480,z:480,append:true});
     s.order(0,{t:'ping',x:480,z:480});
     assert.equal(k.goal,null);assert.ok(!s.view(0).events.some(e=>e.e==='ping'));
+  }
+});
+
+test('mixed patrols include new fighters, but Fury and patrol orders cannot turn siege gear into autonomous raiders', () => {
+  const s = new Siege(17,['king']);
+  const soldiers = (['rider','templar','spear'] as const).map(role => s.add(0,role,a));
+  const engines = (['catapult','ram','ladder'] as const).map(role => s.add(0,role,a));
+  const ids = [...soldiers,...engines].map(q => q.id);
+  s.order(0,{t:'stance',ids,stance:'fury'});
+  s.order(0,{t:'patrol',ids,...b});
+  const v = s.view(0);
+  for (const q of soldiers) {
+    assert.equal(q.stance,'fury');
+    assert.ok(v.units.find(u => u.id===q.id)?.patrol);
+  }
+  for (const q of engines) {
+    assert.ok(!q.stance);
+    assert.ok(!v.units.find(u => u.id===q.id)?.route);
   }
 });
