@@ -3,6 +3,25 @@ import { C, Geo } from './geo.ts';
 
 /** Pieces shared by castles, towers, walls and houses. Everything faces local +z. */
 
+const mix = (a: string, b: string, k: number) => { const n = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, '0')).join('')}`; };
+/**
+ * Worked earth under a building, `w` by `d` around the origin: bumpy, never a plate. Its edge wanders, sinks into the grass and takes the colour `rim` of the land around it.
+ */
+export function soil(g: Geo, r: () => number, w: number, d: number, tones: string[], rim: string, top = 0.17) {
+  const M = 1.5, nx = Math.ceil((w + 2 * M) / 0.72), nz = Math.ceil((d + 2 * M) / 0.72), t0 = r() * 6, t1 = r() * 6, t2 = r() * 6, R = Math.min(1.8, w / 3, d / 3);
+  // Metres outside a rectangle with round corners, plus a wave.
+  const out = (x: number, z: number) => { const a = Math.abs(x) - w / 2 + R, b = Math.abs(z) - d / 2 + R; return Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - R + Math.sin(x * 1.1 + t0 + z * 0.4) * 0.26 + Math.sin(z * 1.3 + t1 - x * 0.5) * 0.26 + Math.sin((x + z) * 2.3 + t2) * 0.24; };
+  const at = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => { const x = -w / 2 - M + ((i + (r() - 0.5) * 0.7) * (w + 2 * M)) / nx, z = -d / 2 - M + ((j + (r() - 0.5) * 0.7) * (d + 2 * M)) / nz, o = out(x, z), k = Math.max(0, Math.min(1, (0.75 - o) / 1.35)); return { p: [x, -0.32 + (top + 0.32) * k * (2 - k) + (r() - 0.5) * 0.07 * k, z], o }; }));
+  const face = (a: { p: number[]; o: number }, b: typeof a, c: typeof a) => { const o = (a.o + b.o + c.o) / 3 + (r() - 0.5) * 1.3; if (Math.min(a.o, b.o, c.o) > 0.7) return; g.tri(a.p, b.p, c.p, mix(tones[Math.floor(r() * tones.length)], rim, o > -0.7 ? 0.85 : o > -1.25 ? 0.6 : o > -1.9 ? 0.34 : o > -2.6 ? 0.14 : 0), 0.96 + r() * 0.08); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = at[j][i], b = at[j][i + 1], c = at[j + 1][i + 1], e = at[j + 1][i]; if (r() > 0.5) { face(a, e, c); face(a, c, b); } else { face(a, e, b); face(b, e, c); } }
+  // Clods on both sides of the edge.
+  for (let i = 0; i < (w + d) * 1.6; i++) { const a = r() * 6.283, x = Math.cos(a) * (w / 2 + 0.9) * (0.8 + r() * 0.3), z = Math.sin(a) * (d / 2 + 0.9) * (0.8 + r() * 0.3), o = out(x, z); if (o < -0.6 || o > 1) continue; g.lump(0.1 + r() * 0.16, mix(tones[i % tones.length], rim, r() * 0.7), x, 0.08, z, 0.3, 0, 0.45); }
+}
+/** A ridge of dug earth along x, uneven in height and width, with ends that run out. */
+export function furrow(g: Geo, r: () => number, x0: number, x1: number, z: number, wide: number, col: string, y = 0.14) {
+  const n = Math.round((x1 - x0) / 1.1), bend = r() * 6; g.loft(Array.from({ length: n + 1 }, (_, i) => { const e = i === 0 || i === n ? 0.45 : 1; return [x0 + ((x1 - x0) * i) / n + (r() - 0.5) * 0.3, y - (1 - e) * 0.08, z + Math.sin(i * 0.9 + bend) * 0.07, wide * e * (0.86 + r() * 0.28), 0.1 * e * (0.8 + r() * 0.5)]; }), 6, col, undefined, 0.12);
+}
+
 /** Plank door under a stone arch. The foot of the door is the origin. */
 export function door(g: Geo, w: number, h: number, wood = '#6f4437', stone = C.stoneLight, dark = '#2a2733') {
   const n = Math.max(3, Math.round(w / 0.36)), R = w / 2, up = h - R; for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * w - R, t = up + Math.sqrt(Math.max(0, R * R - x * x)) - 0.04; g.box(w / n - 0.03, t, 0.12, wood, x, t / 2, 0.05, undefined, 0.09); }

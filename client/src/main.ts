@@ -35,7 +35,7 @@ const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? 
 
 function apply(p: Prefs) { savePrefs(p); sound.setVolume(p.mute ? 0 : p.music, p.mute ? 0 : p.sfx); sfx.volume(p.mute ? 0 : p.sfx); sfx.voices.on = p.voices; if (p.quality !== quality) { quality = p.quality; stage.setQuality(quality); } if (game) game.edgePan = p.edge; }
 let quality: Prefs['quality'] = 'medium';
-const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(); };
+const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege); };
 
 let restoring: Save | null = null, nextSave = 60;
 async function save(slot: Save['slot']) {
@@ -88,6 +88,7 @@ function menu() {
   if (screens.open) return resume();
   if (link.solo) {
     link.paused = true;
+    sfx.battle(null, stage.cam);
     if (game.rival) game.rival.paused = true;
   }
   screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo');
@@ -146,7 +147,7 @@ function receive(m: ServerMsg) {
       break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
-      const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((r) => r.team !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
+      const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((_, i) => s.teams[i] !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
       hud.big(s.winner === null ? tr('Remis') : won ? beaten(!!foe?.look.queen) : fell(!!realms[m.side]?.look.queen), ''); if ((s.reason !== 'king' || realms.length > 2) && s.winner !== null) hud.big(won ? tr('Zwycięstwo') : tr('Koniec partii'), '');
       setTimeout(() => { if (game !== g) return; hud.show(false); if (kind === 'tutorial' && won) screens.lessonDone(); else { screens.end(s, m.side, realms, kind !== 'table'); if (room) screens.rematch(room); } play('menu'); }, s.reason === 'king' || s.reason === 'zone' ? 3400 : 900);
       break;

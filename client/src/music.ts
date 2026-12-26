@@ -45,6 +45,7 @@ class Loop {
 export class Music {
   private ctx = new AudioContext(); private master = this.ctx.createGain(); private nature = this.ctx.createGain();
   private shops: Workshops;
+  private stronghold = false;
   private loops = {} as Record<Id, Loop>;
   private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm = 0;
 
@@ -57,7 +58,8 @@ export class Music {
   setVolume(music: number, effects: number) { this.master.gain.setTargetAtTime(music * 0.7, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(effects * 0.8, this.ctx.currentTime, 0.1); }
 
   menu() { this.scene = 'menu'; this.mix(2.5); }
-  match() {
+  match(stronghold: boolean) {
+    this.stronghold = stronghold;
     this.scene = 'match'; this.level = 0; this.closing = false;
     // Leave the opening to the town and the lord's greeting.
     this.resting = true; this.turn = this.ctx.currentTime + 12 + Math.random() * 10;
@@ -66,7 +68,16 @@ export class Music {
   /** Silence under the final moment. */
   hush() { this.scene = 'none'; this.mix(1.2); }
   /** Call only with what this player can perceive: music must never betray a hidden rival. */
-  setTension(level: Level, closing: boolean) { this.breathe(); if (this.scene !== 'match' || (level === this.level && closing === this.closing)) return; this.level = level; this.closing = closing; this.mix(level === 2 ? 0.9 : 3.5); }
+  setTension(level: Level, closing: boolean) {
+    if (this.scene !== 'match') return;
+    if (level === this.level && closing === this.closing) { this.breathe(); return; }
+    this.level = level; this.closing = closing;
+    if (this.stronghold && level === 2) {
+      this.resting = true;
+      this.turn = Math.max(this.turn, this.ctx.currentTime + 18);
+      this.mix(0.4);
+    } else this.mix(level === 2 ? 0.9 : 3.5);
+  }
   private nextCalm(id: Id) {
     // An old track can end while fading out or after leaving the match.
     if (this.scene !== 'match' || this.resting || id !== CALM[this.calm]) return;
@@ -94,8 +105,9 @@ export class Music {
     if (this.scene === 'menu') on.menu = 1;
     if (this.scene === 'match') {
       const base: Id = this.closing ? 'dread' : CALM[this.calm];
-      if (this.level === 2) on.combat = 1;
-      else if (!this.resting || this.closing) {
+      if (this.level === 2) {
+        if (!this.stronghold) on.combat = 1;
+      } else if (!this.resting || this.closing) {
         on[base] = this.level === 1 ? 0.7 : 0.85;
         if (this.level === 1) on.drums = 0.4;
       }

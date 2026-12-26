@@ -52,6 +52,7 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
     water: near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
 }
 
+const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
 /** One match on the client: draws snapshots and turns clicks into orders. */
 export class Game {
   dawn = 0;
@@ -87,7 +88,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.music.workplaces([], this.stage.cam); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.sfx.battle(null, this.stage.cam); this.music.workplaces([], this.stage.cam); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -168,17 +169,20 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'blast': fx.blast(e.x, e.z, e.small ? S.bomb.radius : CFG.fireRadius); this.sfx.blast(this.near(e) * (e.small ? 0.6 : 1)); this.stage.shake((e.small ? 0.07 : 0.16) * this.near(e)); break;
       case 'hit': {
         if (e.king && e.side !== this.side) this.rival?.blood(false); else this.rival?.fight();
+        const cam = this.stage.cam, pan = Math.max(-0.8, Math.min(0.8, (e.x - cam.x) / (18 + cam.d * 0.4)));
         const own = e.side === this.side, hit = this.actorNear(e.x, e.z), near = this.near(e), key = `${e.fx},${e.fz},${s0(this.snap!.time)}`; hit?.fig.flinch(e.fx, e.fz, e.kind === 'sweep' ? 1.1 : e.kind === 'arrow' ? 0.35 : 0.6);
         // Both figures freeze for a blink when steel meets its target, so a blow has weight.
-        if (e.kind !== 'arrow' && e.kind !== 'magic' && e.kind !== 'bomb') { const stop = e.kind === 'blade' ? 0.05 : 0.085, by = this.actorNear(e.fx, e.fz); if (hit) hit.hold = stop; if (by) by.hold = stop; }
+        const melee = e.kind === 'blade' || e.kind === 'stab' || e.kind === 'sweep';
+        const by = melee ? this.actorNear(e.fx, e.fz) : null;
+        if (melee) { const stop = e.kind === 'blade' ? 0.05 : 0.085; if (hit) hit.hold = stop; if (by) by.hold = stop; }
         // Every person cries out alike, hooded or not, so a cry tells nothing about the role.
-        if (hit && !isBeast(hit.fig.role) && Math.random() < 0.2) this.sfx.voices.world('cry-hurt', 0.3 * near, 1.1, 0.95 + Math.random() * 0.1);
+        if (hit && !isBeast(hit.fig.role) && hit.fig.role !== 'ram' && Math.random() < 0.15) this.sfx.voices.world('cry-hurt', 0.078 * near, 1.7, 0.95 + Math.random() * 0.1);
         if (this.pops.length > 12) this.pops.splice(0, this.pops.length - 12);
         this.pops.push({ x: e.x + (Math.random() - 0.5) * 1.2, z: e.z, t: performance.now(), el: String(e.n), kind: `dmg ${own ? 'ours' : 'theirs'} ${e.kind === 'stab' || e.kind === 'sweep' ? 'big' : ''}` });
-        if (e.kind === 'arrow') { const bow = this.actorNear(e.fx, e.fz); fx.shot(e.fx, e.fz, e.x, e.z, false, bow?.fig.role !== 'archer'); this.sfx.shot(near, false); break; }
+        if (e.kind === 'arrow') { const bow = this.actorNear(e.fx, e.fz); fx.shot(e.fx, e.fz, e.x, e.z, false, bow?.fig.role !== 'archer'); this.sfx.shot(near, false, pan); break; }
         if (e.kind === 'magic' || e.kind === 'bomb') break; fx.sparks(e.fx, e.fz, e.x, e.z, e.king ? '#ffc65a' : '#ffe0a8', e.kind === 'blade' ? 4 : 8);
-        if (e.kind === 'sweep') { if (this.swept !== key) { this.swept = key; fx.slash(e.fx, e.fz, e.x, e.z, uiOf(this.actorNear(e.fx, e.fz)?.fig.side ?? this.side), true); this.sfx.sweep(near); this.stage.shake(0.2 * near); } }
-        else { fx.slash(e.fx, e.fz, e.x, e.z, e.kind === 'stab' ? '#b48ae0' : '#e8dcc0'); if (e.kind === 'stab') this.sfx.stab(near); else this.sfx.hit(near); }
+        if (e.kind === 'sweep') { if (this.swept !== key) { this.swept = key; fx.slash(e.fx, e.fz, e.x, e.z, uiOf(by?.fig.side ?? this.side), true); this.sfx.hit(near, pan, true); this.stage.shake(0.2 * near); } }
+        else { fx.slash(e.fx, e.fz, e.x, e.z, e.kind === 'stab' ? '#b48ae0' : '#e8dcc0'); if (e.kind === 'stab') this.sfx.stab(near); else if (by?.fig.role === 'ram') this.sfx.ram(near, pan); else this.sfx.hit(near, pan); }
         break;
       }
       case 'built': if (e.kind !== 'wall' && e.kind !== 'trap') { this.sfx.build(Math.max(0.35, this.near(e))); if (e.level === 0 && e.kind === 'tower') this.comment('news-tower', 0.25); } else this.sfx.build(this.near(e) * 0.6); fx.pulse(e.x, e.z, 1, e.kind === 'tower' ? 7 : 3, 0.9, '#ffe2a8'); break;
@@ -189,7 +193,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'fallen': { const own = e.side === this.side, name = this.nameOf(e.side); this.sfx.found(); this.stage.shake(0.4); if (own) this.selected.clear(); h.big(own ? T.fell(this.realms[e.side].look.queen) : tr('{name}: koniec panowania', { name }), own ? tr('Możesz oglądać dalej albo wyjść z menu') : this.friend(e.side) ? tr('Sojusznik odpadł') : tr('Jeden rywal mniej')); h.ping(HOMES[e.side], '#ffd15c'); break; }
       case 'vet': this.sfx.coin(); this.comment('news-vet', 0.25); fx.pulse(e.x, e.z, 0.5, 3, 0.9, '#ffd15c'); h.toast(tr('{role} zostaje weteranem', { role: T.ROLE[e.role] }), 'good'); break;
       case 'weather': if (e.kind === 'rain' || e.kind === 'storm') fx.clear(); break;
-      case 'slain': if (e.role === 'ladder') { fx.burst(e.x, e.z, '#a5815a', 12, 5); this.sfx.crash(this.near(e) * 0.5); break; } if (e.role === 'house' || e.role === 'lair') { if (e.role === 'lair') h.toast(tr('Jaskinia zburzona'), 'good'); break; } if (e.role === 'barracks' || e.role === 'cottage' || e.role === 'ram' || e.role === 'hut' || e.role === 'farm' || e.role === 'quarry' || e.role === 'mill' || e.role === 'bakery') { fx.burst(e.x, e.z, '#a5815a', 34, 9); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); if (e.mine || e.role !== 'ram') h.toast(e.role === 'ram' ? tr('Taran stracony') : `${T.ROLE[e.role]}: ${e.mine ? tr('strata') : tr('zburzone')}`, this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } if (e.role === 'wall' || e.role === 'gate') { fx.burst(e.x, e.z, '#a5815a', 16, 6); this.sfx.crash(this.near(e) * 0.7); if (e.mine) h.ping(e, '#ff6a70'); break; } if (isBeast(e.role)) { fx.burst(e.x, e.z, '#c9b48a', e.role === 'troll' ? 34 : 10, e.role === 'troll' ? 10 : 5); this.sfx.fall(this.near(e) * (e.role === 'troll' ? 1 : 0.5)); if (e.role === 'troll') { this.sfx.voices.world('troll-die', 0.8 * Math.max(0.4, this.near(e)), 0); this.stage.shake(0.5 * this.near(e)); h.toast(tr('Troll pokonany!'), 'good'); } break; } if (e.role === 'tower') { fx.burst(e.x, e.z, '#cdb79a', 30, 7); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); h.toast(e.mine ? tr('Strażnica stracona') : tr('Strażnica zburzona'), this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } fx.soul(e.x, e.z, uiOf(e.side)); if (e.mine || !this.friend(e.side)) this.tally[e.mine ? 1 : 0]++; fx.burst(e.x, e.z, '#c9b48a', 8); this.sfx.fall(this.near(e)); this.sfx.voices.world('cry-die', 0.38 * this.near(e), 0.5, 0.95 + Math.random() * 0.1); break;
+      case 'slain': if (e.role === 'ladder') { fx.burst(e.x, e.z, '#a5815a', 12, 5); this.sfx.crash(this.near(e) * 0.5); break; } if (e.role === 'house' || e.role === 'lair') { if (e.role === 'lair') h.toast(tr('Jaskinia zburzona'), 'good'); break; } if (e.role === 'barracks' || e.role === 'cottage' || e.role === 'ram' || e.role === 'hut' || e.role === 'farm' || e.role === 'quarry' || e.role === 'mill' || e.role === 'bakery') { fx.burst(e.x, e.z, '#a5815a', 34, 9); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); if (e.mine || e.role !== 'ram') h.toast(e.role === 'ram' ? tr('Taran stracony') : `${T.ROLE[e.role]}: ${e.mine ? tr('strata') : tr('zburzone')}`, this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } if (e.role === 'wall' || e.role === 'gate') { fx.burst(e.x, e.z, '#a5815a', 16, 6); this.sfx.crash(this.near(e) * 0.7); if (e.mine) h.ping(e, '#ff6a70'); break; } if (isBeast(e.role)) { fx.burst(e.x, e.z, '#c9b48a', e.role === 'troll' ? 34 : 10, e.role === 'troll' ? 10 : 5); this.sfx.fall(this.near(e) * (e.role === 'troll' ? 1 : 0.5)); if (e.role === 'troll') { this.sfx.voices.world('troll-die', 0.8 * Math.max(0.4, this.near(e)), 0); this.stage.shake(0.5 * this.near(e)); h.toast(tr('Troll pokonany!'), 'good'); } break; } if (e.role === 'tower') { fx.burst(e.x, e.z, '#cdb79a', 30, 7); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); h.toast(e.mine ? tr('Strażnica stracona') : tr('Strażnica zburzona'), this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } fx.soul(e.x, e.z, uiOf(e.side)); if (e.mine || !this.friend(e.side)) this.tally[e.mine ? 1 : 0]++; fx.burst(e.x, e.z, '#c9b48a', 8); this.sfx.fall(this.near(e)); this.sfx.voices.world('cry-die', 0.095 * this.near(e), 1.55, 0.95 + Math.random() * 0.1); break;
       case 'found': this.sfx.found(); h.big(this.duel ? T.itIs(this.realms[this.rivals()[0]].look.queen) : tr('Tu jest wrogi władca!'), ''); h.ping(e, '#ffd15c'); break;
       case 'alarm': if (e.king) { this.rival?.blood(true); this.kingHurt = this.snap!.time; this.sfx.found(); this.sfx.voices.news('news-danger'); h.big((this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), ''); } h.ping(e, '#ff6a70'); break;
       case 'gain': this.pops.push({ x: e.x, z: e.z, t: performance.now(), el: `+${e.n}`, kind: e.kind }); if (e.loot) { this.sfx.coin(); } break;
@@ -206,7 +210,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'fate': this.sfx.coin(); h.toast(T.FATE_NEWS[e.news].replace('{name}', this.nameOf(e.who)), /^(gift|captives|guests|loot|thanks|betWon|bidWon|cook|lent|repaid|paid|letter)$/.test(e.news) ? 'good' : /^(alone|betOn)$/.test(e.news) ? '' : 'bad'); break;
       case 'refused': this.sfx.no(); h.toast(tr('Odmowa: {name}', { name: this.nameOf(e.by) }), 'bad'); this.advise('news-refused', 40); break;
       case 'pact': { const own = e.a === this.side || e.b === this.side, names = { a: this.nameOf(e.a), b: this.nameOf(e.b) }; if (own) { this.sfx.flag(true); this.sfx.voices.news('news-pact'); h.big(tr('Sojusz'), tr('{a} i {b}', names)); } else h.toast(`${tr('Sojusz')}: ${tr('{a} i {b}', names)}`); break; }
+      case 'truce': this.sfx.horn(); h.big(tr('Został tylko sojusz'), tr('Wspólnych wrogów już nie ma. Wygra ten, kto zostanie ostatni.')); break;
       case 'betrayed': {
+        if (e.fair) { this.sfx.horn(); this.stage.shake(0.3); h.big(tr('Koniec sojuszu'), e.by === this.side ? tr('Dawni sojusznicy są teraz rywalami') : tr('{name} zrywa sojusz', { name: this.nameOf(e.by) })); break; }
         this.sfx.found(); const name = this.nameOf(e.by); if (e.by === this.side) { this.selected.clear(); this.stage.shake(0.5); this.sfx.horn(); h.big(tr('Zdrada'), e.n ? tr('Twoi żołnierze nie chcą służyć zdrajcy') : ''); this.sfx.voices.news('news-traitor'); if (e.n) setTimeout(() => this.sfx.voices.world('knight-mutiny', 0.9), 5200); }
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
@@ -218,6 +224,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Final moment: the camera flies to the losing king. */
   finish(sum: Summary) {
     const loser = sum.winner === null ? null : (this.realms.map((_, s) => s).filter((s) => sum.teams[s] !== sum.winner).sort((a, b) => sum.paths[b].length - sum.paths[a].length)[0] as Side), path = loser === null ? null : sum.paths[loser], at = path?.[path.length - 1] ?? null;
+    this.sfx.battle(null, this.stage.cam);
     this.ended = { t: 0, at }; this.selected.clear(); this.stage.setVision(null);
     if (at && (sum.reason === 'king' || sum.reason === 'zone')) { this.stage.look(at.x, at.z, 26); this.stage.fx.burst(at.x, at.z, '#ffd15c', 34, 8); }
   }
@@ -381,12 +388,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     return { at: this.battleAt, rival, ours: us.length, theirs: them.length, share: a / (a + b || 1), ids: s.units.filter((u) => here(u)).map((u) => u.id), beast: them.every((f) => isBeast(f.role)) ? (them.some((f) => f.role === 'troll') ? 'troll' : 'wolf') : null };
   }
   retreat() { const b = this.battle(); if (!b?.ids.length) return; this.send({ t: 'move', ids: b.ids, ...HOMES[this.side] }); this.sfx.order(); }
-  /** Lines from the selected people to their goal: pale for a walk, red for a fight. */
-  private threads = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(80 * 8 * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(80 * 8 * 6), 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false })); m.frustumCulled = false; m.renderOrder = 6; return m; })();
+  /** Still marks where the selected people are to stand: pale for a walk, red for a fight. Nothing is drawn along the way. */
+  private threads = (() => { const ring = new THREE.RingGeometry(0.42, 0.6, 20).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false }), 80); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.renderOrder = 6; return m; })();
   private thread() {
-    const g = this.threads.geometry, p = g.attributes.position as THREE.BufferAttribute, c = g.attributes.color as THREE.BufferAttribute; let n = 0; const fresh = performance.now() - this.told.t < 1600; if (!this.threads.parent) this.stage.scene.add(this.threads);
-    for (const a of this.actors.values()) { const u = a.mine; if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id)))) continue; const hue = u.aim.foe ? [1, 0.28, 0.26] : [1, 0.94, 0.78], L = dist(a, u.aim), off = (performance.now() / 700) % 1; for (let k = 0; k < 8 && n < 80 * 16 - 1; k++) { const t0 = (k + off) / 8, t1 = Math.min(1, t0 + 0.07); if (t0 >= 1 || L < 1.5) continue; for (const t of [t0, t1]) { const x = a.x + (u.aim.x - a.x) * t, z = a.z + (u.aim.z - a.z) * t; p.setXYZ(n, x, standY(x, z) + 0.35 + Math.sin(t * Math.PI) * (u.aim.foe ? 1.2 : 0), z); c.setXYZ(n, hue[0], hue[1], hue[2]); n++; } } }
-    g.setDrawRange(0, n); p.needsUpdate = c.needsUpdate = true;
+    const m = this.threads, fresh = performance.now() - this.told.t < 1600, put: { x: number; z: number; foe: boolean }[] = []; if (!m.parent) this.stage.scene.add(m);
+    for (const a of this.actors.values()) {
+      const u = a.mine; if (put.length >= 80) break; if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id))) || dist(a, u.aim) < 1.5) continue;
+      const q = { x: u.aim.x, z: u.aim.z, foe: !!u.aim.foe }; if (put.some((o) => dist(o, q) < 0.7)) continue;
+      const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
+    }
+    m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
   labels() {
@@ -633,6 +644,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private overhear(dt: number) {
     if (this.siege && (this.workshopTimer -= dt) <= 0) {
       this.workshopTimer = 0.1;
+      if (!this.ended) this.sfx.battle(this.tension.front, this.stage.cam);
       this.music.workplaces(this.snap!.towers, this.stage.cam, this.audibleSide);
     }
     if (this.siege && (this.gossip -= dt) < 0) {

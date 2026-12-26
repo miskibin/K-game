@@ -360,7 +360,7 @@ export class Siege extends Sim {
     if (this.n % (S.regrow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
     if (this.offers.length) this.offers = this.offers.filter((q) => q.until > this.time && !this.out[q.from] && !this.out[q.to]);
     for (const s of this.sides) {
-      if (this.out[s]) continue; const g = (CFG.handicap[this.levels[s]].gain * dt) / CFG.castleEvery, st = this.stock[s], n = this.people(s); st.food += g; st.wood += g; this.earned[s] += 2 * g; st.food = Math.max(0, st.food - (n * dt) / S.eat); this.flow[s].food += g - (n * dt) / S.eat; this.flow[s].wood += g;
+      if (this.out[s]) continue; const g = (CFG.handicap[this.levels[s]].gain * dt) / CFG.castleEvery, st = this.stock[s], n = this.people(s); st.food += g; st.wood += g; this.earned[s] += 2 * g; this.made[s].food += g; this.made[s].wood += g; st.food = Math.max(0, st.food - (n * dt) / S.eat); this.flow[s].food += g - (n * dt) / S.eat; this.flow[s].wood += g;
       if (st.food > 1) { this.hungry[s] = 0; if (n < this.limit(s) && this.idle(s).length < S.waiting && (this.came[s] += dt * CFG.handicap[this.levels[s]].gain) >= S.arrive) { this.came[s] = 0; const u = this.add(s, 'peasant', fromCastle(s, { x: 0, z: 3 })); u.folk = TOWN; } }
       else if ((this.hungry[s] += dt) >= S.starve) { this.hungry[s] = 0; const u = this.idle(s)[0] ?? this.town(s)[0]; if (u) this.leave(u); }
       // Soldiers step out of the barracks one after another.
@@ -482,10 +482,18 @@ export class Siege extends Sim {
     const alone = (s: Side) => !this.sides.some((q) => q !== s && !this.out[q] && this.friend(q, s)), [one, all] = alone(a) ? [a, b] : [b, a], old = this.teams[one], next = this.teams[all];
     this.teams = this.teams.map((t) => (t === old ? next : t)); this.realign(); this.refence(); this.offers = this.offers.filter((q) => q.kind === 'trade' || this.mayAlly(q.from, q.to)); this.emit('both', { e: 'pact', a, b });
   }
+  /** Only friends are left, but not all of them sat down as one team: such a peace ends one day. */
+  truce() { const live = this.sides.filter((s) => !this.out[s]); return live.every((s) => this.friend(s, live[0])) && live.some((s) => this.sworn[s] !== this.sworn[live[0]]); }
+  override defeat(lost: Side[], reason: 'king' | 'zone' | 'left' | 'surrender') { const before = this.truce(); super.defeat(lost, reason); if (!this.over && !before && this.truce()) this.emit('both', { e: 'truce' }); }
+  /** With no common rival the pact is fulfilled. Whoever ends it goes with his own team, keeps his soldiers and is no traitor. */
+  private part(side: Side) {
+    const own = this.sides.filter((q) => this.sworn[q] === this.sworn[side] && this.friend(q, side)), was = this.sides.filter((q) => !this.out[q] && this.friend(q, side) && !own.includes(q)), next = Math.max(...this.teams, ...this.sworn) + 1;
+    for (const q of own) this.teams[q] = next; this.realign(); this.refence(); for (const u of this.units) if (u.alive) u.swing = Math.max(u.swing, S.shock); this.emit('both', { e: 'betrayed', by: side, heir: was[0], n: 0, was, fair: true });
+  }
   /** Leaving one's friends is easy. The soldiers, however, have seen it, and they go over to the one who was betrayed. */
   private betray(side: Side) {
-    const was = this.sides.filter((q) => q !== side && !this.out[q] && this.friend(q, side)); if (!was.length) return; const heir = was.slice().sort((p, q) => dist(CASTLES[p], CASTLES[side]) - dist(CASTLES[q], CASTLES[side]))[0], men = this.alive(side).filter((u) => u.role !== 'king'), king = this.king(side);
-    this.teams[side] = Math.max(...this.teams) + 1; if (!this.traitors.includes(side)) this.traitors.push(side); this.queue[side] = []; this.offers = this.offers.filter((q) => q.from !== side && q.to !== side);
+    const was = this.sides.filter((q) => q !== side && !this.out[q] && this.friend(q, side)); if (!was.length) return; if (this.truce()) return this.part(side); const heir = was.slice().sort((p, q) => dist(CASTLES[p], CASTLES[side]) - dist(CASTLES[q], CASTLES[side]))[0], men = this.alive(side).filter((u) => u.role !== 'king'), king = this.king(side);
+    this.teams[side] = this.sworn[side] = Math.max(...this.teams, ...this.sworn) + 1; if (!this.traitors.includes(side)) this.traitors.push(side); this.queue[side] = []; this.offers = this.offers.filter((q) => q.from !== side && q.to !== side);
     for (const u of men) { this.climbs.delete(u); this.raising.delete(u); this.drop(u); u.guard = false; u.load = null; u.site = null; u.side = heir; u.mode = 'idle'; u.path = []; u.swing = S.shock; }
     this.realign(); this.refence(); for (const u of men) { this.evade(u); if (king && u.role !== 'ram' && u.role !== 'ladder') { u.target = king; u.repath = 0; u.mode = 'walk'; } }
     this.emit('both', { e: 'betrayed', by: side, heir, n: men.length, was });

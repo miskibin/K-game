@@ -22,6 +22,9 @@
 - **Towers are units that cannot move.** They share health, sight and targeting with people. They do not count as presence in a village.
 - **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn, except the houses of villages (below). Two equal skins are never shown together.
 - **Lands of the stronghold mode grow into each other.** The painted border (`seam()` in `ground.ts`) wanders, leaves islands and mixes both colours over 13 m each way, and plants follow it through `landAt()`. `biomeAt()` stays the plain answer for everything else. Grass is muted, mottled and grows in drifts: bright even tufts looked like a cartoon.
+- **Faces of a model never share a plane.** `unfight()` in `geo.ts` lifts the later one by a centimetre when a model is built; two overlapping faces in one plane flicker as the camera moves.
+- **Worked ground under a building is `soil()`**, bumpy and with an edge that takes the colour of the land. A flat plate looks like a carpet on the grass.
+- **Orders leave still marks at the goal and nothing on the way.** Moving dashes for a whole army were a nuisance.
 - **Every village of the stronghold lands has its own plan, houses, square and landmark** (`PLANS` in `map.ts`, `THEMES` in `villages.ts`). Houses are therefore the one kind of obstacle without a mirrored twin. It stays fair because each village has four houses, so four workers, all outside the capture ring and clear of the roads; `tests/siege.test.ts` checks it. The plan is turned to where the roads leave the most room.
 - **Nothing on the ground of these lands ends along a line.** `cover()` in `ground.ts` paints forest floors, yards, village ground, gravel, mud and field edges: the edge wanders, thins out and leaves crumbs. A forest floor follows its trees and village ground follows its houses, not a circle.
 - **Weather is drawn from the match seed** and is the same for both: fog shortens sight, rain and storms wash footprints away.
@@ -64,7 +67,7 @@
 - **Villages work by themselves.** One worker for every standing house carries goods to the granary. They are not under command and do not count towards the limit, but they can be ambushed on the road.
 - **Houses, lairs and the wild growth give way.** Whatever stands on open land can be removed. Only the keep and the granary cannot.
 - **Rams, not swords.** People strike walls at a fifth of their strength, so a good castle needs siege engines.
-- **Battle music** starts after a few seconds of at least three against three, or when somebody strikes the own king. Beasts and passers-by never start it (`client/src/tension.ts`).
+- **Stronghold battle audio.** Approaching armies and keeps never start a musical cue. At contact the music fades quickly, leaving steel, footsteps and distant voices. Visible volleys count even without soldiers on the walls. The field sounds follow the camera (`client/src/tension.ts`, `client/src/sfx.ts`).
 - **An economy of buildings.** Nobody orders peasants around here. People arrive while there is room and wheat, take the empty places at huts, farms and quarries, and wait at the fire otherwise. A soldier is one of those who wait. Everybody eats, so a big army needs farms.
 - **Bread is what soldiers cost.** Grain used to pile up by the thousand. Now a mill turns it into flour and a bakery turns that into bread, so the surplus becomes an army and there are two more buildings worth burning. The mill always leaves some grain for the people to eat.
 - **Huts get dearer one by one, forests grow back slowly.** A hard limit on huts was reached in every match. Now the price and the forests set the limit, and a forest feeds about one hut.
@@ -104,6 +107,8 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Rings on the ground only under the pointer and the selected.** A ring under everybody made people look like tokens.
 - **Rival buildings are seen from farther away than people** (`sightHouse`).
 - **Diplomacy only in the stronghold mode.** Allies see each other's people, and in the hoods mode that would give the king away. Goods can go to anybody, rivals included. An alliance needs one side that stands alone and somebody left to fight, so the match always has an end.
+- **The last screen fits without scrolling.** One card per kingdom, one chip per kind of unit (left / ever served). A second page shows goods over time; the books (`Summary.goods`) reach the players only when the match is over.
+- **A pact is not a shared victory.** Only a team chosen at the table (`sworn`) wins together. When nobody but friends by pact is left, the match goes on, and a bot ends the pact after a while (`truce`). Such an end is no betrayal: everybody keeps his soldiers.
 - **Betrayal costs the whole army, and nothing says so.** The soldiers go over to the betrayed ally and turn on their old king after a few seconds. The page only asks "Na pewno?"; do not add a hint to the panel, the rules or the README. That surprise was asked for.
 - **Bots answer everybody and address only people.** They weigh goods by what they are short of, want a margin from rivals and never trust anybody who has betrayed once.
 - **One bar with three pages at the bottom.** Economy, defence and army, each thing with its name, key and price. Nothing is greyed out in silence: a click says what is missing. Arrows show how wheat becomes bread, the purses show income per minute, and a workplace that waits says for what.

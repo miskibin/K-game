@@ -17,6 +17,7 @@ export type Lord = 'baron' | 'gromislaw' | 'hrabina';
 export type Skill = 'easy' | 'normal' | 'hard';
 /** `food` is grain. */
 export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread';
+export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread'];
 /** Stone, flour and bread exist only in the stronghold mode. */
 export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number };
 /** An amount of each kind of goods. */
@@ -117,7 +118,9 @@ export type GameEvent =
   | { e: 'refused'; by: Side; kind: 'trade' | 'pact' }
   | { e: 'pact'; a: Side; b: Side }
   /** `by` left his allies, and `n` of his soldiers went over to `heir`. */
-  | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[] }
+  | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
+  /** The last common rival has fallen, and friends by pact are left. */
+  | { e: 'truce' }
   | { e: 'denied'; why: Goods | 'limit' | 'place' | 'many' | 'barracks' | 'hands' | 'shunned' };
 
 /** A villager who works for the player on his own. */
@@ -165,6 +168,8 @@ export interface Summary {
   captures: { side: Side; time: number; hamlet: number }[];
   earned: number[];
   kills: number[];
+  /** What every side has gathered of each kind so far, in the order of `KINDS_OF_GOODS`, once every `CFG.tally` seconds and at the end. */
+  goods: number[][][];
 }
 
 /** One of the four chairs at the table. Bots and people sit alike. */

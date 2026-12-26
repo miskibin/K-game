@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CFG } from '../shared/config.ts';
 import { Room } from '../shared/room.ts';
 import type { ServerMsg } from '../shared/types.ts';
 
@@ -63,4 +64,11 @@ test('a saved marching column keeps its goals and combat stance', () => {
   assert.equal(army.length, ids.length);
   assert.ok(army.every(u => u.stance === 'fury'));
   assert.deepEqual(army, troops(match));
+});
+
+test('a match saved before the books were kept still loads and ends', () => {
+  const match = new Room('local', 'solo'); match.game = 'siege'; match.join('Player', () => {}, 'private'); match.handle(0, { m: 'ready', on: true }); for (let i = 0; i < 600; i++) match.tick();
+  const old = structuredClone(match.checkpoint()), sim = old.sim as Record<string, unknown>; delete sim.made; delete sim.sworn; delete (sim.log as Record<string, unknown>).goods;
+  const loaded = Room.restore(old); loaded.reconnectSolo(() => {}); for (let i = 0; i < 400; i++) loaded.tick(); loaded.sim!.finish(null, 'draw'); const { goods, time } = loaded.sim!.over!;
+  assert.equal(goods.length, 2); assert.equal(goods[0].length, Math.floor(time / CFG.tally) + 1);
 });

@@ -144,6 +144,8 @@ export const CFG = {
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
     lairGift: 25,
+    /** Once only friends by pact are left, a bot ends the pact after this many seconds. */
+    truce: [30, 75],
     /** Diplomacy: an offer stands this long. Whoever betrays an ally loses his soldiers, who hesitate for `shock` seconds before the first blow. */
     offer: 45, shock: 4,
     /**
@@ -215,6 +217,8 @@ export const CFG = {
 
   captureTime: 8,
   captureRadius: 8,
+  /** Seconds between two entries in the books that the last screen shows. */
+  tally: 15,
 
   printEvery: 2.6,
   printLife: 60,

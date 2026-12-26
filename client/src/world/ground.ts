@@ -150,7 +150,10 @@ export function paintGround(trees: Shade[]) {
     if (OPEN) cover(x, r, q, q.r + 7, (p) => outside(q, p) - 1.6, shades('#86694a'), 3.4);
     x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = 'blur(6px)'; x.fillStyle = 'rgba(96,72,44,.55)'; if (!OPEN) x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
     const winter = biomeAt(q) === 'snow';
-    x.fillStyle = winter ? '#dce6ef' : '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); for (let i = 0; i * 1.25 < q.d; i++) { x.fillStyle = winter ? '#73583f' : '#b98f50'; x.fillRect(-w, -d + i * 1.25, q.w, 0.72); x.fillStyle = winter ? '#f0f5ff' : 'rgba(70,46,28,.45)'; x.fillRect(-w, -d + i * 1.25 + 0.78, q.w, 0.34); } x.restore();
+    if (!OPEN) { x.fillStyle = winter ? '#dce6ef' : '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); }
+    // On the open lands every row ends where it likes, so that the field has no frame.
+    const row = (z: number, high: number, col: string) => { const a = OPEN ? r() * 1.9 - 0.7 : 0, b = OPEN ? r() * 1.9 - 0.7 : 0; x.fillStyle = col; x.fillRect(-w + a, z, q.w - a - b, high); };
+    for (let i = 0; i * 1.25 < q.d; i++) { row(-d + i * 1.25, 0.72, winter ? '#73583f' : '#b98f50'); row(-d + i * 1.25 + 0.78, 0.34, winter ? '#f0f5ff' : 'rgba(70,46,28,.45)'); } x.restore();
   }
   for (const q of RUINS) { blob(q.x, q.z, 10, '170,166,140', 0.8); x.strokeStyle = 'rgba(150,146,134,.7)'; x.lineWidth = 1.2; x.beginPath(); x.arc(q.x, q.z, 3.4, 0, 7); x.stroke(); }
   for (const [o, col, w] of [[-1.1, 'rgba(226,192,142,.4)', 0.34], [0.9, 'rgba(226,192,142,.36)', 0.4], [0.1, 'rgba(214,180,132,.36)', 0.5], [-0.5, 'rgba(120,92,64,.28)', 0.16], [1.4, 'rgba(120,92,64,.26)', 0.16], [-1.55, 'rgba(120,92,64,.22)', 0.14]] as const) solid(col, w, o, 0.3);

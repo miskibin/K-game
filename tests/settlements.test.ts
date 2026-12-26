@@ -17,12 +17,11 @@ test('construction pads sit above the terrain after sinking each piece', () => {
     const pos = scaffoldGeo(kind, 0).pos;
     let raised = 0;
     for (let i = 0; i < pos.length; i += 9) {
-      const y = pos[i + 1] + piece.root.position.y;
-      if (pos[i + 1] !== pos[i + 4] || pos[i + 1] !== pos[i + 7]) continue;
-      const area = Math.abs((pos[i+3]-pos[i]) * (pos[i+8]-pos[i+2]) - (pos[i+6]-pos[i]) * (pos[i+5]-pos[i+2])) / 2;
-      if (area < 1) continue;
-      assert.ok(Math.abs(y) > 0.025, kind);
-      if (y > 0 && y < 0.2) raised += area;
+      const area = Math.abs((pos[i+3]-pos[i]) * (pos[i+8]-pos[i+2]) - (pos[i+6]-pos[i]) * (pos[i+5]-pos[i+2])) / 2, ys = [1, 4, 7].map((k) => pos[i + k] + piece.root.position.y);
+      // A level face must not lie in the plane of the ground: the two would flicker.
+      if (area >= 1 && ys[0] === ys[1] && ys[0] === ys[2]) assert.ok(Math.abs(ys[0]) > 0.025, kind);
+      // The earth of the plot is bumpy, and its edge sinks. What counts is how much of it stays in sight.
+      if (ys[0] + ys[1] + ys[2] > 0.09 && Math.max(...ys) < 0.2) raised += area;
     }
     piece.dispose();
     assert.ok(raised > 5, kind);

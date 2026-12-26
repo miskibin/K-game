@@ -92,10 +92,13 @@ export class Warlord {
 
   due(time: number) { return time >= this.next; }
   think(s: Snapshot): Order[] {
-    if (s.time < this.next) return []; if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s); return [...talk, ...this.rule(s)];
+    if (s.time < this.next) return []; if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
+    // No rival is left, yet the match goes on: the pact has served its purpose, and somebody has to end it.
+    if (s.teams && !this.foes.some((q) => !s.out[q])) { this.next = s.time + 1; if (!this.peace) { const [a, b] = CFG.siege.truce; this.peace = s.time + a + this.rnd() * (b - a); } return s.time < this.peace ? talk : [...talk, { t: 'betray' }]; }
+    this.peace = 0; return [...talk, ...this.rule(s)];
   }
   /** Sides played by other bots. Bots answer everybody, but they only ever address people. */
-  kin: Side[] = []; private ask = 0; private heard = new Set<number>();
+  kin: Side[] = []; private ask = 0; /** When a pact without rivals ends. */ private peace = 0; private heard = new Set<number>();
   /** What one piece is worth to somebody who has `have` of it. */
   private worth(k: Goods, have: number) { return ({ food: 1, wood: 1.4, stone: 1.7, flour: 1.6, bread: 2.2 }[k]) * (have < 40 ? 1.5 : have > 400 ? 0.5 : have > 200 ? 0.75 : 1); }
   private parley(s: Snapshot): Order[] {

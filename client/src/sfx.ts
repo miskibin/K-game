@@ -1,10 +1,12 @@
-import type { Lord } from '../../shared/types.ts';
+import type { Front } from './tension.ts';
+import type { Lord, P } from '../../shared/types.ts';
 import { level } from './levels.ts';
 import { Voices } from './voices.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
 const TAKES = {
   click: ['menu-select'], pactOffer: ['pact-offer'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
-  swing: ['sword-swing'], hit: ['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], stab: ['stab-1', 'stab-2', 'stab-3'], bow: ['bow-1', 'bow-2', 'bow-3', 'bow-4'], fire: ['fire-1', 'fire-2'], boom: ['boom-1', 'boom-2'], heavy: ['body-thud-heavy-1', 'body-thud-heavy-2'],
+  swing: ['sword-swing'], parry: ['parry-1', 'parry-2', 'parry-3'], shield: ['shield-1', 'shield-2', 'shield-3'],
+  ram: ['ram-1', 'ram-2', 'ram-3'], flight: ['flight-1', 'flight-2'], charge: ['charge'], stab: ['stab-1', 'stab-2', 'stab-3'], bow: ['bow-1', 'bow-2', 'bow-3', 'bow-4'], fire: ['fire-1', 'fire-2'], boom: ['boom-1', 'boom-2'], heavy: ['body-thud-heavy-1', 'body-thud-heavy-2'],
   axe: ['axe-1', 'axe-2', 'axe-3', 'axe-4'], pick: ['pick-1', 'pick-2', 'pick-3'], nail: ['nail-1', 'nail-2', 'nail-3'], saw: ['saw-1', 'saw-2', 'saw-3'], mow: ['mow-1', 'mow-2'], pluck: ['pluck-1', 'pluck-2', 'pluck-3'],
   crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
   beam: ['beam-1', 'beam-2', 'beam-3'], treefall: ['tree-fall-1', 'tree-fall-2'], collapse: ['collapse-1', 'collapse-2', 'collapse-3'],
@@ -13,8 +15,9 @@ const TAKES = {
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { hit: 0.11, bow: 0.1, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, heavy: 0.15, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
 const STEP_GAP = 0.17;
+const FIELD = ['battle-line', 'battle-crowd'] as const;
 type Name = keyof typeof TAKES;
 export type Surface = 'grass' | 'dirt' | 'mud' | 'wood' | 'stone';
 
@@ -24,16 +27,26 @@ export class Sfx {
   async unlock() {
     if (this.ctx.state !== 'running') void this.ctx.resume(); if (this.loading) return; this.loading = true;
     const voices = this.voices.load();
-    await Promise.all([...new Set(Object.values(TAKES).flat())].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await voices;
+    const beds = Promise.all(FIELD.map(async name => {
+      try {
+        const r = await fetch(this.base + 'ambient/' + name + '.ogg');
+        if (r.ok) this.bank.set(name, await this.ctx.decodeAudioData(await r.arrayBuffer()));
+      } catch { /* Individual impacts still play. */ }
+    }));
+    await Promise.all([...new Set(Object.values(TAKES).flat())].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await Promise.all([voices, beds]);
   }
   volume(v: number) { this.out.gain.value = v; }
   /** True when a sound of this kind may start now. */
-  private free(kind: string, gap: number) { const t = this.ctx.currentTime; if (t - (this.at.get(kind) ?? -9) < gap) return false; this.at.set(kind, t); return true; }
-  private play(name: Name, vol: number, rate = 1, jitter = 0.05, delay = 0) {
+  private free(kind: string, gap: number) { const t = this.ctx.currentTime; if (t - (this.at.get(kind) ?? -Infinity) < gap) return false; this.at.set(kind, t); return true; }
+  private play(name: Name, vol: number, rate = 1, jitter = 0.05, delay = 0, pan = 0) {
     if (vol < 0.01 || !this.free(name, GAP[name] ?? 0.04)) return;
     const t = TAKES[name], prev = this.last.get(name) ?? -1; let i = Math.floor(Math.random() * t.length); if (i === prev && t.length > 1) i = (i + 1) % t.length; this.last.set(name, i);
     const b = this.bank.get(t[i]); if (!b) return;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * (name === 'click' ? 1 : 1.4) * level(`sfx/${t[i]}`); s.connect(g).connect(this.out); s.start(this.ctx.currentTime + delay);
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * (name === 'click' ? 1 : 1.4) * level(`sfx/${t[i]}`); s.connect(g);
+    if (pan) {
+      const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out);
+    } else g.connect(this.out);
+    s.start(this.ctx.currentTime + delay);
   }
 
   // Every file is levelled first, so these numbers alone decide what is louder: steps and work 0.04 to 0.1, buttons 0.1 to 0.2,
@@ -50,12 +63,63 @@ export class Sfx {
   /** Every role steps alike: only the ground makes a difference. */
   step(vol: number, on: Surface) { if (vol > 0.15 && this.free('step', STEP_GAP)) this.play(on, vol * 0.045, 1, 0.08); }
   hood(vol: number) { this.play('hood', vol * 0.2); }
-  hit(vol: number) { this.play('hit', vol * 0.26); }
-  sweep(vol: number) { this.play('swing', vol * 0.24, 0.8); this.play('hit', vol * 0.26, 0.9); }
-  stab(vol: number) { this.play('stab', vol * 0.3); }
-  blast(vol: number) { this.play('boom', vol * 0.36); }
-  shot(vol: number, magic: boolean) { if (magic) this.play('fire', vol * 0.24); else this.play('bow', vol * 0.17); }
-  fall(vol: number) { this.play('heavy', vol * 0.26); }
+  /** Share the impact budget between metal and wood. A volley or a sweep can hit many targets on one tick. */
+  hit(vol: number, pan = 0, sweep = false) {
+    if (vol < 0.05 || !this.free('impact', 0.105)) return;
+    if (sweep) this.play('swing', vol * 0.085, 0.89, 0.08, 0, pan);
+    const metal = sweep || Math.random() < 0.54;
+    this.play(metal ? 'parry' : 'shield', vol * (metal ? 0.16 : 0.19), sweep ? 0.84 : 1, 0.13, Math.random() * 0.035, pan);
+  }
+  ram(vol: number, pan: number) { this.play('ram', vol * 0.28, 1, 0.07, 0, pan); }
+  stab(vol: number) { this.play('stab', vol * 0.16); }
+  blast(vol: number) { this.play('boom', vol * 0.27); }
+  shot(vol: number, magic: boolean, pan = 0) {
+    if (magic) this.play('fire', vol * 0.21);
+    else {
+      this.play('bow', vol * 0.095, 1, 0.08, 0, pan);
+      this.play('flight', vol * 0.085, 1.24, 0.12, 0, pan);
+    }
+  }
+  fall(vol: number) { this.play('heavy', vol * 0.14); }
+
+  private field = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>();
+  private engaged = false;
+  /** One pair of independent loops for the whole fight, regardless of army size. */
+  battle(front: Front | null, cam: P & { d: number }) {
+    if (!front && !this.field.size && !this.engaged) return;
+    const now = this.ctx.currentTime;
+    const dx = front ? front.x - cam.x : 0;
+    const distance = front ? Math.hypot(dx, front.z - cam.z) : Infinity;
+    const near = Math.max(0, 1 - distance / (44 + cam.d * 0.6)) * Math.max(0.18, 1 - cam.d / 250);
+    const pan = Math.max(-0.75, Math.min(0.75, dx / (20 + cam.d * 0.42)));
+    const size = front ? Math.min(1, front.size / 18) : 0;
+    if (front && !this.engaged && front.size >= 10 && near > 0.3 && this.voices.on && this.bank.has('charge') && this.free('battleCry', 40)) {
+      this.play('charge', 0.085 * near, 0.92, 0.04, 0, pan);
+      this.engaged = true;
+    }
+    if (!front) this.engaged = false;
+    for (const name of FIELD) {
+      const crowd = name === 'battle-crowd';
+      const volume = near * (crowd ? (this.voices.on ? 0.52 * size : 0) : 0.52 + 0.77 * size);
+      let track = this.field.get(name);
+      if (volume < 0.025) {
+        if (track) {
+          track.gain.gain.setTargetAtTime(0, now, 0.18);
+          track.src.stop(now + 1); this.field.delete(name);
+        }
+        continue;
+      }
+      if (!track) {
+        const b = this.bank.get(name); if (!b) continue;
+        const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+        src.buffer = b; src.loop = true; gain.gain.value = 0;
+        src.connect(gain).connect(p).connect(this.out); src.start(now, Math.random() * b.duration);
+        track = { src, gain, pan: p }; this.field.set(name, track);
+      }
+      track.gain.gain.setTargetAtTime(volume * level('ambient/' + name), now, 0.32);
+      track.pan.pan.setTargetAtTime(pan, now, 0.12);
+    }
+  }
   chop(vol: number) { this.play('axe', vol * 0.085); }
   tree(vol: number) { this.play('treefall', vol * 0.22); this.play('crows', vol * 0.07); }
   /** Buildings, walls and siege works coming down. */
