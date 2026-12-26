@@ -110,13 +110,13 @@ export const CFG = {
      * The mill and the bakery take `take` of `from` out of the granary first: wheat becomes flour, flour becomes bread.
      */
     jobs: {
-      hut: { crew: 1, sec: 6.5, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 9, load: 9, makes: 'stone', from: null, take: 0 },
+      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
-    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | null; take: number }>, saw: 4.5, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
+    } as Record<'hut' | 'farm' | 'quarry' | 'mill' | 'bakery', { crew: number; sec: number; load: number; makes: Goods; from: 'food' | 'flour' | null; take: number }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
     arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** People without a place help to build: so many at once, and so much faster with each. */ hands: 2, hand: 0.25, eat: 60, starve: 12,
-    /** Seconds until one felled tree of a forest comes back. A forest feeds about one hut for good, so more huts need more forests. */
-    regrow: 30,
+    /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
+    regrow: 45,
     /** Buildings mend themselves some time after the last blow: share of full strength a second. Nothing is built this close to rival soldiers. */
     mendAfter: 15, mend: 0.012, foeGap: 18,
     /** A share of the price comes back when an own building is taken down. */
@@ -135,7 +135,7 @@ export const CFG = {
     highReach: 6, highShield: 0.65, climb: 0.55, drop: 35, stand: 2,
     /** A ladder is set up in this many seconds, and defenders right above it push it away in as many. */
     ladder: { up: 2.5, push: 4, speed: 0.4 },
-    room: 16, perCottage: 8, roomMax: 80, /** With three or four kingdoms each is a little smaller. */ roomCrowd: 68, keepOut: 52,
+    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 80, /** With three or four kingdoms each is a little smaller. */ roomCrowd: 68, keepOut: 52,
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
     lairGift: 25,

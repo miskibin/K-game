@@ -42,7 +42,9 @@ export class Hud {
   modal: () => boolean = () => false;
   private game: Game | null = null;
 
+  readonly pauseButton: HTMLButtonElement;
   constructor(parent: HTMLElement, openMenu: () => void) {
+    this.pauseButton = btn('', openMenu, 'icon', { 'aria-label': tr('Pauza'), 'data-tip': tr('Pauza (Pause)'), html: ICON.pause });
     this.mapT = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height;
     for (const [k, icon, name, key] of QUICK) this.quick.push(el('button', { type: 'button', class: 'trick', 'aria-label': name, 'data-tip': `${name} (${key})`, onclick: () => this.game?.quick(k) }, el('i', { html: ICON[icon] }), ...(k === 'tower' ? [price({ wood: CFG.tower.cost[0].wood })] : k === 'wall' ? [price({ wood: CFG.wall.cost })] : k === 'trap' ? [price({ wood: CFG.trap.cost })] : k === 'crown' ? [price({ wood: CFG.crownCost })] : [])));
     this.orders.append(...this.quick);
@@ -50,7 +52,7 @@ export class Hud {
     this.map.addEventListener('pointerdown', (e) => { const go = (q: PointerEvent) => { const r = this.map.getBoundingClientRect(); this.game?.lookAt(((q.clientX - r.left) / r.width) * W - W / 2, ((q.clientY - r.top) / r.height) * H - H / 2); }; go(e); this.map.setPointerCapture(e.pointerId); this.map.onpointermove = go; this.map.onpointerup = () => { this.map.onpointermove = null; }; });
     this.root.append(this.labelBox, this.boxEl,
       el('div', { class: 'corner' }, el('div', { class: 'panel top' }, el('div', { class: 'chain' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))), ...WARES.slice(3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), el('hr'), this.purse('people', ICON.unknown, tr('Twoi ludzie'), tr('Zajęte i wszystkie miejsca. Więcej miejsca dają chaty.')), this.purse('free', ICON.peasant, tr('Wolni ludzie'), tr('Sami idą do pracy. W koszarach zostają żołnierzami.')), el('hr'), this.flags, this.boon, this.clock, this.sky, this.hams), this.goal, this.tutorial, this.parley.cards, this.toasts),
-      this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
+      this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, el('div', { class: 'panel map' }, this.map)), el('div', { class: 'mid' }, this.pick, this.keep), this.forge.root), this.banner, this.tipBox);
     this.pick.append(el('div', { class: 'chips' }), this.orders); this.keep.hidden = true;

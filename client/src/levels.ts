@@ -70,6 +70,7 @@ const DB: Record<string, number> = {
   'sfx/nail-1': 3.0,
   'sfx/nail-2': 2.6,
   'sfx/nail-3': 2.0,
+  'sfx/pact-offer': 11.8,
   'sfx/pick-1': 2.5,
   'sfx/pick-2': -1.3,
   'sfx/pick-3': 2.0,

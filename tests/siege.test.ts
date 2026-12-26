@@ -4,7 +4,7 @@ import { CFG } from '../shared/config.ts';
 import { CASTLES, FIELDS, GRANARIES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, W, biomeAt, borderAt, dist, useMap, type Biome } from '../shared/map.ts';
 import { findPath } from '../shared/path.ts';
 import { Room } from '../shared/room.ts';
-import { Siege, clash, course, fits, siteOf, snap, standing } from '../shared/siege.ts';
+import { Siege, beds, clash, course, fits, siteOf, snap, standing } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
 import { Tension } from '../client/src/tension.ts';
@@ -48,7 +48,7 @@ test('buildings keep off fields, villages, water and each other', () => {
 test('soldiers are free people from the barracks, cottages make room, taking down gives wood back', () => {
   const s = world(['king', 'peasant', 'peasant']), buy = (role: 'knight' | 'ram') => s.order(0, { t: 'buy', role }), build = (what: 'barracks' | 'cottage', x: number, z: number) => s.order(0, { t: 'build', what, ids: [], x, z }); buy('knight'); assert.equal(s.queue[0].length, 0); assert.ok(s.view(0).events.some((e) => e.e === 'denied' && e.why === 'barracks'));
   build('barracks', -122, -80); s.stock[0].food = 0; run(s, 10); s.stock[0].food = 200; assert.equal(s.view(0).free, 2); buy('ram'); buy('knight'); buy('knight'); assert.equal(s.queue[0].length, 2); { const v = s.view(0); assert.equal(v.free, 0); assert.ok(v.events.some((e) => e.e === 'denied' && e.why === 'hands')); } run(s, 11); assert.deepEqual(s.view(0).units.map((u) => u.role), ['king', 'ram', 'knight']);
-  assert.equal(s.limit(0), S.room); build('cottage', -152, -76); run(s, 7); assert.equal(s.limit(0), S.room + S.perCottage); const c = s.works(0).find((u) => u.role === 'cottage')!, w = s.stock[0].wood; s.order(0, { t: 'raze', id: c.id }); assert.ok(s.stock[0].wood > w + 5); assert.equal(s.limit(0), S.room); s.order(1, { t: 'raze', id: s.works(0)[0].id }); assert.equal(s.works(0).length, 1);
+  assert.equal(s.limit(0), S.room); build('cottage', -152, -76); run(s, 7); assert.equal(s.limit(0), S.room + 8); const c = s.works(0).find((u) => u.role === 'cottage')!, w = s.stock[0].wood; s.order(0, { t: 'raze', id: c.id }); assert.ok(s.stock[0].wood > w + 5); assert.equal(s.limit(0), S.room); s.order(1, { t: 'raze', id: s.works(0)[0].id }); assert.equal(s.works(0).length, 1);
 });
 
 test('people come while there is room and wheat, find work alone, and leave when they starve', () => {
@@ -179,7 +179,7 @@ test('Countess Żałoba digs pits, mans her walls with archers and waits for gue
 });
 test('the countess remarks on pits and failed assaults, from the snapshot alone', async () => {
   Object.assign(globalThis, { window: globalThis }); const { Rival } = await import('../client/src/rival.ts'), at = CASTLES[1], said: string[] = [];
-  const voices = { talking: false, exact: (line: string) => { said.push(line); return 0; } } as unknown as ConstructorParameters<typeof Rival>[3], troop = (n: number, p: { x: number; z: number } = at) => [{ role: 'king', x: 0, z: 0 }, ...Array.from({ length: n }, () => ({ role: 'knight', x: p.x, z: p.z }))], snap = (time: number, units: object[], towers: object[] = []) => ({ time, units, towers, hamlets: [] }) as unknown as Snapshot;
+  const voices = { talking: false, ready: () => true, exact: (line: string) => { said.push(line); return 0; } } as unknown as ConstructorParameters<typeof Rival>[3], troop = (n: number, p: { x: number; z: number } = at) => [{ role: 'king', x: 0, z: 0 }, ...Array.from({ length: n }, () => ({ role: 'knight', x: p.x, z: p.z }))], snap = (time: number, units: object[], towers: object[] = []) => ({ time, units, towers, hamlets: [] }) as unknown as Snapshot;
   const heard = async (lord: Lord, act: (r: InstanceType<typeof Rival>) => void) => { said.length = 0; const r = new Rival(lord, 0, 1, voices, () => {}, () => 0); r.receive(snap(10, troop(8))); act(r); await new Promise((ok) => setTimeout(ok, 900)); r.dispose(); return said.join(); };
   assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'hrabina-pit'); assert.equal(await heard('baron', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'baron-start', 'he keeps none');
   assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8), [{ kind: 'trap', side: 0, x: at.x, z: at.z }])); r.pit(at); }), 'hrabina-start', 'the pit was mine');
@@ -197,4 +197,17 @@ test('every village has a plan of its own and is worth as much as the others', (
     plans.forEach((a, i) => plans.forEach((b, j) => assert.ok(j <= i || a.some((d, k) => Math.abs(d - b[k]) > 0.5), `${id}: villages ${i} and ${j} are alike`)));
   }
   useMap('realm');
+});
+
+test('cottages house more people by their own keep and respect the population cap', () => {
+  const s = world();
+  for (const side of s.sides) {
+    const { x, z } = CASTLES[side];
+    for (const [d, count] of [[22, 10], [23, 8], [40, 8], [41, 6]]) assert.equal(beds(side, { x: x + d, z }), count);
+    const add = (d: number) => s.add(side, 'cottage', { x: x + d, z });
+    add(16).built = 1; add(28).built = 1; add(44).built = 0.9;
+    assert.equal(s.limit(side), S.room + 18);
+    for (let i = 0; i < 8; i++) add(45 + i * 8).built = 1;
+    assert.equal(s.limit(side), S.roomMax);
+  }
 });
