@@ -540,8 +540,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
     }
     const route = this.snap?.units.find(u => this.selected.has(u.id) && u.route)?.route;
-    const rally = this.barracksSelected() && this.snap?.rally;
-    for (const p of rally ? [rally] : route ?? []) {
+    const rally = this.snap?.rally;
+    for (const p of [...(rally ? [rally] : []), ...(route ?? [])]) {
       if (put.length >= 80) break;
       m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(1.7,1,1.7).setPosition(p.x,standY(p.x,p.z)+0.4,p.z));
       m.setColorAt(put.length, new THREE.Color('#72efff')); put.push({ ...p, foe:false });
@@ -644,7 +644,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (e.code === 'KeyV' && this.siege) this.hud.parley.toggle();
       else if (e.code === 'KeyY') { this.edgePan = !this.edgePan; this.onEdge?.(this.edgePan); this.hud.toast(this.edgePan ? tr('Widok jedzie za kursorem') : tr('Widok nie jedzie za kursorem')); }
       else if (e.code === 'KeyK') { const k = this.snap?.units.find((u) => u.role === 'king'); if (k) this.focus(k.id); }
-      else if (e.code === 'KeyX' && this.barracksSelected()) this.send({ t:'rally', point:null });
+      else if (e.code === 'KeyX' && this.barracksSelected()) { if (this.snap?.rally) this.hud.toast(tr('Nowi żołnierze zostają przy koszarach')); this.send({ t:'rally', point:null }); }
       else if (e.code === 'KeyX' && this.selected.size) this.send({ t: 'stop', ids: [...this.selected] });
       else if (e.code === 'KeyE') { this.selected = new Set(this.snap?.units.map((u) => u.id)); this.refresh(); }
     }, o);
@@ -886,7 +886,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.siege || this.ended || this.placing || this.hud.modal()) return;
     const ids = [...this.selected], point = { x:p.x, z:p.z };
     if (e.ctrlKey) { this.send({ t:'ping', ...point }); return; }
-    if (this.barracksSelected()) this.send({ t:'rally', point });
+    if (this.barracksSelected()) {
+      // A stray click used to send every recruit across the land, and nobody knew why.
+      if (!e.shiftKey && dist(point, HOMES[this.side]) > S.land) return this.refuse(tr('To daleko od zamku. Kliknij z Shiftem, by nowi żołnierze zbierali się tutaj'));
+      this.send({ t:'rally', point }); this.hud.toast(tr('Nowi żołnierze zbierają się tutaj. X przy koszarach to usuwa'));
+    }
     else if (!ids.length) return;
     else if (e.altKey) {
       if (!this.snap?.units.some(u => this.selected.has(u.id) && FIGHTERS.includes(u.role) && !u.high && dist(u,point) >= S.commands.minPatrol)) return;
