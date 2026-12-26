@@ -16,15 +16,17 @@ import { Wonders } from './wonders.ts';
 import { crowd } from './crowd.ts';
 import { drawIcons } from './portraits.ts';
 import { Post } from './post.ts';
+import { qualityAt, type Quality } from './quality.ts';
 import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
 import { Butterflies, buildDetails } from './details.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
+export type { Quality } from './quality.ts';
+
 const HAZE = ['#dbe6ea', '#a892b8', '#aab4c0'].map((c) => new THREE.Color(c));
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const VW = 128, VH = 96;
 /** Zoom where the view starts to settle on the whole valley, and the widest zoom. */
 const WIDE = 260; /** Nobody needs to see the whole land at once: the small map does that, and drawing it all is slow. */ let MAX = 210;
@@ -72,8 +74,8 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
-    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); s.add(buildTerrain(), this.sea.group, buildDetails(), this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(); s.add(this.wonders.group); const n = buildNature(b.glows), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
+    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); const details = buildDetails(); s.add(buildTerrain(), this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Group[][]; folk: Iterable<P> = [];
@@ -138,7 +140,7 @@ export class Stage {
     }
   }
 
-  /** Steps down on its own when frames take too long: first sharpness, then contact shadows. Later it tries to step back up, once per level. */
+  /** Steps down on its own when frames take too long: Ultra extras first, then resolution and contact shadows. Later it tries to step back up, once per level. */
   private slow = 0; private calmFor = 0; private floor = 0; private frames = 0; private spent = 0; private step = 0;
   private pace(dt: number) {
     if (document.hidden || dt > 0.09 && this.clock < 4) return; this.frames++; this.spent += dt; if (this.spent < 1.5) return; const ms = (this.spent / this.frames) * 1000; this.frames = 0; this.spent = 0;
@@ -146,13 +148,15 @@ export class Stage {
     if (this.slow >= 2 && this.step < 4 && this.clock > 5) { this.step++; this.slow = this.calmFor = 0; this.resize(); } else if (this.calmFor >= 10 && this.step > this.floor) { this.step--; this.floor = this.step + 1; this.calmFor = 0; this.resize(); }
   }
   setQuality(q: Quality) { this.step = this.floor = this.slow = this.calmFor = 0;
-    this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0; if (this.lush) this.lush.visible = q === 'ultra';
+    this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0;
     this.sun.castShadow = size > 0; if (size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.fx?.mists.forEach((m) => { m.visible = q !== 'low'; }); this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * [1, 0.85, 0.72, 0.62, 0.55][this.step]);
-    this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), this.quality === 'ultra' && this.step < 3 ? 'ultra' : this.step > 2 ? 'plain' : (this.quality === 'high' || this.quality === 'ultra') && this.step < 2 ? 'fine' : 'basic'); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.step);
+    if (this.lush) this.lush.visible = effective.lush;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * effective.ratio);
+    this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), effective.tier); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
   look(x: number, z: number, d?: number, now = false) { this.goal.x = x; this.goal.z = z; if (d) this.goal.d = d; if (now) Object.assign(this.cam, this.goal); }

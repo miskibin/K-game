@@ -38,7 +38,7 @@
 - **A handicap, open to both.** Each seat plays easier, even or harder; the host sets both, the guest only their own, and any change cancels "ready". It scales income, work, damage given and taken, and the stock at the start. It never touches speed, sight or hoods, so it reveals nothing.
 - **Fire that lands is an event of its own** (`blast`), sent to whoever sees the spot. Clients used to guess it from the wind-up, so a witch who fell still burned the grass.
 - **Muted light.** Greens and blues are toned down in the last pass, shade is cold and firelight warm, close to the reference. Low quality tones its colours in the material shader.
-- **Ultra** adds depth of field with real bokeh, light shafts cut by the shadow map, reflections in the water, short contact shadows and thicker grass. The extra grass hides nobody; it is a matter of looks. A slow machine steps down on its own and later tries once to step back up.
+- **High and Ultra** share a restrained filmic grade, glow and depth of field with a wide, sharp playing area. Ultra increases sampling quality and adds light shafts cut by the shadow map, reflections in the water, short contact shadows and thicker grass. The extra grass hides nobody; it is a matter of looks. Ultra drops its extras before lowering resolution; a slow machine later tries once to step back up.
 - **Animals move by distance.** A gait advances with the ground covered, so a slow frame never makes a deer leap.
 - **A gallery for models:** `gallery.html` under `npm run dev` shows every model on its own.
 

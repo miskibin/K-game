@@ -76,7 +76,6 @@ export function paintGround(trees: Shade[]) {
   for (let i = 0; i < AREA * 8000; i++) {
     const px = (r() - 0.5) * 2 * GROUND.x, pz = r() * (GROUND.n + GROUND.s) - GROUND.n, b = biomeAt({ x: px, z: pz }); if (shore(px, pz) < 10) continue;
     if (b === 'desert') { x.strokeStyle = r() > 0.5 ? 'rgba(255,232,180,.4)' : 'rgba(160,112,66,.28)'; x.lineWidth = 0.22; x.beginPath(); x.moveTo(px, pz); x.bezierCurveTo(px + 1.6, pz - 0.7, px + 3, pz + 0.7, px + 4.6, pz); x.stroke(); }
-    else if (b === 'swamp' && i % 5 === 0 && bank({ x: px, z: pz }) > 2) { const a = 0.7 + r() * 1.9; x.fillStyle = 'rgba(38,58,60,.75)'; x.beginPath(); x.ellipse(px, pz, a, a * 0.6, r(), 0, 7); x.fill(); x.fillStyle = 'rgba(122,170,160,.35)'; x.beginPath(); x.ellipse(px - a * 0.15, pz - a * 0.12, a * 0.6, a * 0.25, 0, 0, 7); x.fill(); }
     else if (b === 'snow' && i % 2) { x.strokeStyle = r() > 0.5 ? 'rgba(255,255,255,.6)' : 'rgba(150,178,212,.3)'; x.lineWidth = 0.3; x.beginPath(); x.moveTo(px, pz); x.quadraticCurveTo(px + 1.5, pz - 0.5, px + 3, pz + 0.1); x.stroke(); }
   }
   for (const f of FORESTS) { blob(f.x, f.z, f.r * 1.45, GROVE[f.grove].ground, 0.95); blob(f.x, f.z, f.r * 1.1, '40,60,48', f.grove === 'dead' ? 0.4 : 0.2); }

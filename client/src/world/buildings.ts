@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, type Biome, type House } from '../../../shared/map.ts';
+import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
 import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { height } from './terrain.ts';
@@ -178,7 +178,7 @@ export function buildVillages(): { group: THREE.Group; cloth: THREE.MeshLambertM
       const a = (i / n) * Math.PI * 2, x = h.x + Math.cos(a) * R, z = h.z + Math.sin(a) * R; if (GATES.some((q) => Math.hypot(q.x - x, q.z - z) < 3.3)) continue;
       g.at(x, height(x, z), z, Math.PI / 2 - a, () => { g.box(1.62, 1.1, 0.62, C.stoneDark, 0, 0.42, 0); for (const f of [-1, 1]) for (let y = 0; y < 3; y++) for (let u = 0; u < 2; u++) g.box(0.68 + r() * 0.12, 0.3, 0.16, [C.stone, '#8b8e9b', C.stoneLight][Math.floor(r() * 3)], -0.4 + u * 0.8 + (y % 2 ? 0.12 : -0.1), 0.12 + y * 0.34, f * 0.32, [0, 0, (r() - 0.5) * 0.08], 0.09); g.box(0.84, 0.2, 0.92, C.stoneLight, -0.4, 1.06, 0, [0, 0, (r() - 0.5) * 0.1], 0.1); g.box(0.8, 0.22, 0.88, '#93959f', 0.42, 1.05, 0, [0, 0, (r() - 0.5) * 0.1], 0.1); if (land !== 'snow' && land !== 'desert' && r() > 0.8) g.lump(0.26, '#6f8f52', (r() - 0.5), 1.14, 0.1, 0.25, 1, 0.4); if (land === 'snow') g.box(1.64, 0.14, 0.84, '#f2f6fb', 0, 1.2, 0, [0, 0, (r() - 0.5) * 0.04]); if (i % 4 === 0) { g.box(0.16, 2.6, 0.16, C.timberDark, 0, 2.1, 0); g.ball(0.17, C.gold, 0, 3.5, 0); c.at(x, height(x, z), z, Math.PI / 2 - a, () => both([0.08, 3.3, 0], [0.08, 2.4, 0], [1.25, 2.85, 0])); } });
     }
-    for (const q of GATES.filter((v) => v.hamlet === k)) g.at(q.x, height(q.x, q.z), q.z, q.rot, () => c.at(q.x, height(q.x, q.z), q.z, q.rot, () => {
+    if (k !== ISLE) for (const q of GATES.filter((v) => v.hamlet === k)) g.at(q.x, height(q.x, q.z), q.z, q.rot, () => c.at(q.x, height(q.x, q.z), q.z, q.rot, () => {
       for (const s of [-1, 1]) { g.box(1.05, 1.5, 1.05, C.stoneDark, s * 3.1, 0.6, 0); for (let y = 0; y < 3; y++) for (let k = 0; k < 4; k++) g.at(s * 3.1, 0, 0, k * 1.5708, () => g.box(y % 2 ? 0.86 : 0.98, 0.42, 0.18, [C.stone, C.stoneLight, '#8b8e9b'][(y + k) % 3], (y % 2 ? 0.1 : -0.1), 0.22 + y * 0.46, 0.54, undefined, 0.09)); g.box(1.4, 0.18, 1.4, C.stoneLight, s * 3.1, 1.44, 0); g.box(0.42, 4.2, 0.42, C.timber, s * 3.1, 3.4, 0); g.cyl(0.34, 0.34, 0.12, 6, '#3f4250', s * 3.1, 1.9, 0); g.box(0.24, 1.7, 0.24, C.timberDark, s * 2.5, 4.5, 0, [0, 0, s * 0.75]); }
       g.box(7.3, 0.36, 0.44, C.timber, 0, 5.3, 0); for (const x of [-3.1, 0, 3.1]) g.box(0.2, 0.2, 1.5, C.timberDark, x, 5.52, 0); gable(g, r, 3.35, 0.12, 5.75, 0.55, st.tile, false, land === 'snow' ? 0.8 : 0); g.add(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 8).rotateX(Math.PI / 2), C.timberDark, 0, 5.1, 0); for (const f of [-1, 1]) g.box(0.46, 0.46, 0.06, C.gold, 0, 5.1, f * 0.08, [0, 0, 0.785]);
       for (const s of [-1, 1]) for (const f of [0.32, -0.32]) { const x = s * 1.7; both([x - 0.75, 5.1, f], [x - 0.75, 3.5, f], [x + 0.75, 5.1, f]); both([x + 0.75, 5.1, f], [x - 0.75, 3.5, f], [x + 0.75, 3.5, f], 0.96); both([x - 0.75, 3.5, f], [x, 2.9, f], [x + 0.75, 3.5, f], 0.94); }
@@ -209,11 +209,12 @@ export function buildBuildings(): Built {
   // Lamps: post and lantern. Heads are separate so that they can go out.
   const post = new Geo(6);
   LAMPS.forEach((p, i) => {
+    if (HAMLETS.some((h) => dist(h, p) < 11)) return;
     const y = height(p.x, p.z);
     post.at(p.x, y, p.z, i * 1.3, () => { post.box(0.24, 3.5, 0.24, C.timberDark, 0, 1.75, 0); post.box(1.2, 0.18, 0.18, C.timberDark, 0.45, 3.35, 0); post.box(0.7, 0.14, 0.14, C.timberDark, 0.3, 2.95, 0, [0, 0, 0.8]); post.box(0.62, 0.12, 0.62, '#2a2733', 0.95, 3.05, 0); post.box(0.5, 0.1, 0.5, '#2a2733', 0.95, 2.35, 0); });
     const h = new THREE.Mesh(new Geo(i).box(0.42, 0.6, 0.42, '#ffcf7d', 0, 0, 0, undefined, 0).build(), glowMat());
     h.position.set(p.x + Math.cos(i * 1.3) * 0.95, y + 2.7, p.z - Math.sin(i * 1.3) * 0.95); out.group.add(h); out.lampHeads.push(h);
-    out.glows.push({ x: h.position.x, y: 0, z: h.position.z, r: 4.2, color: '#ffae58', k: 0.6, lamp: i });
+    out.glows.push({ x: h.position.x, y: 0, z: h.position.z, r: 4.2, color: '#ffae58', k: 0.6, lamp: out.lampHeads.length - 1 });
   });
   const pm = new THREE.Mesh(post.build(), solidMat()); pm.castShadow = true; out.group.add(pm);
   return out;

@@ -10,7 +10,7 @@ Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://k
 
 **Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo.
 
-**Jakość obrazu** zmienisz w ustawieniach. „Ultra” dodaje głębię ostrości, snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej.
+**Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Przy spadku wydajności najpierw wyłącza najdroższe dodatki, zamiast od razu obniżać rozdzielczość.
 
 ![Dolina](reference/gra.jpg)
 

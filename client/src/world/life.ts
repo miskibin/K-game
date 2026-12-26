@@ -48,7 +48,7 @@ export class Life {
     });
     HAMLETS.forEach((h, k) => { for (let i = 0; i < 2; i++) {
       const own = HOUSES.filter((_, q) => HOUSE_OF[q] === k), home = own[(i * 2) % own.length], door = { x: home.x + Math.sin(home.rot) * 4.2, z: home.z + Math.cos(home.rot) * 4.2 }, ring = (deg: number, r: number) => { const a = (deg * Math.PI) / 180 + (k % 2) * 0.1; return { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; }, face = (p: P, q: P) => Math.atan2(q.x - p.x, q.z - p.z);
-      const well = ring(85, 8.6), square = ring(i ? 200 : 20, 3.2), mate = ring(i ? 20 : 200, 1.1), stops = [{ p: door, task: null, face: home.rot }, { p: square, task: 'sweep' as const, face: i ? 1 : 4 }, { p: well, task: 'pickup' as const, face: face(well, ring(85, 11.6)) }, { p: mate, task: 'talk' as const, face: face(mate, h) }, { p: ring(i ? 175 : 265, 8.4), task: 'pickup' as const, face: face(ring(i ? 175 : 265, 8.4), ring(i ? 175 : 265, 11.6)) }].filter((s) => !blocked(s.p) && bank(s.p) > 1);
+      const well = ring(85, 10.1), square = ring(i ? 200 : 20, 3.2), mate = ring(i ? 20 : 200, 1.1), stops = [{ p: door, task: null, face: home.rot }, { p: square, task: 'sweep' as const, face: i ? 1 : 4 }, { p: well, task: 'pickup' as const, face: face(well, ring(85, 12.6)) }, { p: mate, task: 'talk' as const, face: face(mate, h) }, { p: ring(i ? 175 : 265, 9.8), task: 'pickup' as const, face: face(ring(i ? 175 : 265, 9.8), ring(i ? 175 : 265, 12.6)) }].filter((s) => !blocked(s.p) && bank(s.p) > 1);
       const fig = new Figure(WILD as unknown as Side, HOMESPUN); fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = (k + i * 2 + 1) % 4; fig.trade = 'none'; const v: Villager = { fig, at: { ...stops[0].p }, stops, i: Math.floor(Math.random() * stops.length), stay: 0, hid: false, hamlet: k, pace: 2 + i * 0.4 }; v.at = { ...stops[v.i].p }; fig.root.position.set(v.at.x, height(v.at.x, v.at.z), v.at.z); fig.show(); this.folk.push(v);
     } });
   }
@@ -81,6 +81,21 @@ export class Life {
       const dx = h.to.x - p.x, dz = h.to.z - p.z, d = Math.hypot(dx, dz), want = d < 0.15 ? 0 : h.fear > 0 ? 4.6 : 0.9; h.v += (want - h.v) * Math.min(1, dt * 8);
       if (d > 0.15) { let e = Math.atan2(dx, dz) - h.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); h.root.rotation.y += e * Math.min(1, dt * 9); const m = Math.min(d, h.v * dt); p.x += (dx / d) * m; p.z += (dz / d) * m; h.step += m * 9; } else if ((h.wait -= dt) < 0) { const a = Math.random() * 6.28, r = Math.random() * 4.5, q = { x: h.home.x + Math.cos(a) * r, z: h.home.z + Math.sin(a) * r }; if (!blocked(q)) h.to = q; h.wait = 1.5 + Math.random() * 5; }
       p.y = height(p.x, p.z); h.peck += dt; const on = Math.min(1, h.v), eat = on < 0.2 && Math.sin(h.peck * 0.9) > 0 ? Math.max(0, Math.sin(h.peck * 7)) : 0; h.hull.rotation.x = eat * 0.55; h.head.rotation.x = eat * 0.8; h.head.position.z = 0.27 + Math.sin(h.step * 2) * 0.05 * on; h.legs.forEach((l, i) => { l.rotation.x = Math.sin(h.step + i * Math.PI) * 0.7 * on - eat * 0.55; }); h.hull.position.y = h.fear > 0 ? Math.abs(Math.sin(h.step)) * 0.1 : 0; if (h.fly && h.fly > 0) { h.fly -= dt; h.hull.position.y += Math.sin((1 - Math.max(0, h.fly) / 0.7) * Math.PI) * 0.75; h.hull.rotation.z = Math.sin(h.fly * 45) * 0.25; } else h.hull.rotation.z = 0;
+    }
+    // Keep hens from stacking on the same spot.
+    for (let i = 0; i < this.hens.length; i++) {
+      const a = this.hens[i]; if (!a.root.visible) continue;
+      for (let j = i + 1; j < this.hens.length; j++) {
+        const b = this.hens[j]; if (!b.root.visible) continue;
+        const dx = a.root.position.x - b.root.position.x, dz = a.root.position.z - b.root.position.z;
+        if (Math.abs(dx) > 0.75 || Math.abs(dz) > 0.75) continue;
+        const d = Math.hypot(dx, dz) || 0.01;
+        if (d < 0.75) {
+          const push = Math.min((0.75 - d) * 0.5, dt * 1.4), nx = dx / d, nz = dz / d;
+          a.root.position.x += nx * push; a.root.position.z += nz * push; a.root.position.y = height(a.root.position.x, a.root.position.z);
+          b.root.position.x -= nx * push; b.root.position.z -= nz * push; b.root.position.y = height(b.root.position.x, b.root.position.z);
+        }
+      }
     }
     for (const c of this.cats) this.purr(c, dt, view.d < 110 && seen(c.home));
     for (const v of this.folk) {
