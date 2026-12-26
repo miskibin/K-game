@@ -262,19 +262,56 @@ const ramBody = (side: Side) => {
 };
 const ramLog = () => { const g = new Geo(62); g.loft([[0, 1.75, -2.5, 0.3], [0, 1.75, 0, 0.36], [0, 1.75, 2.6, 0.34]], 9, '#8a6343', undefined, 0.1); for (const z of [-1.1, 0, 1.1, 2.2]) g.cyl(0.4, 0.4, 0.16, 9, '#4a4d5a', 0, 1.75, z, [Math.PI / 2, 0, 0]); g.loft([[0, 1.75, 2.5, 0.42], [0, 1.77, 3, 0.4], [0, 1.72, 3.4, 0.2]], 8, '#8a90a2'); for (const k of [-1, 1]) g.loft([[k * 0.3, 1.95, 2.8, 0.13], [k * 0.62, 2, 2.6, 0.12], [k * 0.72, 1.75, 2.85, 0.09], [k * 0.6, 1.6, 3.05, 0.04]], 6, '#c3c9d8'); return g; };
 const wheel = () => { const g = new Geo(63); g.cyl(0.62, 0.62, 0.2, 12, C.timberDark, 0, 0, 0, [0, 0, Math.PI / 2]); g.cyl(0.44, 0.44, 0.24, 12, C.timber, 0, 0, 0, [0, 0, Math.PI / 2]); for (let i = 0; i < 3; i++) g.box(0.28, 1.1, 0.12, '#4a4d5a', 0, 0, 0, [i * 1.047, 0, 0]); g.ball(0.16, '#4a4d5a', 0, 0, 0); return g; };
+// A torsion engine. The arm is a separate rigid piece pivoting on the axle.
+function engineFrame(side: Side) {
+  const g = new Geo(72);
+  for (const d of [-1,1]) {
+    const x = d * 1.06;
+    g.box(0.32,0.38,4.7,C.timberDark,x,0.82,0);
+    g.box(0.32,2.4,0.35,C.timber,x,2,0.72);
+    g.box(0.3,2.85,0.28,C.timber,x,1.9,-0.23,[0.76,0,0]);
+    for (const z of [-1.5,1.5]) g.box(0.38,0.45,0.22,'#4a4d5a',x,0.82,z);
+    g.box(0.08,0.65,1.35,WORN[side].cloak,x+d*0.16,1.18,-1);
+  }
+  for(const z of [-2,-1.5,0.6,1.5,2]) g.box(2.42,0.25,0.28,C.timber,0,0.87,z);
+  g.box(2.64,0.38,0.42,C.timberDark,0,3.04,0.72);
+  g.cyl(0.27,0.27,2.65,10,'#b69561',0,1.25,0,[0,0,Math.PI/2]);
+  return g;
+}
+function engineArm() {
+  const g = new Geo(73);
+  g.box(0.32,0.33,3.34,C.timber,0,0,-1.12);
+  for (const z of [-2.32,-0.6,0.28]) g.box(0.39,0.4,0.16,'#44444c',0,0,z);
+  g.cyl(0.7,0.5,0.34,9,C.timberDark,0,0.12,-2.62);
+  g.cyl(0.71,0.69,0.08,9,'#747581',0,0.3,-2.62);
+  return g;
+}
 /** Battering ram. Has the same handles as `Figure`, so that a match treats both alike. */
 export class Ram {
   root = new THREE.Group(); private hull = new THREE.Group(); private log: THREE.Object3D; private wheels: THREE.Object3D[] = [];
   heading = 0; moving = 0; mode: Mode = 'idle'; masked = false; fall = -1; own = false; load: Goods | null = null; tint = 0; ring: { size: number; color: THREE.Color; on?: boolean } | null = null; readonly side: Side = WILD; role: Role | null = 'ram';
   private blow: { wind: number; t: number } | null = null; private hurt = 0; private floor = 0; private t = 0;
-  constructor(owner: Side) { const n = WORN[owner].name; this.root.rotation.order = 'YXZ'; this.root.add(this.hull); wildPart(wildGeo(`rb${n}`, () => ramBody(owner)), this.hull); this.log = wildPart(wildGeo('rl', ramLog), this.hull); for (const x of [-1.35, 1.35]) for (const z of [-1.5, 1.5]) this.wheels.push(wildPart(wildGeo('rw', wheel), this.root, x, 0.62, z)); }
+  constructor(owner: Side, role: 'ram' | 'catapult' = 'ram') {
+    const n = WORN[owner].name; this.role = role; this.root.rotation.order = 'YXZ'; this.root.add(this.hull);
+    if (role === 'catapult') {
+      wildPart(wildGeo(`cat${n}`, () => engineFrame(owner)), this.hull);
+      this.log = wildPart(wildGeo('cat-arm', engineArm), this.hull, 0,1.25,0);
+      this.log.rotation.x = 0.32;
+    } else {
+      wildPart(wildGeo(`rb${n}`, () => ramBody(owner)), this.hull);
+      this.log = wildPart(wildGeo('rl', ramLog), this.hull);
+    }
+    for (const x of [-1.35, 1.35]) for (const z of [-1.5, 1.5]) this.wheels.push(wildPart(wildGeo('rw', wheel), this.root, x, 0.62, z)); }
   show() { crowd.people.add(this); }
   hide() { crowd.people.delete(this); }
   strike(_: Blow, wind: number) { this.blow = { wind: Math.max(0.2, wind), t: 0 }; }
   flinch() { this.hurt = 1; }
   update(dt: number) {
     this.t += dt; let d = this.heading - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.root.rotation.y += d * Math.min(1, dt * 3.5); this.hurt = Math.max(0, this.hurt - dt * 4); this.tint = Math.max(0, this.hurt - 0.4); for (const w of this.wheels) w.rotation.x += (this.moving * dt) / 0.62; this.hull.position.y = this.moving > 0.4 ? Math.abs(Math.sin(this.t * 7)) * 0.05 : 0;
-    let z = Math.sin(this.t * 1.3) * 0.05; const b = this.blow; if (b) { b.t += dt; const a = b.t - b.wind; z = a < 0 ? -1.15 * Math.sin((b.t / b.wind) * 1.57) : a < 0.12 ? -1.15 + (a / 0.12) * 2.3 : 1.15 * Math.max(0, 1 - (a - 0.12) / 0.7); if (a > 0.85) this.blow = null; } this.log.position.z = z; this.hull.rotation.x = this.hurt * 0.03;
+    let z = Math.sin(this.t * 1.3) * 0.05; const b = this.blow; if (b) { b.t += dt; const a = b.t - b.wind; z = a < 0 ? -1.15 * Math.sin((b.t / b.wind) * 1.57) : a < 0.12 ? -1.15 + (a / 0.12) * 2.3 : 1.15 * Math.max(0, 1 - (a - 0.12) / 0.7); if (a > 0.85) this.blow = null; } if (this.role === 'catapult') {
+      const t = this.blow?.t ?? 0;
+      this.log.rotation.x = 0.32 + 1.52 * Math.min(1, Math.max(0,(t-0.18)/0.28)) * Math.min(1,Math.max(0,(2.25-t)/1.6));
+    } else this.log.position.z = z; this.hull.rotation.x = this.hurt * 0.03;
     if (this.fall >= 0) { if (!this.fall) this.floor = this.root.position.y; this.fall += dt; this.hull.rotation.z = Math.min(0.5, this.fall); this.root.position.y = this.floor - Math.max(0, this.fall - 0.5) * 1.6; }
   }
 }

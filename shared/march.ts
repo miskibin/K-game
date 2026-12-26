@@ -9,7 +9,7 @@ const M = CFG.siege.march;
 /** Who walks where: blades in front, bows behind them, slow things at the end. */
 const RANK: Partial<Record<Role, number>> = { knight: 0, thief: 1, king: 1, bomber: 2, archer: 3 };
 /** Rams and ladders need more room than people. */
-const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'ladder']);
+const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'catapult', 'ladder']);
 const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
 
 /** Places in ranks for people who go the way `a`, as metres forward and sideways from the middle, in the order of `us`. */

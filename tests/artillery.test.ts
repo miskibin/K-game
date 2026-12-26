@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CFG } from '../shared/config.ts';
+import { Sim, maxHp } from '../shared/sim.ts';
+import { Siege } from '../shared/siege.ts';
+import { parse } from '../shared/validate.ts';
+
+function run(s: Siege, ticks: number) { for (let i=0;i<ticks;i++) s.step(); }
+function range(distance=34, kind: 'farm'|'wall'|'gate' = 'farm', teams=[0,1]) {
+  const s = new Siege(17,['king'],teams.map(()=>'even'),teams);
+  const x = -24, z = -60;
+  const gun = s.add(0,'catapult',{x:x-distance,z});
+  const t = s.add(1,kind,{x,z}); t.built=1; t.hp=maxHp(t); t.hurt=s.time;
+  run(s,4);
+  const key=s.view(0).towers.find(v=>v.side===1)!.key;
+  const fire = () => s.order(0,{ t:'attack',ids:[gun.id],target:key });
+  return {s,t,gun,fire};
+}
+
+test('buying checks the queue and live cap atomically, charges stone, and is forbidden among hoods', () => {
+  const s=new Siege(5,['king','peasant','peasant','peasant']);
+  s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-80});run(s,100);
+  const buy=()=>s.order(0,{t:'buy',role:'catapult'});
+  s.stock[0].wood=300; s.stock[0].stone=0;
+  buy(); assert.equal(s.queue[0].length,0); assert.equal(s.stock[0].wood,300);
+  s.stock[0].stone=150;buy();buy();buy();
+  assert.equal(s.queue[0].length,2);assert.equal(s.stock[0].stone,70);assert.equal(s.stock[0].wood,130);
+  run(s,120); buy();assert.equal(s.queue[0].length,0);
+  assert.equal(s.view(0).units.filter(u=>u.role==='catapult').length,2);
+  assert.ok(parse(JSON.stringify({m:'order',o:{t:'buy',role:'catapult'}})));
+  const h=new Sim(5);h.stock[0].wood=500;h.order(0,{t:'buy',role:'catapult'});assert.equal(h.queue[0].length,0);
+});
+
+test('one shot has travel time, cannot be sped up by spam and cannot hurt troops or ignite masonry', () => {
+  const {s,t,gun,fire}=range(34,'wall'), start=t.hp;
+  fire(); run(s,12);assert.equal(t.hp,start);
+  for (let i=0;i<34;i++) {fire();s.step();}
+  assert.equal(t.hp,start-CFG.dmg.catapult);
+  assert.ok(!s.view(0).towers[0].burning);
+  const soldier=s.add(1,'knight',{x:gun.x+20,z:gun.z});run(s,5);
+  const target=s.view(0).foes.find(f=>f.role==='knight')!;
+  s.order(0,{t:'stop',ids:[gun.id]}); s.order(0,{t:'attack',ids:[gun.id],target:target.id});
+  run(s,30);assert.equal(soldier.hp,maxHp(soldier));assert.equal(gun.target,null);
+});
+
+test('no point-blank fire, no shot after stop, no hit across a new alliance', () => {
+  const near=range(8);near.fire();run(near.s,35);assert.equal(near.t.hp,maxHp(near.t));
+  const stop=range();stop.fire();run(stop.s,8);stop.s.order(0,{t:'stop',ids:[stop.gun.id]});run(stop.s,20);
+  assert.equal(stop.t.hp,maxHp(stop.t));
+  const {s,t,fire}=range(34,'farm',[0,1,2]);fire();run(s,8);
+  s.order(0,{t:'pact',to:1});s.order(1,{t:'answer',id:s.view(1).offers![0].id,yes:true});
+  run(s,25);assert.equal(t.hp,maxHp(t));
+});
+
+test('fire is finite, uses normal destruction and survives a save without restarting', () => {
+  const {s,t,gun,fire}=range();t.hp=150;fire();run(s,20);s.order(0,{t:'stop',ids:[gun.id]});
+  assert.equal(t.hp,64); assert.equal(s.view(1).towers[0].burning,true);
+  run(s,21);const loaded=new Siege(17,['king']);loaded.restore(structuredClone(s.checkpoint()));
+  for (const w of [loaded,s]) {
+    run(w,60);assert.equal(w.units.find(q=>q.id===t.id)!.hp,40);
+    assert.ok(!w.view(1).towers[0].burning);
+  }
+  const dead=range();dead.t.hp=94;dead.fire();run(dead.s,45);assert.equal(dead.t.alive,false);
+  assert.equal(dead.s.view(1).events.filter(e=>e.e==='slain' && e.role==='farm').length,1);
+});
+
+test('rain or peace extinguishes a fire before its next tick', () => {
+  for (const rain of [true,false]) {
+    const {s,t,gun,fire}=range(34,'farm',[0,1,2]);t.hp=150;fire();run(s,21);
+    s.order(0,{t:'stop',ids:[gun.id]});assert.ok(s.view(1).towers[0].burning);
+    if(rain) s.weather='rain';
+    else {s.order(0,{t:'pact',to:1});s.order(1,{t:'answer',id:s.view(1).offers![0].id,yes:true});}
+    run(s,32);assert.equal(t.hp,64);assert.ok(!s.view(1).towers[0].burning);
+  }
+});
+
+test('a destroyed target is never replaced by a new building at the same spot during flight', () => {
+  const {s,t,fire}=range();fire();run(s,8);
+  s.order(1,{t:'raze',id:t.id});
+  const next=s.add(1,'farm',t);next.built=1;next.hp=maxHp(next);
+  run(s,35);assert.equal(next.hp,maxHp(next));assert.ok(!s.view(1).towers[0].burning);
+});
+
+test('a single bomb can start a fire, repeated damage never creates parallel fires', () => {
+  const s = new Siege(5,['king']);
+  const t=s.add(1,'farm',{x:-24,z:-60});t.hp=140;t.built=1;t.hurt=0;
+  const ids = [-1,1].map(d=>s.add(0,'bomber',{x:t.x-7,z:t.z+d*2}).id);
+  run(s,3);s.order(0,{t:'attack',ids,target:s.view(0).towers[0].key});
+  run(s,12);s.order(0,{t:'stop',ids});assert.ok(s.view(0).towers[0].burning);
+  const hp=t.hp;run(s,70);
+  assert.equal(hp-t.hp,CFG.siege.fire.damage*CFG.siege.fire.seconds);
+});

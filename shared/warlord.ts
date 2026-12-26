@@ -74,6 +74,7 @@ export class Warlord {
   private war: { since: number; force: number; on: number; walls: number } | null = null; private rest = 0; private again = 240; private manned = 0; private goal: { hamlet: number; until: number } | null = null;
   /** Marches that came to nothing. */
   private failed = 0;
+  private retake = new Map<number, number>();
   /** Soldiers who fell lately: when, and whose gain it was. */
   private toll: { at: number; n: number }[] = [];
   private side: Side; private level: Skill; private wits = new Tactics(); private other: { hamlet: number; until: number } | null = null; private rnd: () => number; private lord: Lord; /** The largest troop seen under the own walls lately. */ private siege = { most: 0, till: 0 };
@@ -101,22 +102,82 @@ export class Warlord {
   }
   /** Sides played by other bots. Bots answer everybody, but they only ever address people. */
   kin: Side[] = []; private ask = 0; /** When a pact without rivals ends. */ private peace = 0; private heard = new Set<number>();
+  // One bounded record per ruler. Only news already delivered to this seat counts.
+  private relations = new Map<Side, { goodwill: number; grudge: number; pause: number }>();
+  private relation(side: Side) {
+    let r = this.relations.get(side);
+    if (!r) { r = { goodwill: 0, grudge: 0, pause: 0 }; this.relations.set(side, r); }
+    return r;
+  }
+  private remember(s: Snapshot) {
+    const c = CFG.bots.relations, memory = c.stance[this.lord].memory;
+    for (const e of s.events) {
+      if (e.e === 'refused' && e.kind === 'pact') this.relation(e.by).pause = s.time + c.pause;
+      if (e.e === 'deal') {
+        const got = this.value(e.got), gave = this.value(e.gave);
+        if (got >= (gave ? c.trade : c.gift) && got >= gave) this.relation(e.with).goodwill = s.time + c.goodwill;
+      }
+      if (e.e !== 'fate') continue;
+      const r = this.relation(e.who);
+      if (['robbed', 'unpaid', 'unpaidBill', 'captives'].includes(e.news)) {
+        r.grudge = s.time + c.grudge * memory;
+        r.goodwill = 0;
+      } else if (['gift', 'warned', 'lent', 'repaid', 'paid'].includes(e.news)) r.goodwill = s.time + c.goodwill;
+    }
+  }
+  private value(b: Bag) {
+    return (Object.keys(b) as Goods[]).reduce((n, k) => n + b[k]! * CFG.bots.relations.value[k], 0);
+  }
+  private willing(s: Snapshot, side: Side) {
+    const r = this.relation(side), c = CFG.bots.relations;
+    if (s.traitors?.includes(side) || r.grudge > s.time || r.pause > s.time) return false;
+    const lands = (q: Side) => s.hamlets.filter(h => h.owner === q).length;
+    // Distrust a dominant neighbour. An ally is welcome against a common stronger enemy.
+    const mine = lands(this.side), theirs = lands(side);
+    const threatened = this.foes.some(q => q !== side && !s.out[q] && lands(q) > mine && lands(q) >= theirs);
+    return threatened || r.goodwill > s.time || (s.time >= c.stance[this.lord].wait && theirs <= mine);
+  }
   /** What one piece is worth to somebody who has `have` of it. */
-  private worth(k: Goods, have: number) { return ({ food: 1, wood: 1.4, stone: 1.7, flour: 1.6, bread: 2.2 }[k]) * (have < 40 ? 1.5 : have > 400 ? 0.5 : have > 200 ? 0.75 : 1); }
+  private worth(k: Goods, have: number) { return CFG.bots.relations.value[k] * (have < 40 ? 1.5 : have > 400 ? 0.5 : have > 200 ? 0.75 : 1); }
   private parley(s: Snapshot): Order[] {
     const out: Order[] = [], st = s.stock as Record<Goods, number>, sum = (b: Bag) => (Object.keys(b) as Goods[]).reduce((n, k) => n + b[k]! * this.worth(k, st[k] ?? 0), 0);
+    this.remember(s);
+    // Expired or replaced offers need no history. A repeated request cannot reroll a refusal.
+    const pending = new Set((s.offers ?? []).map(o => o.id));
+    for (const id of this.heard) if (!pending.has(id) && id !== s.card?.id) this.heard.delete(id);
+    const c = CFG.bots.relations, reserve = { ...st };
     for (const o of s.offers ?? []) {
-      // He takes a few seconds to think, and thinks only once.
-      if (o.to !== this.side || o.left > CFG.siege.offer - 3 || this.heard.has(o.id)) continue; this.heard.add(o.id); const liar = !!s.traitors?.includes(o.from);
-      if (o.kind === 'pact') { out.push({ t: 'answer', id: o.id, yes: !liar && this.rnd() < (s.time < 60 ? 0.35 : 0.7) }); continue; }
-      const spare = (Object.keys(o.want) as Goods[]).every((k) => (st[k] ?? 0) - o.want[k]! >= (k === 'food' ? 40 : 10)); out.push({ t: 'answer', id: o.id, yes: spare && sum(o.give) >= sum(o.want) * (this.foes.includes(o.from) ? (liar ? 1.8 : 1.25) : 0.9) });
+      if (o.to !== this.side || o.left > CFG.siege.offer - 3 || this.heard.has(o.id)) continue;
+      this.heard.add(o.id);
+      const r = this.relation(o.from);
+      if (o.kind === 'pact') {
+        const yes = this.willing(s, o.from);
+        if (!yes && r.pause <= s.time) r.pause = s.time + c.pause;
+        out.push({ t: 'answer', id: o.id, yes });
+        continue;
+      }
+      const price = s.traitors?.includes(o.from) ? c.price.traitor : r.grudge > s.time ? c.price.offended
+        : !this.foes.includes(o.from) ? c.price.ally : r.goodwill > s.time ? c.price.partner : c.price.rival;
+      const keys = Object.keys(o.want) as Goods[];
+      // No circular barter, simultaneous overdrafts or buy-low/sell-high loops.
+      const spare = keys.every(k => !o.give[k] && (reserve[k] ?? 0) - o.want[k]! >= (k === 'food' ? 40 : 10));
+      const yes = spare && this.value(o.give) >= this.value(o.want) && sum(o.give) >= sum(o.want) * price;
+      if (yes) for (const k of keys) reserve[k] -= o.want[k]!;
+      out.push({ t: 'answer', id: o.id, yes });
     }
     // Questions of the advisor: whatever comes to his mind, if he can pay for it.
     if (s.card && s.card.left < CFG.siege.fate.stand - 5 && !this.heard.has(s.card.id)) { this.heard.add(s.card.id); const dear = (Object.entries(CFG.siege.fate.cards[s.card.kind][0].cost) as [Goods, number][]).some(([k, n]) => (st[k] ?? 0) < n * 1.5); out.push({ t: 'choose', id: s.card.id, pick: dear || this.rnd() < 0.5 ? 1 : 0 }); }
     if (!this.ask) this.ask = 200 + this.rnd() * 200; if (s.time < this.ask) return out; this.ask = s.time + 240 + this.rnd() * 240;
     const folk = s.out.map((_, q) => q as Side).filter((q) => q !== this.side && !s.out[q] && !this.kin.includes(q)); if (!folk.length) return out; const to = folk[Math.floor(this.rnd() * folk.length)];
-    if (s.teams && allies(this.side, to, s.teams, s.out) && !s.traitors?.includes(to) && this.rnd() < 0.5) { out.push({ t: 'pact', to }); return out; }
-    const all = (['food', 'wood', 'stone', 'bread'] as Goods[]).sort((a, b) => (st[b] ?? 0) - (st[a] ?? 0)), much = all[0], few = all[3]; if ((st[much] ?? 0) > 160 && (st[few] ?? 0) < 60) out.push({ t: 'offer', to, give: { [much]: 60 }, want: { [few]: Math.max(10, Math.round((60 * this.worth(much, 100)) / this.worth(few, 100) / 10) * 10) } });
+    if (s.teams && allies(this.side, to, s.teams, s.out) && this.willing(s, to) && this.rnd() < 0.5) { out.push({ t: 'pact', to }); return out; }
+    if (s.traitors?.includes(to) || this.relation(to).grudge > s.time) return out;
+    const all = (['food', 'wood', 'stone', 'bread'] as Goods[]).sort((a, b) => (st[b] ?? 0) - (st[a] ?? 0)), much = all[0], few = all[3];
+    if ((st[much] ?? 0) > 160 && (st[few] ?? 0) < 60) {
+      // Apply the same value floor in both directions. Rounding down paid a margin on resale.
+      const count = Math.ceil(60 * c.value[much] / c.value[few]);
+      out.push({ t:'offer', to, give:{ [much]:60 }, want:{ [few]:count } });
+    }
+    return out;
     return out;
   }
   private rule(s: Snapshot): Order[] {
@@ -128,37 +189,78 @@ export class Warlord {
 
     // Good players leave a lost fight and spare the wounded.
     if (clever) { const prey = s.foes.find((f) => f.role === 'king'), lost = this.wits.fight({ ...s, foes }, men, home, (!!prey && men.some((u) => dist(u, prey) < 30)) || foes.some((f) => f.role !== 'peasant' && dist(f, home) < 45), s.towers.filter((t) => t.side !== this.side), out); men = men.filter((u) => !this.wits.resting(u)); spare = spare.filter((u) => !this.wits.resting(u)); if (lost) { if (this.war) this.failed++; this.war = null; this.goal = this.other = null; this.rest = s.time + Math.max(CFG.bots.tactics.pause, CFG.siege.lords[this.lord].rest); this.send(s, rams, out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); } if (this.wits.running(s)) return out; }
+    const policy = CFG.bots.campaign;
+    // A village just lost is probably still defended. Do not feed reinforcements into it.
+    if (!easy) for (const e of s.events) {
+      if (e.e === 'captured' && this.foes.includes(e.side)) this.retake.set(e.hamlet, s.time + policy.relief);
+    }
     const close = foes.filter((f) => f.role !== 'peasant' && dist(f, yard) < 66), army = men.filter((u) => u.mode !== 'fight');
+    // A lone engine beyond bowshot is a threat, not a scout. Send a sortie unless it is escorted.
+    if (!easy && close.length <= policy.sortie) {
+      const gun = foes.find(f => f.role === 'catapult' && dist(f,yard) < policy.regroup + CFG.reach.catapult);
+      const hit = s.events.find(e => e.e === 'hit' && e.kind === 'stone' && e.side === this.side && dist(e,yard) < policy.regroup);
+      const scouts = (at: P, n: number) => army.filter(u => u.role !== 'archer' && dist(u,yard) < way.meet)
+        .sort((a,b) => dist(a,at)-dist(b,at)).slice(0,n);
+      if (gun) this.send(s, scouts(gun,policy.sortie), out, { t:'attack', ids:[], target:gun.id }, 3);
+      else if (hit?.e === 'hit' && !close.length) {
+        // Only the impact is known. Search beyond that section of the defences, never aim through fog.
+        const k = policy.search / Math.max(1,dist(yard,hit));
+        const p = nearestFree({ x:hit.x + (hit.x-yard.x)*k, z:hit.z + (hit.z-yard.z)*k });
+        this.send(s, scouts(hit,policy.bait), out, { t:'move', ids:[], ...p }, 10);
+      }
+    }
     // Guests who leave in a hurry are seen home, before they can gather again.
     if (s.time > this.siege.till) this.siege.most = 0; if (close.length && close.length >= this.siege.most) this.siege = { most: close.length, till: s.time + 60 };
     if (way.riposte && !this.war && this.siege.most >= way.riposte && close.length <= this.siege.most * 0.3) { this.siege.most = 0; const fit = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.5).length; if (rams.length && fit >= way.riposte + (easy ? 3 : 0)) this.war = { since: s.time, force: fit, on: 0, walls: 0 }; }
-    if (close.length && (!this.war || close.length > 3)) { const t = close.sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (dist(t, yard) > way.meet) { this.send(s, army.filter((u) => dist(u, yard) < 150 && dist(u, this.to(14, 16)) > 12), out, { t: 'move', ids: [], ...this.to(14, 16) }, 5); return out; } this.send(s, army.filter((u) => dist(u, home) < 150), out, { t: 'attack', ids: [], target: t.id }, 3); return out; }
+    // A scout circling at the edge must not pin the whole field army at home.
+    if (!easy && close.length && close.length <= policy.bait && close.every(f => dist(f, yard) > policy.outer && f.role !== 'ram')) {
+      const t = close[0], detail = army.filter(u => dist(u, yard) < way.meet).sort((a,b) => dist(a,t) - dist(b,t)).slice(0, close.length + 1);
+      this.send(s, detail, out, { t: 'attack', ids: [], target: t.id }, 3);
+    } else if (close.length && (!this.war || close.length > 3)) { const t = close.sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (dist(t, yard) > way.meet) { this.send(s, army.filter((u) => dist(u, yard) < 150 && dist(u, this.to(14, 16)) > 12), out, { t: 'move', ids: [], ...this.to(14, 16) }, 5); return out; } this.send(s, army.filter((u) => dist(u, home) < 150), out, { t: 'attack', ids: [], target: t.id }, 3); return out; }
 
     // March when strong enough, go home when beaten.
     const C = CFG.bots.counter; for (const e of s.events) if (e.e === 'slain' && FALLS.has(e.role)) this.toll.push({ at: s.time, n: e.mine ? -1 : e.side === this.foe ? 1 : 0 }); this.toll = this.toll.filter((q) => s.time - q.at < C.over); const broken = !easy && this.toll.reduce((n, q) => n + q.n, 0) >= C.fell, full = !easy && s.people >= s.limit - 2 && s.limit > 60;
     const many = way.crowd, slow = easy ? 160 : 0, want = (broken || full ? C.part : 1) * (this.duo ? Math.min(easy ? Math.min(12, way.top) : way.top, way.base + (easy ? 1 : 0) + s.time / (easy ? Math.max(90, way.per) : way.per)) : Math.min(easy ? Math.min(12, many.top) : many.top, many.base + s.time / many.per)) + (clever && !broken && !full ? Math.min(3, this.failed) * CFG.bots.tactics.lesson : 0), ready = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.6);
     // Beaten, or stuck so long that recruits only trickle to their death one by one: go home and gather again.
-    if (this.war && (men.length < this.war.force * way.quit || (!this.duo && s.time - this.war.since > 330))) { this.failed++; this.war = null; this.rest = s.time + (clever ? Math.max(CFG.bots.tactics.pause, way.rest) : way.rest * (easy ? 2 : 1)); this.send(s, [...men, ...rams], out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); return out; }
-    if (!this.war && s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= want && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow) || s.time > 2400)) this.war = { since: s.time, force: ready.length, on: 0, walls: 0 };
+    if (this.war && (men.length < this.war.force * way.quit || (s.time - this.war.since > policy.stalled && (!this.duo || !men.some(u => u.mode === 'fight' && dist(u, HOMES[this.foe]) < policy.outer))))) { this.failed++; this.war = null; this.rest = s.time + (clever ? Math.max(CFG.bots.tactics.pause, way.rest) : way.rest * (easy ? 2 : 1)); this.send(s, [...men, ...rams], out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); return out; }
+    // Step up the next assault after a failed push, unless a counterattack or lack of beds calls for an earlier march.
+    const allIn = !easy && this.duo && s.time > policy.siege;
+    const threshold = allIn && !broken && !full ? Math.min(policy.force, want + this.failed * CFG.bots.tactics.lesson) : want;
+    if (!this.war && s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow) || s.time > 2400)) this.war = { since: s.time, force: ready.length, on: 0, walls: 0 };
     if (this.war) {
       // A quarter of the soldiers stays behind, or both castles would fall to each other at once.
-      const stay = new Set([...men].sort((a, b) => dist(a, yard) - dist(b, yard)).slice(0, easy ? 2 : this.duo || s.time < 1200 ? Math.floor(men.length * way.guard) : 0).filter((u) => dist(u, yard) < 90).map((u) => u.id)); this.attack(s, men.filter((u) => !stay.has(u.id)), army.filter((u) => !stay.has(u.id)), rams, out); if (this.war.on) for (const l of lads) if (l.mode !== 'work') { const t = s.towers.filter((q) => q.side !== this.side && isWall(q.kind) && !q.ladder && dist(q, l) < 70).sort((a, b) => dist(a, l) - dist(b, l))[0]; this.send(s, [l], out, t ? { t: 'attack', ids: [], target: t.key } : { t: 'move', ids: [], ...(rams[0] ?? HOMES[this.foe]) }, t ? 8 : 5); } return out; }
+      const stay = new Set([...men].sort((a, b) => dist(a, yard) - dist(b, yard)).slice(0, easy ? 2 : this.duo || s.time < 1200 ? Math.floor(men.length * (allIn ? policy.campaignGuard : way.guard)) : 0).filter((u) => dist(u, yard) < 90).map((u) => u.id)); this.attack(s, men.filter((u) => !stay.has(u.id)), army.filter((u) => !stay.has(u.id)), rams, out); if (this.war.on) for (const l of lads) if (l.mode !== 'work') { const t = s.towers.filter((q) => q.side !== this.side && isWall(q.kind) && !q.ladder && dist(q, l) < 70).sort((a, b) => dist(a, l) - dist(b, l))[0]; this.send(s, [l], out, t ? { t: 'attack', ids: [], target: t.key } : { t: 'move', ids: [], ...(rams[0] ?? HOMES[this.foe]) }, t ? 8 : 5); } return out; }
+    const guns = s.units.filter(u => u.role === 'catapult' && dist(u,yard) > policy.regroup);
+    if (guns.length) this.send(s, guns, out, { t:'move', ids:[], ...this.to(18,26) }, 8);
     if (rams.length) this.send(s, rams.filter((u) => dist(u, this.to(18, 26)) > 14), out, { t: 'move', ids: [], ...this.to(18, 24) }, 8);
 
-    // Otherwise the whole troop takes villages one by one, starting with the closest.
-    if (men.length >= 3 && s.hamlets.filter((h) => this.ours(h.owner)).length < way.lands) {
-      if (!this.goal || s.time > this.goal.until || this.ours(s.hamlets[this.goal.hamlet].owner)) { const n = HAMLETS.map((h, i) => ({ i, d: dist(h, yard) })).filter((q) => !this.ours(s.hamlets[q.i].owner) && q.d < (this.duo ? 270 : 210)).sort((a, b) => a.d - b.d)[0]; this.goal = n ? { hamlet: n.i, until: s.time + 90 } : null; }
+    // Keep the bulk near home so it can leave as one column with its siege engines.
+    if (!easy && s.time > policy.muster && men.length > policy.raid) {
+      const detach = Math.min(policy.raid, Math.ceil(men.length * policy.reserve));
+      const field = [...men].sort((a, b) => a.id - b.id).slice(0, detach);
+      this.send(s, army.filter(u => !field.includes(u) && dist(u, this.to(24, 36)) > policy.regroup), out, { t: 'move', ids: [], ...this.to(22, 36) }, 10);
+      men = field;
+    }
+    const available = (i: number) => !this.ours(s.hamlets[i].owner) && (this.retake.get(i) ?? 0) <= s.time;
+    const live = s.out.filter(q => !q).length;
+    const friends = s.out.filter((lost, i) => !lost && this.ours(i as Side)).length;
+    const share = Math.ceil(s.hamlets.length * friends / live);
+    // Raid beyond the frontier only when supplies are running low, not every time a flag changes.
+    const short = s.stock.food < CFG.siege.spare || s.stock.wood < CFG.siege.hire.ram.wood!;
+    const lands = easy ? way.lands : Math.min(way.lands, share + (short && s.time > policy.muster ? 1 : 0));
+    if (men.length >= 3 && s.hamlets.filter((h) => this.ours(h.owner)).length < lands) {
+      if (!this.goal || s.time > this.goal.until || !available(this.goal.hamlet)) { const n = HAMLETS.map((h, i) => ({ i, d: dist(h, yard) })).filter((q) => available(q.i) && q.d < (this.duo ? 270 : 210)).sort((a, b) => a.d - b.d)[0]; this.goal = n ? { hamlet: n.i, until: s.time + 90 } : null; }
       if (this.goal) {
         // A clever lord with enough soldiers takes two villages at a time.
         const h = HAMLETS[this.goal.hamlet]; let first = men;
         if (clever && men.length >= 10) {
-          if (!this.other || s.time > this.other.until || this.other.hamlet === this.goal.hamlet || this.ours(s.hamlets[this.other.hamlet].owner)) { const n = HAMLETS.map((q, i) => ({ i, d: dist(q, yard) })).filter((q) => q.i !== this.goal!.hamlet && !this.ours(s.hamlets[q.i].owner) && q.d < (this.duo ? 270 : 210)).sort((a, b) => a.d - b.d)[0]; this.other = n ? { hamlet: n.i, until: s.time + 90 } : null; }
+          if (!this.other || s.time > this.other.until || this.other.hamlet === this.goal.hamlet || !available(this.other.hamlet)) { const n = HAMLETS.map((q, i) => ({ i, d: dist(q, yard) })).filter((q) => q.i !== this.goal!.hamlet && available(q.i) && q.d < (this.duo ? 270 : 210)).sort((a, b) => a.d - b.d)[0]; this.other = n ? { hamlet: n.i, until: s.time + 90 } : null; }
           if (this.other) { const v = HAMLETS[this.other.hamlet], by = [...men].sort((a, b) => a.id - b.id), half = by.filter((_, i) => i % 5 > 2), gone = new Set(half); first = by.filter((u) => !gone.has(u)); this.send(s, half.filter((u) => u.mode !== 'fight' && dist(u, v) > 6), out, { t: 'move', ids: [], ...v }, 7); }
         }
         this.send(s, first.filter((u) => u.mode !== 'fight' && dist(u, h) > 6), out, { t: 'move', ids: [], ...h }, 7); return out;
       }
     }
-    this.send(s, army.filter((u) => dist(u, this.to(24, 36)) > 18), out, { t: 'move', ids: [], ...this.to(22, 36) }, 10); return out;
+    this.send(s, men.filter((u) => u.mode !== 'fight' && dist(u, this.to(24, 36)) > 18), out, { t: 'move', ids: [], ...this.to(22, 36) }, 10); return out;
   }
   /** The first archers keep watch on the walls, where the rival is closest. */
   private garrison(s: Snapshot, bows: MyUnit[], own: Snapshot['towers'], foes: Snapshot['foes'], out: Order[]) {
@@ -182,6 +284,13 @@ export class Warlord {
         if (by.length) go([...group, ...by]); go(men.filter((u) => !group.includes(u))); go(carts.filter((r) => !by.includes(r))); return;
       }
       if (open) this.send(s, army, out, { t: 'move', ids: [], ...there }, 6); else this.send(s, army.filter((u) => dist(u, rams[0]) > 12), out, { t: 'move', ids: [], x: rams[0].x, z: rams[0].z }, 3);
+    }
+    // Shoot only structures spotted by the army. Repeated orders must not reset a wind-up.
+    for (const gun of s.units.filter(u => u.role === 'catapult')) {
+      if (gun.mode === 'fight') continue;
+      const t = walls.filter(w => w.side === this.foe && dist(w,gun) >= CFG.siege.catapult.min)
+        .sort((a,b) => dist(a,gun) - dist(b,gun))[0];
+      this.send(s, [gun], out, t ? { t:'attack', ids:[], target:t.key } : { t:'move', ids:[], ...there }, 5);
     }
     for (const r of rams) {
       const t = walls.filter((w) => dist(w, r) < 46).sort((a, b) => dist(a, r) + (isWall(a.kind) ? 0 : 14) + dist(a, keep) * 0.6 - dist(b, r) - (isWall(b.kind) ? 0 : 14) - dist(b, keep) * 0.6)[0];
@@ -213,6 +322,11 @@ export class Warlord {
     const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', buy = (role: Buyable) => { const c = CFG.siege.hire[role as 'knight']; if (s.stock.food < 12 || (s.stock.bread ?? 0) < (c.bread ?? 0) || s.stock.wood < c.wood!) return; out.push({ t: 'buy', role }); };
     // Workplaces are filled first; whoever is left becomes a soldier.
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; if (s.stock.wood < 45 && men > 9) return;
+    const cost = CFG.siege.hire.catapult;
+    if (!easy && this.failed && rams && men >= way.base && s.stock.wood >= cost.wood! + CFG.siege.hire.ram.wood! &&
+        (s.stock.stone ?? 0) >= cost.stone! && !s.units.some(u => u.role === 'catapult') && !s.queue.some(q => q.role === 'catapult')) {
+      buy('catapult'); return;
+    }
     if (rams < (easy ? 2 : Math.min(way.rams, 1 + Math.floor(s.time / 330))) && men >= 9 && s.time > (easy ? 480 : 240)) { buy('ram'); return; } if (men >= CFG.bots.skill[this.level].army) return;
     if (lads < (s.time > 1200 ? 4 : 2) && rams > 0 && !easy && s.time > 480 && men > 12) { buy('ladder'); return; } if (bows < way.bows && bows * way.mix < men && own.filter((t) => isWall(t.kind)).length > 10) { buy('archer'); return; }
     const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, k = n('knight'), w = n('bomber'), t = n('thief'); buy(w * 2 < k ? 'bomber' : t * 3 < k ? 'thief' : 'knight');

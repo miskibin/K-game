@@ -129,7 +129,7 @@ export class Bot {
 
   private buy(s: Snapshot, men: number, hands: number, out: Order[]) {
     if (s.units.length + s.queue.length >= (this.level === 'easy' ? 18 : s.limit)) return;
-    const more = s.queue.filter((q) => q.role === 'peasant').length, ok = (r: Exclude<Buyable, 'bomber'>) => s.stock.food >= CFG.cost[r].food && s.stock.wood >= CFG.cost[r].wood, count = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length;
+    const more = s.queue.filter((q) => q.role === 'peasant').length, ok = (r: Exclude<Buyable, 'bomber' | 'catapult'>) => s.stock.food >= CFG.cost[r].food && s.stock.wood >= CFG.cost[r].wood, count = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length;
     if (hands + more < (this.level === 'easy' ? 5 : this.way.hands + (this.level === 'hard' ? 3 : 0)) && s.time < 480) { if (ok('peasant') && (men > hands - 2 || s.time < 60 || hands < 3)) { out.push({ t: 'buy', role: 'peasant' }); return; } }
     const wish: Exclude<Buyable, 'bomber'> = count('witch') >= (count('knight') + count('witch')) * this.way.witch - 0.5 ? 'knight' : count('thief') < 1 ? 'thief' : 'witch';
     if (ok(wish)) out.push({ t: 'buy', role: wish });
