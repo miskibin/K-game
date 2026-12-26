@@ -71,7 +71,7 @@ test('a failed assault can fund a catapult but must not stop recruiting during a
     s.add(0,'barracks',CASTLES[0]).built=1;
     const state=s.view(0);
     bot.restore({...bot.checkpoint(),failed:1});
-    state.time=v.time; state.stock.wood=wood; state.stock.stone=60; state.flow!.wood=flow;
+    state.castle=2; state.time=v.time; state.stock.wood=wood; state.stock.stone=60; state.flow!.wood=flow;
     if (raid) state.foes=[{...CASTLES[0],role:'knight',side:1,id:'soldier',hp:1,mode:'walk',masked:false,load:null}];
     return bot.think(state).find(o=>o.t==='buy')?.role;
   }

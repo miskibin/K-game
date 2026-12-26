@@ -118,3 +118,22 @@ test('palisade variants share one shape and reset to the wall axis after upgradi
     }
   } finally { walls.forEach(w => w.dispose()); }
 });
+
+test('orchards wear at the entrance, hop beds keep their rows and civic yards fade back into grass', () => {
+  useMap('crown');
+  const w = new Wear(), key = {};
+  try {
+    for (const kind of ['orchard','hopyard','market','inn','brewery'] as const) {
+      w.finish(key,{...wall(),kind});
+      if (kind === 'orchard' || kind === 'hopyard') {
+        assert.ok(cell(w,0,4,1) > cell(w,4,4,1));
+        assert.equal(cell(w,3,-4,1) > 0, kind === 'hopyard');
+      } else {
+        assert.ok(cell(w,0,0,1) > cell(w,3,3,1));
+      }
+      w.remove(key,false);
+      assert.equal(cell(w,0,4,1),0);
+      assert.equal(cell(w,0,1,3),0);
+    }
+  } finally { w.dispose(); }
+});

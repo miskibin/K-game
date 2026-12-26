@@ -1,3 +1,4 @@
+import { civicMotion } from './civic.ts';
 import * as THREE from 'three';
 import { HOMES, HOUSES, PACKS, type Biome, biomeAt } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
@@ -299,10 +300,11 @@ export function smithyGeo(side: Side) {
 /** Something finished on the rack of the smithy: swords, an axe, a spear. */
 const armsGeo = (n: number) => { const g = new Geo(90 + n); if (n % 3 === 2) { g.cyl(0.04, 0.04, 2.3, 6, '#8a6343', 0, 0.95, 0); g.loft([[0, 2.05, 0, 0.05], [0, 2.25, 0, 0.12, 0.05], [0, 2.7, 0, 0.012]], 6, '#c9cfdd'); g.cyl(0.055, 0.055, 0.12, 6, C.gold, 0, 2.05, 0); } else { g.loft([[0, -0.08, 0, 0.015], [0, 0.12, 0, 0.09, 0.035], [0, 1.05, 0, 0.1, 0.035]], 6, '#c9cfdd'); g.box(0.42, 0.09, 0.1, n % 2 ? C.gold : '#8d95a8', 0, 1.1, 0); g.cyl(0.045, 0.045, 0.3, 6, '#5b3d2f', 0, 1.28, 0); g.ball(0.08, C.gold, 0, 1.48, 0, 1); } return g; };
 /** Parts that move on their own: the saw, the load of the crane, the flag of the barracks. */
-interface Moving { geo: (side: Side) => Geo; at: [number, number, number]; turn: number; /** `kick` jumps to 1 with every stroke of the worker and fades; `given` counts what he has laid out. */ move: (o: THREE.Object3D, t: number, busy: boolean, kick: number, given: number) => void }
+export interface Moving { geo: (side: Side) => Geo; at: [number, number, number]; turn: number; /** `kick` jumps to 1 with every stroke of the worker and fades; `given` counts what he has laid out. */ move: (o: THREE.Object3D, t: number, busy: boolean, kick: number, given: number) => void }
 /** Where the cart is: `p` runs from 0 to 1 over a round. It only turns back when the round is done. */
 const trolley = (o: THREE.Object3D, t: number, busy: boolean) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.p ??= 0; if (busy || d.p > 0) d.p += k / 15; if (d.p >= 1) d.p = 0; const s = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }, p = d.p; return 2.7 - 3.5 * (s((p - 0.18) / 0.22) - s((p - 0.6) / 0.24)); };
 export const MOVING: Partial<Record<string, Moving[]>> = {
+  ...civicMotion,
   mill: [{ geo: sails, at: [0, 5.75, 1.72], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 1.15 : 0.16) - (d.v ?? 0)) * Math.min(1, k * 0.8); o.rotation.z -= d.v * k; } },
     // The upper stone turns with the sails, and flour piles up in the bin.
     { geo: () => { const g = new Geo(78); g.cyl(0.86, 0.9, 0.3, 14, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (let i = 0; i < 6; i++) g.box(0.08, 0.05, 0.5, '#8d91a2', Math.sin(i * 1.047) * 0.55, 0.16, Math.cos(i * 1.047) * 0.55, [0, i * 1.047, 0]); g.cyl(0.18, 0.18, 0.34, 8, '#3a2f2c', 0, 0.02, 0); return g; }, at: [1.95, 0.56, 2.9], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 2.4 : 0.1) - (d.v ?? 0)) * Math.min(1, k * 0.9); o.rotation.y += d.v * k; } },

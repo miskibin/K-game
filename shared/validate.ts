@@ -1,3 +1,4 @@
+import { KINDS_OF_GOODS } from './types.ts';
 import { CHOICE } from './map.ts';
 import type { Say } from './engine.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
@@ -24,8 +25,10 @@ function order(o: any): Order | null {
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
     case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
+    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) ? { t: 'wall', ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz } : null;
+    case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;
+    case 'trade': return o.good !== 'gold' && KINDS_OF_GOODS.includes(o.good) && typeof o.buy === 'boolean' ? { t:'trade', good:o.good, buy:o.buy } : null;
     case 'fort': return { t: 'fort' };
     case 'help': return ids(o.ids) && ids([o.id]) ? { t: 'help', ids: o.ids, id: o.id } : null;
     case 'upgrade': return ids([o.id]) ? { t: 'upgrade', id: o.id } : null;

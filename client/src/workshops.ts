@@ -23,8 +23,10 @@ export function workshopMix(towers: readonly TowerView[], cam: Camera, friendly:
     if (gain < 0.02) continue;
     // One loop per trade. Blend directions and keep the loudest copy.
     const pan = Math.max(-0.8, Math.min(0.8, dx / (reach - 8)));
-    const old = mix.get(t.kind);
-    if (!old) mix.set(t.kind, { gain, pan: pan * gain, weight: gain });
+    const layer = t.kind === 'orchard' || t.kind === 'hopyard' ? 'farm' : t.kind === 'brewery' ? 'bakery' : t.kind;
+    if (layer === 'inn') continue; // Covered by the town square loop.
+    const old = mix.get(layer);
+    if (!old) mix.set(layer, { gain, pan: pan * gain, weight: gain });
     else {
       old.gain = Math.max(old.gain, gain);
       old.pan += pan * gain;

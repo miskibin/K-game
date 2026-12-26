@@ -157,7 +157,7 @@ test('a first battery needs evidence of fortification and an escort',()=>{
     if(escort) s.add(0,'ram',CASTLES[0]);
     s.add(0,'barracks',CASTLES[0]).built=1;
     const v=s.view(0);
-    v.time=280;v.free=3;v.limit=45;v.stock.wood=140;v.stock.stone=60;
+    v.castle=2;v.time=280;v.free=3;v.limit=45;v.stock.wood=140;v.stock.stone=60;
     if(wall) v.towers.push(shop(at(CASTLES[1],-30),'tower'));
     return bot.think(v).find(o=>o.t==='buy')?.role;
   };

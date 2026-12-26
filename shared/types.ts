@@ -3,13 +3,13 @@ import type { MapId } from './map.ts';
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
-export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy';
+export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market';
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -17,11 +17,11 @@ export type Lord = 'baron' | 'gromislaw' | 'hrabina';
 /** How well a bot plays. */
 export type Skill = 'easy' | 'normal' | 'hard';
 /** `food` is grain, `arms` are swords and lances from the smithy. */
-export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms';
+export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold';
 /** New kinds go to the end: the books of a match keep them by their place here. */
-export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms'];
+export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms', 'apples', 'hops', 'ale', 'gold'];
 /** All but grain and timber exist only in the stronghold mode. */
-export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number };
+export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number; apples?: number; hops?: number; ale?: number; gold?: number };
 /** An amount of each kind of goods. */
 export type Bag = Partial<Record<Goods, number>>;
 /** Something one kingdom proposed to another. Only the two of them know about it. */
@@ -40,7 +40,12 @@ export type Weather = 'sun' | 'rain' | 'fog' | 'storm';
 export interface P { x: number; z: number }
 
 /** Intentions a client may send. Everything is validated on the server. */
+export type Rate = 0 | 1 | 2;
+export type Commodity = Exclude<Goods,'gold'>;
+export interface Council { tax: Rate; ration: Rate; mood: number; target: number; served: boolean; varied: boolean }
 export type Order =
+  | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
+  | { t: 'trade'; good: Commodity; buy: boolean }
   | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean }
   | { t: 'patrol'; ids: number[]; x: number; z: number }
   | { t: 'rally'; point: P | null }
@@ -134,7 +139,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
@@ -168,6 +173,7 @@ export interface Snapshot {
   teams?: number[]; traitors?: Side[]; offers?: Offer[];
   accords?: Accord[]; proposalWait?: number;
   /** Siege only: how much of each kind of goods comes in or goes out in a minute, without purchases. */
+  council?: Council; tradeWait?: number;
   flow?: Record<Goods, number>;
   /** Siege only: the question the advisor asks this side right now. */
   card?: Card | null;
