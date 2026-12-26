@@ -22,7 +22,7 @@ Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest m
 
 **Kaptury.** Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
 
-**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i styl: cierpliwy Baron Lichwa albo porywczy Gromisław.
+**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i własny styl. Na poziomie normalnym i trudnym Gromisław wcześnie wysyła zwiad, napada na odsłonięte warsztaty i korzysta z okazji do ataku na króla. Hrabina obstawia przeprawy i ostrożniej wybiera drogę po stratach. Baron Lichwa wcześniej rozbudowuje produkcję chleba i szykuje katapultę, gdy zwiad doniesie o basztach.
 
 **Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Przy spadku wydajności najpierw wyłącza najdroższe dodatki, zamiast od razu obniżać rozdzielczość.
 
@@ -72,6 +72,7 @@ U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start
 | --- | --- |
 | `npm run dev` | serwer (3000) i klient z odświeżaniem na żywo (5173) |
 | `npm test` | zasady, tajność i połączenia |
+| `node scripts/compare-bots.ts fdd9ea9 2 910 normal` | Porównanie botów z zaufanego lokalnego commita z bieżącym kodem Twierdzy. Po dwa ziarna od 910, trzech władców, trzy mapy i zamiana stron dają 36 meczów. Ostatni argument po poziomie może ograniczyć mapy, np. `realm,pass`. |
 | `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
 | `npm run balance -- 4 200 even even siege 01 baron,hrabina --room` | Próba z zasadami pokoju. Boty mogą wspólnie ruszyć na wroga, ale nie proponują sobie handlu, sojuszy ani trybutu. Wynik pokazuje również, ile razy na mecz wioska została odbita w mniej niż minutę. |
 | `npm run balance -- 4 1200 even even siege 0123 --rotate` | 16 gier na Koronie. Dla każdego z czterech ziaren władcy zamieniają się miejscami. Raport pokazuje m.in. pierwsze eliminacje, stan wsi po 8 minutach i wynik lidera. Opcja `--until=600` skraca próbę do 10 minut. |
