@@ -493,7 +493,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!us.some((u) => u.role === 'ram')) return { icon: 'ram', text: tr('Zbuduj taran'), at: null };
     return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: HOMES[this.rivals()[0]], pick: ids(us.filter((u) => u.role === 'ram' || (!u.high && FIGHTERS.includes(u.role) && !u.guard))) };
   }
-  follow(a: Advice) { if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); } }
+  follow(a: Advice) {
+    // Advice to build puts the building in hand at once.
+    if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
+    if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); }
+  }
   /** Named places and passing numbers, drawn over the valley. */
   places() {
     const s = this.snap; if (!s) return []; const now = performance.now(), out: { key: string; x: number; y: number; cls: string; icon: keyof typeof import('./icons.ts').ICON | null; text: string }[] = [];

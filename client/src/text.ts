@@ -57,6 +57,12 @@ export const FATE_NEWS: Record<FateNews, string> = table({
   cook: 'Kucharz odszedł do nas. {name} zostaje bez obiadu', lent: '{name} pożycza nam drewno', noLoan: '{name} nie pożyczy nam drewna', repaid: '{name} oddaje dług z odsetkami', unpaid: '{name} nie pamięta o żadnym długu', goat: '{name} zatrzymuje naszą kozę', paid: '{name} płaci za sztandar', unpaidBill: '{name} nie płaci za własną kozę',
   letter: '{name} odsyła nasz list miłosny', readout: '{name} czyta na rynku nasz list: „Twe oczy są jak studnie, obie zamulone”', quit: 'Dwóch drwali odeszło', shunned: 'Kupcy omijają nas przez 5 minut', alone: 'Doradca zdecydował sam',
 });
+/** Why the advisor asks for it: the line under his advice in the stronghold mode. */
+export const WHY: Partial<Record<string, string>> = table({
+  hut: 'Drewno jest potrzebne do każdej budowy.', farm: 'Zboże jedzą wszyscy, a młyn robi z niego mąkę.', barracks: 'Tu wolni ludzie zostają żołnierzami.', flag: 'Zajęta wioska sama przysyła zapasy.', food: 'Głodni ludzie odchodzą.',
+  cottage: 'Nowi ludzie nie mają gdzie mieszkać.', mill: 'Mąka to pierwszy krok do chleba.', bakery: 'Chlebem płacisz żołnierzom.', quarry: 'Kamień wzmacnia mury i baszty.', shaft: 'Z żelaza kuźnia robi broń.', smithy: 'Broni potrzebują rycerze i husarze.',
+  wall: 'Mur zatrzyma pierwszy atak.', gate: 'Bez niej Twoi ludzie nie przejdą przez mur.', tower: 'Łucznicy z baszty bronią zamku sami.', knight: 'Do obrony zamku potrzeba co najmniej dwunastu.', archer: 'Z muru strzelają dalej.', ram: 'Tylko on szybko kruszy mury.',
+});
 /** Each kind of goods: its name, where it comes from and what it is for. */
 export const GOODS: Record<'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'apples' | 'hops' | 'ale' | 'gold', [string, string]> = table({
   apples: ['Owoce i warzywa', 'Urozmaicają posiłki i oszczędzają zboże.'],
