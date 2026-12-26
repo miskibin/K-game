@@ -150,7 +150,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }

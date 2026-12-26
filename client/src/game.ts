@@ -22,7 +22,7 @@ import { bedModel, isField } from './world/fields.ts';
 import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Rider } from './world/rider.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo } from './world/strong.ts';
-import { neighbouringCrop, SIZE, beds, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
+import { neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, half, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Stage } from './world/stage.ts';
@@ -109,7 +109,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -331,7 +331,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': this.sfx.no(); h.toast(T.DENIED[e.why]); this.lacking(e.why); break;
+      case 'denied': this.sfx.no(); h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
     }
   }
 
@@ -493,7 +493,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!has('barracks')) return { icon: 'barracks', text: tr('Postaw koszary (U)'), at: home };
     if (mine < 1 && near && men.length) return { icon: 'flag', text: tr('Zajmij wioskę'), at: near.h, pick: ids(men.filter((u) => !u.guard)) };
     if (s.stock.food < 15 && s.time > 60) return { icon: 'food', text: tr('Brakuje zboża. Postaw farmę (O)'), at: home, urgent: true };
-    if (s.people >= s.limit - 1 && s.limit < populationCap(this.realms.length)) return { icon: 'cottage', text: tr('Postaw chatę dla ludzi (I)'), at: home };
+    if (s.people >= s.limit - 1 && !this.crowded()) return { icon: 'cottage', text: tr('Postaw chatę dla ludzi (I)'), at: home };
     if (has('farm') < 2) return { icon: 'farm', text: tr('Postaw drugą farmę (O)'), at: home };
     if (!has('mill')) return { icon: 'mill', text: tr('Postaw młyn (T)'), at: home };
     if (!has('bakery')) return { icon: 'bakery', text: tr('Postaw piekarnię (C)'), at: home };
@@ -509,7 +509,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!us.some((u) => u.role === 'ram')) return { icon: 'ram', text: tr('Zbuduj taran'), at: null };
     return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: HOMES[this.rivals()[0]], pick: ids(us.filter((u) => u.role === 'ram' || (!u.high && FIGHTERS.includes(u.role) && !u.guard))) };
   }
-  follow(a: Advice) { if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); } }
+  follow(a: Advice) {
+    // Advice to build puts the building in hand at once.
+    if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
+    if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); }
+  }
   /** Named places and passing numbers, drawn over the valley. */
   places() {
     const s = this.snap; if (!s) return []; const now = performance.now(), out: { key: string; x: number; y: number; cls: string; icon: keyof typeof import('./icons.ts').ICON | null; text: string }[] = [];
@@ -556,13 +560,28 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
     }
     const route = this.snap?.units.find(u => this.selected.has(u.id) && u.route)?.route;
-    const rally = this.barracksSelected() && this.snap?.rally;
-    for (const p of rally ? [rally] : route ?? []) {
+    this.showRally(); for (const p of route ?? []) {
       if (put.length >= 80) break;
       m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(1.7,1,1.7).setPosition(p.x,standY(p.x,p.z)+0.4,p.z));
       m.setColorAt(put.length, new THREE.Color('#72efff')); put.push({ ...p, foe:false });
     }
     m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
+  }
+  private banner: THREE.Group | null = null;
+  /** The place where recruits gather, only while the barracks is selected. */
+  rally(): P | null { return (this.barracksSelected() && this.snap?.rally) || null; }
+  dropRally() { if (this.snap?.rally) this.hud.toast(tr('Nowi żołnierze zostają przy koszarach')); this.send({ t: 'rally', point: null }); }
+  /** A flag on the ground that keeps its size on the screen when the view moves away. */
+  private showRally() {
+    const p = this.rally(); if (!p) { if (this.banner) this.banner.visible = false; return; }
+    if (!this.banner) {
+      const g = (this.banner = new THREE.Group()), paint = (color: string) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 6, 6).translate(0, 3, 0), paint('#4a2f1a')), cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.7, 8, 1).translate(1.45, 5, 0), paint(uiOf(this.side))), foot = new THREE.Mesh(new THREE.RingGeometry(1, 1.35, 32).rotateX(-Math.PI / 2).translate(0, 0.25, 0), paint('#fff0c4'));
+      g.add(pole, cloth, foot); this.stage.scene.add(g);
+    }
+    const g = this.banner, cloth = (g.children[1] as THREE.Mesh).geometry.attributes.position, t = performance.now() / 260;
+    for (let i = 0; i < cloth.count; i++) cloth.setZ(i, Math.sin(cloth.getX(i) * 2 - t) * 0.12 * cloth.getX(i)); cloth.needsUpdate = true;
+    g.visible = true; g.position.set(p.x, standY(p.x, p.z), p.z); g.rotation.y = this.stage.cam.yaw; g.scale.setScalar(Math.max(1, this.stage.cam.d / 75));
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
   labels(): Mark[] {
@@ -660,7 +679,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (e.code === 'KeyV' && this.siege) this.hud.parley.toggle();
       else if (e.code === 'KeyY') { this.edgePan = !this.edgePan; this.onEdge?.(this.edgePan); this.hud.toast(this.edgePan ? tr('Widok jedzie za kursorem') : tr('Widok nie jedzie za kursorem')); }
       else if (e.code === 'KeyK') { const k = this.snap?.units.find((u) => u.role === 'king'); if (k) this.focus(k.id); }
-      else if (e.code === 'KeyX' && this.barracksSelected()) this.send({ t:'rally', point:null });
+      else if (e.code === 'KeyX' && this.barracksSelected()) this.dropRally();
       else if (e.code === 'KeyX' && this.selected.size) this.send({ t: 'stop', ids: [...this.selected] });
       else if (e.code === 'KeyE') { this.selected = new Set(this.snap?.units.map((u) => u.id)); this.refresh(); }
     }, o);
@@ -773,7 +792,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) {
       const p = this.stage.pick(x, y), what = this.placing; if (!p || !what) { this.setPlacing(null); return; } const ids: number[] = [];
       if (what === 'wall') { const a = this.anchor, b = corner(p); if (!a || dist(a, b) < 1) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); this.anchor = more ? b : null; this.pressed = this.lineCost = null; return; }
-      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); const bar = this.bar(t, all); if (bar) { this.hud.toast(T.DENIED[bar]); this.sfx.no(); return; } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; if (what === 'barracks') this.setPlacing(null); return;
+      const all = this.things(), t = snap(what, p, all.filter((q) => isWall(q.kind))); const bar = this.bar(t, all); if (bar) { this.hud.toast(T.DENIED[bar]); this.sfx.no(); return; } if (what === 'cottage' && this.crowded()) { this.setPlacing(null); return this.refuse(T.DENIED.full); } this.send({ t: 'build', what, ids, x: t.x, z: t.z }); this.sfx.order(); this.netKey = ''; if (what === 'barracks') this.setPlacing(null); return;
     }
     const p = this.stage.pick(x, y), ids = [...this.selected], what = this.placing; if (!p || !ids.length || !what) { this.setPlacing(null); return; }
     if (what === 'wall') { const a = this.anchor, b = this.snapEnd(p); if (!a) return; if (dist(a, b) < 1.5) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); const end = this.pieces(a, b).pop()!; if (more) { this.anchor = { x: end.x + Math.sin(end.rot) * 2, z: end.z + Math.cos(end.rot) * 2 }; this.pressed = null; } else this.setPlacing(null); return; }
@@ -902,7 +921,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.siege || this.ended || this.placing || this.hud.modal()) return;
     const ids = [...this.selected], point = { x:p.x, z:p.z };
     if (e.ctrlKey) { this.send({ t:'ping', ...point }); return; }
-    if (this.barracksSelected()) this.send({ t:'rally', point });
+    if (this.barracksSelected()) {
+      this.send({ t:'rally', point }); this.hud.toast(tr('Nowi żołnierze zbierają się tutaj. X przy koszarach to usuwa'));
+    }
     else if (!ids.length) return;
     else if (e.altKey) {
       if (!this.snap?.units.some(u => this.selected.has(u.id) && FIGHTERS.includes(u.role) && !u.high && dist(u,point) >= S.commands.minPatrol)) return;
@@ -970,6 +991,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
+    if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
     if (this.siege && what in S.cost) { const k = what as Place; if (this.snap!.stock.wood < priceOf(k, this.snap!.towers.filter((t) => t.kind === k && t.side === this.side).length).wood!) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
@@ -979,6 +1001,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const i = SITES.map((q, k) => ({ q, k })).filter(({ q, k }) => (what === 'food') === (k < FIELDS.length) && !q.rich).sort((a, b) => dist(a.q, us[0]) - dist(b.q, us[0]))[0].k;
     this.send({ t: 'gather', ids: us.map((u) => u.id), site: i }); this.stage.fx.pulse(SITES[i].x, SITES[i].z, 2, SITES[i].r + 1, 0.6, '#ffd35c'); this.sfx.order();
   }
+  /** The cottages, sites included, hold as many people as a kingdom may have. */
+  crowded() { return this.siege && crowded(this.side, this.realms.length, this.snap?.towers.filter((t) => t.side === this.side && t.kind === 'cottage') ?? []); }
+  /** Why nobody is free. Another cottage is the advice only while it helps. */
+  handless() { return this.crowded() ? T.DENIED.spent : T.DENIED.hands; }
   /** Something cannot be done right now, and this is why. */
   refuse(why: string) { this.hud.toast(why, 'bad'); this.sfx.no(); }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }
