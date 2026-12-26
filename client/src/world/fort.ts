@@ -1,4 +1,4 @@
-import { isField, joinedWidth, layouts, rail, sections, single, type Layout, type Plot } from './fields.ts';
+import { bedModel, isField, joinedWidth, layouts, rail, sections, single, type Layout, type Plot } from './fields.ts';
 import { garden, civicModels } from './civic.ts';
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
@@ -63,7 +63,7 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: cottageGeo, hut: hutGeo, farm: (s, v, land) => farmGeo(s, v, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: millGeo, bakery: bakeryGeo, shaft: (s, _, land) => shaftGeo(s, land), smithy: smithyGeo };
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: cottageGeo, hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: millGeo, bakery: bakeryGeo, shaft: (s, _, land) => shaftGeo(s, land), smithy: smithyGeo };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
   damage = 0;
@@ -77,7 +77,7 @@ export class Piece {
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
   private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
-  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number) { this.land = biomeAt({ x, z }); this.owner = owner; this.kind = kind; this.kindOf = look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
+  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number, crop?: TowerView['crop']) { this.land = biomeAt({ x, z }); this.owner = owner; this.kind = kind; this.kindOf = kind === 'orchard' && crop ? bedModel[crop] : look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
     if (OPEN && kind === 'hut') {
       const r = rng(x * 7919 + z * 101);
       this.root.rotation.y += (r() - 0.5) * 0.14;
@@ -92,7 +92,8 @@ export class Piece {
   }
   set(level: number, built: number, busy: boolean, damage = 0) {
     if (built < 1) this.field = single;
-    const v = this.kindOf || level, { style, fence } = this.field;
+    const v = isField(this.kind) ? this.kindOf : this.kindOf || level, { style, fence } = this.field;
+    const beds = this.kind === 'farm' || (this.kind === 'orchard' && v !== 0);
     const model = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}/${style}`, key = model + '/' + fence;
     if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); }
     if (key !== this.shown) {
@@ -100,7 +101,7 @@ export class Piece {
       this.root.clear();
       this.frame = [];
       const body = wildGeo(model, () => {
-        if (this.kind === 'farm') return farmGeo(this.owner, v, 'yard', this.land, style);
+        if (beds) return farmGeo(this.owner, v, 'yard', this.land, style);
         if (this.kind === 'orchard' || this.kind === 'hopyard') return garden(this.owner, this.kind === 'hopyard', style);
         return MODEL[this.kind](this.owner, v, this.land);
       });
@@ -116,7 +117,7 @@ export class Piece {
         // Flip just the timber model. The walkway, wall axis and stone upgrade stay aligned.
         if (rng(x * 7919 + z * 101)() < 0.5) this.hull.rotation.y = Math.PI;
       }
-      this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = this.kind === 'farm' ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
+      this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
     if (OPEN && this.hull && this.kind !== 'trap') {
       this.hull.userData.geo.userData.structure = true;
       this.damage = damage;
@@ -136,7 +137,7 @@ export class Piece {
 export function arrangeFields(keeps: Iterable<{ t: object; v: TowerView }>) {
   const plots: (Plot & { piece: Piece })[] = [];
   for (const { t, v } of keeps) if (isField(v.kind) && v.built === 1 && t instanceof Piece)
-    plots.push({ x: v.x, z: v.z, side: v.side, kind: v.kind, piece: t });
+    plots.push({ x: v.x, z: v.z, side: v.side, kind: v.kind, crop: v.crop, piece: t });
   for (const [plot, plan] of layouts(plots)) plot.piece.setField(plan);
 }
 

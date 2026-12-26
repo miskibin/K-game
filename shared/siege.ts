@@ -1,11 +1,11 @@
 import { CFG } from './config.ts';
 import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS } from './map.ts';
-import { lift } from './relief.ts';
+import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { Council, Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
-import { KINDS_OF_GOODS } from './types.ts';
+import { GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
 
 /*
  * The stronghold mode: open land, everyone in plain sight, walls that stop everybody, villages that work for whoever holds them.
@@ -109,13 +109,47 @@ export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z
 export const tight = () => CASTLES.length === 2 && dist(CASTLES[0], CASTLES[1]) < S.close.apart;
 export const arrivalRate = ({ mood }: Council) => Math.min(S.civic.maxArrival,Math.max(S.civic.minArrival,mood / S.civic.base));
 export const isShop = (r: string): r is Shop => r in S.jobs;
+/** Prefer the longest common edge, then the northernmost and westernmost neighbour.
+ * A bridge never replants either of the existing gardens. Used for previews and construction. */
+export function neighbouringCrop(at: P, side: Side, plots: readonly (P & {side: Side; crop?: GardenCrop; alive?: boolean})[]) {
+  const [w, d] = SIZE.orchard;
+  let best: typeof plots[number] | undefined, length = 0;
+  for (const p of plots) {
+    if (!p.crop || p.side !== side || p.alive === false) continue;
+    const dx = Math.abs(p.x - at.x), dz = Math.abs(p.z - at.z);
+    const edge = dx === w ? d - dz : dz === d ? w - dx : 0;
+    if (edge <= 0 || edge < length) continue;
+    if (edge === length && best && (p.z > best.z || (p.z === best.z && p.x >= best.x))) continue;
+    best = p;
+    length = edge;
+  }
+  return best?.crop;
+}
+
 export class Siege extends Sim {
+  // Cosmetic rolls are private to each side and never advance combat or weather randomness.
+  private gardenSeeds: number[];
+  private nextCrop(side: Side) {
+    return GARDEN_CROPS[Math.floor(rng(this.gardenSeeds[side])() * GARDEN_CROPS.length)];
+  }
+  override add(side: Side, role: Role, p: P): Unit {
+    const u = super.add(side, role, p);
+    if (role === 'orchard' && this.gardenSeeds) {
+      const inherited = neighbouringCrop(p, side, this.units);
+      u.crop = inherited ?? this.nextCrop(side);
+      if (!inherited) this.gardenSeeds[side]++;
+    }
+    return u;
+  }
   static override lands = (n: number): MapId => choice(n)[0];
   override get hoods() { return false; }
   /** Houses and lairs, in the order of `standing()`. */
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
   constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
-    super(seed, start, levels, teams, map); this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
+    super(seed, start, levels, teams, map);
+    this.gardenSeeds = this.sides.map(side => seed ^ Math.imul(side + 1, 0x9e3779b9));
+    for (const u of this.units) if (u.role === 'orchard') u.crop = 'apples';
+    this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
     for (const s of this.sides) { const extra = CFG.handicap[levels[s]].stock; this.stock[s] = { food: S.stock.food + extra, wood: S.stock.wood + extra, stone: S.stock.stone, flour: 0, bread: S.stock.bread + extra, iron: 0, apples: 0, hops: 0, ale: 0, gold: S.civic.gold, arms: S.stock.arms + Math.round(extra / 20) }; }
     for (const s of this.sides) { const k = this.king(s); if (k) { k.tough = this.sides.length > 2 || tight() ? S.kingToughCrowd : S.kingTough; k.hp = maxHp(k); } }
     for (const q of standing()) { const u = this.add(WILD, q.kind as Role, q); u.x = q.x; u.z = q.z; u.rot = q.rot; this.stands.push(u); }
@@ -258,6 +292,8 @@ export class Siege extends Sim {
     // Matches saved while there were ladders and spies to hire.
     this.units = this.units.filter((u) => (u.role as string) !== 'ladder'); for (const s of this.sides) this.queue[s] = this.queue[s].filter((q) => (q.role as string) !== 'ladder' && q.role !== 'thief');
     if (!state.councils) for (const s of this.sides) this.stock[s].gold ??= S.civic.gold;
+    // Older orchards were all apple trees.
+    for (const u of this.units) if (u.role === 'orchard') u.crop ??= 'apples';
     // Matches saved before there was iron.
     for (const s of this.sides) for (const k of KINDS_OF_GOODS) { this.flow[s][k] ??= 0; this.made[s][k] ??= 0; this.stock[s][k] ??= 0; }
   }
@@ -1106,6 +1142,7 @@ export class Siege extends Sim {
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const v = super.view(side), rally = this.rallies.get(side);
+    v.nextCrop = this.nextCrop(side);
     if (this.nextProposal[side]>this.time) v.proposalWait=Math.ceil(this.nextProposal[side]-this.time);
     const signed = this.agreements.filter(a=>a.from===side || a.to===side);
     if (signed.length) v.accords=signed.map(a=>({from:a.from,to:a.to,terms:{...a.terms},protected:[...a.protected],

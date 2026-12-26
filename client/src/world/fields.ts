@@ -1,8 +1,10 @@
 import { CFG } from '../../../shared/config.ts';
 import { SIZE } from '../../../shared/siege.ts';
-import type { P, Side } from '../../../shared/types.ts';
+import type { GardenCrop, P, Side } from '../../../shared/types.ts';
 import { Geo, C } from './geo.ts';
 
+// The original bed models live in farmGeo. Apple trees use the taller civic garden.
+export const bedModel: Record<GardenCrop, number> = { apples: 0, vegetables: 1, pears: 2, pumpkins: 3 };
 export const joinedWidth = 1.07;
 export type FieldKind = 'farm' | 'orchard' | 'hopyard';
 export const isField = (kind: string): kind is FieldKind => kind === 'farm' || kind === 'orchard' || kind === 'hopyard';
@@ -10,6 +12,7 @@ export type FieldStyle = 'single' | 'yard' | 'rows';
 export interface Plot extends P {
   side: Side;
   kind: FieldKind;
+  crop?: GardenCrop;
 }
 export interface Layout {
   style: FieldStyle;
@@ -35,7 +38,7 @@ export function layouts<T extends Plot>(plots: T[]): Map<T, Layout> {
   const masks = plots.map(() => (1 << sections.length) - 1);
   plots.forEach((p, index) => {
     sections.forEach(({ x, z }, i) => {
-      const key = `${p.side}/${p.kind}/${p.x + x}/${p.z + z}`,
+      const key = `${p.side}/${p.kind}/${p.crop ?? ''}/${p.x + x}/${p.z + z}`,
         bit = 1 << i;
       const other = edges.get(key);
       if (!other) {
@@ -67,7 +70,8 @@ export function layouts<T extends Plot>(plots: T[]): Map<T, Layout> {
       if (p.z < b.z || (p.z === b.z && p.x < b.x)) back = k;
     }
     // A barn sits behind the crop. Picking crates and the drying rack belong at the front gate.
-    const yard = plots[i].kind === 'farm' ? back : front;
+    const p = plots[i];
+    const yard = p.kind === 'farm' || (p.crop && p.crop !== 'apples') ? back : front;
     masks[front] &= ~(1 << entrance);
     for (const k of group) result.set(plots[k], { style: k === yard ? 'yard' : 'rows', fence: masks[k] });
   }

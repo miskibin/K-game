@@ -3,10 +3,11 @@ import { twins, useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R,
 import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
 import { Sight } from './sight.ts';
 import { KINDS_OF_GOODS } from './types.ts';
-import type { Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stance, Stock, Summary, TowerView, Weather } from './types.ts';
+import type { GardenCrop, Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stance, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
+  crop?: GardenCrop;
   id: number; side: Side; role: Role; alive: boolean; lostAt: number | null; hp: number;
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
@@ -768,7 +769,16 @@ export class Sim {
     }
     foes.sort((a, b) => (a.id < b.id ? -1 : 1));
     const mates: Foe[] = this.units.filter((u) => u.alive && u.side !== side && u.side !== WILD && this.friend(u.side, side) && isPerson(u.role)).map((u) => ({ id: `a${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: u.load, role: u.role, hp: share(u), ...(u.kills >= CFG.vetKills ? { vet: true } : {}) }));
-    const towers: TowerView[] = [], tv = (t: Unit, key: string, id: number | null): TowerView => ({ kind: t.role as Work, rot: round(t.rot), key, id, side: t.side, x: round(t.x), z: round(t.z), level: t.level, hp: share(t), built: round(t.built), up: t.up > 0 ? round(1 - t.up / (t.role === 'wall' || t.role === 'gate' ? 4 : T.upgradeTime)) : null });
+    const towers: TowerView[] = [];
+    const tv = (t: Unit, key: string, id: number | null): TowerView => {
+      const shown: TowerView = {
+        kind: t.role as Work, rot: round(t.rot), key, id, side: t.side, x: round(t.x), z: round(t.z),
+        level: t.level, hp: share(t), built: round(t.built),
+        up: t.up > 0 ? round(1 - t.up / (t.role === 'wall' || t.role === 'gate' ? 4 : T.upgradeTime)) : null,
+      };
+      if (t.crop) shown.crop = t.crop;
+      return shown;
+    };
     for (const t of this.works(side)) towers.push(tv(t, `t${t.id}`, t.id));
     for (const s of this.sides) if (s !== side && this.friend(s, side)) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
     for (const [u, id] of this.names[side]) if (u.alive && BUILT.has(u.role)) towers.push(tv(u, id, null));
