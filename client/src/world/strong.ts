@@ -26,9 +26,13 @@ export function rampartGeo(side: Side, level: number) {
     }
     for (let i = 0; i < 9; i++) g.box(1.5, 0.12, 0.43, i % 2 ? '#a07a50' : '#8f6b47', 0, 3.34, -1.8 + i * 0.45, undefined, 0.08); for (const y of [1, 2.7]) for (const k of [-1, 1]) { g.cyl(0.09, 0.09, 4.3, 6, C.timberDark, k * 1.1, y, 0, [Math.PI / 2, 0, 0]); for (let i = 0; i < 5; i++) g.box(0.2, 0.32, 0.1, '#c9b07c', k * 1.08, y, -1.76 + i * 0.88, undefined, 0.08); }
     for (let i = 0; i < 6; i++) for (const k of [-1, 1]) g.lump(0.42, i % 2 ? '#7d6a4c' : '#8a7755', k * 1.05, 0.02, -1.8 + i * 0.72, 0.2, 1, 0.5);
-    // A round shield on one face, a short pennant on the other.
-    g.at(-1.16, 2.58, -0.68, -Math.PI / 2, () => cloth(g, s, 0.76, 1.32));
-    g.at(1.12, 1.95, -0.22, Math.PI / 2, () => { g.cyl(0.46, 0.46, 0.09, 12, s.trim, 0, 0, 0.06, [Math.PI / 2, 0, 0]); g.cyl(0.38, 0.38, 0.12, 12, s.main, 0, 0, 0.07, [Math.PI / 2, 0, 0]); g.box(0.7, 0.1, 0.03, s.trim, 0, 0, 0.14, [0, 0, 0.785]); g.ball(0.1, C.gold, 0, 0, 0.15, 1); });
+    // Keep the crest centred on both faces, even when the timbers are turned around.
+    for (const k of [-1, 1]) g.at(k * 1.12, 1.95, 0, k * Math.PI / 2, () => {
+      g.cyl(0.46, 0.46, 0.09, 12, s.trim, 0, 0, 0.06, [Math.PI / 2, 0, 0]);
+      g.cyl(0.38, 0.38, 0.12, 12, s.main, 0, 0, 0.07, [Math.PI / 2, 0, 0]);
+      g.box(0.7, 0.1, 0.03, s.trim, 0, 0, 0.14, [0, 0, Math.PI / 4]);
+      g.ball(0.1, C.gold, 0, 0, 0.15);
+    });
   } else {
     g.box(1.9, 4.4, 4.1, C.stone, 0, 2.2, 0); for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => {
       g.quad([-2.1, 0, 1.4], [2.1, 0, 1.4], [2.05, 1.1, 1], [-2.05, 1.1, 1], C.stoneDark); g.box(4.12, 0.16, 0.22, C.stoneLight, 0, 1.14, 0.98); for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (r() > 0.26) g.box(0.78 - r() * 0.1, 0.36, 0.1, [C.stone, C.stoneLight, '#8a8ea0', C.stoneDark][Math.floor(r() * 4)], -1.62 + x * 0.81 + (y % 2) * 0.2 - 0.1, 1.5 + y * 0.42, 0.96, undefined, 0.08);
