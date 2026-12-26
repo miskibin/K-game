@@ -169,3 +169,16 @@ test('Gromisław marches long before the baron does', () => {
   const first = (lord: Lord) => { let a = 5; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(4), bot = new Warlord(1, 'normal', rnd, [0, 1], lord), keep = HOMES[0]; while (!s.over && s.time < 900) { s.step(); if (s.n % 2 === 0) for (const o of bot.think(s.view(1))) s.order(1, o); if (s.n % 20 === 0 && s.units.filter((u) => u.side === 1 && u.role === 'knight' && dist(u, keep) < 75).length > 1) return s.time; } return 900; };
   const bold = first('gromislaw'), calm = first('baron'); assert.ok(bold < 600, `he set out at ${bold}`); assert.ok(bold < calm - 60, `${bold} against ${calm}`);
 });
+test('Countess Żałoba digs pits, mans her walls with archers and waits for guests', () => {
+  let a = 5; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(4), bot = new Warlord(1, 'normal', rnd, [0, 1], 'hrabina'), run = (till: number, each?: () => void) => { while (!s.over && s.time < till) { s.step(); if (s.n % 2 === 0) for (const o of bot.think(s.view(1))) s.order(1, o); each?.(); } }, mine = (r: Role) => s.units.filter((u) => u.alive && u.side === 1 && u.role === r);
+  run(600); assert.ok(mine('trap').filter((u) => u.built === 1).length >= 4, `${mine('trap').length} pits`); assert.ok(mine('archer').length >= 5, `${mine('archer').length} archers`); assert.equal(s.view(0).towers.filter((t) => t.kind === 'trap').length, 0, 'nobody is warned about them');
+  assert.equal(mine('knight').filter((u) => dist(u, HOMES[0]) < 110).length, 0, 'she waits for guests');
+});
+test('the countess remarks on pits and failed assaults, from the snapshot alone', async () => {
+  Object.assign(globalThis, { window: globalThis }); const { Rival } = await import('../client/src/rival.ts'), at = CASTLES[1], said: string[] = [];
+  const voices = { talking: false, exact: (line: string) => { said.push(line); return 0; } } as unknown as ConstructorParameters<typeof Rival>[3], troop = (n: number, p = at) => [{ role: 'king', x: 0, z: 0 }, ...Array.from({ length: n }, () => ({ role: 'knight', x: p.x, z: p.z }))], snap = (time: number, units: object[], towers: object[] = []) => ({ time, units, towers, hamlets: [] }) as unknown as Snapshot;
+  const heard = async (lord: Lord, act: (r: InstanceType<typeof Rival>) => void) => { said.length = 0; const r = new Rival(lord, 0, 1, voices, () => {}, () => 0); r.receive(snap(10, troop(8))); act(r); await new Promise((ok) => setTimeout(ok, 900)); r.dispose(); return said.join(); };
+  assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'hrabina-pit'); assert.equal(await heard('baron', (r) => { r.receive(snap(60, troop(8))); r.pit(at); }), 'baron-start', 'he keeps none');
+  assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8), [{ kind: 'trap', side: 0, x: at.x, z: at.z }])); r.pit(at); }), 'hrabina-start', 'the pit was mine');
+  assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.receive(snap(80, troop(2))); }), 'hrabina-routed'); assert.equal(await heard('hrabina', (r) => { r.receive(snap(60, troop(8))); r.receive(snap(80, troop(8, HOMES[0]))); }), 'hrabina-start', 'nobody was lost');
+});

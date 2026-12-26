@@ -54,7 +54,7 @@ export class Screens {
   /** Whom the bot of the stronghold mode plays. */
   private lords() {
     const row = el('div', { class: 'modes lords', role: 'radiogroup', 'aria-label': tr('Przeciwnik') });
-    const draw = () => row.replaceChildren(...(['baron', 'gromislaw'] as const).map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === this.p.lord), class: l === this.p.lord ? 'on' : '', onclick: () => { this.p.lord = l; this.a.prefs(this.p); this.a.lord(l); draw(); } }, el('b', {}, T.LORDS[l].name), el('span', {}, T.LORDS[l].about)))); draw(); return row;
+    const draw = () => row.replaceChildren(...(['gromislaw', 'baron', 'hrabina'] as const).map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === this.p.lord), class: l === this.p.lord ? 'on' : '', onclick: () => { this.p.lord = l; this.a.prefs(this.p); this.a.lord(l); draw(); } }, el('b', {}, T.LORDS[l].name), el('span', {}, T.LORDS[l].about)))); draw(); return row;
   }
   /** Dressing room: the whole team stands in front of the castle. */
   skins(back: () => void) {

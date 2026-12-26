@@ -10,7 +10,7 @@ export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' |
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Who commands the bot of the stronghold mode. */
-export type Lord = 'baron' | 'gromislaw';
+export type Lord = 'baron' | 'gromislaw' | 'hrabina';
 /** `food` is grain. */
 export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread';
 /** Stone, flour and bread exist only in the stronghold mode. */

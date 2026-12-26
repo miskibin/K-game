@@ -153,10 +153,14 @@ export const CFG = {
     /**
      * How the lords wage war on normal: seconds before the first march, soldiers for it (`base`, one more every `per` seconds, `top` at most),
      * the time before which they march without a ram, the share of losses that sends them home, the rest after that, and the part that stays to guard.
+     * `bows` archers keep the walls and all but six of them march too, one for every `mix` other soldiers, `rams` is the most they build, and `lands` is how many villages are enough.
+     * Soldiers run out to meet guests this close to the keep (`meet`); with a short one they let pits and archers work first.
+     * `riposte`: a troop of this size that breaks under the walls is followed home; 0 for never.
      */
     lords: {
-      baron: { first: 500, base: 8, per: 52, top: 30, bare: 0, quit: 0.3, rest: 60, guard: 0.25 },
-      gromislaw: { first: 300, base: 5, per: 75, top: 20, bare: 600, quit: 0.5, rest: 25, guard: 0.12 },
+      baron: { first: 500, base: 8, per: 52, top: 30, bare: 0, quit: 0.3, rest: 60, guard: 0.25, bows: 6, mix: 3, lands: 99, meet: 66, rams: 7, riposte: 0 },
+      gromislaw: { first: 300, base: 5, per: 75, top: 20, bare: 600, quit: 0.5, rest: 25, guard: 0.12, bows: 6, mix: 3, lands: 99, meet: 66, rams: 7, riposte: 0 },
+      hrabina: { first: 840, base: 12, per: 90, top: 28, bare: 0, quit: 0.3, rest: 90, guard: 0.1, bows: 14, mix: 1.2, lands: 5, meet: 44, rams: 6, riposte: 12 },
     },
   },
 
