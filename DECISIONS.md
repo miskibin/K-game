@@ -144,7 +144,8 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Sounds of the mine, the smithy and the hooves are computed, not recorded.** They were made from noise, tones and existing files of the game.
 - **The panels are small on purpose.** Seven kinds of goods, eight workplaces and nine things to hire made the bars crowd the picture, so icons, cards, buttons and the map shrank by about a quarter. A new element has to fit a window 1024 wide.
 - **Small things answer a touch.** Hens, the cat by the granary, wild animals, buildings and the doors of the store react to a click. They change nothing in the rules. New ones should be few, quiet and cheap.
-- **The camera stops at 210.** Seeing the whole land at once was slow and pointless; the small map does that.
+- **The camera stops at 380 on the stronghold lands** (210 in the hooded mode). It used to stop at 210 everywhere, to keep drawing cheap, but players could not get their bearings. 380 shows most of a land and is about as far as the shadows reach.
+- **The small map answers three questions:** where the castles are, whose the villages are, where the armies stand. Every kind of thing has its own shape, the land under it is pale, and soldiers who stand together share a dot. Villagers, beasts, lairs and traps are left out on purpose. Pointing at the map shows a legend.
 - **No roads painted across the stronghold lands.** They were taken out on purpose; people walk where they like.
 - **The barracks have a yard** (12 by 16 m, a house and fenced ground in front of it). The three recruits are scenery in `drill.ts`: always as many, so a rival learns nothing from them, and they run inside when enemies come close. They stop resting while soldiers are being trained.
 - **Workshops hum only for their own side.** A sound of a rival's mill would tell that somebody works there.

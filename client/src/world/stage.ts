@@ -30,10 +30,8 @@ export type { Quality } from './quality.ts';
 const HAZE = ['#dbe6ea', '#a892b8', '#aab4c0'].map((c) => new THREE.Color(c));
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 const VW = 128, VH = 96;
-/** Zoom where the view starts to settle on the whole valley, and the widest zoom. */
-const WIDE = 260; /** Nobody needs to see the whole land at once: the small map does that, and drawing it all is slow. */ let MAX = 210;
-
-const wide = (d: number) => (MAX > WIDE ? Math.max(0, (d - WIDE) / (MAX - WIDE)) : 0);
+/** The widest zoom. On the stronghold lands it takes in most of the land, as far as the shadows reach. */
+const widest = () => (OPEN ? 380 : 210);
 
 /** What the debug window can change. `null` leaves it to the match. */
 export interface Tune { day: number | null; weather: Weather | null; sun: number; sky: number; turn: number; height: number; shadow: number; clouds: number; haze: number; blur: number; light: number; colour: number }
@@ -81,7 +79,7 @@ export class Stage {
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
-    const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
     this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
@@ -181,8 +179,7 @@ export class Stage {
   /** Moves the valley with the cursor, so that the grabbed spot stays under it. */
   dragBy(x0: number, y0: number, x1: number, y1: number) {
     const a = this.pick(x0, y0), b = this.pick(x1, y1); if (!a || !b) return;
-    const k = 1 / (1 - wide(this.cam.d) * 0.92 || 1), dx = (a.x - b.x) * Math.min(3, Math.abs(k)), dz = (a.z - b.z) * Math.min(3, Math.abs(k));
-    const g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
+    const dx = a.x - b.x, dz = a.z - b.z, g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
   }
   /** Turns the view with the cursor, around the middle of the screen. */
   turnBy(px: number) { this.goal.yaw -= px * 0.006; this.cam.yaw = this.goal.yaw; }
@@ -193,7 +190,7 @@ export class Stage {
   /** How far to the right of the middle of the view a place lies. */
   aside(p: P) { return (p.x - this.cam.x) * Math.cos(this.cam.yaw) - (p.z - this.cam.z) * Math.sin(this.cam.yaw); }
   zoomAt(px: number, py: number, f: number) {
-    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(MAX, d0 * f));
+    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(widest(), d0 * f));
     if (a && f < 1) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
   }
 
@@ -201,10 +198,8 @@ export class Stage {
   private aim() {
     const c = this.cam;
     const far = Math.min(1, (c.d - 20) / 110);
-    let pitch = 0.6 + 0.3 * far, yaw = c.yaw, x = c.x, z = c.z;
+    let pitch = 0.6 + 0.3 * far, yaw = c.yaw; const x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
-    // Seen from far away the whole map should fit.
-    x *= 1 - wide(c.d) * 0.92; z = z * (1 - wide(c.d) * 0.92) + wide(c.d) * (OPEN ? 4 : 12);
     this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * c.d, 1 + Math.sin(pitch) * c.d, z + Math.cos(yaw) * Math.cos(pitch) * c.d); this.camera.lookAt(x, 1, z); this.camera.updateMatrixWorld();
     return { x, z };
   }

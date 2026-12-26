@@ -4,7 +4,7 @@ import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
 import { VillagePanel, upgrades } from './development.ts';
 import { extensionCost, isShop } from '../../shared/siege.ts';
-import { FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
+import { CASTLES, FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import type { Goods, P, Role, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
 import { CouncilPanel } from './council.ts';
@@ -12,7 +12,7 @@ import { CASTLE, FIGHTERS, type Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { Forge, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
-import { drawValley } from './minimap.ts';
+import { drawHut, drawKeep, drawValley } from './minimap.ts';
 import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
@@ -61,7 +61,7 @@ export class Hud {
   private toasts = el('div', { class: 'toasts', 'aria-live': 'polite' }); private banner = el('div', { class: 'banner', 'aria-live': 'assertive' }); private bannerT = 0; readonly portrait = new Portrait();
   private tipBox = el('div', { class: 'tip', role: 'tooltip' }); private uiTip = false; private boxEl = el('div', { class: 'selbox' }); private labelBox = el('div', { class: 'labels' }); private marks = new Marks();
   private metal = el('div', { class: 'chain' }, ...WARES.slice(3, 5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])));
-  private map = el('canvas'); private mapBg = document.createElement('canvas'); private mapT; private pings: { p: P; c: string; t: number }[] = [];
+  private map = el('canvas'); private mapBox = el('div', { class: 'panel map', 'data-tip': '' }, this.map); private mapBg = document.createElement('canvas'); private mapT; private pings: { p: P; c: string; t: number }[] = [];
   parley = new Parley();
   tutorial = el('div', { class: 'panel lesson' });
   modal: () => boolean = () => false;
@@ -70,10 +70,17 @@ export class Hud {
   readonly pauseButton: HTMLButtonElement;
   constructor(parent: HTMLElement, openMenu: () => void) {
     this.pauseButton = btn('', openMenu, 'icon', { 'aria-label': tr('Pauza'), 'data-tip': tr('Pauza (Pause)'), html: ICON.pause });
-    this.mapT = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height;
+    this.mapT = this.survey();
     for (const [k, icon, name, key] of QUICK) this.quick.push(el('button', { type: 'button', class: 'trick', 'aria-label': name, 'data-tip': `${name} (${key})`, onclick: () => this.game?.quick(k) }, el('i', { html: ICON[icon] }), ...(k === 'tower' ? [price({ wood: CFG.tower.cost[0].wood })] : k === 'wall' ? [price({ wood: CFG.wall.cost })] : k === 'trap' ? [price({ wood: CFG.trap.cost })] : k === 'crown' ? [price({ wood: CFG.crownCost })] : [])));
     this.orders.append(...this.quick);
     this.goal = el('button', { type: 'button', class: 'panel goal', onclick: () => { if (this.game) this.game.follow(this.game.advice()); } }, this.goalIcon, this.goalText);
+    TIPS.set(this.mapBox, () => {
+      if (!this.game?.siege) return [tr('Kliknij, aby przenieść widok.')];
+      const row = (paint: (x: CanvasRenderingContext2D) => void, text: string) => { const c = el('canvas', { width: 36, height: 36 }); paint(c.getContext('2d')!); return el('span', {}, c, text); }, mine = uiOf(this.game.me), rival = [0, 1, 2, 3].find((k) => k !== this.game!.me && this.game!.snap?.out[k] === false) ?? -1;
+      const fill = (c: string, path: (x: CanvasRenderingContext2D) => void) => (x: CanvasRenderingContext2D) => { x.fillStyle = c; x.beginPath(); path(x); x.fill(); };
+      return [el('div', { class: 'legend' }, row((x) => drawKeep(x, 18, 18, 12, mine, '#ffd15c'), tr('Twój zamek')), row((x) => drawKeep(x, 18, 18, 12, uiOf(rival)), tr('Zamek innego królestwa')), row((x) => drawHut(x, 18, 19, 11, null), tr('Wolna wioska')), row((x) => drawHut(x, 18, 19, 11, mine), tr('Wioska w barwie właściciela')),
+        row(fill(mine, (x) => x.arc(18, 18, 9, 0, 7)), tr('Wojsko, większa kropka to większy oddział')), row(fill('#ffd15c', (x) => x.arc(18, 18, 9, 0, 7)), tr('Król')), row(fill('#e4e5ea', (x) => { x.moveTo(6, 27); x.lineTo(18, 9); x.lineTo(30, 27); }), tr('Kamień')), row(fill('#b4553a', (x) => { x.moveTo(18, 6); x.lineTo(30, 18); x.lineTo(18, 30); x.lineTo(6, 18); }), tr('Żelazo')), row((x) => { x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(5, 9, 26, 18); }, tr('To widzisz teraz na ekranie'))), el('em', {}, tr('Kliknij, aby przenieść widok.'))];
+    });
     this.map.addEventListener('contextmenu', e => e.preventDefault());
     this.map.addEventListener('pointerdown', (e) => {
       if (this.game?.siege && e.button === 2) {
@@ -87,7 +94,7 @@ export class Hud {
       el('div', { class: 'corner' }, el('div', { class: 'panel top' }, el('div', { class: 'chain' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))), this.metal, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), el('hr'), this.purse('people', ICON.unknown, tr('Twoi ludzie'), tr('Zajęte i wszystkie miejsca. Więcej miejsca dają chaty.')), this.purse('free', ICON.peasant, tr('Wolni ludzie'), tr('Sami idą do pracy. W koszarach zostają żołnierzami.')), el('hr'), this.flags, this.boon, this.clock, this.sky, this.hams), this.council.toggle, this.goal, this.tutorial, this.parley.cards, this.toasts),
       this.council.root, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
-      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, el('div', { class: 'panel map' }, this.map)), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root)), this.banner, this.tipBox);
+      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root)), this.banner, this.tipBox);
     this.pick.append(el('div', { class: 'chips' }), this.orders); this.keep.hidden = true;
     parent.append(this.root); this.show(false);
     // Hints on buttons stay for as long as the pointer rests on them.
@@ -101,7 +108,7 @@ export class Hud {
     else this.root.after(this.portrait.root);
   }
   showArmy() { this.forge.show('barracks'); }
-  bind(g: Game | null) { this.villages.close(); this.game = g; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? o=>g.send(o) : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = drawValley(this.mapBg, 440); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = !g.siege; this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
+  bind(g: Game | null) { this.villages.close(); this.game = g; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? o=>g.send(o) : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = !g.siege; this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
 
   update(s: Snapshot, g: Game) {
     for (const k of WARES) if (g.siege || k === 'food' || k === 'wood') this.fill(k, String(s.stock[k] ?? 0), s.flow?.[k]); this.clock.textContent = T.time(s.time);
@@ -137,19 +144,25 @@ export class Hud {
     (this.keep.querySelector('s b') as HTMLElement).style.width = `${(home ? 1 : t!.hp) * 100}%`; const b = this.keep.querySelector<HTMLButtonElement>('.up'); if (b && next) b.disabled = (!!extension && !s.castle) || (g.siege && t?.kind==='tower' && level===2 && s.castle<S.civic.finalTower) || (!home && (t!.built < 1 || t!.up !== null)) || s.stock.food < (next.food ?? 0) || s.stock.wood < (next.wood ?? 0) || (s.stock.stone ?? 0) < (next.stone ?? 0);
   }
 
+  /** Lands differ in shape, so the canvas is cut anew for each of them. Otherwise it loses the south of a square land and clicks miss. */
+  private survey() { const t = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height; return t; }
   private drawMap(s: Snapshot, g: Game) {
     const x = this.map.getContext('2d')!, { X, Z, k } = this.mapT, now = performance.now(); x.drawImage(this.mapBg, 0, 0);
     if (s.zone !== null) { x.fillStyle = 'rgba(70,25,115,.68)'; x.beginPath(); x.rect(0, 0, this.map.width, this.map.height); x.moveTo(X(0) + s.zone * k, Z(0)); x.arc(X(0), Z(0), s.zone * k, 0, 7, true); x.fill('evenodd'); }
+    if (g.siege) this.mapSiege(s, g); else {
     HAMLETS.forEach((h, i) => { const o = s.hamlets[i].owner; x.fillStyle = o === null ? '#e8dfd0' : uiOf(o); x.strokeStyle = '#17142a'; x.lineWidth = 3; x.beginPath(); x.arc(X(h.x), Z(h.z), 9, 0, 7); x.fill(); x.stroke(); });
     SHRINES.forEach((q, i) => { x.fillStyle = s.shrines[i].rest ? '#8d86a0' : '#ffe27a'; x.strokeStyle = '#17142a'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * 0.785, d = k % 2 ? 4 : 10; x.lineTo(X(q.x) + Math.sin(a) * d, Z(q.z) - Math.cos(a) * d); } x.closePath(); x.fill(); x.stroke(); });
     for (const c of s.chests) { x.fillStyle = '#ffc93c'; x.strokeStyle = '#4a2a12'; x.lineWidth = 2.5; x.fillRect(X(c.x) - 6, Z(c.z) - 4.500, 12, 9); x.strokeRect(X(c.x) - 6, Z(c.z) - 4.500, 12, 9); }
     for (const t of s.towers) if (t.kind === 'wall' || t.kind === 'gate') { x.strokeStyle = uiOf(t.side); x.lineWidth = t.kind === 'gate' ? 8 : 4; x.beginPath(); x.moveTo(X(t.x - Math.sin(t.rot) * 2), Z(t.z - Math.cos(t.rot) * 2)); x.lineTo(X(t.x + Math.sin(t.rot) * 2), Z(t.z + Math.cos(t.rot) * 2)); x.stroke(); }
     for (const t of s.towers) if (t.kind !== 'wall' && t.kind !== 'gate') { x.fillStyle = uiOf(t.side); if (t.kind === 'trap') { x.beginPath(); x.arc(X(t.x), Z(t.z), 3, 0, 7); x.fill(); continue; } x.strokeStyle = '#17142a'; x.lineWidth = 2; x.fillRect(X(t.x) - 5, Z(t.z) - 5, 10, 10); x.strokeRect(X(t.x) - 5, Z(t.z) - 5, 10, 10); }
+    }
     const dot = (p: P, c: string, r: number, line = '#17142a') => { x.fillStyle = c; x.strokeStyle = line; x.lineWidth = 2; x.beginPath(); x.arc(X(p.x), Z(p.z), r, 0, 7); x.fill(); x.stroke(); };
+    if (!g.siege) {
     for (const w of s.folk) { x.fillStyle = '#fff'; x.beginPath(); x.arc(X(w.x), Z(w.z), 3, 0, 7); x.fill(); }
     for (const f of s.foes) if (f.role === 'wolf' || f.role === 'troll') dot(f, '#d9c8a4', f.role === 'troll' ? 7 : 4); else dot(f, uiOf(f.side), 6, '#fff');
     for (const f of s.mates) dot(f, f.role === 'king' ? '#ffd15c' : uiOf(f.side), f.role === 'king' ? 6.5 : 5);
     for (const u of s.units) dot(u, u.role === 'king' ? '#ffd15c' : uiOf(s.side), u.role === 'king' ? 7 : 5.5, g.selected.has(u.id) ? '#fff' : '#17142a');
+    }
     const lead = s.units.find(u => g.selected.has(u.id) && u.route);
     if (lead?.route) {
       x.save(); x.setLineDash([6,4]); x.lineWidth = 3; x.strokeStyle = '#72efff'; x.beginPath(); x.moveTo(X(lead.x),Z(lead.z));
@@ -161,7 +174,27 @@ export class Hud {
     if (s.rally) dot(s.rally,'#72efff',6);
     this.pings = this.pings.filter((q) => now - q.t < 2600); for (const q of this.pings) { const a = ((now - q.t) % 870) / 870; x.strokeStyle = q.c; x.globalAlpha = 1 - a; x.lineWidth = 3; x.beginPath(); x.arc(X(q.p.x), Z(q.p.z), 5 + a * 26, 0, 7); x.stroke(); x.globalAlpha = 1; }
     if (g.kingSeen && s.time - g.kingSeen.time < 60) { const q = g.kingSeen.at; x.strokeStyle = '#ffd15c'; x.lineWidth = 4; x.beginPath(); x.arc(X(q.x), Z(q.z), 15 + Math.sin(now / 200) * 3, 0, 7); x.stroke(); }
-    const v = g.viewBox(); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; x.beginPath(); v.forEach((p, i) => (i ? x.lineTo(X(p.x), Z(p.z)) : x.moveTo(X(p.x), Z(p.z)))); x.closePath(); x.stroke();
+    const v = g.viewBox(); const frame = () => { x.beginPath(); v.forEach((p, i) => (i ? x.lineTo(X(p.x), Z(p.z)) : x.moveTo(X(p.x), Z(p.z)))); x.closePath(); x.stroke(); };
+    if (g.siege) { x.strokeStyle = 'rgba(29,23,40,.6)'; x.lineWidth = 7; frame(); x.strokeStyle = '#fff'; x.lineWidth = 3; frame(); } else { x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; frame(); }
+  }
+  /** The stronghold map answers three questions: where the castles are, whose the villages are and where the armies stand. Villagers, beasts and traps are left to the picture. */
+  private mapSiege(s: Snapshot, g: Game) {
+    const x = this.map.getContext('2d')!, { X, Z } = this.mapT;
+    for (const t of s.towers) if (t.kind !== 'trap') { const r = t.kind === 'wall' || t.kind === 'gate' ? 2.5 : 3.5; x.fillStyle = uiOf(t.side); x.fillRect(X(t.x) - r, Z(t.z) - r, r * 2, r * 2); }
+    HAMLETS.forEach((h, i) => { const o = s.hamlets[i].owner; if (o !== null) drawHut(x, X(h.x), Z(h.z), 11, uiOf(o)); });
+    const keeps = () => CASTLES.forEach((c, i) => drawKeep(x, X(c.x), Z(c.z), 13, s.out[i] ? '#77717f' : uiOf(i), i === s.side ? '#ffd15c' : undefined));
+    // People of one kingdom who stand together share a dot.
+    const troops: { x: number; z: number; side: number; n: number; sel: boolean }[] = [], kings: (P & { side: number })[] = [];
+    const add = (u: P & { role?: Role }, side: number, sel: boolean) => {
+      if (u.role === 'king') { kings.push({ x: u.x, z: u.z, side }); return; } if (u.role === 'peasant' || u.role === 'wolf' || u.role === 'troll') return;
+      const t = troops.find((q) => q.side === side && q.sel === sel && Math.hypot(q.x - u.x, q.z - u.z) < 14); if (t) { t.x += (u.x - t.x) / ++t.n; t.z += (u.z - t.z) / t.n; } else troops.push({ x: u.x, z: u.z, side, n: 1, sel });
+    };
+    for (const f of s.foes) add(f, f.side, false); for (const f of s.mates) add(f, f.side, false); for (const u of s.units) add(u, s.side, g.selected.has(u.id));
+    const disc = (p: P, c: string, r: number, line: string) => { x.fillStyle = c; x.strokeStyle = line; x.lineWidth = 2.5; x.beginPath(); x.arc(X(p.x), Z(p.z), r, 0, 7); x.fill(); x.stroke(); };
+    // Those at home stand behind their castle, so that it stays readable. Anybody else is drawn over it: that is an attack.
+    const home = (p: P & { side: number }) => { const c = CASTLES[p.side]; return !!c && Math.hypot(c.x - p.x, c.z - p.z) < 18; };
+    const people = (at: boolean) => { for (const t of troops) if (home(t) === at) disc(t, uiOf(t.side), Math.min(12, 4.5 + Math.sqrt(t.n) * 1.3), t.sel ? '#fff' : '#17142a'); for (const k of kings) if (home(k) === at) disc(k, '#ffd15c', 7, uiOf(k.side)); };
+    people(true); keeps(); people(false);
   }
   ping(p: P, c: string) { this.pings.push({ p, c, t: performance.now() }); }
 
