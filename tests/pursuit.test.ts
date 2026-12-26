@@ -137,3 +137,26 @@ test('fury prefers defenders, respects explicit targets and stops raiding when s
   ticks();
   assert.equal(u.target?.id, farm.id);
 });
+
+test('a furious archer on a wall raids only within reach and switches back to enemy troops', () => {
+  const s = new Siege(5, ['king']);
+  s.order(0, { t: 'wall', ids: [], ax: -144, az: -60, bx: -136, bz: -60 });
+  const w = s.works(0)[0];
+  w.built = 1;
+  const u = s.add(0, 'archer', { x: -140, z: -70 });
+  s.order(0, { t: 'man', ids: [u.id], id: w.id });
+  const run = (ticks: number) => { for (let i = 0; i < ticks; i++) s.step(); };
+  run(8 * CFG.tick);
+  assert.ok(s.view(0).units.find(q => q.id === u.id)?.high);
+  const farm = s.add(1, 'farm', { x: u.x, z: u.z + 14 });
+  const tower = s.add(1, 'tower', { x: u.x + 27, z: u.z });
+  tower.built = 0.4;
+  s.order(0, { t: 'stance', ids: [u.id], stance: 'fury' });
+  run(2 * CFG.tick);
+  assert.equal(u.target?.id, farm.id);
+  assert.ok(farm.hp < CFG.hp.farm);
+  const foe = s.add(1, 'knight', { x: u.x - 12, z: u.z });
+  run(4);
+  assert.equal(u.target?.id, foe.id);
+  assert.ok(s.view(0).units.find(q => q.id === u.id)?.high);
+});

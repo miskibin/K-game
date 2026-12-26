@@ -191,7 +191,7 @@ export class Siege extends Sim {
   protected override temper(u: Unit) {
     if (u.guard) return super.temper(u); const s = this.mood(u), t = S.stance[s ?? 'calm']; if (s === 'hold' && SHOOTS.has(u.role)) return { aggro: CFG.reach[u.role], leash: t.leash, crowd: false }; return t;
   }
-  protected override raidTarget(u: Unit) {
+  protected override raidTarget(u: Unit, stationary = false) {
     // Prefer a firing tower, then economic buildings. Isolated wall sections
     // are last; walk() already breaks through walls that block the approach.
     let best: Unit | null = null, rank = Infinity, distance = Infinity;
@@ -200,7 +200,9 @@ export class Siege extends Sim {
       const priority = t.role === 'tower' ? 0 : isWall(t.role) ? 2 : 1;
       if (priority > rank) continue;
       const d = dist(u, t);
-      if (d >= S.stance.fury.aggro || (priority === rank && d >= distance) || !this.visibleTo(u.side, t)) continue;
+      if (d >= S.stance.fury.aggro || (priority === rank && d >= distance)) continue;
+      if (stationary && d > this.reach(u, t) + this.bulk(t)) continue;
+      if (!this.visibleTo(u.side, t)) continue;
       best = t; rank = priority; distance = d;
     }
     return best;
@@ -311,7 +313,18 @@ export class Siege extends Sim {
     }
     // Standing guard: shoot whoever comes close, or strike those who climb over right here.
     u.still += dt; let t = u.target; if (t && (!t.alive || !this.visibleTo(u.side, t) || dist(u, t) > this.reach(u, t) + this.bulk(t) + 0.5)) t = u.target = null;
-    if (!t && (this.n + u.id) % 3 === 0) { let bd = Infinity; for (const f of this.units) { if (!f.alive || this.friend(f.side, u.side) || f.role === 'trap' || (BUILT.has(f.role) && f.role !== 'tower')) continue; const d = dist(u, f); if (d < bd && d <= this.reach(u, f) + this.bulk(f) && this.visibleTo(u.side, f)) { bd = d; t = f; } } u.target = t; }
+    const raid = this.mood(u) === 'fury' && SHOOTS.has(u.role);
+    if ((!t || (raid && u.auto && BUILT.has(t.role))) && (this.n + u.id) % 3 === 0) {
+      let bd = Infinity;
+      for (const f of this.units) {
+        if (!f.alive || this.friend(f.side, u.side) || f.role === 'trap' || (BUILT.has(f.role) && (raid || f.role !== 'tower'))) continue;
+        const d = dist(u, f);
+        if (d < bd && d <= this.reach(u, f) + this.bulk(f) && this.visibleTo(u.side, f)) { bd = d; t = f; }
+      }
+      if (!t && raid) t = this.raidTarget(u, true);
+      u.target = t;
+      u.auto = !!t;
+    }
     if (!t) { u.mode = 'idle'; return; } u.mode = 'fight'; if (u.swing <= 0) this.begin(u, t);
   }
   protected override reach(u: Unit, t: Unit) {
