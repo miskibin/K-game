@@ -1,3 +1,4 @@
+import { shingles } from './roofs.ts';
 import { C, Geo } from './geo.ts';
 import { brazier, cloth, door, flag, slit } from './parts.ts';
 
@@ -5,13 +6,20 @@ const beam = '#4d3025', pine = '#915435', ivory = '#f0d7a1', ochre = '#bd804a';
 const iron = '#373747', basalt = '#56566a', cap = '#9291a0';
 
 // A steep shingled gable with carved ridge ends. The ridge runs front to back.
-function ridge(g: Geo, y: number, w: number, d: number, rise: number, roof: string) {
+function ridge(g: Geo, y: number, w: number, d: number, rise: number, roof: string, tiled = false) {
   const pitch = Math.atan2(rise, w), length = Math.hypot(w, rise);
   for (const k of [-1, 1]) {
     const z = k * (d - 0.35);
     g.tri([-w * k, y, z], [w * k, y, z], [0, y + rise, z], pine);
     g.box(0.18, rise, 0.18, beam, 0, y + rise / 2, z);
-    for (let i = 0; i < 7; i++) {
+    if (tiled) {
+      const rows = Math.ceil(length / 0.61);
+      shingles(g, roof, Array.from({ length: rows + 1 }, (_, i) => {
+        const t = i / rows;
+        return [k * d, -k * d].map(depth => [k * w * (1 - t), y + rise * t, depth]);
+      }), false);
+      g.box(0.18, 0.27, 2 * d, beam, k * w, y - 0.08, 0);
+    } else for (let i = 0; i < 7; i++) {
       const t = (i + 0.5) / 7;
       g.box(length / 7 + 0.13, 0.19, d * 2, roof, k * w * t, y + rise * (1 - t), 0, [0, 0, -k * pitch + k * 0.10]);
     }
@@ -21,13 +29,36 @@ function ridge(g: Geo, y: number, w: number, d: number, rise: number, roof: stri
   g.box(0.36, 0.28, 2 * d, beam, 0, y + rise, 0);
 }
 
-function cupola(g: Geo, y: number, r: number, roof: string) {
+function cupola(g: Geo, y: number, r: number, roof: string, ribbed = false) {
   g.at(0, y, 0, 0, () => {
     g.cyl(1, 1.05, 0.12, 16, C.gold);
-    g.loft([[0, 0.04, 0, 0.94], [0, 0.34, 0, 1], [0, 0.66, 0, 0.89], [0, 0.96, 0, 0.55], [0, 1.24, 0, 0.09]], 16, roof);
+    const profile = [[0, 0.04, 0, 0.94], [0, 0.34, 0, 1], [0, 0.66, 0, 0.89], [0, 0.96, 0, 0.55], [0, 1.24, 0, 0.09]];
+    if (ribbed) {
+      for (let i = 0; i < 8; i++) g.at(0, 0, 0, i * Math.PI / 4, () => {
+        g.loft(profile.map(([, h, , radius]) => [0, h, radius, 0.022]), 5, C.gold);
+      });
+    }
+    if (ribbed && r > 2) {
+      // Split the large copper panels at the same angles as the gilded ribs.
+      const rings = profile.map(([, h, , radius]) => Array.from({ length: 16 }, (_, i) =>
+        [Math.sin(i * Math.PI / 8) * radius, h, Math.cos(i * Math.PI / 8) * radius]));
+      const courses = [rings[0]];
+      for (let i = 1; i < rings.length; i++) {
+        courses.push(rings[i].map((p, j) => p.map((v, k) => (v + rings[i - 1][j][k]) / 2)), rings[i]);
+      }
+      shingles(g, roof, courses, true, 0.175, 0.018);
+    } else g.loft(profile, 16, roof);
     g.cone(0.09, 0.56, 8, C.gold, 0, 1.43, 0);
     g.ball(0.11, C.gold, 0, 1.31, 0);
   }, r);
+}
+
+function terrace(g: Geo, y: number, w: number) {
+  battlements(g, y, w);
+  const step = (2 * w - 1.24) / 5;
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    g.box(step - 0.045, 0.09, step - 0.045, Math.abs(i) + Math.abs(j) === 2 ? cap : basalt, i * step, y + 0.035, j * step);
+  }
 }
 
 function battlements(g: Geo, y: number, w: number) {
@@ -53,7 +84,7 @@ export function regionalKeep(g: Geo, l: Geo, side: number, roof: string) {
       banner(k * 3, 4.22, 3.47);
       for (const z of [-1.6, 1.6]) l.box(0.12, 1.25, 0.62, C.glow, k * 4.56, 2.8, z);
     }
-    ridge(g, 4.55, 5.25, 4, 5, roof);
+    ridge(g, 4.55, 5.25, 4, 5, roof, true);
     g.box(4.4, 4, 5.6, pine, 0, 8.82, 0);
     for (const k of [-1, 1]) {
       for (const z of [-2.7, 2.7]) g.box(0.35, 4, 0.35, beam, k * 2.15, 8.8, z);
@@ -65,9 +96,9 @@ export function regionalKeep(g: Geo, l: Geo, side: number, roof: string) {
     g.cyl(0.69, 0.69, 0.26, 12, C.gold, 0, 12.35, 3.27, [Math.PI / 2, 0, 0]);
     g.cyl(0.54, 0.54, 0.14, 12, roof, 0, 12.35, 3.43, [Math.PI / 2, 0, 0]);
     g.ball(0.22, C.gold, 0, 12.35, 3.51);
-    ridge(g, 10.55, 3.05, 3.45, 4.8, roof);
+    ridge(g, 10.55, 3.05, 3.45, 4.8, roof, true);
     for (const k of [-1, 1]) g.box(0.32, 3.95, 0.32, beam, k * 1.47, 1.98, 4.37);
-    g.at(0, 0, 3.86, 0, () => ridge(g, 3.88, 1.85, 1.04, 1.8, roof));
+    g.at(0, 0, 3.86, 0, () => ridge(g, 3.88, 1.85, 1.04, 1.8, roof, true));
   } else if (side === 2) {
     // Sandstone court with a ribbed drum and four lantern towers.
     g.box(9, 5.25, 6.8, ivory, 0, 2.6, 0);
@@ -78,7 +109,7 @@ export function regionalKeep(g: Geo, l: Geo, side: number, roof: string) {
       g.box(0.51, 1.45, 0.34, roof, 0, 6.44, 3.49);
       g.box(0.23, 1.08, 0.13, C.glow, 0, 6.45, 3.64);
     });
-    cupola(g, 7.72, 3.83, roof);
+    cupola(g, 7.72, 3.83, roof, true);
     for (const k of [-1, 1]) {
       banner(k * 1.94, 4.75, 3.43);
       for (const z of [-2.6, 2.65]) g.at(k * 4.26, 0, z, 0, () => {
@@ -86,14 +117,14 @@ export function regionalKeep(g: Geo, l: Geo, side: number, roof: string) {
         g.cyl(0.86, 1.28, h, 10, ivory, 0, h / 2, 0);
         for (const y of [0.6, h - 1.65, h]) g.cyl(1.27, 1.21, 0.27, 10, ochre, 0, y, 0);
         for (let j = 0; j < 5; j++) g.at(0, 0, 0, j * Math.PI * 0.4, () => g.box(0.24, 1, 0.16, iron, 0, h - 0.8, 0.85));
-        cupola(g, h + 0.13, 1.12, roof);
+        cupola(g, h + 0.13, 1.12, roof, true);
       });
     }
   } else {
     // A blackstone gatehouse between broad, stepped bastions.
     g.box(8.7, 6.7, 6.8, basalt, 0, 3.32, 0);
     g.box(5.5, 3.36, 4.25, iron, 0, 8, -1.32);
-    g.at(0, 0, -1.32, 0, () => battlements(g, 9.92, 2.9));
+    g.at(0, 0, -1.32, 0, () => terrace(g, 9.92, 2.9));
     g.at(0, 9.92, -1.32, 0, () => flag(g, 4.2, roof, C.gold, 3));
     for (const k of [-1, 1]) {
       const x = k * 3.64;
@@ -104,7 +135,7 @@ export function regionalKeep(g: Geo, l: Geo, side: number, roof: string) {
           g.box(0.41, 10.7, 0.45, iron, f * 1.6, 5.34, 2.12);
           g.box(0.28, 1.28, 0.15, '#1b1a28', f * 0.59, 9.65, 2.15);
         }
-        battlements(g, 11.15, 2.33);
+        terrace(g, 11.15, 2.33);
       });
       for (const y of [2.4, 6.6, 9.6]) for (const z of [0.44, 2.23])
         g.box(0.14, 1.12, 0.27, '#211d2b', k * 5.4, y, z);
