@@ -17,7 +17,13 @@ const to = (a: P, b: P) => Math.atan2(b.x - a.x, b.z - a.z), NONE: Duty = { task
 export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerView }>, woods: Woods, siege: boolean, time: number, king: P | null = null, pet: (p: P) => P | null = () => null): Duty {
   const f = h.fig, me = { x: h.px, z: h.pz }, side = f.side; if (f.role !== 'peasant' || (f.masked && !f.own)) return NONE;
   if (f.mode === 'work') {
-    let own: TowerView | null = null, od = 9; for (const { v } of keeps) if (v.side === side && v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'trap') { const d = dist(v, me) - (v.kind === 'farm' ? 3 : 0); if (d < od) { od = d; own = v; } }
+    let own: TowerView | null = null, od = 9;
+    for (const { v } of keeps) if (v.side === side && v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'trap') {
+      // A loaded woodcutter at the saw may be closer to a neighbouring field.
+      if (f.load === 'wood' && v.kind === 'hut' && v.built >= 1 && dist(v, me) < 6) { own = v; break; }
+      const d = dist(v, me) - (v.kind === 'farm' ? 3 : 0);
+      if (d < od) { od = d; own = v; }
+    }
     const wood = FORESTS.findIndex((q) => dist(q, me) < q.r + 1.5);
     if (own && (own.built < 1 || own.hp < 0.97) && siege) return { task: 'build', at: null, face: to(me, own), tree: -1, key: 'build' };
     if (wood >= 0 && !(own && dist(own, me) < 5)) {

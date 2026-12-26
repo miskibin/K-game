@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
 import type { Side, TowerView } from '../../../shared/types.ts';
-import { SIZE } from '../../../shared/siege.ts';
+import { SIZE, cottageTier } from '../../../shared/siege.ts';
 import { ladderGeo } from './figure.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
@@ -53,7 +53,14 @@ export function scaffoldGeo(kind: Kind, storey: number) {
   return g;
 }
 /** Which of the looks a building at this place has. The same for both players. */
-export const look = (kind: Kind, x: number, z: number) => { const n = (KINDS as Partial<Record<Kind, number>>)[kind]; return n ? Math.floor((((Math.sin(Math.round(x) * 12.99 + Math.round(z) * 78.23) * 43758.55) % 1) + 1) % 1 * n) : 0; };
+const cottages = [[0, 3], [2, 4], [1, 5]];
+export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
+  const n = (KINDS as Partial<Record<Kind, number>>)[kind];
+  if (!n) return 0;
+  const seed = (((Math.sin(Math.round(x) * 12.99 + Math.round(z) * 78.23) * 43758.55) % 1) + 1) % 1;
+  if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
+  return Math.floor(seed * n);
+};
 export const MODEL: Record<Kind, (s: Side, level: number) => Geo> = { wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s) => barracksGeo(s, true), cottage: cottageGeo, hut: hutGeo, farm: farmGeo, quarry: quarryGeo, mill: millGeo, bakery: bakeryGeo };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
@@ -67,7 +74,7 @@ export class Piece {
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
   private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
-  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number) { this.land = kind === 'farm' ? biomeAt({ x, z }) : 'meadow'; this.owner = owner; this.kind = kind; this.kindOf = look(kind, x, z); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot; this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5 }[kind]; crowd.people.add(this); }
+  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number) { this.land = kind === 'farm' ? biomeAt({ x, z }) : 'meadow'; this.owner = owner; this.kind = kind; this.kindOf = look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot; this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5 }[kind]; crowd.people.add(this); }
   set(level: number, built: number, busy: boolean) {
     const v = this.kindOf || level, key = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}`; if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); } if (key !== this.shown) { this.shown = key; this.root.clear(); this.frame = []; this.steps = null; this.hull = wildPart(wildGeo(key, () => (this.kind === 'farm' ? farmGeo(this.owner, v, 'yard', this.land) : MODEL[this.kind](this.owner, v))), this.root); this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = this.kind === 'farm' ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}`, () => farmGeo(this.owner, v, i)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
     // First the scaffolding, storey by storey; the whole building appears when the work is done.

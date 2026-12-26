@@ -32,9 +32,10 @@ export class Voices {
   private bank = new Map<string, AudioBuffer>(); private last = new Map<Line, number[]>(); private busy = 0; private rest = 0; private now: { s: AudioBufferSourceNode; g: GainNode } | null = null; private ctx: AudioContext; private out: AudioNode; private base: string;
   constructor(ctx: AudioContext, out: AudioNode, base: string) { this.ctx = ctx; this.out = out; this.base = base; }
   async load() {
-    const all = LINES.flatMap((l) => Array.from({ length: takes(l) }, (_, i) => file(l, i + 1)));
+    const all = [...LINES].sort((a, b) => Number(b.endsWith('-start')) - Number(a.endsWith('-start'))).flatMap((l) => Array.from({ length: takes(l) }, (_, i) => file(l, i + 1)));
     await Promise.all(all.map(async (f) => { try { const r = await fetch(`${this.base}${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* silence is fine */ } }));
   }
+  ready(l: Line, n: number) { return !this.on || !this.has(l) || this.bank.has(file(l, n)); }
   /** False where a language has no recording of a line. */
   has(l: Line) { return takes(l) > 0; }
   /** A loaded take that was not among the last few, so that a battle is many people and not one. Takes without a file are passed over. */
@@ -48,8 +49,8 @@ export class Voices {
   }
   /** One of the player's own people answers. */
   reply(line: string, chance = 1, rate = 1) {
-    const t = this.ctx.currentTime; if (!this.on || !known(line) || t < this.busy || t < this.rest || Math.random() > chance) return;
-    const p = this.start(line, 0.8, rate); if (!p) return; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1.6;
+    const t = this.ctx.currentTime; if (!this.on || !known(line) || t < this.busy || t < this.rest || Math.random() > chance) return false;
+    const p = this.start(line, 0.8, rate); if (!p) return false; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1.6; return true;
   }
   /** News cut in on small talk. */
   news(line: Line, vol = 0.85) {

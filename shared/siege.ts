@@ -3,13 +3,20 @@ import { HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, 
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
-import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stance, Stock } from './types.ts';
+import type { Bag, Build, Buyable, Card, Fate, FateNews, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock } from './types.ts';
 
 /*
  * The stronghold mode: open land, everyone in plain sight, walls that stop everybody, villages that work for whoever holds them.
  * The upper part knows only geometry. The page uses it too, to show where something would stand.
  */
 const S = CFG.siege, F = S.fate, G = S.cell, near = (v: number, off = 0) => Math.round((v - off) / G) * G + off;
+// Use the snapped centre, independent of how the building was rotated.
+export function cottageTier(side: Side, at: P) {
+  const d = dist(CASTLES[side], at);
+  return d <= S.housing.inner ? 2 : d <= S.housing.outer ? 1 : 0;
+}
+export const beds = (side: Side, at: P) => S.housing.beds[cottageTier(side, at)];
+export const populationCap = (players: number) => players > 2 ? S.roomCrowd : S.roomMax;
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates lie along an edge of the grid. */
 export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], house: [7, 7], lair: [9, 9] };
@@ -114,7 +121,7 @@ export class Siege extends Sim {
     if (o.t === 'build' || o.t === 'wall') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'build') this.found(side, o, o.what); else this.raise(side, { x: o.ax, z: o.az }, { x: o.bx, z: o.bz }); return; }
     if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes); else this.betray(side); return; }
     if (o.t === 'choose') { const c = this.asked[side]; if (this.over || this.out[side] || !c || c.id !== o.id) return; useMap(this.map); const lack = this.short(side, F.cards[c.kind][o.pick].cost); if (lack) return this.emit(side, { e: 'denied', why: lack }); this.choose(side, o.pick); return; }
-    if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) { if (o.stance) this.stances.set(u, o.stance); else this.stances.delete(u); } return; }
+    if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) { u.stance = o.stance ?? undefined; } return; }
     if (o.t === 'man') return this.man(side, o.ids, o.id);
     if ('ids' in o) for (const id of o.ids) this.raising.delete(this.units.find((u) => u.id === id)!);
     if (o.t === 'crown' || o.t === 'fort' || o.t === 'gather' || o.t === 'help') return;
@@ -128,6 +135,11 @@ export class Siege extends Sim {
   }
   // ---------- marching ----------
   private columns: Column[] = [];
+  override restore(state: Record<string, unknown>) {
+    super.restore(state);
+    // Structured clone keeps the goal and walker references but strips class methods.
+    for (const column of this.columns) Object.setPrototypeOf(column, Column.prototype);
+  }
   protected override places(us: Unit[], way: number) { return us.length < S.march.men ? super.places(us, way) : ranks(us, way); }
   private muster(side: Side, ids: number[], to: P) {
     const set = new Set(ids), us = this.units.filter((u) => u.alive && u.side === side && set.has(u.id) && u.goal && u.path.length && !this.climbs.has(u) && !this.raising.has(u)); if (us.length < S.march.men) return;
@@ -143,8 +155,7 @@ export class Siege extends Sim {
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
   // ---------- soldiers in a fight ----------
-  private stances = new WeakMap<Unit, Stance>();
-  private mood(u: Unit) { return u.guard ? undefined : this.stances.get(u); }
+  private mood(u: Unit) { return u.guard ? undefined : u.stance; }
   protected override temper(u: Unit) {
     if (u.guard) return super.temper(u); const s = this.mood(u), t = S.stance[s ?? 'calm']; if (s === 'hold' && SHOOTS.has(u.role)) return { aggro: CFG.reach[u.role], leash: t.leash, crowd: false }; return t;
   }
@@ -273,7 +284,11 @@ export class Siege extends Sim {
     if (t.side !== WILD && t.hp < maxHp(t) && this.time - t.hurt > S.mendAfter) t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * S.mend * dt);
     super.stand(t, dt);
   }
-  override limit(side: Side) { return Math.min(this.sides.length > 2 ? S.roomCrowd : S.roomMax, S.room + S.perCottage * this.works(side).filter((u) => u.role === 'cottage' && u.built >= 1).length); }
+  override limit(side: Side) {
+    let places: number = S.room;
+    for (const u of this.works(side)) if (u.role === 'cottage' && u.built >= 1) places += beds(side, u);
+    return Math.min(populationCap(this.sides.length), places);
+  }
   /** Own walls stop their owner, gates let him through, and houses stop everyone. */
   protected override refence() {
     super.refence(); const f = this.fence;
@@ -536,7 +551,7 @@ export class Siege extends Sim {
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
-    const v = super.view(side), n = new Map<number, number>(), dry = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.add(j.at.id); } const leaned = [...this.ladders.keys()]; for (const t of v.towers) if (isWall(t.kind) && leaned.some((w) => dist(w, t) < 0.1)) t.ladder = true; else if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; if (dry.has(t.id)) t.lack = S.jobs[t.kind].from ?? 'wood'; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; { const by = new Map(v.units.map((q) => [q.id, q])); for (const u of this.units) { const s = u.side === side && this.stances.get(u), m = s && by.get(u.id); if (m) m.stance = s; } } if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
+    const v = super.view(side), n = new Map<number, number>(), dry = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.add(j.at.id); } const leaned = [...this.ladders.keys()]; for (const t of v.towers) if (isWall(t.kind) && leaned.some((w) => dist(w, t) < 0.1)) t.ladder = true; else if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, S.jobs[t.kind].crew]; if (dry.has(t.id)) t.lack = S.jobs[t.kind].from ?? 'wood'; } const high = new Set<number>(); for (const u of this.climbs.keys()) if (u.side === side && this.above(u)) high.add(u.id); if (high.size) for (const u of v.units) if (high.has(u.id)) u.high = true; { const by = new Map(v.units.map((q) => [q.id, q])); for (const u of this.units) { const s = u.side === side && u.stance, m = s && by.get(u.id); if (m) m.stance = s; } } if (this.climbs.size) for (const f of [...v.foes, ...v.mates]) for (const [u] of this.climbs) if (u.side !== side && this.above(u) && Math.abs(u.x - f.x) + Math.abs(u.z - f.z) < 0.05) f.high = true; return v;
   }
   /** For tests and bots. */
   static price(kind: Work): Partial<Stock> { return S.cost[kind]; }

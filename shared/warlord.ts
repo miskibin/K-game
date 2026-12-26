@@ -81,6 +81,15 @@ export class Warlord {
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   private foes: Side[]; private duo = true; private foe: Side = 0; private ours = (o: Side | null) => o !== null && !this.foes.includes(o);
 
+  checkpoint() {
+    return Object.fromEntries(Object.entries(this).filter(([, value]) => typeof value !== 'function'));
+  }
+  restore(state: Record<string, unknown>) {
+    const { wits, ...rest } = state;
+    Object.assign(this, rest);
+    Object.assign(this.wits, wits);
+  }
+
   due(time: number) { return time >= this.next; }
   think(s: Snapshot): Order[] {
     if (s.time < this.next) return []; if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s); return [...talk, ...this.rule(s)];

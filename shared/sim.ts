@@ -2,7 +2,7 @@ import { CFG } from './config.ts';
 import { useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R, W, WONDERS, HAMLETS, HOMES, FIELDS, SITES, bank, dist, inSite, roadDist, solid, forestAt, fromCastle, anyCastle, isHome, onBridge, HOME_FIELD, type Site } from './map.ts';
 import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
 import { Sight } from './sight.ts';
-import type { Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stock, Summary, TowerView, Weather } from './types.ts';
+import type { Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stance, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
@@ -10,6 +10,7 @@ export interface Unit extends P {
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
   target: Unit | null; auto: boolean; post: P | null; swing: number; repath: number; hurt: number;
+  turnedAt?: number; stance?: Stance;
   guard: boolean;
   /** Gathering: which site, how long the current load has taken, and what is carried. */
   site: number | null; work: number; load: Goods | null; amount: number;
@@ -86,7 +87,13 @@ export class Sim {
   protected hits: Hit[] = []; private swings: Swing[] = [];
   protected nextId = 1;
   n = 0;
-  protected rnd: () => number;
+  private randomState: number;
+  protected rnd() {
+    this.randomState = (this.randomState + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.randomState ^ (this.randomState >>> 15), 1 | this.randomState);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
   /** How hard each side has it. Both players know. */
   readonly levels: Level[];
 
@@ -96,13 +103,21 @@ export class Sim {
     this.log.paths = per(() => []); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
-    let a = seed >>> 0;
-    this.rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    this.randomState = seed >>> 0;
     if (start === CFG.start) { this.chestAt = CFG.chest.first; this.dens = [...PACKS.map((at) => ({ at, role: 'wolf' as const, back: 0 })), ...DENS.map((at) => ({ at, role: 'troll' as const, back: 0 }))]; }
     for (const side of this.sides) {
       start.forEach((role, i) => { const h = HOMES[side], k = side === 1 || side === 2 ? -1 : 1, row = Math.floor(i / 4), x = ((i % 4) - 1.5) * 4.6 + (row - 0.5) * 2.3, z = (row - 0.5) * 7; this.add(side, role, { x: h.x + x * k, z: h.z + z * k }); });
     }
   }
+
+  /** IndexedDB keeps shared unit references, maps, sets and typed arrays intact.
+   * Rebuild visibility caches and bound functions on the fresh instance. */
+  checkpoint() {
+    return Object.fromEntries(Object.entries(this).filter(([key, value]) =>
+      typeof value !== 'function' && !['eyes', 'far', 'xs', 'zs'].includes(key)));
+  }
+
+  restore(state: Record<string, unknown>) { Object.assign(this, state); }
 
   protected sortBits() { this.bits = this.sides.map((s) => this.sides.reduce<number>((b, q) => b | (this.friend(s, q) ? 16 << q : 1 << q), 0)); }
   /** Teams have changed: old friends may bar the way now, and new friends must not go on fighting each other. */
@@ -407,7 +422,7 @@ export class Sim {
     if (!u.target && dist(u, post) < 6) { u.hp = Math.min(maxHp(u), u.hp + 12 * dt); let bd: number = CFG.wild.aggro; if ((this.n + u.id) % 4 === 0) for (const q of this.units) if (Math.abs(q.x - u.x) < bd && q.alive && q.side !== WILD && isPerson(q.role) && !this.hidden(q) && dist(q, u) < bd) { bd = dist(q, u); u.target = q; u.repath = 0; } }
     this.walk(u, (u.role === 'troll' ? 0.7 : 1.05) * CFG.speed * dt); if (!u.path.length && u.mode === 'walk' && !u.target) u.mode = 'idle';
   }
-  private turned = new WeakMap<Unit, number>();
+
   /** Moves along the path and returns the distance covered. */
   protected walk(u: Unit, left: number) {
     let moved = 0;
@@ -415,9 +430,9 @@ export class Sim {
       const p = u.path[0], d = dist(u, p);
       const look = (r: number) => (d > 0.01 ? this.fence[cell({ x: u.x + ((p.x - u.x) / d) * Math.min(d, r), z: u.z + ((p.z - u.z) / d) * Math.min(d, r) })] : 0), ahead = (this.fence[cell(p)] | look(1.1)) & this.bit(u);
       // Something new stands in the way for good: look for another path. A corner that is merely close by does not count, or people would walk on the spot beside it.
-      if ((this.fence[cell(p)] | look(0.4)) & this.bit(u) & HARD && this.time - (this.turned.get(u) ?? -9) > 1.5) {
+      if ((this.fence[cell(p)] | look(0.4)) & this.bit(u) & HARD && this.time - (u.turnedAt ?? -9) > 1.5) {
         // Once is enough: a route that has just been found may still brush a corner, and that is fine.
-        this.turned.set(u, this.time); const end = u.goal ?? u.path[u.path.length - 1]; u.path = []; if (u.target) return moved; const goal = u.goal; this.go(u, end); u.goal = goal; if (!u.path.length) return moved; continue;
+        u.turnedAt = this.time; const end = u.goal ?? u.path[u.path.length - 1]; u.path = []; if (u.target) return moved; const goal = u.goal; this.go(u, end); u.goal = goal; if (!u.path.length) return moved; continue;
       }
       if (ahead & ~HARD) {
         // A wall in the way: break it, then carry on.

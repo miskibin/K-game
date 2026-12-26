@@ -3,7 +3,7 @@ import { level } from './levels.ts';
 import { Voices } from './voices.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
 const TAKES = {
-  click: ['menu-select'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
+  click: ['menu-select'], pactOffer: ['pact-offer'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
   swing: ['sword-swing'], hit: ['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], stab: ['stab-1', 'stab-2', 'stab-3'], bow: ['bow-1', 'bow-2', 'bow-3', 'bow-4'], fire: ['fire-1', 'fire-2'], boom: ['boom-1', 'boom-2'], heavy: ['body-thud-heavy-1', 'body-thud-heavy-2'],
   axe: ['axe-1', 'axe-2', 'axe-3', 'axe-4'], pick: ['pick-1', 'pick-2', 'pick-3'], nail: ['nail-1', 'nail-2', 'nail-3'], saw: ['saw-1', 'saw-2', 'saw-3'], mow: ['mow-1', 'mow-2'], pluck: ['pluck-1', 'pluck-2', 'pluck-3'],
   crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
@@ -23,7 +23,8 @@ export class Sfx {
   constructor(base = '/audio/') { this.base = base; const limit = this.ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.ratio.value = 8; this.out.connect(limit).connect(this.ctx.destination); this.voices = new Voices(this.ctx, this.out, base); }
   async unlock() {
     if (this.ctx.state !== 'running') void this.ctx.resume(); if (this.loading) return; this.loading = true;
-    await Promise.all([...new Set(Object.values(TAKES).flat())].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await this.voices.load();
+    const voices = this.voices.load();
+    await Promise.all([...new Set(Object.values(TAKES).flat())].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await voices;
   }
   volume(v: number) { this.out.gain.value = v; }
   /** True when a sound of this kind may start now. */
@@ -32,7 +33,7 @@ export class Sfx {
     if (vol < 0.01 || !this.free(name, GAP[name] ?? 0.04)) return;
     const t = TAKES[name], prev = this.last.get(name) ?? -1; let i = Math.floor(Math.random() * t.length); if (i === prev && t.length > 1) i = (i + 1) % t.length; this.last.set(name, i);
     const b = this.bank.get(t[i]); if (!b) return;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * level(`sfx/${t[i]}`); s.connect(g).connect(this.out); s.start(this.ctx.currentTime + delay);
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * (name === 'click' ? 1 : 1.4) * level(`sfx/${t[i]}`); s.connect(g).connect(this.out); s.start(this.ctx.currentTime + delay);
   }
 
   // Every file is levelled first, so these numbers alone decide what is louder: steps and work 0.04 to 0.1, buttons 0.1 to 0.2,
@@ -40,6 +41,7 @@ export class Sfx {
   click() { this.play('click', 0.16); }
   order() { this.play('click', 0.1, 1.35); }
   no() { this.play('no', 0.24); }
+  pactOffer() { this.play('pactOffer', 0.18, 1, 0); }
   coin() { this.play('coin', 0.22); }
   buy() { this.play('coin', 0.22, 1.08); }
   spawn() { this.play('armour', 0.2); }
