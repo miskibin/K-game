@@ -1,4 +1,4 @@
-import { OPEN, ISLE, ROCKS, GRANARIES, PACKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
+import { OPEN, ISLE, ORES, ROCKS, GRANARIES, PACKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
 
 import { lift } from '../../shared/relief.ts';
 /** Paints the static valley, for the small map and the end screen. */
@@ -16,6 +16,8 @@ export function drawValley(c: HTMLCanvasElement, w: number) {
   x.fillStyle = '#7d5a44'; for (const h of HOUSES) { x.save(); x.translate(X(h.x), Z(h.z)); x.rotate(-h.rot); x.fillRect((-h.w / 2) * k, (-h.d / 2) * k, h.w * k, h.d * k); x.restore(); }
   CASTLES.forEach((q, i) => { x.save(); x.translate(X(q.x), Z(q.z)); x.rotate(-q.rot); if (!OPEN) { x.fillStyle = '#8b8ba0'; x.fillRect(-10 * k, -10 * k, 20 * k, 20 * k); } x.fillStyle = WORN[i].main; x.fillRect(-5 * k, -8.500 * k, 10 * k, 7 * k); x.restore(); });
   for (const q of ROCKS) { x.fillStyle = '#d3d6e0'; x.strokeStyle = '#3a3e4c'; x.lineWidth = 1.5; x.beginPath(); x.arc(X(q.x), Z(q.z), 5 * k, 0, 7); x.fill(); x.stroke(); }
+  // Iron is a rusty diamond, larger where there is much of it.
+  for (const q of ORES) { const d = (q.rich ? 7.5 : 5.5) * k; x.fillStyle = '#c4583a'; x.strokeStyle = '#2e2430'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X(q.x), Z(q.z) - d); x.lineTo(X(q.x) + d, Z(q.z)); x.lineTo(X(q.x), Z(q.z) + d); x.lineTo(X(q.x) - d, Z(q.z)); x.closePath(); x.fill(); x.stroke(); }
   for (const g of GRANARIES) { x.fillStyle = '#e8b84a'; x.strokeStyle = '#4a2f1a'; x.lineWidth = 2; x.fillRect(X(g.x) - 5 * k, Z(g.z) - 4 * k, 10 * k, 8 * k); x.strokeRect(X(g.x) - 5 * k, Z(g.z) - 4 * k, 10 * k, 8 * k); }
   if (OPEN) for (const p of PACKS) { x.fillStyle = '#5c5058'; x.beginPath(); x.arc(X(p.x), Z(p.z), 5 * k, 0, 7); x.fill(); }
   return { X, Z, k };

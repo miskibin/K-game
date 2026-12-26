@@ -6,8 +6,8 @@ import type { P, Role } from './types.ts';
 /** The least a column has to know about somebody who marches in it. */
 export interface Walker extends P { id: number; role: Role; path: P[]; goal: P | null; target: unknown; alive: boolean; mode: string }
 const M = CFG.siege.march;
-/** Who walks where: blades in front, bows behind them, slow things at the end. */
-const RANK: Partial<Record<Role, number>> = { knight: 0, templar: 0, thief: 1, king: 1, bomber: 2, archer: 3 };
+/** Who walks where: spears in front, then swords, bows behind them, horses last, where they do not tread on anybody. */
+const RANK: Partial<Record<Role, number>> = { spear: 0, knight: 1, templar: 1, thief: 2, king: 2, bomber: 3, archer: 4, rider: 5 };
 /** Rams and ladders need more room than people. */
 const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'ladder']);
 const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
@@ -15,7 +15,7 @@ const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
 /** Places in ranks for people who go the way `a`, as metres forward and sideways from the middle, in the order of `us`. */
 export function ranks(us: readonly Walker[], a: number): [number, number][] {
   const wide = Math.max(3, Math.min(M.files, Math.ceil(Math.sqrt(us.length * 1.6)))), out: [number, number][] = us.map(() => [0, 0]), side = (i: number) => us[i].x * Math.cos(a) - us[i].z * Math.sin(a);
-  const all = us.map((_, i) => i).sort((p, q) => (RANK[us[p].role] ?? 4) - (RANK[us[q].role] ?? 4) || p - q), men = all.filter((i) => !GEAR.has(us[i].role)), gear = all.filter((i) => GEAR.has(us[i].role)), rows: { row: number[]; gap: number; back: number }[] = []; let back = 0;
+  const all = us.map((_, i) => i).sort((p, q) => (RANK[us[p].role] ?? 6) - (RANK[us[q].role] ?? 6) || p - q), men = all.filter((i) => !GEAR.has(us[i].role)), gear = all.filter((i) => GEAR.has(us[i].role)), rows: { row: number[]; gap: number; back: number }[] = []; let back = 0;
   for (let i = 0; i < men.length; i += wide) { rows.push({ row: men.slice(i, i + wide), gap: M.apart, back }); back += M.deep; }
   // Heavy things follow in rows of their own.
   for (let i = 0, n = Math.max(2, Math.ceil(wide / 2)); i < gear.length; i += n) { if (back) back += (M.gear - M.deep) / (i ? 1 : 2); rows.push({ row: gear.slice(i, i + n), gap: M.gear, back }); back += M.deep; }

@@ -11,7 +11,7 @@ export function workshopMix(towers: readonly TowerView[], cam: P & { d: number }
   const zoom = Math.min(1, (120 - cam.d) / 96);
   if (zoom <= 0) return mix;
   for (const t of towers) {
-    if (!isShop(t.kind) || !friendly(t.side) || t.built < 1 || t.hp <= 0 || t.lack || t.crew?.[0] === 0) continue;
+    if (!isShop(t.kind) || !friendly(t.side) || t.built < 1 || t.hp <= 0 || t.lack || t.full || t.crew?.[0] === 0) continue;
     const dx = t.x - cam.x, distance = Math.hypot(dx, t.z - cam.z);
     if (distance >= 22) continue;
     const gain = zoom * Math.min(1, (22 - distance) / 18) ** 2;

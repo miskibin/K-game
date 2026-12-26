@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { H, W, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
+import { H, W, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, OUTCROPS, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P } from '../../../shared/types.ts';
 import { C, Geo, duskify, rng, solidMat } from './geo.ts';
@@ -112,7 +112,7 @@ export function buildDetails() {
     if (HOUSES.some((h) => dist(h, p) < 7)) continue;
     if (ponds().some((q) => dist(q, p) < q.r + rad + 1.5)) continue;
     if (FIELDS.some((q) => dist(q, p) < q.r + 3)) continue;
-    if (ROCKS.some((q) => dist(q, p) < 10)) continue;
+    if (OUTCROPS.some((q) => dist(q, p) < 10)) continue;
     if (WONDERS.some((q) => dist(q, p) < 10)) continue;
     if (RUINS.some((q) => dist(q, p) < 8)) continue;
     if (GRANARIES.some((q) => dist(q, p) < 8)) continue;

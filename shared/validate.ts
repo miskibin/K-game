@@ -6,7 +6,7 @@ const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v
 const some = (v: unknown): v is number[] => Array.isArray(v) && (v.length === 0 || ids(v));
 const name = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) : '');
 
-const GOODS: Goods[] = ['food', 'wood', 'stone', 'flour', 'bread'];
+const GOODS: Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms'];
 /** Whole amounts of known goods, or null. */
 function bag(v: any): Bag | null { if (!v || typeof v !== 'object') return null; const out: Bag = {}; for (const k of GOODS) if (v[k] !== undefined) { if (!Number.isInteger(v[k]) || v[k] < 0 || v[k] > 9999) return null; if (v[k]) out[k] = v[k]; } return out; }
 
@@ -19,8 +19,8 @@ function order(o: any): Order | null {
     case 'guard': return ids(o.ids) ? { t: 'guard', ids: o.ids } : null;
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
-    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'archer', 'ladder', 'bomber'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
+    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'archer', 'ladder', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
+    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) ? { t: 'wall', ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz } : null;
     case 'fort': return { t: 'fort' };
     case 'help': return ids(o.ids) && ids([o.id]) ? { t: 'help', ids: o.ids, id: o.id } : null;

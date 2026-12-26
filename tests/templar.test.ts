@@ -7,7 +7,7 @@ import { parse } from '../shared/validate.ts';
 
 function camp() {
   const s = new Siege(5, ['king', 'peasant', 'peasant']);
-  s.stock[0] = { food: 200, wood: 200, bread: 100 };
+  s.stock[0] = { food: 200, wood: 200, bread: 100, arms: 5 };
   const build = (x: number) => s.order(0, { t: 'build', what: 'barracks', ids: [], x, z: -80 });
   const finish = () => {
     const site = s.works(0)[0];
@@ -48,14 +48,19 @@ test('one templar costs four knights and trains only in a completed stronghold b
   s.order(0, o);
   assert.equal(s.queue[0].length, 0);
   finish();
-  const { bread, wood } = CFG.siege.hire.knight;
-  s.stock[0] = { food: 200, bread: 4 * bread! - 1, wood: 4 * wood! };
+  const { bread, arms } = CFG.siege.hire.knight;
+  s.stock[0] = { food: 200, bread: 4 * bread! - 1, wood: 0, arms: 4 * arms! };
   s.order(0, o);
   assert.equal(s.queue[0].length, 0);
   s.stock[0].bread!++;
+  s.stock[0].arms!--;
+  s.order(0, o);
+  assert.equal(s.queue[0].length, 0);
+  assert.equal(s.stock[0].bread, 4 * bread!);
+  s.stock[0].arms!++;
   s.order(0, o);
   assert.equal(s.stock[0].bread, 0);
-  assert.equal(s.stock[0].wood, 0);
+  assert.equal(s.stock[0].arms, 0);
   assert.equal(s.view(0).queue[0].role, 'templar');
   for (let i = 0; i < (CFG.spawnTime + 1) * CFG.tick; i++) s.step();
   const t = s.view(0).units.find(u => u.role === 'templar');
