@@ -1,4 +1,8 @@
 import test from 'node:test';
+import * as THREE from 'three';
+import { crowd } from '../client/src/world/crowd.ts';
+import { Piece } from '../client/src/world/fort.ts';
+import '../client/src/world/figure.ts';
 import assert from 'node:assert/strict';
 import { useMap, W, H } from '../shared/map.ts';
 import { Wear, wearMap } from '../client/src/world/wear.ts';
@@ -55,12 +59,46 @@ test('footprints respect construction, removal, adjacent walls, hidden traps and
   assert.ok(cell(w)>0);
   assert.equal(cell(w,0,4,1),beside);
   w.finish(a,{...wall(),kind:'gate',rot:Math.PI/2});
-  assert.ok(cell(w,0,1,3)>0);
-  w.remove(a,false); assert.equal(cell(w,0,1,3),0);
+  assert.ok(cell(w,0,-1,1)>0);
+  assert.equal(cell(w,0,1,3),0);
+  w.remove(a,false);
+  w.finish(a,{...wall(),kind:'cottage'});
+  assert.ok(cell(w,0,1,3)>cell(w,0,4,3));
+  w.remove(a,false);
+  assert.equal(cell(w,0,1,3),0);
   w.dispose();
 });
 
 test('damage stages apply only to finished buildings and reset on repair', () => {
   assert.deepEqual([1,0.75,0.50,0.25,0.1,0.9].map(hp=>damageStage(hp,1)),[0,1,2,3,3,0]);
   assert.equal(damageStage(0.1,0.9),0);
+});
+
+test('two walls share one batch and retain independent damage through repairs and camera changes', () => {
+  useMap('crown');
+  const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 200);
+  camera.position.set(0,20,20);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld();
+  const a = new Piece(0,'wall',0,0,0,0), b = new Piece(0,'wall',0,0,4,0);
+  try {
+    a.set(0,1,false,3);
+    b.set(0,1,false,1);
+    crowd.draw(camera,30,30);
+    const batches = crowd.group.children.filter(m => m instanceof THREE.InstancedMesh && m.count > 0);
+    assert.equal(batches.length,1);
+    const batch = batches[0] as THREE.InstancedMesh;
+    const levels = () => [batch.instanceColor!.getX(0), batch.instanceColor!.getX(1)];
+    assert.equal(batch.count,2);
+    assert.deepEqual(levels(),[3,1]);
+    a.set(0,1,false,0);
+    crowd.draw(camera,205,5);
+    assert.deepEqual(levels(),[0,1]);
+    a.root.visible = false;
+    crowd.draw(camera,30,30);
+    assert.equal(batch.count,1);
+    assert.equal(batch.instanceColor!.getX(0),1);
+  } finally {
+    a.dispose(); b.dispose(); crowd.clear();
+  }
 });

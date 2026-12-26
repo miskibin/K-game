@@ -64,6 +64,7 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
 export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: cottageGeo, hut: hutGeo, farm: (s, v, land) => farmGeo(s, v, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: millGeo, bakery: bakeryGeo, shaft: (s, _, land) => shaftGeo(s, land), smithy: smithyGeo };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
+  damage = 0;
   root = new THREE.Group(); top = 3; tint = 0; ring = null; plain = true; private hull: THREE.Object3D | null = null; private fall = -1; private gate = 0; open = false; private built = 1; readonly crowdSide = WILD;
   readonly owner: Side; readonly kind: Kind; private leaf: THREE.Object3D | null = null; private parts: THREE.Object3D[] = []; private t = Math.random() * 9; private pop = 0; private frame: THREE.Object3D[] = []; /** Called once when the last plank is in place. */ onDone: (() => void) | null = null; private crops: THREE.Object3D[] = []; private grown = Array(PATCHES).fill(1) as number[];
   /** The scythe or a hand reached (x, z): the patch right there falls, and grows again later. */
@@ -79,7 +80,7 @@ export class Piece {
     const v = this.kindOf || level, key = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}`; if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); } if (key !== this.shown) { this.shown = key; this.root.clear(); this.frame = []; this.hull = wildPart(wildGeo(key, () => (this.kind === 'farm' ? farmGeo(this.owner, v, 'yard', this.land) : MODEL[this.kind](this.owner, v, this.land))), this.root); this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = this.kind === 'farm' ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}`, () => farmGeo(this.owner, v, i)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
     if (OPEN && this.hull && this.kind !== 'trap') {
       this.hull.userData.geo.userData.structure = true;
-      this.hull.userData.damage = damage;
+      this.damage = damage;
     }
     // First the scaffolding, storey by storey; the whole building appears when the work is done.
     if (built < 1 && !this.frame.length) this.frame = (this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}${this.land}`, () => scaffoldGeo(this.kind, i, this.land)), this.root, 0, 0, this.kind === 'barracks' ? -4.2 : 0)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;

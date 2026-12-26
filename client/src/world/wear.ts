@@ -40,7 +40,7 @@ export class Wear {
     const dx = u.x - p.x, dz = u.z - p.z, d2 = dx*dx + dz*dz;
     if (d2 < 0.01 || d2 > 81) return;
     // Integrate along the segment, so stops and the snapshot rate do not dig holes.
-    const steps = Math.ceil(Math.sqrt(d2)), strength = weight * Math.sqrt(d2) / steps;
+    const distance = Math.sqrt(d2), steps = Math.ceil(distance), strength = weight * distance / steps;
     for (let n = 0; n < steps; n++) {
       const t = (n + 0.5) / steps, x = p.x + t*dx + W/2, z = p.z + t*dz + H/2;
       for (let j = Math.floor(z)-1; j <= Math.floor(z)+1; j++) for (let i = Math.floor(x)-1; i <= Math.floor(x)+1; i++) {
@@ -105,7 +105,9 @@ export class Wear {
   private paint(v: TowerView, clear = false, destroyed = false) {
     const [w,d] = half(v), wall = isWall(v.kind), a = this.pixels;
     const fire = v.kind === 'smithy' || v.kind === 'bakery', dusty = v.kind === 'mill' || v.kind === 'hut';
-    const lamp = fire || v.kind === 'cottage' || v.kind === 'barracks' || v.kind === 'gate' || v.kind === 'tower';
+    const cottage = v.kind === 'cottage';
+    // The cottage facade sits well inside the eight-metre plot. Keep the pool against its windows.
+    const lamp = fire ? 156 : cottage ? 112 : v.kind === 'mill' ? 75 : 0;
     const sideways = v.kind === 'gate' && d > w;
     for (let j = Math.max(0, Math.floor(v.z+H/2-d-4)); j < Math.min(H,v.z+H/2+d+4); j++) {
       for (let i = Math.max(0, Math.floor(v.x+W/2-w-4)); i < Math.min(W,v.x+W/2+w+4); i++) {
@@ -118,14 +120,14 @@ export class Wear {
         }
         const across = sideways ? z : x, front = sideways ? x-w : z-d;
         const step = falloff(across/3.6, front/3.6);
-        const light = falloff(across/4.0, (front-0.45)/3.55);
-        a[k+1] = Math.max(a[k+1], Math.round(Math.max(rim*(wall ? 155 : 207), step*(wall && !lamp ? 0 : 210))));
+        const light = cottage ? falloff((x+0.4)/3.8, (z-1.6)/3.2) : falloff(across/3.5, front/3.3);
+        a[k+1] = Math.max(a[k+1], Math.round(Math.max(rim*(wall ? 155 : 207), step*(v.kind === 'wall' ? 0 : 210))));
         if (fire || dusty) {
           const dust = falloff((x-(fire ? 1.6 : -1.6))/3.4, (z-d+0.6)/3.2);
           const stain = Math.round(dust * (fire ? -120 : v.kind === 'mill' ? 115 : 64));
           if (Math.abs(stain) > Math.abs(a[k+2]-128)) a[k+2] = 128+stain;
         }
-        if (lamp) a[k+3] = Math.max(a[k+3], Math.round(232*light*light));
+        if (lamp) a[k+3] = Math.max(a[k+3], Math.round(lamp*light*light));
       }
     }
   }
