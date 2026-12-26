@@ -16,6 +16,7 @@ import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
 import { height } from './world/terrain.ts';
 import { TREES } from './world/nature.ts';
 import { shape } from './world/tower.ts';
+import { CURIOS } from './world/curios.ts';
 import { scenes } from './world/scenes.ts';
 import { DRAW, chestGeo } from './world/wonders.ts';
 
@@ -53,6 +54,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   // Animals doing what they are known for, and what lies about on every land.
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
   ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm'] as const).map((m) => [m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
+  curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
   trees: () => { row(TREES, 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },

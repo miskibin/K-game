@@ -82,6 +82,9 @@
 - **Bridges of the mire reach the shore by themselves.** The coast is made of noise, so a bridge looks for the deepest water between two islands and grows both ways until it is on dry land. A fixed length once left castles cut off.
 - **Every land has its own things and animals.** Storks nest on the balk, herons and turtles live by the marsh, ibexes fight on the pass, donkeys carry goods around the market. Each animal has one trick with its own sound, played only when it is seen doing it. They have no part in the rules.
 - **Heights made by hand are mounds** (`MOUNDS` in `map.ts`): a level top, crags nobody climbs, and ramps. Bots do not hold the plateau on purpose yet.
+- **Ground has no hard edges, unless there is a fence.** Fields painted as strips across the balk looked like smeared paint. A plot now has its crop, a wattle fence with a gate and sometimes a hedge, stands near a village and vanishes whole when somebody builds on it. Animals walk around it.
+- **Nothing stands inside something else.** Every tree, rock and prop claims its own circle of ground (`claim` and `fit` in `nature.ts`), the biggest first, and a later one that has no room is left out. Low things lie along the slope, so that no blanket is half buried.
+- **No bare boxes.** A flat top gets boards, thatch or cloth: a plain rectangle is what the eye catches first.
 - **Castles at each other's gates** (`CFG.siege.close`) go to war sooner and their kings are less tough. With the usual numbers 5 of 9 matches of two barons on the balk were a draw, afterwards 1 of 12.
 - **The row of lands at the table is always there**, also when there is nothing to choose, so that the page never moves.
 - **Bots look for a level place for their extra cottages.** With fixed places half of them fell on slopes; the castle stopped at 60 people, and hard Gromisław won 3 of 16 matches against an easy one instead of all.

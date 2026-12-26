@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { beside } from './plots.ts';
 import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
@@ -351,6 +352,7 @@ export class Fauna {
       a.scare = Math.max(0, a.scare - dt); a.gape = Math.max(0, (a.gape ?? 0) - dt); a.hop = Math.max(0, (a.hop ?? 0) - dt);
       if (a.rival) this.joust(a, dt); if (a.kind === 'ibex' && (a.act !== undefined || this.all.some((q) => q.rival === a && q.act !== undefined))) continue;
       this.trick(a, dt); if (a.perch !== undefined) roost(a, dt); else if (a.act !== undefined) a.v = 0; else if (a.fly) soar(a, dt); else if (a.lead) trail(a, dt); else if (!a.gape) step(a, dt); else a.v = 0;
+      if (!a.fly && !a.swims && a.perch === undefined) { const by = beside(p); if (by) { p.x = by.x; p.z = by.z; p.y = height(by.x, by.z); a.to = by; } }
       if (a.pond && a.kind === 'frog') { const wet = Math.hypot(p.x - a.pond.x, (p.z - a.pond.z) / 0.86) < a.pond.r * 0.94 && a.air < 0 && !a.pond.dry?.(); if (wet && !a.wet) this.plop(p.x, p.y + 0.1, p.z); a.wet = wet; } pose(a, dt, time + a.seed); flourish(a, dt, time + a.seed);
     }
     this.leap(dt, view);
@@ -476,7 +478,7 @@ function pose(a: Creature, dt: number, t: number) {
 }
 /** Swimmers, birds in the air and frogs at a pond mind their own places. */
 const apart = (a: Creature) => !!(a.swims || a.fly || a.lead || a.perch !== undefined || a.act !== undefined || a.rival || a.kind === 'ibex' || a.kind === 'fish' || (a.kind === 'frog' && a.pond));
-const open = (p: P) => !solid(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && OUTCROPS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
+const open = (p: P) => !solid(p) && !beside(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && OUTCROPS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
 /** An animal in the middle of something, for the stand of `gallery.ts`. */
 export function caught(kind: string, now: Partial<Creature>): Creature { const c: Creature = { ...animal(kind), kind, home: { x: 0, z: 0 }, to: { x: 0, z: 0 }, wait: 0, v: 0, scare: 0, phase: 1, air: -1, calm: 1, down: 0, seed: 0, ...now }; for (let i = 0; i < 60; i++) { pose(c, 0.05, 1); flourish(c, 0.05, 1); } return c; }
 export { geo as wildGeo, part as wildPart };

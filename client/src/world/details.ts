@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { H, W, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, OUTCROPS, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
+import { crate } from './scenes.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P } from '../../../shared/types.ts';
 import { C, Geo, duskify, rng, solidMat } from './geo.ts';
@@ -167,7 +168,7 @@ export function buildDetails() {
         else if (thing === 'stall') stall(g, r, CLOTH[k % 4]);
         else if (thing === 'cart') cart(g, r, biomeAt(h) === 'desert' ? '#c98a4a' : '#d9b45c');
         else if (thing !== 'kegs') prop(g, r, thing, snow);
-        else { for (const [x, z] of [[0, 0], [0.9, 0.2], [0.4, 0.9]]) keg(g, x, 0, z); g.box(0.9, 0.8, 0.9, '#a07a50', -1.1, 0.4, 0.2, [0, 0.3, 0]); g.box(0.7, 0.6, 0.7, '#8f6b47', -1, 1.1, 0.2, [0, 0.6, 0]); }
+        else { for (const [x, z] of [[0, 0], [0.9, 0.2], [0.4, 0.9]]) keg(g, x, 0, z); crate(g, -1.1, 0.42, 0.2, 0.84, 0.3); crate(g, -1, 1.18, 0.2, 0.62, 0.6); }
       });
       footprints.push({ x: p.x, z: p.z, r: 2.3 });
     }
@@ -190,7 +191,7 @@ export function buildDetails() {
       }
     }
     for (const q of ROCKS.slice((half * ROCKS.length) / 2, ((half + 1) * ROCKS.length) / 2)) {
-      const a = r() * 6.283, p = { x: q.x + Math.cos(a) * 8.6, z: q.z + Math.sin(a) * 8.6 };
+      const a = r() * 6.283, p = { x: q.x + Math.cos(a) * 9.6, z: q.z + Math.sin(a) * 9.6 };
       if (!blocked(p) && roadDist(p) > 3 && levelSite(p, 1.5, 0.06)) {
         put(p, a, () => { cart(g, r, '#a8abb8'); g.cyl(0.05, 0.05, 1.5, 5, '#8a5f3c', 1.5, 0.75, 0.4, [0, 0, 0.3]); g.box(0.9, 0.12, 0.14, '#9aa2b4', 1.3, 1.45, 0.4, [0, 0, 0.3]); });
         footprints.push({ x: p.x, z: p.z, r: 2.2 });
