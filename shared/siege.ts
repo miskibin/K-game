@@ -71,10 +71,12 @@ export function clash(t: Thing, q: Thing): boolean {
 export const siteOf = (hamlet: number) => SITES.map((q, i) => [dist(q, HAMLETS[hamlet]), i]).sort((a, b) => a[0] - b[0])[0][1];
 
 /** Why something cannot be built. */
-export type Bar = 'ground' | 'steep' | 'close' | 'castle' | 'taken';
+export type Bar = 'ground' | 'far' | 'steep' | 'close' | 'castle' | 'taken';
+/** A kingdom has its borders. Only stone may be fetched from anywhere. */
+export const within = (t: Thing, own: P) => t.kind === 'quarry' || dist(t, own) <= S.land;
 /** What stands in the way of a building, as far as its owner knows: the rival castles, the soldiers and the buildings that he can see. The page asks the same question. */
-export function barred(t: Thing, castles: readonly P[], soldiers: readonly P[], things: readonly Thing[]): Bar | null {
-  if (castles.some((h) => dist(h, t) < S.keepOut)) return 'castle'; if (!fits(t)) return steep(t) ? 'steep' : 'ground'; if (things.some((q) => clash(t, q))) return 'taken'; return soldiers.some((f) => dist(f, t) < S.foeGap) ? 'close' : null;
+export function barred(t: Thing, own: P, castles: readonly P[], soldiers: readonly P[], things: readonly Thing[]): Bar | null {
+  if (castles.some((h) => dist(h, t) < S.keepOut)) return 'castle'; if (!within(t, own)) return 'far'; if (!fits(t)) return steep(t) ? 'steep' : 'ground'; if (things.some((q) => clash(t, q))) return 'taken'; return soldiers.some((f) => dist(f, t) < S.foeGap) ? 'close' : null;
 }
 
 // ---------- rules ----------
@@ -120,7 +122,7 @@ export class Siege extends Sim {
   private built = () => this.units.filter((u) => u.alive && BUILT.has(u.role));
   /** Rival soldiers this side can see. */
   private menace(side: Side) { return this.units.filter((u) => u.alive && u.side !== WILD && !this.friend(u.side, side) && u.folk < 0 && isPerson(u.role) && this.visibleTo(side, u)); }
-  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null { return barred(t, this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
+  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null { return barred(t, CASTLES[side], this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
   /** The first blow of a hammer: from now on the scaffold is there for everybody. Only now does it show if something unseen stood in the way. */
   private start(b: Unit): boolean {
     const t = this.thing(b); if (this.built().some((q) => q !== b && q.role !== 'trap' && q.built > 0 && clash(t, this.thing(q)))) { this.kill(b); this.pay(b.side, 'wood', S.cost[b.role as Work].wood, b, false); this.emit(b.side, { e: 'denied', why: 'taken' }); return false; }
@@ -344,7 +346,7 @@ export class Siege extends Sim {
   // ---------- fighting ----------
   protected override scale(h: Hit) {
     const by = h.by?.role, t = h.to.role; if (t === 'ram') return h.kind === 'arrow' ? S.arrowOnRam : 1; const high = this.above(h.to) && !(h.by && this.above(h.by)) && (h.kind === 'arrow' || h.kind === 'magic' || h.kind === 'bomb') ? S.highShield : 1; if (!BUILT.has(t)) return by === 'ram' ? 0 : high * (h.by ? 1 + S.hill.deal * uphill(h.from, h.to) : 1); if (by === 'archer') return 0.12;
-    const k = isWall(t) || t === 'tower' ? S.onWall : S.onHouse; return by === 'ram' ? k.ram : h.kind === 'bomb' ? k.bomb : k.other;
+    const k = isWall(t) || t === 'tower' ? S.onWall : S.onHouse; return (h.to.built < 1 ? S.frail : 1) * (by === 'ram' ? k.ram : h.kind === 'bomb' ? k.bomb : k.other);
   }
   /** Several archers in the keep, each with a target of his own while there are enough. */
   protected override walls() {
