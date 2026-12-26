@@ -64,16 +64,26 @@ export function barracksGeo(side: Side, yard = false, land: Biome = 'meadow') {
 }
 /** Homes differ in walls, roofs, size and in what stands in the yard. */
 /** Tops of the chimneys, one for each look of a cottage. */
-export const CHIMNEY: [number, number, number][] = [[1.11, 6.4, -1.6], [-1.84, 7.6, -1.6], [1.2, 6.1, -1.6], [-1.9, 6.5, -1.6], [0.81, 7.2, -1.6]];
-export const KINDS = { cottage: 5, farm: 4, hut: 2 } as const;
+export const CHIMNEY: [number, number, number][] = [[1.11, 6.4, -1.6], [-2.02, 9.5, -1.6], [1.2, 7.3, -1.6], [-1.9, 6.5, -1.6], [0.81, 7.2, -1.6], [-2.08, 9.5, -1.6]];
+export const KINDS = { cottage: 6, farm: 4, hut: 2 } as const;
 export function cottageGeo(side: Side, v = 0) {
   const g = new Geo(52 + v * 7), r = rng(15 + v * 31), s = WORN[side], q = [
-    { w: 2.75, d: 2.1, top: 3.5, wall: '#cbc2b4', roof: ['#b0905e', '#a88858', '#9c7e50'], thatch: true, stone: false }, { w: 2.4, d: 2, top: 4.7, wall: '#d6c39c', roof: ['#8f5a48', '#9c6552', '#824f40'], thatch: false, stone: false },
-    { w: 2.9, d: 1.9, top: 3.2, wall: C.stone, roof: ['#667086', '#5b6478', '#707a90'], thatch: false, stone: true }, { w: 2.5, d: 2.25, top: 3.6, wall: '#b9c0ae', roof: ['#a07a4a', '#937043', '#ad8653'], thatch: true, stone: false }, { w: 2.2, d: 2.1, top: 4.3, wall: '#d9cdbd', roof: ['#6f7d5a', '#7a8963', '#647150'], thatch: false, stone: false }][v], { w, d, top } = q, rise = q.thatch ? 2.1 : 1.8;
+    { w: 2.75, d: 2.1, top: 3.5, wall: '#cbc2b4', roof: ['#b0905e', '#a88858', '#9c7e50'], thatch: true, stone: false }, { w: 2.7, d: 2, top: 6.6, wall: '#d6c39c', roof: ['#8f5a48', '#9c6552', '#824f40'], thatch: false, stone: false },
+    { w: 2.9, d: 1.9, top: 4.4, wall: C.stone, roof: ['#667086', '#5b6478', '#707a90'], thatch: false, stone: true }, { w: 2.5, d: 2.25, top: 3.6, wall: '#b9c0ae', roof: ['#a07a4a', '#937043', '#ad8653'], thatch: true, stone: false }, { w: 2.2, d: 2.1, top: 4.3, wall: '#d9cdbd', roof: ['#6f7d5a', '#7a8963', '#647150'], thatch: false, stone: false },
+    { w: 2.8, d: 2.2, top: 6.6, wall: '#e1d5bc', roof: ['#53677a', '#637789', '#485969'], thatch: false, stone: false }][v], { w, d, top } = q, rise = q.thatch ? 2.1 : 1.8;
   g.at(-0.4, 0, -0.9, 0, () => {
     g.box(w * 2 + 0.4, 0.9, d * 2 + 0.4, C.stoneDark, 0, 0.35, 0); g.box(w * 2, top - 0.6, d * 2, q.wall, 0, 0.65 + (top - 0.6) / 2, 0, undefined, 0.02); if (q.stone) masonry(g, r, w * 2 + 0.05, d * 2 + 0.05, 0.9, top, 26); const beam = top - 0.7;
     for (const k of [-1, 1]) { g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-d, top, w], [d, top, w], [0, top + rise, w], q.stone ? C.stoneLight : q.wall); if (!q.stone) for (const o of [-1, 0, 1]) g.box(0.18, beam, 0.14, C.timber, o * (d - 0.1), 0.7 + beam / 2, w + 0.04); g.box(d * 2, 0.22, 0.18, C.timber, 0, top, w + 0.04); }); g.at(0, 0, 0, k > 0 ? 0 : Math.PI, () => { if (!q.stone) for (const o of [-1, -0.15, 1]) g.box(0.18, beam, 0.14, C.timber, o * (w - 0.1), 0.7 + beam / 2, d + 0.04); g.box(w * 2, 0.22, 0.18, C.timber, 0, top - 0.06, d + 0.04); if (top > 4) g.box(w * 2, 0.2, 0.18, C.timber, 0, 2.75, d + 0.05); }); }
     gable(g, r, w, d, top, rise, q.roof, q.thatch); const dx = v % 2 ? w * 0.5 : -w * 0.56; g.at(dx, 0.6, d + 0.05, 0, () => door(g, 1.1, 2.1, s.cloak)); g.at(-dx * 0.8, top > 4 ? 1.75 : 2.25, d + 0.04, 0, () => pane(g, g, r, s.cloak)); g.at(w + 0.04, 2.25, 0, Math.PI / 2, () => pane(g, g, r, s.cloak)); if (top > 4) for (const o of [-0.5, 0.5]) g.at(o * w, 3.55, d + 0.04, 0, () => pane(g, g, r, s.cloak, false));
+    if (top > 6) {
+      // The top storey projects slightly beyond the beams, with paired front windows.
+      g.box(w * 2 + 0.24, 0.26, d * 2 + 0.32, C.timberDark, 0, 4.42, 0);
+      for (const k of [-1, 1]) {
+        g.at(k * w * 0.5, 5.42, d + 0.05, 0, () => pane(g, g, r, s.cloak, false));
+        g.at(k * (w + 0.05), 5.42, 0, k * Math.PI / 2, () => pane(g, g, r, s.cloak, false));
+        g.box(0.15, 2.6, 0.15, C.timber, k * w * 0.49, 5.5, -d - 0.04, [0, 0, k * 0.94]);
+      }
+    }
     const cx = v % 2 ? -w * 0.6 : w * 0.55; g.box(0.75, 2.6, 0.75, v === 3 ? '#9a6a52' : C.stone, cx, top + 1.5, -0.7); g.box(1, 0.2, 1, C.stoneLight, cx, top + 2.8, -0.7); g.at(dx, top > 4 ? 2.9 : 3.3, d + 0.12, 0, () => cloth(g, s, 0.6, 0.8)); if (v === 1) { g.box(2.6, 0.12, 0.9, '#8f6b47', -0.4, 2.8, d + 0.5); for (let i = 0; i < 5; i++) g.box(0.1, 0.8, 0.1, C.timberDark, -1.6 + i * 0.6, 3.2, d + 0.9); g.box(2.6, 0.1, 0.1, C.timber, -0.4, 3.6, d + 0.9); }
   });
   const fence = () => { for (let i = 0; i < 9; i++) { g.box(0.14, 0.9, 0.14, C.timberDark, -3.5 + i * 0.87, 0.42, 3.75); if (i < 8) for (const y of [0.35, 0.7]) g.box(0.86, 0.1, 0.07, C.timber, -3.06 + i * 0.87, y, 3.75); } }, wood = (x: number, z: number) => g.at(x, 0, z, 0, () => { for (let k = 0; k < 9; k++) g.cyl(0.15, 0.15, 1.1, 6, k % 2 ? '#a07a58' : '#8a6448', 0, 0.18 + Math.floor(k / 3) * 0.28, (k % 3) * 0.31, [0, 0, Math.PI / 2]); });

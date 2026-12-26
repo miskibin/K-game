@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../shared/bot.ts';
 import { FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
+import { Siege } from '../shared/siege.ts';
 import { Sim } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
 
@@ -97,4 +98,9 @@ test('falling fire is told only to those who see the spot, and only as a place',
   const s = new Sim(4, ['king']), w = s.add(0, 'witch', { x: -8, z: -44 }), t = s.add(1, 'knight', { x: 0, z: -44 }); s.order(0, { t: 'attack', ids: [w.id], target: s.view(0).foes[0]?.id ?? t.id }); let seen = 0;
   for (let i = 0; i < 120; i++) { s.step(); for (const side of [0, 1] as const) for (const e of s.view(side).events) if (e.e === 'blast') { seen++; assert.deepEqual(Object.keys(e).sort(), ['e', 'x', 'z']); assert.ok(s.sees(side, e)); } }
   assert.ok(seen > 0);
+});
+
+test('how soldiers were told to behave is known to their own player only, and nobody can change it for others', () => {
+  const s = new Siege(3), u = s.add(0, 'knight', { x: -60, z: -20 }), r = s.add(0, 'ram', { x: -60, z: -15 }), e = s.add(1, 'knight', { x: -50, z: -20 }); s.order(1, { t: 'stance', ids: [u.id], stance: 'hold' }); s.order(0, { t: 'stance', ids: [u.id, r.id, e.id], stance: 'fury' }); s.step();
+  const mine = s.view(0).units; assert.equal(mine.find((q) => q.id === u.id)!.stance, 'fury'); assert.equal(mine.find((q) => q.id === r.id)!.stance, undefined); assert.equal(s.view(1).units.find((q) => q.id === e.id)!.stance, undefined); assert.ok(s.view(1).foes.length); assert.ok(!JSON.stringify(s.view(1)).includes('stance'));
 });

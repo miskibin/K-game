@@ -65,7 +65,7 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
   });
   return [...out, ...todo.map((q) => q[1]), ...pits];
 }
-const FIGHT: Role[] = ['knight', 'witch', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
+const FIGHT: Role[] = ['knight', 'bomber', 'thief'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
 /** The bot of the stronghold mode. It plays from the same snapshot as a human and never sees the simulation. */
 export class Warlord {
@@ -80,6 +80,15 @@ export class Warlord {
   private to = (x: number, z: number): P => { const c = CASTLES[this.side], [a, b] = [[1, 1], this.duo ? [-1, -1] : [-1, 1], [-1, -1], [1, -1]][this.side]; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   private foes: Side[]; private duo = true; private foe: Side = 0; private ours = (o: Side | null) => o !== null && !this.foes.includes(o);
+
+  checkpoint() {
+    return Object.fromEntries(Object.entries(this).filter(([, value]) => typeof value !== 'function'));
+  }
+  restore(state: Record<string, unknown>) {
+    const { wits, ...rest } = state;
+    Object.assign(this, rest);
+    Object.assign(this.wits, wits);
+  }
 
   due(time: number) { return time >= this.next; }
   think(s: Snapshot): Order[] {
@@ -165,7 +174,11 @@ export class Warlord {
       const w = this.war!, near = walls.filter((q) => isWall(q.kind) && dist(q, keep) < 60).length, home = CASTLES[this.side], d = dist(home, keep), meet = { x: keep.x + ((home.x - keep.x) / d) * 92, z: keep.z + ((home.z - keep.z) / d) * 92 };
       if (!w.on && (!rams.length || s.time - w.since > 190 || (rams.some((r) => dist(r, meet) < 20) && army.filter((u) => dist(u, meet) < 34).length > army.length * 0.6))) { w.on = s.time; w.walls = near; }
       const open = !rams.length || near < w.walls || walls.some((q) => q.ladder) || (w.on > 0 && s.time - w.on > 110);
-      if (!w.on) { this.send(s, army.filter((u) => dist(u, meet) > 14), out, { t: 'move', ids: [], ...meet }, 6); this.send(s, rams.filter((u) => dist(u, meet) > 12), out, { t: 'move', ids: [], ...meet }, 6); return; }
+      if (!w.on) {
+        // Rams that are close to the soldiers go in one column with them; the others catch up alone.
+        const go = (us: MyUnit[]) => this.send(s, us, out, { t: 'move', ids: [], ...meet }, 6), men = army.filter((u) => dist(u, meet) > 14), carts = rams.filter((u) => dist(u, meet) > 12), by = carts.filter((r) => men.filter((u) => dist(u, r) < 30).length >= 4), group = by.length ? men.filter((u) => by.some((r) => dist(u, r) < 40)) : [];
+        if (by.length) go([...group, ...by]); go(men.filter((u) => !group.includes(u))); go(carts.filter((r) => !by.includes(r))); return;
+      }
       if (open) this.send(s, army, out, { t: 'move', ids: [], ...there }, 6); else this.send(s, army.filter((u) => dist(u, rams[0]) > 12), out, { t: 'move', ids: [], x: rams[0].x, z: rams[0].z }, 3);
     }
     for (const r of rams) {
@@ -195,6 +208,6 @@ export class Warlord {
     if (!s.free || s.queue.length > (easy ? 0 : this.level === 'hard' ? 2 : 1) || !own.some((t) => t.kind === 'barracks' && t.built >= 1)) return; if (s.stock.wood < 45 && men > 9) return;
     if (rams < (easy ? 2 : Math.min(way.rams, 1 + Math.floor(s.time / 330))) && men >= 9 && s.time > (easy ? 480 : 240)) { buy('ram'); return; } if (men >= CFG.bots.skill[this.level].army) return;
     if (lads < (s.time > 1200 ? 4 : 2) && rams > 0 && !easy && s.time > 480 && men > 12) { buy('ladder'); return; } if (bows < way.bows && bows * way.mix < men && own.filter((t) => isWall(t.kind)).length > 10) { buy('archer'); return; }
-    const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, k = n('knight'), w = n('witch'), t = n('thief'); buy(w * 2 < k ? 'witch' : t * 3 < k ? 'thief' : 'knight');
+    const n = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length, k = n('knight'), w = n('bomber'), t = n('thief'); buy(w * 2 < k ? 'bomber' : t * 3 < k ? 'thief' : 'knight');
   }
 }

@@ -18,7 +18,7 @@ import { chestGeo } from './wonders.ts';
 const PX = 128;
 type Shot = { parts: { g: THREE.BufferGeometry; at?: [number, number, number] }[]; y: number; r: number; yaw?: number; pitch?: number };
 const one = (g: Geo, y: number, r: number, yaw = 0.45, pitch = 0.2): Shot => ({ parts: [{ g: g.build() }], y, r, yaw, pitch });
-const ROLES = { king: [2.72, 0.86], knight: [2.72, 0.84], thief: [2.6, 0.74], witch: [2.86, 1.08], peasant: [2.56, 0.9], archer: [2.62, 0.95] } as const;
+const ROLES = { king: [2.72, 0.86], knight: [2.72, 0.84], thief: [2.6, 0.74], witch: [2.86, 1.08], peasant: [2.56, 0.9], archer: [2.62, 0.95], bomber: [2.62, 0.98] } as const;
 
 function people(s: Skin): Record<string, Shot> {
   const out: Record<string, Shot> = { unknown: { parts: [{ g: cloak(s) }, { g: hood(s), at: [0, 2.12, 0] }], y: 2.38, r: 0.88, yaw: 0.35, pitch: 0.05 } };

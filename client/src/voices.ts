@@ -29,24 +29,28 @@ const takes = (l: Line) => { let n = 0; while (recorded(file(l, n + 1))) n++; re
  */
 export class Voices {
   on = true;
-  private bank = new Map<string, AudioBuffer>(); private last = new Map<Line, number>(); private busy = 0; private rest = 0; private now: { s: AudioBufferSourceNode; g: GainNode } | null = null; private ctx: AudioContext; private out: AudioNode; private base: string;
+  private bank = new Map<string, AudioBuffer>(); private last = new Map<Line, number[]>(); private busy = 0; private rest = 0; private now: { s: AudioBufferSourceNode; g: GainNode } | null = null; private ctx: AudioContext; private out: AudioNode; private base: string;
   constructor(ctx: AudioContext, out: AudioNode, base: string) { this.ctx = ctx; this.out = out; this.base = base; }
   async load() {
-    const all = LINES.flatMap((l) => Array.from({ length: takes(l) }, (_, i) => file(l, i + 1)));
+    const all = [...LINES].sort((a, b) => Number(b.endsWith('-start')) - Number(a.endsWith('-start'))).flatMap((l) => Array.from({ length: takes(l) }, (_, i) => file(l, i + 1)));
     await Promise.all(all.map(async (f) => { try { const r = await fetch(`${this.base}${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* silence is fine */ } }));
   }
+  ready(l: Line, n: number) { return !this.on || !this.has(l) || this.bank.has(file(l, n)); }
   /** False where a language has no recording of a line. */
   has(l: Line) { return takes(l) > 0; }
-  /** Any loaded take but the last one. Takes without a file are passed over. */
-  private take(l: Line) { const all = Array.from({ length: takes(l) }, (_, i) => i).filter((i) => this.bank.has(file(l, i + 1))), prev = this.last.get(l), pool = all.length > 1 ? all.filter((i) => i !== prev) : all; if (!pool.length) return null; const i = pool[Math.floor(Math.random() * pool.length)]; this.last.set(l, i); return file(l, i + 1); }
+  /** A loaded take that was not among the last few, so that a battle is many people and not one. Takes without a file are passed over. */
+  private take(l: Line) {
+    const all = Array.from({ length: takes(l) }, (_, i) => i).filter((i) => this.bank.has(file(l, i + 1))); if (!all.length) return null;
+    const said = this.last.get(l) ?? [], past = said.slice(Math.max(0, said.length - Math.floor(all.length / 2))), pool = all.filter((i) => !past.includes(i)), i = pool[Math.floor(Math.random() * pool.length)]; this.last.set(l, [...past, i]); return file(l, i + 1);
+  }
   private start(l: Line, vol: number, rate = 1, f = this.take(l)) {
     const b = f && this.bank.get(f); if (!b || vol < 0.02) return null;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol * level(f); s.connect(g).connect(this.out); s.start(); return { s, g, time: b.duration / rate };
   }
   /** One of the player's own people answers. */
   reply(line: string, chance = 1, rate = 1) {
-    const t = this.ctx.currentTime; if (!this.on || !known(line) || t < this.busy || t < this.rest || Math.random() > chance) return;
-    const p = this.start(line, 0.8, rate); if (!p) return; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1.6;
+    const t = this.ctx.currentTime; if (!this.on || !known(line) || t < this.busy || t < this.rest || Math.random() > chance) return false;
+    const p = this.start(line, 0.8, rate); if (!p) return false; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1.6; return true;
   }
   /** News cut in on small talk. */
   news(line: Line, vol = 0.85) {

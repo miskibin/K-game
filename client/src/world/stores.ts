@@ -28,9 +28,19 @@ export function barnGeo(side: Side) {
   for (const k of [-1, 1]) g.at(k * (w - 0.42), 3.5, FRONT + 0.16, 0, () => cloth(g, s, 0.6, 1.5)); return g.ground(0.66, 2.4);
 }
 export function shedGeo(side: Side) {
-  const g = new Geo(54), r = rng(17), s = WORN[side], w = 2.75, top = 3.9; base(g, r, w + 0.2); walls(g, w, top, '#8a6446', C.timberDark);
+  const g = new Geo(54), r = rng(17), s = WORN[side], w = 3.05, top = 5.95; base(g, r, w + 0.2); walls(g, w, top, '#8a6446', C.timberDark);
   for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { for (let i = 0; i < 7; i++) g.box(0.6, top - FLOOR, 0.08, i % 2 ? '#94704f' : '#7e5b40', (i - 3) * 0.64 + k * 0.8, FLOOR + (top - FLOOR) / 2, w + 0.1, undefined, 0.08); });
   g.at(0, 0, -0.8, 0, () => { for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => g.tri([-2.3, top, w], [2.3, top, w], [0, top + 1.8, w], '#7e5b40')); gable(g, r, w, 2.3, top, 1.8, ['#667086', '#5b6478', '#707a90'], false); });
+  // A timber loft over the loading doors keeps the delivery lane clear.
+  g.box(2 * w + 0.24, 0.3, 0.34, C.timberDark, 0, 3.86, FRONT + 0.04);
+  g.box(2 * w, top - 4, 0.2, '#996e48', 0, (top + 4) / 2, FRONT);
+  for (const k of [-1, 1]) {
+    g.box(0.25, 0.28, 4.9, C.timberDark, k * w, 3.86, -0.8);
+    g.box(0.23, 4.65, 0.18, C.timberDark, k * w, 2.42, -3.08);
+    g.box(0.18, 2.25, 0.22, C.timberDark, k * 1.9, 4.91, FRONT + 0.16, [0, 0, k * 0.76]);
+    g.box(0.8, 1.4, 0.16, '#553c30', k * 0.42, 4.82, FRONT + 0.19);
+    for (const y of [4.35, 5.25]) g.box(0.78, 0.12, 0.1, '#b58654', k * 0.42, y, FRONT + 0.31);
+  }
   // A crane over the door with a block of stone, and a log with its rings for a sign.
   g.box(0.24, 0.24, 2.6, C.timber, 0, top + 1.55, 1.5); g.box(0.2, 1.5, 0.2, C.timberDark, 0, top + 0.9, 1.1, [0.7, 0, 0]); g.box(0.05, 1, 0.05, '#d8c49a', 0, top + 0.95, 2.6); g.box(0.62, 0.5, 0.56, '#b9bcc8', 0, top + 0.25, 2.6, [0, 0.4, 0]);
   for (const k of [-1, 1]) g.at(k * (w - 0.42), 2.95, FRONT + 0.16, 0, () => cloth(g, s, 0.6, 1.4)); g.cyl(0.42, 0.42, 0.3, 11, '#7a553c', -1.35, top + 0.55, 1.95, [Math.PI / 2, 0, 0]); g.cyl(0.35, 0.35, 0.32, 11, '#e0bd8c', -1.35, top + 0.55, 1.97, [Math.PI / 2, 0, 0]); g.cyl(0.16, 0.16, 0.34, 9, '#c2966a', -1.35, top + 0.55, 1.98, [Math.PI / 2, 0, 0]); return g.ground(0.66, 2.4);

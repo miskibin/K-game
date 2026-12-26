@@ -4,7 +4,7 @@ import { isShop } from '../../shared/siege.ts';
 import { FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import type { Goods, P, Role, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
-import { CASTLE, type Game } from './game.ts';
+import { CASTLE, FIGHTERS, type Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { Forge, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
@@ -12,8 +12,8 @@ import { drawValley } from './minimap.ts';
 import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
-const ROLES: Role[] = ['king', 'knight', 'thief', 'witch', 'archer', 'peasant', 'ram', 'ladder'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'wood', 'stone'];
-const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
+const ROLES: Role[] = ['king', 'knight', 'thief', 'witch', 'bomber', 'archer', 'peasant', 'ram', 'ladder'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'wood', 'stone'];
+const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: goń każdego wroga'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
 
 /** Everything drawn over the valley during a match: pictures first, words only where a picture cannot do. */
 export class Hud {
@@ -42,7 +42,9 @@ export class Hud {
   modal: () => boolean = () => false;
   private game: Game | null = null;
 
+  readonly pauseButton: HTMLButtonElement;
   constructor(parent: HTMLElement, openMenu: () => void) {
+    this.pauseButton = btn('', openMenu, 'icon', { 'aria-label': tr('Pauza'), 'data-tip': tr('Pauza (Pause)'), html: ICON.pause });
     this.mapT = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height;
     for (const [k, icon, name, key] of QUICK) this.quick.push(el('button', { type: 'button', class: 'trick', 'aria-label': name, 'data-tip': `${name} (${key})`, onclick: () => this.game?.quick(k) }, el('i', { html: ICON[icon] }), ...(k === 'tower' ? [price({ wood: CFG.tower.cost[0].wood })] : k === 'wall' ? [price({ wood: CFG.wall.cost })] : k === 'trap' ? [price({ wood: CFG.trap.cost })] : k === 'crown' ? [price({ wood: CFG.crownCost })] : [])));
     this.orders.append(...this.quick);
@@ -50,7 +52,7 @@ export class Hud {
     this.map.addEventListener('pointerdown', (e) => { const go = (q: PointerEvent) => { const r = this.map.getBoundingClientRect(); this.game?.lookAt(((q.clientX - r.left) / r.width) * W - W / 2, ((q.clientY - r.top) / r.height) * H - H / 2); }; go(e); this.map.setPointerCapture(e.pointerId); this.map.onpointermove = go; this.map.onpointerup = () => { this.map.onpointermove = null; }; });
     this.root.append(this.labelBox, this.boxEl,
       el('div', { class: 'corner' }, el('div', { class: 'panel top' }, el('div', { class: 'chain' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))), ...WARES.slice(3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), el('hr'), this.purse('people', ICON.unknown, tr('Twoi ludzie'), tr('Zajęte i wszystkie miejsca. Więcej miejsca dają chaty.')), this.purse('free', ICON.peasant, tr('Wolni ludzie'), tr('Sami idą do pracy. W koszarach zostają żołnierzami.')), el('hr'), this.flags, this.boon, this.clock, this.sky, this.hams), this.goal, this.tutorial, this.parley.cards, this.toasts),
-      this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
+      this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, el('div', { class: 'panel map' }, this.map)), el('div', { class: 'mid' }, this.pick, this.keep), this.forge.root), this.banner, this.tipBox);
     this.pick.append(el('div', { class: 'chips' }), this.orders); this.keep.hidden = true;
@@ -84,8 +86,8 @@ export class Hud {
       c.hidden = !n.length; if (!n.length) continue; c.children[1].textContent = n.length > 1 ? String(n.length) : ''; const hp = n.reduce((k, v) => k + v.hp, 0) / n.length; (c.querySelector('s b') as HTMLElement).style.width = `${hp * 100}%`; c.classList.toggle('low', hp < 0.35);
     }
     if (us.length) {
-      const only = us.every((q) => q.role === 'king'), on = { food: us.every((q) => q.site !== null && q.site < FIELDS.length), wood: us.every((q) => q.site !== null && q.site >= FIELDS.length), guard: us.every((q) => q.guard), crown: us.some((q) => q.crown > 0), tower: g.placing === 'tower', wall: g.placing === 'wall', trap: g.placing === 'trap' };
-      QUICK.forEach(([k], i) => { const b = this.quick[i]; b.hidden = (only && (k === 'guard' || k === 'crown')) || (g.siege && (k === 'food' || k === 'wood' || k === 'crown' || k === 'tower' || k === 'wall' || k === 'trap')); b.disabled = (k === 'crown' && s.stock.wood < CFG.crownCost) || (k === 'tower' && s.stock.wood < CFG.tower.cost[0].wood) || (k === 'wall' && s.stock.wood < CFG.wall.cost) || (k === 'trap' && s.stock.wood < CFG.trap.cost); b.classList.toggle('on', on[k]); });
+      const men = us.filter((q) => FIGHTERS.includes(q.role)), only = us.every((q) => q.role === 'king'), on = { food: us.every((q) => q.site !== null && q.site < FIELDS.length), wood: us.every((q) => q.site !== null && q.site >= FIELDS.length), guard: us.every((q) => q.guard), fury: men.length > 0 && men.every((q) => q.stance === 'fury'), hold: men.length > 0 && men.every((q) => q.stance === 'hold'), crown: us.some((q) => q.crown > 0), tower: g.placing === 'tower', wall: g.placing === 'wall', trap: g.placing === 'trap' };
+      QUICK.forEach(([k], i) => { const b = this.quick[i]; b.hidden = (only && (k === 'guard' || k === 'crown')) || ((k === 'fury' || k === 'hold') && (!g.siege || !men.length)) || (g.siege && (k === 'food' || k === 'wood' || k === 'crown' || k === 'tower' || k === 'wall' || k === 'trap')); b.disabled = (k === 'crown' && s.stock.wood < CFG.crownCost) || (k === 'tower' && s.stock.wood < CFG.tower.cost[0].wood) || (k === 'wall' && s.stock.wood < CFG.wall.cost) || (k === 'trap' && s.stock.wood < CFG.trap.cost); b.classList.toggle('on', on[k]); });
     }
     if (!t && !home) { this.keepKey = ''; return; }
     const level = home ? s.castle : t!.level, stone = !home && (t!.kind === 'wall' || t!.kind === 'gate'), max = home ? 3 : t!.kind === 'tower' ? 3 : stone ? 1 : 0, next: Partial<Stock> | undefined = g.siege ? (t!.kind === 'tower' ? S.towerUp[level] : stone && !level ? { stone: S.wallStone } : undefined) : home ? CFG.fort.cost[level] : t!.kind === 'tower' ? CFG.tower.cost[level + 1] : stone && !level ? { wood: CFG.wall.stone } : undefined;

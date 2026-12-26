@@ -21,6 +21,15 @@ export class Bot {
   /** The home of the closest rival who is still in the game. */
   private foeHome(s: Snapshot): P { const h = HOMES[this.side]; return HOMES[this.foes.filter((q) => !s.out[q]).sort((a, b) => dist(HOMES[a], h) - dist(HOMES[b], h))[0] ?? this.foes[0]]; }
 
+  checkpoint() {
+    return Object.fromEntries(Object.entries(this).filter(([, value]) => typeof value !== 'function'));
+  }
+  restore(state: Record<string, unknown>) {
+    const { wits, ...rest } = state;
+    Object.assign(this, rest);
+    Object.assign(this.wits, wits);
+  }
+
   /** Footprints are found by looking, so he looks several times a second. */
   due(time: number) { return Math.round(time * 10) % 3 === 0; }
   think(s: Snapshot): Order[] {
@@ -120,9 +129,9 @@ export class Bot {
 
   private buy(s: Snapshot, men: number, hands: number, out: Order[]) {
     if (s.units.length + s.queue.length >= (this.level === 'easy' ? 18 : s.limit)) return;
-    const more = s.queue.filter((q) => q.role === 'peasant').length, ok = (r: Buyable) => s.stock.food >= CFG.cost[r].food && s.stock.wood >= CFG.cost[r].wood, count = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length;
+    const more = s.queue.filter((q) => q.role === 'peasant').length, ok = (r: Exclude<Buyable, 'bomber'>) => s.stock.food >= CFG.cost[r].food && s.stock.wood >= CFG.cost[r].wood, count = (r: Role) => s.units.filter((u) => u.role === r).length + s.queue.filter((q) => q.role === r).length;
     if (hands + more < (this.level === 'easy' ? 5 : this.way.hands + (this.level === 'hard' ? 3 : 0)) && s.time < 480) { if (ok('peasant') && (men > hands - 2 || s.time < 60 || hands < 3)) { out.push({ t: 'buy', role: 'peasant' }); return; } }
-    const wish: Buyable = count('witch') >= (count('knight') + count('witch')) * this.way.witch - 0.5 ? 'knight' : count('thief') < 1 ? 'thief' : 'witch';
+    const wish: Exclude<Buyable, 'bomber'> = count('witch') >= (count('knight') + count('witch')) * this.way.witch - 0.5 ? 'knight' : count('thief') < 1 ? 'thief' : 'witch';
     if (ok(wish)) out.push({ t: 'buy', role: wish });
     else if (this.level !== 'easy' && s.time > this.crownAt && s.stock.wood > CFG.crownCost + 14) { const u = s.units.find((q) => q.role === 'peasant' && !q.crown); this.crownAt = s.time + this.way.crowns + this.rnd() * 60; if (u) out.push({ t: 'crown', id: u.id }); }
   }
