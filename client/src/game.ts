@@ -100,7 +100,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.workplaces([], this.stage.cam); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.fauna.onCall = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -114,7 +114,7 @@ export class Game {
       if (light.dusk !== this.stage.time) this.stage.setTime(light.dusk);
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
     if (!this.snap) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
-    if (this.siege) this.stage.stores?.set(this.side, s.stock); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.sfx.voices.news(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
+    if (this.siege) this.stage.stores?.set(this.side, s.stock); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
     const seen = new Set<string>();
     const put = (key: string, side: Side, u: { x: number; z: number; mode: MyUnit['mode']; masked: boolean }, role: Role | null) => {
       seen.add(key);
@@ -303,7 +303,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'deal': { this.sfx.coin(); const name = this.nameOf(e.with), gift = !Object.keys(e.gave).length || !Object.keys(e.got).length; h.toast(gift ? (e.asked ? tr('Dar wysłany: {name}', { name }) : tr('Dar od: {name}', { name })) : tr('Umowa zawarta: {name}', { name }), 'good'); if (!gift && !(e.asked && this.rival?.answer(e.with, true))) this.advise('news-deal', 40); const c = GRANARIES[this.side]; (Object.keys(e.got) as (keyof typeof e.got)[]).forEach((k, i) => this.pops.push({ x: c.x + i * 3, z: c.z, t: performance.now() + i, el: `+${e.got[k]}`, kind: k })); break; }
       case 'fate': this.sfx.coin(); h.toast(T.FATE_NEWS[e.news].replace('{name}', this.nameOf(e.who)), /^(gift|captives|guests|loot|thanks|betWon|bidWon|cook|lent|repaid|paid|letter)$/.test(e.news) ? 'good' : /^(alone|betOn)$/.test(e.news) ? '' : 'bad'); break;
       case 'refused': this.sfx.no(); h.toast(tr('Odmowa: {name}', { name: this.nameOf(e.by) }), 'bad'); if (!this.rival?.answer(e.by, false)) this.advise('news-refused', 40); break;
-      case 'pact': { const own = e.a === this.side || e.b === this.side, names = { a: this.nameOf(e.a), b: this.nameOf(e.b) }; if (own) { this.sfx.flag(true); this.sfx.voices.news('news-pact'); h.big(tr('Sojusz'), tr('{a} i {b}', names)); } else h.toast(`${tr('Sojusz')}: ${tr('{a} i {b}', names)}`); break; }
+      case 'pact': { const own = e.a === this.side || e.b === this.side, names = { a: this.nameOf(e.a), b: this.nameOf(e.b) }; if (own) { this.sfx.flag(true); this.advisor('news-pact'); h.big(tr('Sojusz'), tr('{a} i {b}', names)); } else h.toast(`${tr('Sojusz')}: ${tr('{a} i {b}', names)}`); break; }
       case 'truce': this.sfx.horn(); h.big(tr('Został tylko sojusz'), tr('Wspólnych wrogów już nie ma. Wygra ten, kto zostanie ostatni.')); break;
       case 'betrayed': {
         if (e.fair) { this.sfx.horn(); this.stage.shake(0.3); h.big(tr('Koniec sojuszu'), e.by === this.side ? tr('Dawni sojusznicy są teraz rywalami') : tr('{name} zrywa sojusz', { name: this.nameOf(e.by) })); break; }
@@ -762,7 +762,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (time >= this.nextComment && this.sfx.voices.reply(line, chance)) this.nextComment = time + 35;
   }
   private advised = new Map<Line, number>();
-  private advise(line: Line, gap: number) { const t = performance.now() / 1000; if (t < (this.advised.get(line) ?? 0)) return; this.advised.set(line, t + gap); this.sfx.voices.news(line); }
+  /** Routine news sits behind direct orders. A royal alarm still plays at full priority. */
+  private advisor(line: Line) {
+    const urgent = line === 'news-raid' || line === 'news-lostvillage';
+    this.sfx.voices.news(line, this.siege ? (urgent ? 0.76 : 0.53) : undefined);
+  }
+  private advise(line: Line, gap: number) { const t = performance.now() / 1000; if (t < (this.advised.get(line) ?? 0)) return; this.advised.set(line, t + gap); this.advisor(line); }
   private lacking(why: string) { const l = ({ food: 'news-nofood', wood: 'news-nowood', stone: 'news-nostone', limit: 'news-full' } as Record<string, Line>)[why]; if (l) this.advise(l, 25); }
   /** Whoever is clicked over and over loses patience. */
   private pokes = { role: '' as string, n: 0, t: 0 };
@@ -785,15 +790,18 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private overhear(dt: number) {
     if (this.siege && (this.workshopTimer -= dt) <= 0) {
       this.workshopTimer = 0.1;
-      if (!this.ended) this.sfx.battle(this.tension.front, this.stage.cam);
-      this.music.workplaces(this.snap!.towers, this.stage.cam, this.audibleSide);
+      if (!this.ended) {
+        this.sfx.battle(this.tension.front, this.stage.cam, this.snap!.units);
+        this.music.dialogue(this.sfx.voices.on && this.sfx.voices.talking);
+        this.music.town(this.snap!, this.stage.cam, this.audibleSide, this.stage.time);
+      }
     }
     if (this.siege && (this.gossip -= dt) < 0) {
       this.gossip = 24 + Math.random() * 18; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30 + earshot(c.d)), a = near[Math.floor(Math.random() * near.length)];
-      if (a && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.8 * Math.max(0.55, 1 - c.d / 220), 20); this.murmur = Math.max(this.murmur, 9); }
+      if (a && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.33 * this.near(a), 20); this.murmur = Math.max(this.murmur, 9); }
     }
-    if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (this.battle()) return;
-    const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
+    if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (this.battle() || (this.siege && v.talking)) return;
+    const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', this.siege ? 0.32 * this.near(HAMLETS[i]) : 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
     const kind = this.stage.fauna.nearest(c, 26); if (kind) v.world(voiceOf(kind), 0.34 * Math.max(0.35, 1 - c.d / 170), 4, 0.95 + Math.random() * 0.1);
   }
   refresh() { this.greet(); if (this.snap) this.hud.update(this.snap, this); }
