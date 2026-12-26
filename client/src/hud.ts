@@ -122,12 +122,16 @@ export class Hud {
   }
   ping(p: P, c: string) { this.pings.push({ p, c, t: performance.now() }); }
 
+  private drawn = new WeakMap<HTMLElement, { x: string; y: string; hp: number | null }>();
   labels(g: Game) {
     const seen = new Set<string>();
     for (const l of g.labels()) {
       seen.add(l.key); let e = this.labelMap.get(l.key); if (!e) { e = el('div', { class: 'label' }, el('i'), el('s', {}, el('b'))); this.labelMap.set(l.key, e); this.labelBox.append(e); }
-      const cls = `label ${l.cls} ${l.role} ${l.icon ? '' : 'bare'} ${l.hp === null ? '' : l.hp < 0.35 ? 'hp low' : 'hp'}`; if (e.className !== cls) e.className = cls; if (l.hp !== null) (e.children[1].firstElementChild as HTMLElement).style.width = `${l.hp * 100}%`;
-      e.style.transform = `translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px)`;
+      const cls = `label ${l.cls} ${l.role} ${l.icon ? '' : 'bare'} ${l.hp === null ? '' : l.hp < 0.35 ? 'hp low' : 'hp'}`; if (e.className !== cls) e.className = cls; const x = l.x.toFixed(1), y = l.y.toFixed(1);
+      let prev = this.drawn.get(e);
+      if (!prev) this.drawn.set(e, (prev = { x: '', y: '', hp: null }));
+      if (l.hp !== null && prev.hp !== l.hp) { (e.children[1].firstElementChild as HTMLElement).style.width = `${l.hp * 100}%`; prev.hp = l.hp; }
+      if (prev.x !== x || prev.y !== y) { e.style.transform = `translate(${x}px,${y}px)`; prev.x = x; prev.y = y; }
     }
     for (const [k, e] of this.labelMap) if (!seen.has(k)) { e.remove(); this.labelMap.delete(k); }
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boundScenery } from './bounds.ts';
 import { GROUND, Geo, duskify, rng, solidMat } from './geo.ts';
 import { noise2 as noise, shore, steepness } from './coast.ts';
 import { TREES } from './nature.ts';
@@ -30,16 +31,27 @@ export class Sea {
   group = new THREE.Group(); private ships: { m: THREE.Object3D; a: number; r: number; v: number }[] = []; private gulls: THREE.InstancedMesh; private o = new THREE.Object3D(); private flock = Array.from({ length: 26 }, (_, i) => ({ c: Math.floor(i / 5), a: Math.random() * 6.28, r: 5 + Math.random() * 9, h: 9 + Math.random() * 7, v: 0.35 + Math.random() * 0.2, k: Math.random() * 9 }));
   private nests: { x: number; z: number }[] = [];
   constructor() {
-    const r = rng(808), mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true })), leaf = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), o = this.o, byKind = new Map<number, THREE.Matrix4[]>();
+    const r = rng(808), mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true })), leaf = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), o = this.o;
     isles().forEach((q, i) => {
+      const byKind = new Map<number, THREE.Matrix4[]>();
       const { g, y } = island(q, i * 7.3 + 2), m = new THREE.Mesh(g, mat); m.position.set(q.x, 0, q.z); m.updateMatrix(); m.matrixAutoUpdate = false; this.group.add(m);
       for (let k = 0, n = 0; k < 900 && n < q.r * 1.1; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * q.r * 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d, h = y(x, z); if (h < 2.4 || h > q.h * 0.62 || noise(x * 0.06 + i, z * 0.06) < 0.42 || Math.abs(y(x + 1.5, z) - h) > 1.6) continue; n++; const s = 0.9 + r() * 0.5; o.position.set(q.x + x, h - 0.3, q.z + z); o.rotation.set(0, r() * 6, 0); o.scale.setScalar(s); o.updateMatrix(); const t = q.trees[Math.floor(r() * q.trees.length)]; if (!byKind.has(t)) byKind.set(t, []); byKind.get(t)!.push(o.matrix.clone()); }
+      for (const [k, list] of byKind) { const t = new THREE.InstancedMesh(TREES[k], leaf, list.length); list.forEach((q, i) => t.setMatrixAt(i, q)); boundScenery(t); this.group.add(t); }
     });
-    for (const [k, list] of byKind) { const t = new THREE.InstancedMesh(TREES[k], leaf, list.length); list.forEach((q, i) => t.setMatrixAt(i, q)); t.computeBoundingSphere(); this.group.add(t); }
     // Rocks worn by the surf, mostly below cliffs.
     const stone = new Geo(302).lump(1.3, '#8d8790', 0, 0.2, 0, 0.24, 1, 1.15).lump(0.8, '#a19aa0', 1.2, -0.1, 0.5, 0.24, 1, 0.8).lump(0.6, '#7d7680', -0.9, -0.2, 0.9, 0.24, 0, 0.8).build(), at: THREE.Matrix4[] = [];
     for (let i = 0; i < 4000 && at.length < 90; i++) { const x = (r() - 0.5) * 2 * GROUND.x, z = r() * (GROUND.n + GROUND.s) - GROUND.n, d = shore(x, z); if (d > -1 || d < -9 || r() > 0.2 + steepness(x, z)) continue; o.position.set(x, -1.5, z); o.rotation.set(0, r() * 6, 0); o.scale.set(0.6 + r() * 1.2, 0.6 + r() * 1.7, 0.6 + r() * 1.2); o.updateMatrix(); at.push(o.matrix.clone()); }
-    const rocks = new THREE.InstancedMesh(stone, mat, at.length); at.forEach((q, i) => rocks.setMatrixAt(i, q)); rocks.castShadow = rocks.receiveShadow = true; rocks.computeBoundingSphere(); this.group.add(rocks);
+    const coasts = new Map<string, THREE.Matrix4[]>();
+    for (const m of at) {
+      const key = `${Math.floor(m.elements[12] / 180)},${Math.floor(m.elements[14] / 180)}`;
+      if (!coasts.has(key)) coasts.set(key, []);
+      coasts.get(key)!.push(m);
+    }
+    for (const list of coasts.values()) {
+      const rocks = new THREE.InstancedMesh(stone, mat, list.length);
+      list.forEach((q, i) => rocks.setMatrixAt(i, q));
+      rocks.castShadow = rocks.receiveShadow = true; boundScenery(rocks); this.group.add(rocks);
+    }
     const hull = shipGeo().build(), wood = solidMat(); wood.side = THREE.DoubleSide; for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(hull, wood); m.scale.setScalar(1.15); m.rotation.order = 'YXZ'; this.group.add(m); this.ships.push({ m, a: i * 2.1 + 0.7, r: 34 + i * 16, v: 0.0045 - i * 0.0007 }); }
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.18, 0.42, 0.13, 0.05, 0.38, 0.13, -0.14, 0, 0, 0.18, 0.38, 0.13, -0.14, 0, 0, -0.14, 0.42, 0.13, 0.05, 0.95, 0.02, -0.16, 0.38, 0.13, -0.14, 0, 0, 0.18, -0.38, 0.13, -0.14, -0.42, 0.13, 0.05, 0, 0, 0.18, 0, 0, -0.14, -0.38, 0.13, -0.14, -0.42, 0.13, 0.05, -0.38, 0.13, -0.14, -0.95, 0.02, -0.16, 0, 0.04, 0.4, 0.06, 0, 0, -0.06, 0, 0, 0, 0.02, -0.4, -0.05, 0, 0, 0.05, 0, 0], 3));
     this.gulls = new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: '#f4f1ea', side: THREE.DoubleSide }), this.flock.length); this.gulls.frustumCulled = false; this.group.add(this.gulls);

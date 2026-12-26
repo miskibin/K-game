@@ -43,7 +43,7 @@ export const CASTLE = -1;
 const INDOORS = new Set<string | null>(['pour', 'scoop', 'knead', 'bake', 'lay', 'stroke', 'blow', 'forge', 'quench']);
 /** What flies up when a building is touched. */
 const PUFF: Partial<Record<string, [string, number]>> = { mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
-interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number }
+interface Actor { fig: Figure | Beast | Ram | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; think: number; leap: number }
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
 export interface Advice { icon: 'king' | 'archer' | 'ladder' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy'; text: string; at: P | null; pick?: number[]; urgent?: boolean }
@@ -114,7 +114,7 @@ export class Game {
       seen.add(key);
       let a = this.actors.get(key);
       if (!a) {
-        a = { fig: role === 'wolf' || role === 'troll' ? new Beast(role, u) : role === 'ram' ? new Ram(side) : role === 'rider' ? new Rider(side, Number(/\d+/.exec(key)?.[0] ?? 0)) : new Figure(side), buf: [], gone: 0, mine: null, foe: null, mate: null, step: 0, chop: 0, hold: 0, wait: 0, nap: this.actors.size % 3, x: u.x, z: u.z, lift: 0, shot: 0, id: Number(/\d+/.exec(key)?.[0] ?? 0), px: u.x, pz: u.z, ox: 0, oz: 0, duty: null, think: Math.random() * 0.3, leap: 0 }; a.fig.root.position.set(u.x, standY(u.x, u.z), u.z); a.fig.heading = Math.atan2(-u.x, -u.z); a.fig.root.rotation.y = a.fig.heading;
+        a = { fig: role === 'wolf' || role === 'troll' ? new Beast(role, u) : role === 'ram' ? new Ram(side) : role === 'rider' ? new Rider(side, Number(/\d+/.exec(key)?.[0] ?? 0)) : new Figure(side), buf: [], gone: 0, mine: null, foe: null, mate: null, step: 0, chop: 0, hold: 0, wait: 0, nap: this.actors.size % 3, ground: standY(u.x, u.z), x: u.x, z: u.z, lift: 0, shot: 0, id: Number(/\d+/.exec(key)?.[0] ?? 0), px: u.x, pz: u.z, ox: 0, oz: 0, duty: null, think: Math.random() * 0.3, leap: 0 }; a.fig.root.position.set(u.x, a.ground, u.z); a.fig.heading = Math.atan2(-u.x, -u.z); a.fig.root.rotation.y = a.fig.heading;
         a.fig.masked = u.masked; // whoever comes into view has not just dropped a hood, so nothing is heard
         this.actors.set(key, a); if (a.fig instanceof Figure) { const who = a, f = a.fig; f.kind = Math.floor(Math.abs(Math.sin(a.id * 12.9898 + 4.1) * 43758.5)) % 4; f.trade = this.siege && role === 'peasant' ? 'none' : null; f.onBeat = (t) => this.beat(who, t); } else if (a.fig instanceof Rider) { const who = a; a.fig.onHoof = (hard) => this.hoof(who, hard); } a.fig.ring = { size: role === 'troll' || role === 'ram' ? 1.9 : role === 'rider' ? 1.65 : 1, color: new THREE.Color(isBeast(role) ? '#f0dcb0' : uiOf(side)) }; a.fig.show();
       }
@@ -134,7 +134,16 @@ export class Game {
       this.actors.delete(k); const id = a.mine?.id; if (id !== undefined) this.selected.delete(id); if (turned) { this.remove(a); continue; }
       const fell = !!a.mine || s.events.some((e) => e.e === 'slain' && !e.mine && dist(e, a) < 3); if (fell) a.fig.fall = 0; this.dying.push(a);
     }
-    for (const [i, n] of s.forests) this.stage.woods.set(i, n, [...this.actors.values()].filter((a) => a.fig instanceof Figure && (a.fig.mode === 'work' || a.fig.load === 'wood') && dist(a, FORESTS[i]) < FORESTS[i].r + 4));
+    const woods = this.stage.woods;
+    let cutters: Actor[] | undefined;
+    for (const [i, n] of s.forests) {
+      const delta = n - woods.felled(i);
+      if (!delta) continue;
+      if (delta > 0) {
+        cutters ??= [...this.actors.values()].filter((a) => a.fig instanceof Figure && (a.fig.mode === 'work' || a.fig.load === 'wood'));
+        woods.set(i, n, cutters.filter((a) => dist(a, FORESTS[i]) < FORESTS[i].r + 4));
+      } else woods.set(i, n, []);
+    }
     for (const q of s.prints) if (q.king && q.age < 50 && (!this.crownAt || s.time - q.age > this.crownAt.time)) { if (!this.crownAt || s.time - this.crownAt.time > 45) { this.hud.toast(tr('Złote ślady!'), 'good'); this.hud.ping(q, '#ffd15c'); } this.crownAt = { at: { x: q.x, z: q.z }, time: s.time - q.age }; }
     this.stage.fx.addPrints(s.prints); this.stage.weather = s.weather;
     const w = this.stage.wonders, there = w.setChests(s.chests); for (const k of w.chestKeys()) if (!there.has(k)) { const [x, z] = k.split(',').map(Number), taken = s.events.some((e) => e.e === 'chest' && Math.abs(e.x - x) + Math.abs(e.z - z) < 0.1); if (taken || s.units.some((u) => dist(u, { x, z }) < 14)) w.drop(k, taken); }
@@ -336,7 +345,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private yards(dt: number) {
     const cam = this.stage.cam, on = new Set<Piece>();
     for (const { t, v } of this.keeps.values()) if (v.kind === 'barracks' && v.built >= 1 && t instanceof Piece) {
-      on.add(t); let d = this.drills.get(t); if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) this.stage.fx.burst(p.x - 1.7, p.z, '#e0c27c', 2, 2.5); } })));
+      on.add(t); let d = this.drills.get(t); if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { if (cam.d >= 135) return; const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) this.stage.fx.burst(p.x - 1.7, p.z, '#e0c27c', 2, 2.5); } })));
       let danger = false; for (const a of this.actors.values()) if (dist(a, v) < 20 && (a.fig.mode === 'fight' || (!isBeast(a.fig.role as Role) && !this.friend(a.fig.side as Side) !== !this.friend(v.side)))) { danger = true; break; }
       d.update(dt, cam, danger, v.side === this.side && !!this.snap?.queue.length);
     }
@@ -366,12 +375,20 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     // People at work step up to the very tree or row, a few feet from where the rules have them.
     if (f instanceof Figure && f.role === 'peasant') { this.employ(a, f, dt); const to = a.duty?.at, gx = to ? to.x - x : 0, gz = to ? to.z - z : 0, ex = gx - a.ox, ez = gz - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (to ? 3.2 : 4.5)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
     const vx = x - a.x, vz = z - a.z, sp = Math.hypot(vx, vz) / Math.max(dt, 0.001); f.moving += (sp - f.moving) * Math.min(1, dt * 12); if (sp > 0.6) f.heading = Math.atan2(vx, vz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
-    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && INDOORS.has(f.task)); const y = standY(x, z) + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
+    if (vx || vz) a.ground = standY(x, z);
+    a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && INDOORS.has(f.task)); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
     if (f instanceof Rider) f.couch = this.runs(a, f);
-    const c = this.stage.cam, far = c.d > 150 || Math.hypot(x - c.x, z - c.z) > c.d * 1.1 + 15; if (!far || ++a.nap > 2) { f.update(a.wait); a.wait = 0; a.nap = 0; }
+    const c = this.stage.cam, far = c.d > 150 || Math.hypot(x - c.x, z - c.z) > c.d * 1.1 + 15; if (!far || ++a.nap > 2) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
     if (f.mode === 'work' && !(f instanceof Figure && f.task) && (a.chop += dt) > 1.1) { a.chop = 0; if (FORESTS.some((q) => dist(q, a) < q.r + 1)) this.sfx.chop(this.near(a)); }
-    a.step += sp * dt; if (a.step > 2.1) { a.step = 0; if (!(f instanceof Rider)) this.sfx.step(this.near(a) * (this.siege ? Math.min(1, (135 - c.d) / 50) : c.d < 95 ? 1 : 0), surface(a)); }
+    a.step += sp * dt;
+    if (a.step > 2.1) {
+      a.step = 0;
+      if (!(f instanceof Rider) && c.d < (this.siege ? 135 : 95)) {
+        const gain = this.siege ? Math.min(1, (135 - c.d) / 50) : 1;
+        this.sfx.step(this.near(a) * gain, surface(a));
+      }
+    }
     const sel = !!a.mine && this.selected.has(a.mine.id), ring = a.fig.ring; if (ring) { const k = f.role === 'troll' || f.role === 'ram' ? 1.9 : f.role === 'rider' ? 1.65 : 1; ring.size = (sel ? 1.12 : 1.18) * k; ring.on = sel || a === this.hot; if (ring.on) ring.color.set(sel ? '#fff0c4' : uiOf(f.side)); }
   }
   /** At a gallop, with somebody to run down close ahead: time to lower the lance. */

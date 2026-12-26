@@ -81,17 +81,22 @@ export function buildTerrain(): THREE.Object3D {
 function water() {
   const g0 = new THREE.PlaneGeometry(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, (GROUND.n + GROUND.s) / 2).rotateX(-Math.PI / 2).toNonIndexed(), p = g0.attributes.position;
   // Keep only triangles near the river.
-  const pos: number[] = [], bk: number[] = [], sea: number[] = [];
+  const chunks = new Map<string, { pos: number[]; bk: number[]; sea: number[] }>();
+  const chunk = (x: number, z: number, size: number) => {
+    const key = `${size},${Math.floor(x / size)},${Math.floor(z / size)}`;
+    let q = chunks.get(key);
+    if (!q) chunks.set(key, (q = { pos: [], bk: [], sea: [] }));
+    return q;
+  };
   for (let i = 0; i < p.count; i += 3) {
     const t = [0, 1, 2].map((k) => ({ x: p.getX(i + k), z: p.getZ(i + k) + (GROUND.s - GROUND.n) / 2 })), e = t.map((q) => shore(q.x, q.z)), d = t.map((q, k) => Math.min(bank(q), e[k]));
     if (Math.min(...d) > 2.6) continue;
+    const { pos, bk, sea } = chunk(t[0].x, t[0].z, 110);
     t.forEach((q, k) => { pos.push(q.x, 0, q.z); bk.push(d[k]); sea.push(smooth(9, -3, e[k])); });
   }
   // The open sea in large squares, as far as the eye reaches.
-  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
+  const mat = new THREE.ShaderMaterial({
     uniforms: U, blending: THREE.NoBlending,
     vertexShader: /* glsl */ `attribute float aBank, aSea; varying float vB, vS; varying vec3 vW; uniform float uTime;
       void main() { vec3 q = position; float u = 0.8 * q.x - 0.6 * q.z, v = 0.6 * q.x + 0.8 * q.z;
@@ -124,9 +129,22 @@ function water() {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  }));
-  m.frustumCulled = false;
-  return m;
+  });
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false;
+  for (const { pos, bk, sea } of chunks.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1));
+    g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
+    g.computeBoundingBox();
+    // The vertex shader places waves below the mesh plane.
+    const box = g.boundingBox!; box.min.y = -1.31; box.max.y = -1.19;
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false;
+    m.intersectsFrustum = (frustum) => frustum.intersectsBox(box);
+    group.add(m);
+  }
+  return group;
 }
 
 function bridges() {

@@ -29,7 +29,7 @@ export interface Air { dusk: number; focus: number; haze: THREE.Color; thick: nu
  */
 export class Post {
   private scene: THREE.WebGLRenderTarget; private shade: THREE.WebGLRenderTarget; private mixed: THREE.WebGLRenderTarget; private soft = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })); private bloom: UnrealBloomPass;
-  private past = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })); private steady: FullScreenQuad; private copy: FullScreenQuad; private before = { value: new THREE.Matrix4() }; private fresh = { value: 1 };
+  private past = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })); private steady: FullScreenQuad; private before = { value: new THREE.Matrix4() }; private fresh = { value: 1 };
   private clip = { value: new THREE.Vector2(2, 700) }; private tan = { value: new THREE.Vector2(1, 1) }; private px = { value: new THREE.Vector2(1, 1) }; private half = { value: new THREE.Vector2(1, 1) };
   readonly light = { value: 1 }; readonly colour = { value: 1 }; soften = 1;
   private focus = { value: 80 }; private blur = { value: 1 }; private dusk = { value: 0 }; private time = { value: 0 }; private gloom = { value: 0 }; private thick = { value: 0 }; private cam: { value: THREE.Matrix4 }; private sunDir = { value: new THREE.Vector3(0, 1, 0) }; private sunBox = { value: new THREE.Matrix4() }; private sunMap = { value: null as THREE.Texture | null }; private hasSun = { value: 0 };
@@ -192,7 +192,6 @@ export class Post {
         vec3 past = clamp(old(uv), max(vec3(0.0), m1 - dev), m1 + dev);
         gl_FragColor = vec4(wild(clamp(mix(past, now, k), vec3(0.0), vec3(0.995))), depth);
       }`, { ...depth, tColor: { value: this.mixed.texture }, tPast: { value: this.past[0].texture }, uPx: this.px, uCam: this.cam, uBefore: this.before, uFresh: this.fresh });
-    this.copy = quad('varying vec2 vUv; uniform sampler2D tColor; void main() { gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: null } });
     // High and Ultra use the same lens and focus band; Ultra only increases sample quality.
     this.near = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor; uniform vec2 uPx; ${DEPTH} ${FOCUS}
       void main() {
@@ -275,7 +274,10 @@ export class Post {
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
     if (this.tier !== 'plain') { r.setRenderTarget(this.shade); this.ao.render(r); } r.setRenderTarget(this.mixed); this.mix.render(r);
-    const [from, to] = this.past; (this.steady.material as THREE.ShaderMaterial).uniforms.tPast.value = from.texture; r.setRenderTarget(to); this.steady.render(r); (this.copy.material as THREE.ShaderMaterial).uniforms.tColor.value = to.texture; r.setRenderTarget(this.mixed); this.copy.render(r); this.past = [to, from];
+    const [from, to] = this.past; (this.steady.material as THREE.ShaderMaterial).uniforms.tPast.value = from.texture; r.setRenderTarget(to); this.steady.render(r);
+    // Both targets are RGBA16F at the same size. Keep history free of bloom without a full-screen shading pass.
+    r.copyFramebufferToTexture(this.mixed.texture);
+    this.past[0] = to; this.past[1] = from;
     this.before.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fresh.value = 0.18;
     this.bloom.strength = 0.16 + o.dusk * 0.14; this.bloom.render(r, this.shade, this.mixed, 0, false);
     if ((top || this.tier === 'fine') && this.blur.value > 0.01) { r.setRenderTarget(this.soft[0]); this.near.render(r); r.setRenderTarget(this.soft[1]); this.bokeh.render(r); }
