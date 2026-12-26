@@ -4,7 +4,7 @@ import type { Line } from './voices.ts';
 import * as THREE from 'three';
 import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
-import { HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
+import { LAVA, SPREAD, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
 import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Summary, TowerView, Weather } from '../../shared/types.ts';
 import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
@@ -54,7 +54,7 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
   const near = Math.max(0.25, 1 - Math.max(0, zoom - 30) / 130), fall = (d: number, r: number) => Math.max(0, 1 - Math.max(0, d) / r);
   const woods = Math.max(0, ...FORESTS.map((f) => fall(dist(f, p) - f.r, 14)));
   return { ...natureMix(biomeAt(p), near, woods, weather, dusk, dawn),
-    water: near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
+    water: LAVA ? 0 : near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
 }
 
 const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
@@ -81,7 +81,7 @@ export class Game {
     this.send = (o) => { send(o); if (!('ids' in o) && o.t !== 'crown') return; const ids = 'ids' in o ? o.ids : [o.id]; this.told = { ids: new Set(ids), t: performance.now() }; this.answer(o, ids); };
     stage.fx.clear(); stage.fx.lift = (x, z) => this.actorNear(x, z)?.lift ?? 0; stage.dogs.master = (k) => { if (!this.siege) return null; for (const a of this.actors.values()) if (a.fig.role === 'king' && a.fig.side === k && a.lift < 0.5) return a; return null; }; stage.danger = (i) => { const h = HAMLETS[i]; for (const a of this.actors.values()) if (a.fig.mode === 'fight' && Math.abs(a.x - h.x) < 22 && Math.abs(a.z - h.z) < 22) return true; return false; }; stage.woods.reset(); stage.wonders.clear(); realms.forEach((_, s) => stage.setFort(s as Side, 0)); stage.dogs.onBark = (p) => this.sfx.voices.world('dachshund', 0.2 * Math.max(0.3, this.near(p)), 5, 0.96 + Math.random() * 0.1); stage.folk = this.actors.values(); stage.fx.setFoe(this.rivals()[0]); stage.orbit = null; stage.look(HOMES[side].x * 0.97, HOMES[side].z * 0.97, this.siege ? 96 : 74, false); stage.setTime(0);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, depthTest: false, toneMapped: false })); this.marker.visible = false; this.marker.renderOrder = 9; stage.scene.add(this.marker);
-    this.reach = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 90).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); this.reach.visible = false; this.reach.renderOrder = 9; stage.scene.add(this.reach); { const c = CASTLES[side], R = S.land; this.border = new THREE.Mesh(borderGeo(c, R), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.border.visible = false; this.border.renderOrder = 8; stage.scene.add(this.border); } stage.sky2.onThunder = () => sfx.thunder();
+    this.reach = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 90).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); this.reach.visible = false; this.reach.renderOrder = 9; stage.scene.add(this.reach); { const c = CASTLES[side], R = S.land * SPREAD[side]; this.border = new THREE.Mesh(borderGeo(c, R), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.border.visible = false; this.border.renderOrder = 8; stage.scene.add(this.border); } stage.sky2.onThunder = () => sfx.thunder();
     this.listen();
   }
   /** Do we play together with this side? */
@@ -518,13 +518,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     cells.fill(0);
     const near = all.filter((t) => Math.abs(t.x - at.x) < 60 && Math.abs(t.z - at.z) < 60 && !isWall(t.kind)), castles = this.castles(), foes = this.menace();
     for (let i = -R; i <= R; i++) for (let k = -R; k <= R; k++) {
-      if (i * i + k * k > R * R + 2) continue; const t: Thing = { x: (cx + i + 0.5) * G, z: (cz + k + 0.5) * G, kind: 'tower', rot: 0 }, id = `${cx + i},${cz + k}`; let ok = this.known.get(id); if (ok === undefined) this.known.set(id, (ok = fits(t))); if (ok) ok = (this.placing === 'quarry' || within(t, CASTLES[this.side])) && castles.every((c) => dist(c, t) >= S.keepOut) && foes.every((f) => dist(f, t) >= S.foeGap) && !near.some((q) => clash(t, q));
+      if (i * i + k * k > R * R + 2) continue; const t: Thing = { x: (cx + i + 0.5) * G, z: (cz + k + 0.5) * G, kind: 'tower', rot: 0 }, id = `${cx + i},${cz + k}`; let ok = this.known.get(id); if (ok === undefined) this.known.set(id, (ok = fits(t))); if (ok) ok = (this.placing === 'quarry' || within(t, this.side)) && castles.every((c) => dist(c, t) >= S.keepOut) && foes.every((f) => dist(f, t) >= S.foeGap) && !near.some((q) => clash(t, q));
       cells[(k + R) * GRID_WIDTH + i + R] = ok ? 255 : 128;
     }
     buildCells.needsUpdate = true;
   }
   /** What stands in the way of this building, or null. */
-  private bar(t: Thing, all: Thing[]) { return barred(t, CASTLES[this.side], this.castles(), this.menace(), all); }
+  private bar(t: Thing, all: Thing[]) { return barred(t, this.side, this.castles(), this.menace(), all); }
   private room(t: Thing, all: Thing[]) { return !this.bar(t, all); }
   private castles() { return HOMES.filter((_, q) => q !== this.side && !this.friend(q as Side)); }
   private menace() { return this.snap!.foes.filter((f) => f.role !== 'peasant' && !isBeast(f.role)); }

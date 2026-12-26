@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, ROCKS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
+import { LAVA, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, ROCKS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
@@ -16,6 +16,7 @@ type Fur = { fur: string; back: string; belly: string; eye: string };
 const COAT: Record<Biome, Fur> = {
   meadow: { fur: '#7d8190', back: '#565a6a', belly: '#c4c4c8', eye: '#ffd24a' }, autumn: { fur: '#8a7a70', back: '#5c4c48', belly: '#cdbfae', eye: '#ffd24a' }, blossom: { fur: '#7d8190', back: '#565a6a', belly: '#c4c4c8', eye: '#ffd24a' },
   snow: { fur: '#e9eef6', back: '#b8c6d8', belly: '#ffffff', eye: '#5ad0ff' }, desert: { fur: '#d9a868', back: '#a87440', belly: '#f0dcb4', eye: '#ff7a3a' }, swamp: { fur: '#5f6e58', back: '#3e4a40', belly: '#93a07c', eye: '#b6ff5a' }, heath: { fur: '#5b5866', back: '#35333f', belly: '#a39aa6', eye: '#e0a0ff' },
+  ash: { fur: '#3a3540', back: '#1f1b24', belly: '#6e5a58', eye: '#ff6a1c' },
 };
 const wolfBody = (c: Fur) => {
   const g = new Geo(5); g.loft([[0, 1.12, -0.86, 0.13, 0.16], [0, 1.14, -0.62, 0.27, 0.32], [0, 1.1, -0.2, 0.25, 0.29], [0, 1.08, 0.2, 0.32, 0.4], [0, 1.14, 0.55, 0.34, 0.45], [0, 1.24, 0.86, 0.22, 0.29]], 9, c.fur, c.belly);
@@ -47,6 +48,7 @@ type Hide = { skin: string; dark: string; light: string; moss: string; eye: stri
 const HIDE: Record<Biome, Hide> = {
   meadow: { skin: '#8b8f86', dark: '#62665f', light: '#aeb2a6', moss: '#7fa04c', eye: '#ffb02e' }, autumn: { skin: '#94806e', dark: '#665548', light: '#b8a48e', moss: '#c0803a', eye: '#ffb02e' }, blossom: { skin: '#8b8f86', dark: '#62665f', light: '#aeb2a6', moss: '#e09ab8', eye: '#ffb02e' },
   snow: { skin: '#cfe0f2', dark: '#8fb0d4', light: '#f6fbff', moss: '#ffffff', eye: '#39b8ff' }, desert: { skin: '#d8a866', dark: '#a87642', light: '#efcf98', moss: '#c98a4a', eye: '#ff5a2e' }, swamp: { skin: '#6f8464', dark: '#48583f', light: '#94a87e', moss: '#a4c653', eye: '#d6ff4a' }, heath: { skin: '#8a8492', dark: '#5e5868', light: '#b0a9b6', moss: '#a878a8', eye: '#ffb02e' },
+  ash: { skin: '#5a525c', dark: '#37313a', light: '#80747e', moss: '#e0561c', eye: '#ff8a2e' },
 };
 const trollBody = (c: Hide) => { const g = new Geo(11); g.lump(1.35, c.skin, 0, 3.1, 0, 0.12, 2, 0.95, 0.08, true); g.lump(1.05, c.skin, 0, 2.05, 0.05, 0.1, 1, 0.8); g.lump(0.75, c.light, 0, 2.55, 0.72, 0.08, 1, 1.05); for (const k of [-1, 1]) { g.lump(0.7, c.dark, k * 1.25, 3.75, -0.1, 0.16, 1, 0.85); g.lump(0.34, c.moss, k * 1.3, 4.25, -0.15, 0.2, 1, 0.6); } for (let i = 0; i < 5; i++) g.cone(0.3 - i * 0.02, 0.85, 5, i % 2 ? c.dark : c.light, (i % 2 ? 0.25 : -0.2), 4.15 - i * 0.55, -1.05 - (i === 2 ? 0.2 : 0), [-0.9 - i * 0.12, 0, 0]); g.cyl(1.02, 1.15, 0.55, 9, '#6a4c3e', 0, 1.62, 0.02); for (let i = 0; i < 8; i++) { const a = i * 0.785; g.box(0.42, 0.6, 0.1, i % 2 ? '#7d5a44' : '#5c4234', Math.sin(a) * 1.08, 1.3, Math.cos(a) * 1.08, [0, a, 0]); } g.ball(0.22, '#f0e6d2', 0, 1.6, 1.12, 1); for (const k of [-1, 1]) g.box(0.07, 0.08, 0.06, '#2b2630', k * 0.09, 1.62, 1.32); g.box(0.16, 0.05, 0.05, '#2b2630', 0, 1.47, 1.3);
   // Scars, a navel and a string of teeth.
@@ -196,7 +198,7 @@ export function animal(kind: string) {
   const k = KIND[kind], root = new THREE.Group(), hull = new THREE.Object3D(), body = part(geo(`a${kind}b`, k.body), hull), head = kind === 'frog' ? new THREE.Object3D() : part(geo(`a${kind}h`, k.head), body, ...k.neck), legs = k.hips.map((h) => part(geo(`a${kind}l`, k.leg), hull, ...h)); root.add(hull); if (kind === 'frog') legs[0].scale.x = -1; const wings = k.wing ? [1, -1].map((e) => { const w = part(geo(`a${kind}w`, k.wing!), body, k.pin![0] * e, k.pin![1], k.pin![2]); w.scale.x = e; w.rotation.order = 'ZYX'; return w; }) : []; return { k, root, hull, body, head, legs, wings };
 }
 type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean };
-const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], autumn: ['boar', 'fox', 'deer'], blossom: ['rabbit', 'deer', 'sheep'], snow: ['penguin', 'penguin', 'fox'], desert: ['camel', 'camel'], swamp: ['frog', 'frog', 'boar'], heath: ['deer', 'sheep', 'rabbit', 'fox'] };
+const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], autumn: ['boar', 'fox', 'deer'], blossom: ['rabbit', 'deer', 'sheep'], snow: ['penguin', 'penguin', 'fox'], desert: ['camel', 'camel'], swamp: ['frog', 'frog', 'boar'], heath: ['deer', 'sheep', 'rabbit', 'fox'], ash: ['fox', 'boar'] };
 /** Small herds that graze, wander and run from people who come close. They have no part in the rules. */
 export class Fauna {
   private all: Creature[] = [];
@@ -232,7 +234,7 @@ export class Fauna {
     const some = (n: number, gap: number, ok: (p: P) => boolean) => { const out: P[] = []; for (let i = 0; i < 6000 && out.length < n; i++) { const p = { x: (r() - 0.5) * (W - 40), z: (r() - 0.5) * (H - 40) }; if (ok(p) && out.every((q) => dist(q, p) > gap)) out.push(p); } return out; }, near = (p: P, d: number) => { for (let i = 0; i < 12; i++) { const q = { x: p.x + (r() - 0.5) * d, z: p.z + (r() - 0.5) * d }; if (open(q)) return q; } return p; }, mild = (p: P) => !['snow', 'desert'].includes(biomeAt(p)), big = (W * H) / 172800;
     for (const q of ponds()) { const marsh = biomeAt(q) === 'swamp'; for (let i = 0; i < (marsh ? 3 : 1); i++) { const a = r() * 6.28, c = this.add('frog', q, { x: q.x + Math.cos(a) * (q.r + 0.9), z: q.z + Math.sin(a) * (q.r + 0.9) }, 0.62 + r() * 0.2, r); c.pond = q; } if (!marsh) for (let i = 0; i < 2; i++) { const c = this.add('deer', q, rimOf(q, i * 1.1 + 2, 1.7), i ? 0.72 : 1, r); c.pond = q; } }
     for (const f of FIELDS) { const at = { x: f.x + Math.cos(f.rot) * (f.w / 2 + 3.6), z: f.z - Math.sin(f.rot) * (f.w / 2 + 3.6) }; for (let i = 0; i < 4; i++) this.add('crow', at, near(at, 5), 0.9 + r() * 0.2, r); }
-    for (const p of some(Math.round(4 * big), 70, (q) => open(q) && mild(q) && bank(q) > 3 && bank(q) < 8)) for (let i = 0; i < 4; i++) this.add('goose', p, near(p, 5), i === 3 ? 0.6 : 0.9 + r() * 0.15, r);
+    for (const p of some(Math.round(4 * big), 70, (q) => !LAVA && open(q) && mild(q) && bank(q) > 3 && bank(q) < 8)) for (let i = 0; i < 4; i++) this.add('goose', p, near(p, 5), i === 3 ? 0.6 : 0.9 + r() * 0.15, r);
     for (const p of some(Math.round(5 * big), 60, (q) => afloat(q) && mild(q))) { let lead: Creature | undefined; for (let i = 0; i < 4; i++) { const c = this.add('duck', p, { x: p.x - i * 0.7, z: p.z }, i ? 0.5 : 1, r); c.swims = true; c.lead = lead; lead = c; } }
     for (const p of some(Math.round(6 * big), 50, (q) => open(q) && ['autumn', 'meadow', 'heath'].includes(biomeAt(q)) && FORESTS.some((f) => dist(f, q) < f.r + 9 && q.z > f.z + f.r * 0.7))) this.add('hedgehog', p, p, 0.95 + r() * 0.2, r);
     for (let i = 0; i < 2; i++) { const a = animal('fish'), drop = [0, 1].map(() => { const o = new THREE.Group(); part(geo('splash', splash), o); o.visible = false; return o; }); a.root.visible = false; a.root.scale.setScalar(a.k.s); a.root.rotation.order = 'YXZ'; for (const o of [a.root, ...drop]) crowd.people.add({ root: o, side: WILD, tint: 0, ring: null, plain: true }); this.fish.push({ root: a.root, drop, t: -2 - i * 3, x: 0, z: 0, a: 0 }); }
@@ -337,7 +339,7 @@ const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (
 /** A place at the edge of a pond. */
 const rimOf = (q: Pond, a: number, out: number): P => ({ x: q.x + Math.cos(a) * (q.r + out), z: q.z + Math.sin(a) * (q.r * 0.86 + out) });
 /** Level of the river, and open water away from bridges. */
-const POND = -1.2, afloat = (p: P) => bank(p) < -2.1 && Math.abs(p.x) < W / 2 - 8 && Math.abs(p.z) < H / 2 - 8 && BRIDGES.every((b) => dist(b, p) > 7);
+const POND = -1.2, afloat = (p: P) => !LAVA && bank(p) < -2.1 && Math.abs(p.x) < W / 2 - 8 && Math.abs(p.z) < H / 2 - 8 && BRIDGES.every((b) => dist(b, p) > 7);
 /** A bird on its way: up in a moment, straight across, and down again. */
 function soar(a: Creature, dt: number) {
   const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, 7 * dt); a.up = (a.up ?? 0) + (Math.min(4.2, d * 0.7) - (a.up ?? 0)) * Math.min(1, dt * 3.4); a.v = 0; if (d > 0.3) { p.x += (dx / d) * m; p.z += (dz / d) * m; a.root.rotation.y = Math.atan2(dx, dz); }

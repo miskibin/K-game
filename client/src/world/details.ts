@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { H, W, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
+import { LAVA, H, W, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P } from '../../../shared/types.ts';
 import { C, Geo, duskify, rng, solidMat } from './geo.ts';
@@ -201,7 +201,7 @@ export function buildDetails() {
 
   // Moored rowboats floating cleanly in shallow river water parallel to the bank, with mooring posts on shore.
   const bg = new Geo(130), boats: P[] = [];
-  BRIDGES.slice(-8).forEach((b) => {
+  (LAVA ? [] : BRIDGES.slice(-8)).forEach((b) => {
     for (let k = 0; k < 120; k++) {
       const a = r() * 6.283, d = 9.5 + r() * 11, p = { x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d };
       const q = bank(p);
@@ -241,7 +241,7 @@ export function buildDetails() {
 
   // Water lilies sitting on the water surface near the banks (clear of boats).
   const pad = new Geo(120); pad.cyl(0.5, 0.5, 0.05, 9, '#6fa05a', 0, 0, 0, undefined, 0.1); pad.cyl(0.32, 0.32, 0.05, 8, '#82b066', 0.72, 0, 0.35, undefined, 0.1); for (let i = 0; i < 6; i++) pad.cone(0.09, 0.32, 4, i % 2 ? '#f7dbe4' : '#ffffff', Math.cos(i * 1.047) * 0.12, 0.15, Math.sin(i * 1.047) * 0.12, [Math.sin(i * 1.047) * 0.6, 0, -Math.cos(i * 1.047) * 0.6]); pad.ball(0.07, '#f0c040', 0, 0.16, 0);
-  const at: P[] = []; for (let i = 0; i < 9000 && at.length < 120; i++) { const p = { x: (r() - 0.5) * (W - 10), z: (r() - 0.5) * (H - 10) }, b = bank(p); if (b < -0.9 && b > -2.2 && !['snow', 'desert'].includes(biomeAt(p)) && BRIDGES.every((q) => dist(q, p) > 8) && boats.every((q) => dist(q, p) > 3.6)) { at.push(p); for (let k = 0; k < 3; k++) { const q = { x: p.x + (r() - 0.5) * 3, z: p.z + (r() - 0.5) * 3 }; if (bank(q) < -0.7 && boats.every((bt) => dist(bt, q) > 3.6)) at.push(q); } } }
+  const at: P[] = []; for (let i = 0; !LAVA && i < 9000 && at.length < 120; i++) { const p = { x: (r() - 0.5) * (W - 10), z: (r() - 0.5) * (H - 10) }, b = bank(p); if (b < -0.9 && b > -2.2 && !['snow', 'desert'].includes(biomeAt(p)) && BRIDGES.every((q) => dist(q, p) > 8) && boats.every((q) => dist(q, p) > 3.6)) { at.push(p); for (let k = 0; k < 3; k++) { const q = { x: p.x + (r() - 0.5) * 3, z: p.z + (r() - 0.5) * 3 }; if (bank(q) < -0.7 && boats.every((bt) => dist(bt, q) > 3.6)) at.push(q); } } }
   const lily = new THREE.InstancedMesh(pad.build(), duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), at.length), o = new THREE.Object3D(); at.forEach((p, i) => { o.position.set(p.x, WATER + 0.04, p.z); o.rotation.y = r() * 6.28; o.scale.setScalar(0.7 + r() * 0.7); o.updateMatrix(); lily.setMatrixAt(i, o.matrix); }); lily.computeBoundingSphere(); group.add(lily);
   return { group, footprints, yards };
 }
@@ -259,7 +259,7 @@ export class Butterflies {
     this.mesh.visible = c.d < 60; if (!this.mesh.visible) return; const R = 10 + c.d * 0.45;
     this.at.forEach((b, i) => {
       if (Math.hypot(b.x - c.x, b.z - c.z) > R * 1.3) { const a = Math.random() * 6.28, q = R * (0.3 + Math.random() * 0.8); b.x = c.x + Math.cos(a) * q; b.z = c.z + Math.sin(a) * q; }
-      b.a += Math.sin(t * 1.3 + b.k * 7) * dt * 2.4; b.x += Math.sin(b.a) * dt * 1.5; b.z += Math.cos(b.a) * dt * 1.5; const cold = ['snow', 'desert'].includes(biomeAt(b)), flap = 0.25 + Math.abs(Math.sin(t * 10 + b.k)) * 1.1;
+      b.a += Math.sin(t * 1.3 + b.k * 7) * dt * 2.4; b.x += Math.sin(b.a) * dt * 1.5; b.z += Math.cos(b.a) * dt * 1.5; const cold = ['snow', 'desert', 'ash'].includes(biomeAt(b)), flap = 0.25 + Math.abs(Math.sin(t * 10 + b.k)) * 1.1;
       this.o.position.set(b.x, Math.max(WATER, height(b.x, b.z)) + 1.1 + Math.sin(t * 2.2 + b.k) * 0.4 + flap * 0.06, b.z); this.o.rotation.set(-0.35, b.a, 0, 'YXZ'); this.o.scale.setScalar(cold ? 0.001 : 0.85); this.o.updateMatrix();
       for (const k of [0, 1]) { this.wing.rotation.set(0, 0, k ? Math.PI - flap : flap); this.wing.updateMatrix(); this.mesh.setMatrixAt(i * 2 + k, this.wing.matrix.premultiply(this.o.matrix)); }
     }); this.mesh.instanceMatrix.needsUpdate = true;

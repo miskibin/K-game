@@ -1,5 +1,5 @@
 import { CFG } from './config.ts';
-import { CASTLES, CHOICE, HAMLETS, HOMES, dist, useMap, type MapId } from './map.ts';
+import { CASTLES, choice, HAMLETS, HOMES, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
 import { allies, clash, course, fits, isWall, priceOf, snap, tight, within, type Thing } from './siege.ts';
 import { Tactics } from './tactics.ts';
@@ -77,9 +77,9 @@ export class Warlord {
   /** Soldiers who fell lately: when, and whose gain it was. */
   private toll: { at: number; n: number }[] = [];
   private side: Side; private level: Skill; private wits = new Tactics(); private other: { hamlet: number; until: number } | null = null; private rnd: () => number; private lord: Lord; /** The largest troop seen under the own walls lately. */ private siege = { most: 0, till: 0 };
-  constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron', map?: MapId) { this.map = map ?? CHOICE[teams.length > 2 ? 1 : 0][0]; this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord; this.plan = buildingPlan(side, lord, teams.length); }
+  constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron', map?: MapId) { this.map = map ?? choice(teams.length)[0]; this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord; this.plan = buildingPlan(side, lord, teams.length); }
   private map: MapId;
-  private to = (x: number, z: number): P => { const c = CASTLES[this.side], [a, b] = [[1, 1], this.duo ? [-1, -1] : [-1, 1], [-1, -1], [1, -1]][this.side]; return { x: c.x + x * a, z: c.z + z * b }; };
+  private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   private foes: Side[]; private duo = true; private foe: Side = 0; private ours = (o: Side | null) => o !== null && !this.foes.includes(o);
 
@@ -196,7 +196,7 @@ export class Warlord {
       const p = this.plan[i]; if ((this.tries.get(i) ?? 0) > 3 || (p.kind === 'farm' && s.stock.food > 260) || (p.kind === 'stone' && !skill.stone) || (p.kind === 'tower' && towers >= skill.towers)) continue; let need: number, order: Order | null = null;
       if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60) continue; order = { t: 'upgrade', id: soft.id }; }
       else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t) && !things.some((q) => clash(t, q))); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
-      else { const q = snap(p.kind, this.to(p.x, p.z), things); if (things.some((t) => (t.kind === p.kind && dist(t, q) < 3) || clash(q, t)) || !fits(q)) continue; need = priceOf(p.kind, own.filter((t) => t.kind === p.kind).length).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: p.kind }; }
+      else { const q = snap(p.kind, this.to(p.x, p.z), things); if (!within(q, this.side) || things.some((t) => (t.kind === p.kind && dist(t, q) < 3) || clash(q, t)) || !fits(q)) continue; need = priceOf(p.kind, own.filter((t) => t.kind === p.kind).length).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: p.kind }; }
       // Where wood is scarce, some of it is kept for soldiers and rams.
       if (s.stock.wood < need + (!this.duo && s.time > 400 ? 46 : 0)) return; this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
     }
@@ -206,7 +206,7 @@ export class Warlord {
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
   private plot(things: Thing[]): P | null {
-    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (within(q, CASTLES[this.side]) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
+    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (within(q, this.side) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
     const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, lads: number, own: Snapshot['towers'], out: Order[]) {

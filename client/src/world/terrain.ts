@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
+import { LAVA, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -119,8 +119,12 @@ function water() {
           float caps = smoothstep(0.80, 0.87, noise(p * vec2(0.16, 0.34) + vec2(t * 0.4, t * 0.2))) * smoothstep(0.5, 0.75, fine) * smoothstep(-8.0, -20.0, vB), wash = smoothstep(-1.9, -0.2, vB + sin(uTime * 0.7 + noise(p * 0.08) * 9.0) * 0.8) * smoothstep(0.3, 0.62, noise(p * 0.9 + t * 0.3) + 0.12);
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
+        vec3 cool = dusk(c, vW);
+        ${LAVA ? `// Fire: a crust of black plates that drifts, with light in the seams.
+        { vec2 p = vW.xz; float s = uTime * 0.10, a = noise(p * 0.32 + vec2(s, -s * 0.7)), b = noise(p * 0.95 - vec2(s * 0.8, s * 0.5) + a * 2.2), seam3 = 1.0 - smoothstep(0.0, 0.30, abs(b - 0.5) * 1.5 - 0.02 + (a - 0.5) * 0.24), hot = clamp(seam3 + smoothstep(-0.9, 0.0, vB) * 0.55, 0.0, 1.0);
+          vec3 fire = mix(vec3(0.30, 0.035, 0.01), mix(vec3(0.95, 0.20, 0.025), vec3(1.0, 0.62, 0.14), smoothstep(0.55, 1.0, hot)), smoothstep(0.05, 0.6, hot)); cool = mix(fire * (0.92 + 0.16 * sin(uTime * 1.3 + a * 9.0)), cool, smoothstep(0.02, 0.3, vS)); }` : ''}
         // Zero alpha tells the last pass where to draw reflections.
-        gl_FragColor = vec4(dusk(c, vW), uPlain);
+        gl_FragColor = vec4(cool, ${LAVA ? 'max(uPlain, 1.0 - smoothstep(0.02, 0.3, vS))' : 'uPlain'});
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

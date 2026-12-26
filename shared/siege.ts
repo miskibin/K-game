@@ -1,5 +1,5 @@
 import { CFG } from './config.ts';
-import { HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
+import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, GRANARIES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId } from './map.ts';
 import { lift } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
@@ -73,10 +73,10 @@ export const siteOf = (hamlet: number) => SITES.map((q, i) => [dist(q, HAMLETS[h
 /** Why something cannot be built. */
 export type Bar = 'ground' | 'far' | 'steep' | 'close' | 'castle' | 'taken';
 /** A kingdom has its borders. Only stone may be fetched from anywhere. */
-export const within = (t: Thing, own: P) => t.kind === 'quarry' || dist(t, own) <= S.land;
+export const within = (t: Thing, side: Side) => t.kind === 'quarry' || dist(t, CASTLES[side]) <= S.land * SPREAD[side];
 /** What stands in the way of a building, as far as its owner knows: the rival castles, the soldiers and the buildings that he can see. The page asks the same question. */
-export function barred(t: Thing, own: P, castles: readonly P[], soldiers: readonly P[], things: readonly Thing[]): Bar | null {
-  if (castles.some((h) => dist(h, t) < S.keepOut)) return 'castle'; if (!within(t, own)) return 'far'; if (!fits(t)) return steep(t) ? 'steep' : 'ground'; if (things.some((q) => clash(t, q))) return 'taken'; return soldiers.some((f) => dist(f, t) < S.foeGap) ? 'close' : null;
+export function barred(t: Thing, side: Side, castles: readonly P[], soldiers: readonly P[], things: readonly Thing[]): Bar | null {
+  if (castles.some((h) => dist(h, t) < S.keepOut)) return 'castle'; if (!within(t, side)) return 'far'; if (!fits(t)) return steep(t) ? 'steep' : 'ground'; if (things.some((q) => clash(t, q))) return 'taken'; return soldiers.some((f) => dist(f, t) < S.foeGap) ? 'close' : null;
 }
 
 // ---------- rules ----------
@@ -103,7 +103,7 @@ export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z
 export const tight = () => CASTLES.length === 2 && dist(CASTLES[0], CASTLES[1]) < S.close.apart;
 export const isShop = (r: string): r is Shop => r in S.jobs;
 export class Siege extends Sim {
-  static override lands: readonly [MapId, MapId] = ['realm', 'crown'];
+  static override lands = (n: number): MapId => choice(n)[0];
   override get hoods() { return false; }
   /** Houses and lairs, in the order of `standing()`. */
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private ladders = new Map<Unit, { side: Side; push: number }>(); private raising = new Map<Unit, number>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
@@ -122,7 +122,7 @@ export class Siege extends Sim {
   private built = () => this.units.filter((u) => u.alive && BUILT.has(u.role));
   /** Rival soldiers this side can see. */
   private menace(side: Side) { return this.units.filter((u) => u.alive && u.side !== WILD && !this.friend(u.side, side) && u.folk < 0 && isPerson(u.role) && this.visibleTo(side, u)); }
-  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null { return barred(t, CASTLES[side], this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
+  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null { return barred(t, side, this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
   /** The first blow of a hammer: from now on the scaffold is there for everybody. Only now does it show if something unseen stood in the way. */
   private start(b: Unit): boolean {
     const t = this.thing(b); if (this.built().some((q) => q !== b && q.role !== 'trap' && q.built > 0 && clash(t, this.thing(q)))) { this.kill(b); this.pay(b.side, 'wood', S.cost[b.role as Work].wood, b, false); this.emit(b.side, { e: 'denied', why: 'taken' }); return false; }

@@ -7,6 +7,7 @@ import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { C, Geo, glowMat, rng, solidMat } from './geo.ts';
 import { LAND } from './theme.ts';
 import { crown } from './nature.ts';
+import { fountain, mill, well } from './scenes.ts';
 import { door, ivy } from './parts.ts';
 import { height, standY } from './terrain.ts';
 
@@ -83,9 +84,9 @@ function beacon(g: Geo, l: Geo) {
   g.at(0, 0.62, 2.72, 0, () => door(g, 1.25, 2.3, '#4f5a4c', '#8b9486')); for (const [a, y] of [[1.9, 4.2], [3.7, 5.8], [5.2, 3.2], [0.4, 6.4]]) g.at(cx(y), 0, 0, a, () => l.at(cx(y), 0, 0, a, () => { l.box(0.32, 0.95, 0.1, '#7ad4ff', 0, y, R(y) + 0.05, undefined, 0); for (const s of [-1, 1]) g.box(0.16, 1.15, 0.2, pale, s * 0.26, y, R(y) + 0.06); g.box(0.76, 0.2, 0.28, pale, 0, y + 0.62, R(y) + 0.06); g.box(0.76, 0.16, 0.32, pale, 0, y - 0.6, R(y) + 0.08); }));
   for (let i = 0; i < 6; i++) g.at(0, 0, 0, i * 1.05 + 0.6, () => ivy(g, r, 0, 0.6, 2.62, 1.8, 3.4, '#6f8a4c')); for (let i = 0; i < 9; i++) { const a = i * 0.72 + 0.9, d = 3.7 + r() * 1.9; g.box(0.9 + r() * 0.5, 0.5, 0.7, [stone, pale, dark][i % 3], Math.cos(a) * d, 0.1, Math.sin(a) * d, [r() * 0.5, r() * 3, r() * 0.5], 0.09); } for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.4, d = 4.4; for (let k = 0; k < 4; k++) g.box(0.05, 1.3 + r() * 0.7, 0.05, '#6f8560', Math.cos(a) * d + (r() - 0.5) * 0.7, 0.6, Math.sin(a) * d + (r() - 0.5) * 0.7, [(r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3]); }
 }
-export const DRAW = { oak, pyramid, dragon, beacon, hut, ice };
+export const DRAW = { oak, pyramid, dragon, beacon, hut, ice, well, mill, fountain };
 /** Size, and the colour of the light at the foot. */
-const LOOK: Record<keyof typeof DRAW, [number, string]> = { oak: [0.8, '#ffd27a'], pyramid: [0.95, '#ffb03a'], dragon: [1.05, '#8fe8ff'], beacon: [1, '#6ac8ff'], hut: [1, '#9dff5a'], ice: [0.95, '#7ae4ff'] };
+const LOOK: Record<keyof typeof DRAW, [number, string]> = { oak: [0.8, '#ffd27a'], pyramid: [0.95, '#ffb03a'], dragon: [1.05, '#8fe8ff'], beacon: [1, '#6ac8ff'], hut: [1, '#9dff5a'], ice: [0.95, '#7ae4ff'], well: [0.9, '#7ae4e0'], mill: [1, '#ffd27a'], fountain: [0.95, '#9ae4ff'] };
 
 /** Great landmarks, stone circles of the four shrines and the caves of beasts. */
 export class Wonders {

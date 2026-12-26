@@ -20,7 +20,7 @@ export function daylight(seconds: number) {
 export function natureMix(biome: Biome, near: number, woods: number, weather: Weather, dusk: number, dawn: number) {
   const wet = weather === 'rain' || weather === 'storm';
   const desert = biome === 'desert', green = biome === 'meadow' || biome === 'blossom' || biome === 'heath';
-  const wildlife = near * (wet ? 0.18 : 1) * (desert || biome === 'snow' ? 0 : 1);
+  const wildlife = near * (wet ? 0.18 : 1) * (desert || biome === 'snow' || biome === 'ash' ? 0 : 1);
   const day = wildlife * (1 - dusk) * (1 - dawn);
   return {
     wind: (0.13 - 0.08 * near) * (desert || wet ? 0.4 : 1),

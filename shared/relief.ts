@@ -1,4 +1,4 @@
-import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, ROCKS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, type Biome, type MapId } from './map.ts';
+import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, ROCKS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, twins as same, type Biome, type MapId } from './map.ts';
 import type { P } from './types.ts';
 
 /*
@@ -17,7 +17,7 @@ export function noise(x: number, z: number) {
 export const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Hills are higher in the snow and flat in the swamp; the change is gradual. */
-const HILL: Record<Biome, number> = { meadow: 1, autumn: 1.1, blossom: 0.7, snow: 1.45, desert: 1.25, swamp: 0.35, heath: 1.35 };
+const HILL: Record<Biome, number> = { meadow: 1, autumn: 1.1, blossom: 0.7, snow: 1.45, desert: 1.25, swamp: 0.35, heath: 1.35, ash: 1.3 };
 
 /** Small still waters of the open lands, most of them in the swamp. The land is level around them. */
 export interface Pond extends P { r: number; /** Has it given way to a building? */ dry?: () => boolean }
@@ -25,7 +25,7 @@ const pools = new Map<MapId, Pond[]>();
 export function ponds(): Pond[] {
   if (!OPEN) return []; let all = pools.get(MAP); if (all) return all; pools.set(MAP, (all = [])); const r = rng(515); let wet = 0, dry = 0;
   for (let i = 0; i < 6000 && wet + dry < 10; i++) {
-    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || (marsh ? wet > 5 : dry > 3)) continue;
+    const p = { x: (r() - 0.5) * (W - 50), z: (r() - 0.5) * (H - 50) }, b = biomeAt(p), marsh = b === 'swamp', R = 2.7 + r() * 1.5; if (b === 'snow' || b === 'desert' || b === 'ash' || (marsh ? wet > 5 : dry > 3)) continue;
     if (bank(p) < 9 || roadDist(p) < 7 || CASTLES.some((q) => dist(q, p) < 74) || HAMLETS.some((q) => dist(q, p) < 24) || ROCKS.some((q) => dist(q, p) < 16) || PACKS.some((q) => dist(q, p) < 15) || WONDERS.some((q) => dist(q, p) < 18) || FORESTS.some((q) => dist(q, p) < q.r + 7) || FIELDS.some((q) => inSite(q, p, 9)) || all.some((q) => dist(q, p) < 30) || [0, 1, 2, 3].some((k) => biomeAt({ x: p.x + Math.cos(k * 1.57) * 6, z: p.z + Math.sin(k * 1.57) * 6 }) !== b)) continue;
     all.push({ ...p, r: R }); if (marsh) wet++; else dry++;
   }
@@ -33,7 +33,7 @@ export function ponds(): Pond[] {
 }
 
 /** The same place as seen by every other kingdom. */
-const twins = (x: number, z: number): [number, number][] => !OPEN ? [[x, z]] : CASTLES.length > 2 ? [[x, z], [-x, z], [x, -z], [-x, -z]] : [[x, z], [-x, -z]];
+const twins = (x: number, z: number): [number, number][] => !OPEN ? [[x, z]] : same({ x, z }).map((p) => [p.x, p.z]);
 /** Kept for each land on a grid of `LV` metres that also covers the coast: how much of a hill is left near roads and buildings, times how hilly the region is. */
 const LV = 2, PAD = 66, kept = new Map<MapId, { w: number; h: number; k: Float32Array }>();
 function bake() {
@@ -51,7 +51,7 @@ function bake() {
   for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const all = twins(i * S * LV - X, j * S * LV - Z); let s = 0; for (const [x, z] of all) for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) s += HILL[biomeAt({ x: x + a, z: z + b })]; rough[j * sw + i] = s / 5 / all.length; }
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.floor(i / S), v = Math.floor(j / S), f = i / S - u, g = j / S - v, a = v * sw + u; k[j * w + i] *= (rough[a] * (1 - f) + rough[a + 1] * f) * (1 - g) + (rough[a + sw] * (1 - f) + rough[a + sw + 1] * f) * g; }
   // The coarse squares do not mirror each other exactly, so the two halves are evened out.
-  if (OPEN) for (let a = 0, b = w * h - 1; a < b; a++, b--) k[a] = k[b] = (k[a] + k[b]) / 2;
+  if (OPEN && CASTLES.length !== 3) for (let a = 0, b = w * h - 1; a < b; a++, b--) k[a] = k[b] = (k[a] + k[b]) / 2;
   const out = { w, h, k }; kept.set(MAP, out); return out;
 }
 /** Height of the land itself, without banks, beaches and bridges. */
@@ -60,7 +60,7 @@ function rolling(x: number, z: number): number {
   const { w, h, k } = kept.get(MAP) ?? bake(), u = Math.max(0, Math.min(w - 1.001, (x + W / 2 + PAD) / LV)), v = Math.max(0, Math.min(h - 1.001, (z + H / 2 + PAD) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * w + i;
   const much = (k[a] * (1 - f) + k[a + 1] * f) * (1 - g) + (k[a + w] * (1 - f) + k[a + w + 1] * f) * g; if (much < 0.01) return 0;
   const wave = (p: number, q: number) => Math.max(0, noise(p * 0.042 + 5, q * 0.042) - 0.32) * 6.4 + (noise(p * 0.11, q * 0.11 + 9) - 0.5) * 1.3;
-  if (!OPEN) return much * wave(x, z); if (CASTLES.length > 2) return much * wave(Math.abs(x), Math.abs(z));
+  if (!OPEN) return much * wave(x, z); if (CASTLES.length === 3) { let s = 0; for (const [a, b] of twins(x, z)) s += wave(a, b); return much * s * 0.42; } if (CASTLES.length > 2) return much * wave(Math.abs(x), Math.abs(z));
   // One bank decides for both; along the river the two halves melt into each other.
   const t = smooth(-14, 14, toUV({ x, z }).v); return much * ((t > 0 ? t * wave(x, z) : 0) + (t < 1 ? (1 - t) * wave(-x, -z) : 0));
 }

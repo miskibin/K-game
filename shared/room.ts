@@ -1,6 +1,6 @@
 import { Bot } from './bot.ts';
 import { CFG } from './config.ts';
-import { CHOICE, HOMES, type MapId } from './map.ts';
+import { choice, HOMES, type MapId } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
 import { Warlord } from './warlord.ts';
@@ -27,7 +27,7 @@ export class Room {
   game: GameMode = 'hoods';
   /** Where the stronghold mode is played. What does not fit the number of kingdoms gives way to the usual land. */
   land: Land = 'realm';
-  private chosen(n: number): MapId { const all = CHOICE[n > 2 ? 1 : 0]; return this.land === 'any' ? all[Math.floor(Math.random() * all.length)] : all.includes(this.land) ? this.land : all[0]; }
+  private chosen(n: number): MapId { const all = choice(n); return this.land === 'any' ? all[Math.floor(Math.random() * all.length)] : all.includes(this.land) ? this.land : all[0]; }
   private pausedLeft: number | null = null; private realms: Realm[] = [];
   emptySince = 0;
   readonly code: string;
@@ -175,7 +175,7 @@ export class Room {
     room.game = data.game; room.rounds = data.rounds; room.realms = data.realms; room.sideOf = data.sideOf;
     room.seats = data.seats.map((s, i) => ({ ...s, token: i === 0 ? 'me' : '', send: null, goneAt: 0 }));
     const levels = data.realms.map(r => r.level), teams = data.realms.map(r => r.team);
-    const sim = data.game === 'siege' ? new Siege(1, [], levels, teams, CHOICE[levels.length > 2 ? 1 : 0].find((q) => q === data.sim.map)) : new Sim(1, [], levels, teams);
+    const sim = data.game === 'siege' ? new Siege(1, [], levels, teams, choice(levels.length).find((q) => q === data.sim.map)) : new Sim(1, [], levels, teams);
     if (sim.map !== data.sim.map || data.sim.over || !(data.sim.fence instanceof Uint8Array)) throw new Error('Invalid map');
     sim.restore(data.sim); room.sim = sim;
     room.makeBots(teams.map((_, side) => data.sideOf.indexOf(side)), teams);
