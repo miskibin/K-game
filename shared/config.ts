@@ -277,7 +277,7 @@ export const CFG = {
     // Detachments for flags, regrouping after a failed assault and avoiding decoys.
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36, recruits: 20, near: 110 },
     /** The answer to a village taken away: `step` more people after every loss, `odds` times those seen within `near` metres of it, never over `most` or this `share` of the army. The winners stay for `stay` seconds, and after `forget` seconds all is forgotten. */
-    grudge: { step: 4, odds: 1.4, near: 30, most: 22, share: 0.7, stay: 45, forget: 480 },
+    grudge: { step: 4, odds: 1.4, near: 30, most: 14, share: 0.5, stay: 30, forget: 480 },
     /** At the side of a rival king `unguard` people go for each fighter who shields him, then `most` for him and the others for guards within `cover` metres of him. Each man already sent at a guard makes him look `spread` metres farther away; the present rival counts as `stick` metres closer. */
     storm: { unguard: 2, most: 8, cover: 26, spread: 4, stick: 6 },
     counter: { fell: 8, over: 80, part: 0.6 },
