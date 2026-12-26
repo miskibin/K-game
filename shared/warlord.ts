@@ -12,16 +12,39 @@ const at = (kind: Build, x: number, z: number): Plan => ({ kind, x, z }), wall =
 export const LAYOUTS: Plan[][] = [
   // A square with towers on the corners that face the rival.
   [at('barracks', 18, 16), at('cottage', -12, 20), at('gate', 10, 28), wall(-24, 28, 36, 28), at('gate', 36, 6), wall(36, 28, 36, -24), at('tower', 36, 28), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20), at('gate', -24, 6), wall(-24, 28, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 28), { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12), at('tower', -24, 28), at('tower', 20, 28)],
-  // A long front with many towers; the back comes last.
-  [at('cottage', -12, 20), at('barracks', 18, 16), at('gate', 14, 32), wall(-28, 32, 40, 32), at('tower', 40, 32), at('gate', 40, 2), wall(40, 32, 40, -24), at('cottage', -12, 8), at('tower', 8, 32), at('tower', 20, 32), at('cottage', 28, 4), at('tower', 40, 8), { kind: 'stone' }, at('cottage', 28, -16), at('tower', 40, -4), at('tower', -16, 32), at('gate', -28, 6), wall(-28, 32, -28, -24), at('gate', 10, -24), wall(-28, -24, 40, -24), at('cottage', 4, 20), at('tower', 40, -24)],
-  // Soldiers first: a small yard, walls later.
-  [at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8), at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 28), at('gate', 10, 28), wall(-24, 28, 36, 28), at('gate', 36, -2), wall(36, 28, 36, -24), at('tower', 4, 28), at('cottage', 28, -16), at('tower', 36, 8), { kind: 'stone' }, at('gate', -24, 6), wall(-24, 28, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 4, 20), at('tower', -24, 28)],
+  // A recessed gate between two projecting wings. Keep the rear open for the lumber camps.
+  [
+    at('cottage', -12, 16), at('barracks', 18, 16), at('gate', 2, 28),
+    wall(-12, 28, 12, 28), at('tower', -12, 36), wall(-12, 28, -12, 36), wall(-12, 36, -24, 36),
+    at('tower', 12, 36), wall(12, 28, 12, 36), wall(12, 36, 36, 36), at('cottage', -12, 4),
+    at('gate', 36, 2), wall(36, 36, 36, -20), at('tower', 36, 36),
+    { kind: 'stone' }, at('cottage', 28, 4), at('tower', 36, 8),
+    at('gate', -24, 6), wall(-24, 36, -24, -20), at('cottage', 28, -16),
+    at('tower', -24, 36), at('cottage', 4, 20),
+  ],
+  // A stepped curtain wraps the two barracks with a fortified corner facing the centre.
+  [
+    at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8),
+    at('gate', 2, 28), wall(-24, 28, 12, 28), at('tower', 12, 28),
+    wall(12, 28, 12, 40), wall(12, 40, 28, 40), at('tower', 28, 40),
+    at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
+    at('gate', 40, -2), wall(40, 24, 40, -24), at('tower', 40, 24),
+    { kind: 'stone' }, at('cottage', 28, 4), at('cottage', 28, -16),
+    at('gate', -24, 6), wall(-24, 28, -24, -24), at('gate', 10, -24),
+    wall(-24, -24, 40, -24), at('cottage', 4, 20), at('tower', -24, 28),
+  ],
 ];
-/** The castle of somebody who does not expect to need one: soldiers, a front wall, and that is all. */
-const BOLD: Plan[] = [at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8), at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 28), at('gate', 10, 28), wall(-24, 28, 36, 28), at('cottage', 28, -16), at('gate', 36, -2), wall(36, 28, 36, -24), at('cottage', 4, 20), at('tower', 4, 28)];
+/** An expeditionary camp. Two short independent barricades and a forward watch post. */
+const BOLD: Plan[] = [
+  at('barracks', 18, 16), at('barracks', -14, 20), at('cottage', -12, 8),
+  at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
+  at('gate', 2, 28), wall(-20, 28, 20, 28), at('cottage', 28, -16),
+  at('tower', 20, 28), at('gate', 36, 2), wall(36, 16, 36, -16),
+  at('cottage', 4, 20), at('tower', 36, 16),
+];
 /** What feeds each castle, and after how many steps of the plan above it comes. */
 const FEED: [number, Plan][] = [[0, at('hut', 0, -40)], [0, at('hut', 12, -40)], [0, at('farm', -34, -10)], [1, at('cottage', -36, 28)], [1, at('hut', -12, -40)], [2, at('farm', -34, 6)], [2, at('quarry', -52, 12)], [3, at('mill', 20, -16)], [3, at('bakery', 20, 8)], [4, at('hut', 24, -40)], [5, at('farm', -50, -10)], [7, at('farm', -34, -26)], [9, at('hut', -12, -52)], [9, at('mill', -44, -36)], [9, at('bakery', -28, -36)], [11, at('farm', -50, -26)], [12, at('quarry', -8, 88)]];
-// Keep the first two lumber camps. Then favour food, timber for soldiers, or stone.
+// Keep the first two lumber camps. Then favour food, timber for soldiers, or a later quarry for the expeditionary camp.
 export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
   const style = kingdoms === 2 ? (lord === 'gromislaw' ? 3 : 0) : side;
   const plan = style === 3 ? BOLD : LAYOUTS[style];

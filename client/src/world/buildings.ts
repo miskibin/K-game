@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
 import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
+import { regionalKeep } from './architecture.ts';
 import { height } from './terrain.ts';
 
 export interface Glow { x: number; y: number; z: number; r: number; color: string; k: number; lamp?: number }
@@ -41,41 +42,23 @@ export function castle(out: Built, side: number) {
   for (let i = -3; i <= 3; i++) { g.box(0.11, 1.5, 0.11, '#3a3036', i * 0.52, 4.9, T); g.cone(0.1, 0.26, 4, '#8a90a0', i * 0.52, 4.05, T, [Math.PI, 0, 0]); } for (const y of [4.35, 4.85]) g.box(3.7, 0.11, 0.14, '#3a3036', 0, y, T);
   for (let i = 0; i < 26; i++) g.box(0.7 + r() * 0.4, 0.1, 0.55 + r() * 0.3, r() > 0.5 ? '#9a9088' : '#857c78', (r() - 0.5) * 3.2, 0.08, T - 1.8 + r() * 4.4, [0, r() * 0.3, 0], 0.1); g.at(0, 6.9, T + 1.36, 0, () => cloth(g, { main: team, trim: C.gold }, 1.3, 1.6));
   }
-  // Keep.
-  g.at(0, 0, -5.2, 0, () => {
+  // The valley has upgrade meshes fitted to its original keep.
+  const regional = OPEN && side !== 0;
+  if (regional) {
+    g.at(0, 0, -5.2, 0, () => l.at(0, 0, -5.2, 0, () => regionalKeep(g, l, side, team)));
+  } else g.at(0, 0, -5.2, 0, () => {
     g.box(9, 7.4, 6.8, C.stone, 0, 3.7, 0); g.box(9.5, 1.1, 7.3, C.stoneDark, 0, 0.55, 0); g.box(9.2, 0.2, 7, C.stoneLight, 0, 1.15, 0); g.box(9.3, 0.22, 7.1, C.stoneLight, 0, 4.0, 0); masonry(g, r, 9.06, 6.86, 1.3, 7.1, 40);
     for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { const w = k % 2 ? 6.8 : 9, f = (k % 2 ? 9 : 6.8) / 2; g.box(w + 0.5, 0.3, 0.4, C.stoneLight, 0, 7.45, f + 0.08); for (let i = 0; i < w / 0.8 - 1; i++) g.box(0.3, 0.42, 0.34, C.stoneDark, -w / 2 + 0.7 + i * 0.8, 7.12, f + 0.1); });
-    // Keep the footprint, windows and faction colours. Give each skyline a distinct silhouette.
-    if (side === 3) {
-      g.box(9.6, 0.45, 7.4, C.stoneDark, 0, 7.78, 0);
-      for (const sign of [-1, 1]) {
-        for (let i = -3; i <= 3; i++) g.box(0.82, 1, 0.56, C.stoneLight, i * 1.4, 8.44, sign * 3.42);
-        for (let i = -2; i <= 2; i++) g.box(0.56, 1, 0.8, C.stoneLight, sign * 4.46, 8.44, i * 1.26);
-      }
-      g.box(4.4, 2.8, 4, C.stone, 0, 9.3, 0);
-      hip(g, 0, 11, 0, 5.4, 5, 2.8, team);
-    } else {
-      hip(g, 0, 7.7, 0, 10.2, 8, [4.4, 5.9, 2.6][side], team);
-      if (side === 1) {
-        // Twin watch spires flanking a steep hall.
-        g.cyl(1.48, 1.8, 11.6, 10, C.stone, 3.8, 5.8, -2);
-        g.cyl(1.78, 1.58, 0.54, 10, C.stoneLight, 3.8, 11.7, -2);
-        spire(g, 3.8, 11.96, -2, 1.78, 4.9, 10, team);
-      }
-      if (side === 2) for (const sign of [-1, 1]) {
-        // Square timber galleries over the front corners.
-        const x = 3.98 * sign;
-        g.box(2.12, 2.55, 2.12, C.timberDark, x, 8.1, 2.87);
-        for (const y of [7.28, 8.9]) g.box(2.3, 0.18, 2.3, C.timber, x, y, 2.87);
-        for (const dx of [-0.62, 0, 0.62]) g.box(0.22, 0.85, 0.1, '#231f26', x + dx, 8.16, 3.94);
-        hip(g, x, 9.72, 2.87, 2.92, 2.8, 2, team);
-      }
-    }
+    hip(g, 0, 7.7, 0, 10.2, 8, 4.4, team);
     g.at(-3.8, 0, -2, 0, () => { g.loft([[0, 0, 0, 2.1], [0, 1.4, 0, 1.75], [0, 12.4, 0, 1.6], [0, 13, 0, 2.05], [0, 13.5, 0, 2.05]], 10, C.stone, undefined, 0.05); g.cyl(2.16, 2.16, 0.2, 10, C.stoneLight, 0, 13.5, 0); g.cyl(1.75, 1.78, 0.2, 10, C.stoneLight, 0, 9, 0); for (let i = 0; i < 5; i++) g.at(0, 0, 0, 0.3 + i * 1.257, () => l.at(-3.8, 0, -7.2, 0.3 + i * 1.257, () => slit(g, l, 0, 11.2, 1.62, 0.3, 0.9))); for (let i = 0; i < 34; i++) { const y = 2 + r() * 9.6; g.at(0, 0, 0, r() * 6.28, () => g.box(0.55, 0.32, 0.1, r() > 0.5 ? C.stoneLight : C.stoneDark, 0, y, 1.7 - y * 0.007)); } spire(g, 0, 13.6, 0, 2.25, 3.9, 10, team); });
     for (const s of [-1, 1]) { g.at(0, 0, 0, 0, () => l.at(0, 0, -5.2, 0, () => { slit(g, l, s * 2.8, 5.5, 3.44, 0.8, 1.4); slit(g, l, s * 2.8, 2.6, 3.44, 0.5, 1); })); g.at(s * 1.45, 6.6, 3.5, 0, () => cloth(g, { main: team, trim: C.gold }, 0.9, 2)); }
     g.at(0, 0, 0, Math.PI / 2, () => l.at(0, 0, -5.2, Math.PI / 2, () => slit(g, l, 0, 5.3, 4.54, 0.7, 1.2)));
   });
-  g.at(0, 0.55, -1.68, 0, () => door(g, 1.9, 2.75, '#6a4234')); for (let i = 0; i < 3; i++) g.box(3.4 + i * 0.5, 0.2, 0.6, i % 2 ? C.stoneLight : '#b3b5c0', 0, 0.46 - i * 0.18, -1.15 + i * 0.5); l.cyl(0.42, 0.42, 0.1, 9, C.glow, 0, 5.6, -1.74, [Math.PI / 2, 0, 0], 0); g.add(new THREE.TorusGeometry(0.48, 0.1, 5, 12), C.stoneLight, 0, 5.6, -1.72); for (const q of [0, 0.785, 1.57, 2.356]) g.box(0.05, 0.9, 0.06, C.stoneLight, 0, 5.6, -1.68, [0, 0, q]);
+  for (let i = 0; i < 3; i++) g.box(3.4 + i * 0.5, 0.2, 0.6, i % 2 ? C.stoneLight : '#b3b5c0', 0, 0.46 - i * 0.18, -1.15 + i * 0.5);
+  if (!regional) {
+    g.at(0, 0.55, -1.68, 0, () => door(g, 1.9, 2.75, '#6a4234'));
+    l.cyl(0.42, 0.42, 0.1, 9, C.glow, 0, 5.6, -1.74, [Math.PI / 2, 0, 0], 0); g.add(new THREE.TorusGeometry(0.48, 0.1, 5, 12), C.stoneLight, 0, 5.6, -1.72); for (const q of [0, 0.785, 1.57, 2.356]) g.box(0.05, 0.9, 0.06, C.stoneLight, 0, 5.6, -1.68, [0, 0, q]);
+  }
   if (!bare) {
   // Yard: crates, barrels, a rack of spears and a straw target.
   for (const [a, b, s] of [[-6.8, 5, 1.1], [-6.2, 6.4, 1], [-7.1, 5.1, 0.7], [6.9, -1, 1.1]]) g.at(a, a === -7.1 ? 1.12 : 0, b, r(), () => { g.box(s, s, s, '#8a6248', 0, s / 2, 0); for (const x of [-1, 1]) for (const y of [0.08, s - 0.08]) { g.box(s + 0.08, 0.14, 0.14, C.timberDark, 0, y, x * s * 0.47); g.box(0.14, 0.14, s + 0.08, C.timberDark, x * s * 0.47, y, 0); } for (const f of [-1, 1]) g.box(0.12, s * 1.2, 0.08, C.timberDark, 0, s / 2, f * s * 0.5, [0, 0, 0.75]); });

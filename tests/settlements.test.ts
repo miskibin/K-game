@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { shape } from '../client/src/world/tower.ts';
+import { course } from '../shared/siege.ts';
 import { MODEL, Piece, scaffoldGeo } from '../client/src/world/fort.ts';
 import { Geo } from '../client/src/world/geo.ts';
 import { farmGeo, PATCHES } from '../client/src/world/strong.ts';
@@ -57,5 +59,37 @@ test('four kingdoms have distinct opening priorities and defensive plans', () =>
   for (const plan of plans) {
     assert.ok(plan.findIndex(p => p.kind === 'gate') < plan.findIndex(p => p.kind === 'wall'));
     assert.ok(plan.some(p => p.kind === 'barracks'));
+  }
+});
+
+test('kingdom towers keep their firing heights and have distinct geometry at every tier', () => {
+  for (const map of ['realm', 'crown'] as const) {
+    useMap(map);
+    for (let tier = 0; tier < 4; tier++) {
+      const towers = ([0, 1, 2, 3] as const).map(side => shape(side, tier));
+      assert.equal(new Set(towers.map(t => t.top)).size, 1);
+      const outlines = towers.map(({ body, top }) => {
+        const points = body.attributes.position;
+        assert.ok(points.array.every(Number.isFinite));
+        const profile = Array.from({ length: 10 }, () => 0);
+        for (let i = 0; i < points.count; i++) {
+          const band = Math.floor(points.getY(i) / top * 6);
+          if (band >= 0 && band < profile.length) profile[band] = Math.max(profile[band], Math.round(Math.hypot(points.getX(i), points.getZ(i)) * 10));
+        }
+        return profile.join(',');
+      });
+      assert.equal(new Set(outlines).size, 4);
+    }
+  }
+});
+
+test('each planned gate lies on a wall course, with no overlapping wall runs', () => {
+  for (const side of [0, 1, 2, 3] as const) {
+    const plan = buildingPlan(side, 'baron', 4);
+    const walls = plan.flatMap(p => p.kind === 'wall' ? course({x: p.a[0], z: p.a[1]}, {x: p.b[0], z: p.b[1]}) : []);
+    assert.equal(new Set(walls.map(p => [p.x, p.z].join())).size, walls.length);
+    for (const gate of plan) if (gate.kind === 'gate') {
+      assert.ok(walls.some(p => p.x === gate.x && p.z === gate.z));
+    }
   }
 });
