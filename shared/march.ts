@@ -7,7 +7,7 @@ import type { P, Role } from './types.ts';
 export interface Walker extends P { id: number; role: Role; path: P[]; goal: P | null; target: unknown; alive: boolean; mode: string }
 const M = CFG.siege.march;
 /** Who walks where: spears in front, then swords, bows behind them, horses last, where they do not tread on anybody. */
-const RANK: Partial<Record<Role, number>> = { spear: 0, knight: 1, thief: 2, king: 2, bomber: 3, archer: 4, rider: 5 };
+const RANK: Partial<Record<Role, number>> = { spear: 0, knight: 1, templar: 1, thief: 2, king: 2, bomber: 3, archer: 4, rider: 5 };
 /** Rams and ladders need more room than people. */
 const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'ladder']);
 const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;

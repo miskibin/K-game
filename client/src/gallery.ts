@@ -25,7 +25,7 @@ scene.background = new THREE.Color('#767d8c'); sun.position.set(-14, 22, 16); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7b8464' })); floor.receiveShadow = true; scene.add(sun, new THREE.HemisphereLight('#cfe2ff', '#8a8468', 1.7), floor, stand, crowd.group); U.uTime.value = 5;
 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
-const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear'];
+const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear'];
 /** A workshop with its people at work, just as a match shows it. */
 function shop(kind: Piece['kind'], crew: number, side: Side): [number, number, number] {
   const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, built: 1, hp: 1 } as unknown as TowerView, hands: Hand[] = []; let time = 0; p.set(0, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));

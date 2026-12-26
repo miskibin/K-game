@@ -13,8 +13,8 @@ import { drawValley } from './minimap.ts';
 import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
-const ROLES: Role[] = ['king', 'knight', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer', 'peasant', 'ram', 'ladder'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'iron', 'arms', 'wood', 'stone'];
-const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: goń każdego wroga'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
+const ROLES: Role[] = ['king', 'knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer', 'peasant', 'ram', 'ladder'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'iron', 'arms', 'wood', 'stone'];
+const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: atakuj wrogów i budynki'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
 
 /** Everything drawn over the valley during a match: pictures first, words only where a picture cannot do. */
 export class Hud {

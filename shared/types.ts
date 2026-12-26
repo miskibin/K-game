@@ -3,9 +3,9 @@ import type { MapId } from './map.ts';
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
-export type Role = 'king' | 'knight' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'ladder' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy';
+export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'ladder' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy';
 export type Boon = 'might' | 'swift' | 'sight';
-export type Buyable = 'peasant' | 'knight' | 'thief' | 'witch' | 'ram' | 'archer' | 'ladder' | 'bomber' | 'spear' | 'rider';
+export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'archer' | 'ladder' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
