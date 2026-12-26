@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
+import { OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
 import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { height } from './terrain.ts';
@@ -44,7 +44,33 @@ export function castle(out: Built, side: number) {
   // Keep.
   g.at(0, 0, -5.2, 0, () => {
     g.box(9, 7.4, 6.8, C.stone, 0, 3.7, 0); g.box(9.5, 1.1, 7.3, C.stoneDark, 0, 0.55, 0); g.box(9.2, 0.2, 7, C.stoneLight, 0, 1.15, 0); g.box(9.3, 0.22, 7.1, C.stoneLight, 0, 4.0, 0); masonry(g, r, 9.06, 6.86, 1.3, 7.1, 40);
-    for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { const w = k % 2 ? 6.8 : 9, f = (k % 2 ? 9 : 6.8) / 2; g.box(w + 0.5, 0.3, 0.4, C.stoneLight, 0, 7.45, f + 0.08); for (let i = 0; i < w / 0.8 - 1; i++) g.box(0.3, 0.42, 0.34, C.stoneDark, -w / 2 + 0.7 + i * 0.8, 7.12, f + 0.1); }); hip(g, 0, 7.7, 0, 10.2, 8, 4.4, team);
+    for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { const w = k % 2 ? 6.8 : 9, f = (k % 2 ? 9 : 6.8) / 2; g.box(w + 0.5, 0.3, 0.4, C.stoneLight, 0, 7.45, f + 0.08); for (let i = 0; i < w / 0.8 - 1; i++) g.box(0.3, 0.42, 0.34, C.stoneDark, -w / 2 + 0.7 + i * 0.8, 7.12, f + 0.1); });
+    // Keep the footprint, windows and faction colours. Give each skyline a distinct silhouette.
+    if (side === 3) {
+      g.box(9.6, 0.45, 7.4, C.stoneDark, 0, 7.78, 0);
+      for (const sign of [-1, 1]) {
+        for (let i = -3; i <= 3; i++) g.box(0.82, 1, 0.56, C.stoneLight, i * 1.4, 8.44, sign * 3.42);
+        for (let i = -2; i <= 2; i++) g.box(0.56, 1, 0.8, C.stoneLight, sign * 4.46, 8.44, i * 1.26);
+      }
+      g.box(4.4, 2.8, 4, C.stone, 0, 9.3, 0);
+      hip(g, 0, 11, 0, 5.4, 5, 2.8, team);
+    } else {
+      hip(g, 0, 7.7, 0, 10.2, 8, [4.4, 5.9, 2.6][side], team);
+      if (side === 1) {
+        // Twin watch spires flanking a steep hall.
+        g.cyl(1.48, 1.8, 11.6, 10, C.stone, 3.8, 5.8, -2);
+        g.cyl(1.78, 1.58, 0.54, 10, C.stoneLight, 3.8, 11.7, -2);
+        spire(g, 3.8, 11.96, -2, 1.78, 4.9, 10, team);
+      }
+      if (side === 2) for (const sign of [-1, 1]) {
+        // Square timber galleries over the front corners.
+        const x = 3.98 * sign;
+        g.box(2.12, 2.55, 2.12, C.timberDark, x, 8.1, 2.87);
+        for (const y of [7.28, 8.9]) g.box(2.3, 0.18, 2.3, C.timber, x, y, 2.87);
+        for (const dx of [-0.62, 0, 0.62]) g.box(0.22, 0.85, 0.1, '#231f26', x + dx, 8.16, 3.94);
+        hip(g, x, 9.72, 2.87, 2.92, 2.8, 2, team);
+      }
+    }
     g.at(-3.8, 0, -2, 0, () => { g.loft([[0, 0, 0, 2.1], [0, 1.4, 0, 1.75], [0, 12.4, 0, 1.6], [0, 13, 0, 2.05], [0, 13.5, 0, 2.05]], 10, C.stone, undefined, 0.05); g.cyl(2.16, 2.16, 0.2, 10, C.stoneLight, 0, 13.5, 0); g.cyl(1.75, 1.78, 0.2, 10, C.stoneLight, 0, 9, 0); for (let i = 0; i < 5; i++) g.at(0, 0, 0, 0.3 + i * 1.257, () => l.at(-3.8, 0, -7.2, 0.3 + i * 1.257, () => slit(g, l, 0, 11.2, 1.62, 0.3, 0.9))); for (let i = 0; i < 34; i++) { const y = 2 + r() * 9.6; g.at(0, 0, 0, r() * 6.28, () => g.box(0.55, 0.32, 0.1, r() > 0.5 ? C.stoneLight : C.stoneDark, 0, y, 1.7 - y * 0.007)); } spire(g, 0, 13.6, 0, 2.25, 3.9, 10, team); });
     for (const s of [-1, 1]) { g.at(0, 0, 0, 0, () => l.at(0, 0, -5.2, 0, () => { slit(g, l, s * 2.8, 5.5, 3.44, 0.8, 1.4); slit(g, l, s * 2.8, 2.6, 3.44, 0.5, 1); })); g.at(s * 1.45, 6.6, 3.5, 0, () => cloth(g, { main: team, trim: C.gold }, 0.9, 2)); }
     g.at(0, 0, 0, Math.PI / 2, () => l.at(0, 0, -5.2, Math.PI / 2, () => slit(g, l, 0, 5.3, 4.54, 0.7, 1.2)));
@@ -101,7 +127,12 @@ const STYLE: Record<Biome, { plaster: string; tile: string[]; thatch: string[]; 
   desert: { plaster: '#d9bd8e', tile: ['#b56a42', '#c27850', '#a55d39'], thatch: ['#c5a262', '#b89556', '#cfae70'], shutter: ['#3f7f86', '#a45a3a'] }, swamp: { plaster: '#a9a78f', tile: ['#56604e', '#616c57', '#4a5344'], thatch: ['#7f7a50', '#747048', '#8b875a'], shutter: ['#5e5676', '#5a6e4c'] }, heath: { plaster: '#c2bcb8', tile: ['#655a68', '#716575', '#594f5c'], thatch: ['#96825c', '#8a7752', '#a28e66'], shutter: ['#7a5a86', '#5b6e7a'] },
 };
 function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
-  const r = rng(90 + (i % 14)), y0 = height(h.x, h.z) - 0.1, wall = 3.1, land = biomeAt(h), st = STYLE[land], thatch = h.kind === 3, rise = h.d * (thatch ? 0.7 : 0.64), paint = st.shutter[i % 2];
+  const village = HOUSE_OF[HOUSES.indexOf(h)] ?? 0;
+  const style = (village + Math.floor(village / 4)) % 4;
+  const r = rng(90 + (i % 14)), y0 = height(h.x, h.z) - 0.1, wall = [3.1, 3.55, 3.25, 3.7][style], land = biomeAt(h), st = STYLE[land];
+  const thatch = style === 2 || (style !== 1 && h.kind === 3);
+  const rise = h.d * (land === 'snow' ? 0.82 : [0.64, 0.76, 0.59, 0.7][style]);
+  const paint = st.shutter[(village + Math.floor(village / 4)) % 2];
   g.at(h.x, y0, h.z, h.rot, () => l.at(h.x, y0, h.z, h.rot, () => {
     const w = h.w / 2, d = h.d / 2, top = 0.8 + wall, beam = (x: number, y: number, z: number, a: number, len: number) => g.box(0.18, len, 0.14, C.timber, x, y, z, [0, 0, a]);
     g.box(h.w + 0.3, 1.0, h.d + 0.3, C.stoneDark, 0, 0.25, 0); for (let k = 0; k < 4; k++) g.at(0, 0, 0, k * 1.5708, () => { const len = k % 2 ? h.d : h.w, f = (k % 2 ? w : d) + 0.15; for (let y = 0; y < 2; y++) for (let x = -len / 2 + 0.1 + y * 0.35; x < len / 2; x += 0.78) g.box(0.7, 0.36, 0.16, [C.stone, C.stoneLight, '#8d90a0'][Math.floor(r() * 3)], x + 0.2, 0.22 + y * 0.38, f, undefined, 0.09); });
@@ -113,6 +144,15 @@ function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
     const win = (x: number, y: number, z: number, ry: number, box = true) => g.at(x, y, z, ry, () => l.at(x, y, z, ry, () => pane(g, l, r, paint, box && land !== 'snow' && land !== 'desert')));
     win(w * 0.42, 2.45, d + 0.02, 0); win(w * 0.35, 2.45, -d - 0.02, Math.PI); win(-w * 0.55, 2.45, -d - 0.02, Math.PI, false); win(w + 0.02, 2.45, d * 0.45, Math.PI / 2); win(-w - 0.02, 2.45, -d * 0.45, -Math.PI / 2); g.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => l.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => { l.cyl(0.26, 0.26, 0.06, 8, C.glow, 0, 0, 0.08, [Math.PI / 2, 0, 0], 0); g.add(new THREE.TorusGeometry(0.31, 0.07, 4, 9), C.timberDark, 0, 0, 0.1); }));
     gable(g, r, w, d, top, rise, thatch ? st.thatch : st.tile, thatch, land === 'snow' ? 0.72 : 0); if (land === 'swamp') for (let k = 0; k < 7; k++) { const t = 0.2 + r() * 0.7, s = r() > 0.4 ? 1 : -1; g.lump(0.3 + r() * 0.3, '#7f9a56', (r() - 0.5) * h.w, top + rise + 0.24 - t * (rise + 0.45), s * t * (d + 0.75), 0.25, 1, 0.45); }
+    if (style === 1) {
+      // Cross braces in the high gables.
+      for (const sign of [-1, 1]) for (const k of [-1, 1])
+        g.box(0.16, rise * 0.65, 0.16, C.timberDark, sign * (w + 0.05), top + rise * 0.32, k * d * 0.29, [k * 0.66, 0, 0]);
+    } else if (style === 3) {
+      // A covered porch with two uprights outside the door frame.
+      for (const k of [-1, 1]) g.box(0.14, 3.28, 0.14, C.timberDark, dx + k * 0.97, 1.54, d + 1.23);
+      g.box(2.35, 0.17, 1.56, land === 'snow' ? '#e5eef7' : st.tile[0], dx, 3.36, d + 0.72, [0.24, 0, 0]);
+    }
     // Dormer on tiled roofs.
     if (!thatch) { const y = top + rise * 0.3, z = d * 0.72; g.at(w * 0.05, y, z, 0, () => l.at(w * 0.05, y, z, 0, () => { g.box(1.25, 1.1, 1.3, st.plaster, 0, 0.3, 0); g.tri([-0.62, 0.85, 0.65], [0.62, 0.85, 0.65], [0, 1.5, 0.65], st.plaster); for (const s of [-1, 1]) { g.box(1.05, 0.13, 1.9, st.tile[s > 0 ? 0 : 1], s * 0.4, 1.18, 0, [0, 0, -s * 0.8]); g.box(0.12, 1.05, 0.12, C.timber, s * 0.58, 0.32, 0.64); } l.box(0.6, 0.65, 0.08, C.glow, 0, 0.42, 0.64, undefined, 0); g.box(0.07, 0.65, 0.12, C.timberDark, 0, 0.42, 0.67); g.box(0.6, 0.07, 0.12, C.timberDark, 0, 0.42, 0.67); for (const q of [0.05, 0.79]) g.box(0.8, 0.1, 0.14, C.timberDark, 0, q, 0.68); })); }
     // Chimney of rough stones.
@@ -155,7 +195,7 @@ function props(out: Built, g: Geo, part: number) {
   for (const [hx, hz, k] of [[-131, -20, 1], [-128.2, -18.6, 0.8], [-115, -20.5, 0.9], [-9.4, -62, 0.8]]) put(hx, hz, hx, () => { g.cyl(1.0 * k, 1.35 * k, 1.5 * k, 9, '#d9b45c', 0, 0.7 * k, 0); g.cone(1.15 * k, 1.1 * k, 9, '#e6c878', 0, 1.95 * k, 0); });
   // The village well.
   put(-38.6, -58.6, 0.4, () => {
-    const q = rng(3); g.cyl(1.05, 1.15, 1, 12, C.stoneDark, 0, 0.5, 0); for (let y = 0; y < 3; y++) for (let i = 0; i < 11; i++) g.at(0, 0, 0, (i + (y % 2) / 2) * 0.5712, () => g.box(0.62, 0.32, 0.24, [C.stone, C.stoneLight, '#8b8e9b'][Math.floor(q() * 3)], 0, 0.2 + y * 0.35, 1.14, undefined, 0.09)); for (let i = 0; i < 12; i++) g.at(0, 0, 0, i * 0.5236, () => g.box(0.64, 0.18, 0.5, C.stoneLight, 0, 1.12, 1.08, undefined, 0.07)); g.cyl(0.88, 0.88, 0.04, 12, '#27415c', 0, 1.05, 0);
+    const q = rng(3); g.cyl(1.05, 1.22, 1.5, 12, C.stoneDark, 0, 0.25, 0); for (let y = 0; y < 3; y++) for (let i = 0; i < 11; i++) g.at(0, 0, 0, (i + (y % 2) / 2) * 0.5712, () => g.box(0.62, 0.36, 0.24, [C.stone, C.stoneLight, '#8b8e9b'][Math.floor(q() * 3)], 0, 0.2 + y * 0.35, 1.14, undefined, 0.09)); for (let i = 0; i < 12; i++) g.at(0, 0, 0, i * 0.5236, () => g.box(0.64, 0.18, 0.5, C.stoneLight, 0, 1.12, 1.08, undefined, 0.07)); g.cyl(0.88, 0.88, 0.04, 12, '#27415c', 0, 1.05, 0);
     for (const x of [-1.1, 1.1]) { g.box(0.18, 2.3, 0.18, C.timberDark, x, 2.2, 0); g.box(0.12, 0.8, 0.12, C.timber, x * 0.78, 3, 0, [0, 0, x * 0.7]); } g.cyl(0.13, 0.13, 2.4, 7, C.timber, 0, 2.5, 0, [0, 0, Math.PI / 2]); g.box(0.06, 0.5, 0.06, '#3f4250', 1.35, 2.36, 0); g.cyl(0.16, 0.16, 0.5, 7, '#c0a67c', 0, 2.5, 0, [0, 0, Math.PI / 2]); g.box(0.04, 0.9, 0.04, '#c0a67c', 0.1, 2.05, 0.12); g.cyl(0.24, 0.18, 0.34, 8, '#8a6448', 0.1, 1.5, 0.12); gable(g, q, 1.05, 0.25, 3.25, 0.62, STYLE.meadow.tile, false);
   });
   // Standing stones.
@@ -184,8 +224,8 @@ export function buildVillages(): { group: THREE.Group; cloth: THREE.MeshLambertM
       for (const s of [-1, 1]) for (const f of [0.32, -0.32]) { const x = s * 1.7; both([x - 0.75, 5.1, f], [x - 0.75, 3.5, f], [x + 0.75, 5.1, f]); both([x + 0.75, 5.1, f], [x - 0.75, 3.5, f], [x + 0.75, 3.5, f], 0.96); both([x - 0.75, 3.5, f], [x, 2.9, f], [x + 0.75, 3.5, f], 0.94); }
     }));
     // Strings of pennants from the flagpole to short posts around the square.
-    const y0 = height(h.x, h.z); for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.52, x = h.x + Math.cos(a) * 8.4, z = h.z + Math.sin(a) * 8.4; if (bank({ x, z }) < 1.5 || GATES.some((q) => q.hamlet === k && Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.z - h.z, q.x - h.x)), Math.cos(a - Math.atan2(q.z - h.z, q.x - h.x)))) < 0.32)) continue; const y1 = height(x, z);
+    const y0 = height(h.x, h.z); for (let i = 0; i < 4 + k % 4; i++) {
+      const a = (i / (4 + k % 4)) * Math.PI * 2 + 0.52 + k * 0.27, x = h.x + Math.cos(a) * 8.4, z = h.z + Math.sin(a) * 8.4; if (bank({ x, z }) < 1.5 || HOUSES.some((house) => dist(house, { x, z }) < 5.3) || GATES.some((q) => q.hamlet === k && Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.z - h.z, q.x - h.x)), Math.cos(a - Math.atan2(q.z - h.z, q.x - h.x)))) < 0.32)) continue; const y1 = height(x, z);
       g.at(x, y1, z, 0, () => { g.box(0.2, 3.9, 0.2, C.timberDark, 0, 1.9, 0); g.ball(0.18, C.gold, 0, 3.95, 0); });
       const m = 9, at = (t: number) => [h.x + (x - h.x) * t, y0 + 5.6 + (y1 + 3.7 - y0 - 5.6) * t - Math.sin(t * Math.PI) * 0.9, h.z + (z - h.z) * t];
       for (let j = 0; j < m; j++) { const p = at((j + 0.1) / m), q = at((j + 0.72) / m), o = at((j + 0.41) / m); both(p, [o[0], o[1] - 0.62, o[2]], q, j % 2 ? 0.8 : 1.05); }

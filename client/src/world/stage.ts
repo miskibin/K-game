@@ -74,8 +74,10 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
-    const s = this.scenery, from = painted(); this.scene.add(s); this.sea = new Sea(); const details = buildDetails(); s.add(buildTerrain(), this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
+    const s = this.scenery, from = painted(); this.scene.add(s);
+    // Settle the height grid for this map before any props sample it.
+    const terrain = buildTerrain(); this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); MAX = 210; const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); this.forts = CASTLES.map(() => []); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
+    this.wonders = new Wonders(b.glows); this.fauna = new Fauna(); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); this.woods = n.woods; this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
   }
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Group[][]; folk: Iterable<P> = [];

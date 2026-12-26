@@ -3,7 +3,7 @@ import type { Line } from './voices.ts';
 import * as THREE from 'three';
 import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
-import { HOME_HAMLET, HOUSE_OF, ISLE, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
+import { HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
 import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Summary, TowerView } from '../../shared/types.ts';
 import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
@@ -12,14 +12,14 @@ import type { Hud } from './hud.ts';
 import { Figure } from './world/figure.ts';
 import { Beast } from './world/beasts.ts';
 import { MODEL, Piece, look } from './world/fort.ts';
-import { CHIMNEY, OVEN, Ram, WALK } from './world/strong.ts';
+import { CHIMNEY, OVEN, Ram, WALK, farmGeo } from './world/strong.ts';
 import { SIZE, clash, corner, course, fits, isWall, priceOf, snap, standing, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Stage } from './world/stage.ts';
 import { Sim } from '../../shared/sim.ts';
 import { Tower, shape as towerShape } from './world/tower.ts';
-import { CORNER, U, uiOf } from './world/geo.ts';
+import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
 import { standY } from './world/terrain.ts';
 
@@ -82,7 +82,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.off.abort(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); if (this.grid) { this.stage.scene.remove(this.grid); this.grid.geometry.dispose(); } if (this.shape) this.stage.scene.remove(this.shape); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.off.abort(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.threads); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -399,8 +399,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), pet = q && this.stage.dogs.pet(q); if (pet) { this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'dmg love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
-      const keep = a ? null : this.towerAt(e.clientX, e.clientY); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE; }
-      if (this.tower !== null) { const t = [...this.keeps.values()].find((q) => q.v === keep)?.t, puff = keep && PUFF[keep.kind]; if (keep && keep.built >= 1 && t instanceof Piece) { t.nudge(); if (puff && this.stage.cam.d < 110) this.stage.fx.burst(keep.x, keep.z + 2.5, puff[0], puff[1], 3); } this.selected.clear(); this.sfx.click(); this.refresh(); return; }
+      const keep = a ? null : this.towerAt(e.clientX, e.clientY, true); this.tower = keep?.side === this.side ? keep.id : null; if (!a && !keep) { const p = this.stage.pick(e.clientX, e.clientY); if (p && dist(p, CASTLES[this.side]) < 13) this.tower = CASTLE; }
+      if (this.tower !== null) {
+        if (this.siege && keep?.kind === 'barracks') this.hud.showArmy();
+        const t = [...this.keeps.values()].find((q) => q.v === keep)?.t, puff = keep && PUFF[keep.kind]; if (keep && keep.built >= 1 && t instanceof Piece) { t.nudge(); if (puff && this.stage.cam.d < 110) this.stage.fx.burst(keep.x, keep.z + 2.5, puff[0], puff[1], 3); } this.selected.clear(); this.sfx.click(); this.refresh(); return; }
       // A double click, or a click with Ctrl, takes everyone of that kind in view.
       const now = performance.now(); if (a?.mine && (e.ctrlKey || (this.lastPick.id === a.mine.id && now - this.lastPick.t < 380))) { const role = a.mine.role; this.poke(role); if (!e.shiftKey) this.selected.clear(); for (const q of this.actors.values()) if (q.mine?.role === role) { const v = this.stage.project(q.x, 1.4, q.z); if (v.ok && v.x > 0 && v.x < innerWidth && v.y > 0 && v.y < innerHeight) this.selected.add(q.mine.id); } this.sfx.order(); this.refresh(); return; }
       if (a?.mine) this.lastPick = { id: a.mine.id, t: now };
@@ -441,24 +443,35 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private pressed: { x: number; y: number } | null = null;
   /** Selects the own castle and shows it. */
   castle() { this.selected.clear(); this.tower = CASTLE; this.stage.look(HOMES[this.side].x, HOMES[this.side].z); this.sfx.click(); this.refresh(); }
-  private setPlacing(on: Place | null) { this.placing = on; this.anchor = this.pressed = this.lineCost = null; for (const m of this.line) m.visible = false; document.body.classList.toggle('aiming', !!on); this.reach.visible = false; if (this.ghost) { this.stage.scene.remove(this.ghost.root); this.ghost.dispose(); this.ghost = null; } if (this.shape) { this.stage.scene.remove(this.shape); this.shape.geometry.dispose(); this.shape = null; } if (this.grid) this.grid.visible = false; this.refresh(); }
-  private shape: THREE.Mesh | null = null;
+  private setPlacing(on: Place | null) { this.placing = on; this.anchor = this.pressed = this.lineCost = null; for (const m of this.line) m.visible = false; document.body.classList.toggle('aiming', !!on); this.reach.visible = false; if (this.ghost) { this.stage.scene.remove(this.ghost.root); this.ghost.dispose(); this.ghost = null; } this.clearPreview(); U.uGrid.value.z = 0; this.netKey = ''; this.refresh(); }
+  private shape: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  private previews = new Map<string, THREE.BufferGeometry>();
+  private clearPreview() {
+    if (this.shape) {
+      this.stage.scene.remove(this.shape);
+      this.shape.material.dispose();
+      this.shape = null;
+    }
+    for (const g of this.previews.values()) g.dispose();
+    this.previews.clear();
+  }
   /** Everything that stands, as the rules of building see it. */
   private things(): Thing[] { return [...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; }
   /** The grid around the pointer: pale where one may build, red where not. */
-  private grid: THREE.InstancedMesh | null = null; private known = new Map<string, boolean>(); private netKey = '';
+  private known = new Map<string, boolean>(); private netKey = '';
   private net(at: P, all: Thing[]) {
-    const R = 11, N = (2 * R + 1) ** 2, G = S.cell, cx = Math.floor(at.x / G), cz = Math.floor(at.z / G), s = this.snap!, key = `${cx},${cz},${all.length},${Math.floor(s.time)}`;
-    if (!this.grid) {
-      const o = G / 2 - 0.09, i = G / 2 - 0.3, g = new THREE.BufferGeometry(), v: number[] = [], q = (a: number[], b: number[], c: number[], d: number[]) => v.push(...a, ...b, ...c, ...a, ...c, ...d); q([-o, 0, -o], [-o, 0, o], [-i, 0, i], [-i, 0, -i]); q([o, 0, o], [o, 0, -o], [i, 0, -i], [i, 0, i]); q([-o, 0, o], [o, 0, o], [i, 0, i], [-i, 0, i]); q([o, 0, -o], [-o, 0, -o], [-i, 0, -i], [i, 0, -i]); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-      this.grid = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), N); this.grid.frustumCulled = false; this.grid.renderOrder = 5; this.stage.scene.add(this.grid); this.netKey = '';
-    }
-    this.grid.visible = true; if (key === this.netKey) return; this.netKey = key; const m = new THREE.Matrix4(), good = new THREE.Color('#fff6d8'), bad = new THREE.Color('#ff5a4e'), near = all.filter((t) => Math.abs(t.x - at.x) < 60 && Math.abs(t.z - at.z) < 60 && !isWall(t.kind)); let n = 0;
+    const R = GRID_RADIUS, G = S.cell, cx = Math.floor(at.x / G), cz = Math.floor(at.z / G), s = this.snap!, key = `${cx},${cz},${all.length},${Math.floor(s.time)}`;
+    if (key === this.netKey) return;
+    this.netKey = key;
+    U.uGrid.value.set((cx - R) * G, (cz - R) * G, G);
+    const cells = buildCells.image.data!;
+    cells.fill(0);
+    const near = all.filter((t) => Math.abs(t.x - at.x) < 60 && Math.abs(t.z - at.z) < 60 && !isWall(t.kind));
     for (let i = -R; i <= R; i++) for (let k = -R; k <= R; k++) {
       if (i * i + k * k > R * R + 2) continue; const t: Thing = { x: (cx + i + 0.5) * G, z: (cz + k + 0.5) * G, kind: 'tower', rot: 0 }, id = `${cx + i},${cz + k}`; let ok = this.known.get(id); if (ok === undefined) this.known.set(id, (ok = fits(t))); if (ok) ok = this.lit(t) && !near.some((q) => clash(t, q));
-      m.makeTranslation(t.x, standY(t.x, t.z) + 0.16, t.z); this.grid.setMatrixAt(n, m); this.grid.setColorAt(n, ok ? good : bad); n++;
+      cells[(k + R) * GRID_WIDTH + i + R] = ok ? 255 : 128;
     }
-    this.grid.count = n; this.grid.instanceMatrix.needsUpdate = true; if (this.grid.instanceColor) this.grid.instanceColor.needsUpdate = true;
+    buildCells.needsUpdate = true;
   }
   private room(t: Thing, all: Thing[]) { return this.lit(t) && fits(t) && !all.some((q) => clash(t, q)); }
   raze() { if (!this.siege || this.tower === null || this.tower === CASTLE) return; this.send({ t: 'raze', id: this.tower }); this.sfx.crash(0.6); this.tower = null; this.refresh(); }
@@ -478,7 +491,21 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         this.line.forEach((q, i) => { const t = run[i]; q.visible = false; if (!t) return; if (!this.anchor) { paint(q, t, true); q.scale.set(1.2, 1, 0.16); return; } q.scale.set(1, 1, 1); if (kept.some((o) => dist(o, t) < 0.5)) return; want++; const ok = left > 0 && this.room(t, all); if (ok) { left--; good++; } paint(q, t, ok); }); this.lineCost = this.anchor && want ? { at: end, n: good, ok: good === want } : null; return;
       }
       const t = snap(what, m, all.filter((q) => isWall(q.kind))), ok = this.room(t, all);
-      if (!this.shape) { const g = what === 'tower' ? towerShape(this.side, 0).body : MODEL[what](this.side, 0).build(); this.shape = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, toneMapped: false })); this.shape.renderOrder = 7; this.stage.scene.add(this.shape); }
+      const variant = what === 'tower' ? 0 : look(what, t.x, t.z);
+      const land = what === 'farm' ? biomeAt(t) : 'meadow';
+      const key = `${what}/${variant}/${land}`;
+      let geometry = this.previews.get(key);
+      if (!geometry) {
+        geometry = what === 'tower' ? towerShape(this.side, 0).body
+          : what === 'farm' ? farmGeo(this.side, variant, 'all', land).build()
+          : MODEL[what](this.side, variant).build();
+        this.previews.set(key, geometry);
+      }
+      if (!this.shape) {
+        this.shape = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, toneMapped: false }));
+        this.shape.renderOrder = 7;
+        this.stage.scene.add(this.shape);
+      } else this.shape.geometry = geometry;
       paint(this.shape, t, ok); this.reach.visible = true; this.ringAt(t, what === 'tower' ? CFG.tower.range[0] : what === 'gate' ? 3 : Math.max(...SIZE[what]) * 0.62, ok ? '#8ff0a4' : '#ff6a70'); return;
     }
     if (this.placing === 'wall') {
@@ -507,7 +534,20 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   upgrade() { if (this.tower === null) return; if (this.tower === CASTLE) this.send({ t: 'fort' }); else this.send({ t: 'upgrade', id: this.tower }); this.sfx.buy(); this.refresh(); }
   /** Everyone without work, and the camera to them. */
   idlers() { const us = this.snap?.units.filter((q) => q.role === 'peasant' && q.mode === 'idle' && q.site === null) ?? []; if (!us.length) return; this.selected = new Set(us.map((u) => u.id)); this.tower = null; this.stage.look(us[0].x, us[0].z, Math.min(this.stage.goal.d, 80)); this.sfx.click(); this.refresh(); }
-  private towerAt(px: number, py: number): TowerView | null { let best: TowerView | null = null, bd = Infinity; const r = Math.max(30, 3600 / this.stage.cam.d); for (const { v, t } of this.keeps.values()) for (const y of [1.5, t.top * 0.6, t.top + 1]) { const p = this.stage.project(v.x, t.root.position.y + y, v.z), d = Math.hypot(p.x - px, p.y - py); if (p.ok && d < (v.kind === 'tower' || v.kind === 'barracks' || v.kind === 'cottage' || v.kind === 'hut' || v.kind === 'farm' || v.kind === 'quarry' ? r : r * 0.6) && d < bd) { bd = d; best = v; } } return best; }
+  private towerAt(px: number, py: number, selecting = false): TowerView | null {
+    let best: TowerView | null = null, bd = Infinity;
+    const r = Math.max(30, 3600 / this.stage.cam.d);
+    for (const { v, t } of this.keeps.values()) {
+      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill';
+      // The barracks spans three cells. Its roof and both wings should be clickable up close.
+      const offsets = selecting && v.side === this.side && v.kind === 'barracks' ? [-4, 0, 3.2] : [0];
+      for (const dx of offsets) for (const y of [1.5, t.top * 0.6, t.top + 1]) {
+        const p = this.stage.project(v.x + dx, t.root.position.y + y, v.z), d = Math.hypot(p.x - px, p.y - py);
+        if (p.ok && d < (small ? r * 0.6 : r) && d < bd) { bd = d; best = v; }
+      }
+    }
+    return best;
+  }
   /** The own wall, gate or tower under the pointer, judged by its whole outline on the screen, with a little to spare. */
   private rampart(px: number, py: number): TowerView | null {
     if (!this.siege) return null; let best: TowerView | null = null, bd = Infinity;

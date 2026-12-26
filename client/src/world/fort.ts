@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CASTLES, CASTLE_SCALE, MAP, OPEN } from '../../../shared/map.ts';
+import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
 import type { Side, TowerView } from '../../../shared/types.ts';
 import { SIZE } from '../../../shared/siege.ts';
 import { ladderGeo } from './figure.ts';
@@ -39,7 +39,7 @@ type Kind = Exclude<TowerView['kind'], 'tower'>;
 export function scaffoldGeo(kind: Kind, storey: number) {
   const g = new Geo(400 + storey), r = rng(12 + storey), wall = kind === 'wall' || kind === 'gate', [W, D] = wall ? [2.6, 4.1] : kind === 'trap' ? [3.4, 3.4] : SIZE[kind as keyof typeof SIZE], w = W / 2 - 0.35, d = D / 2 - 0.35, low = kind === 'farm' || kind === 'trap', H = low ? 0 : 1.75, y0 = storey * H;
   if (storey === 0) {
-    g.box(W * 0.94, 0.12, D * 0.94, '#9a7a54', 0, 0.02, 0); for (let i = 0; i < 10; i++) g.lump(0.2 + r() * 0.22, r() > 0.5 ? '#a88a62' : '#87694a', (r() - 0.5) * W * 0.8, 0.08, (r() - 0.5) * D * 0.8, 0.25, 0, 0.6);
+    g.box(W * 0.94, 0.32, D * 0.94, '#9a7a54', 0, -0.02, 0); for (let i = 0; i < 10; i++) g.lump(0.2 + r() * 0.22, r() > 0.5 ? '#a88a62' : '#87694a', (r() - 0.5) * W * 0.8, 0.08, (r() - 0.5) * D * 0.8, 0.25, 0, 0.6);
     for (const x of [-1, 1]) for (const z of [-1, 1]) g.box(0.14, 0.75, 0.14, '#b08a5c', x * w, 0.35, z * d); for (const z of [-1, 1]) g.box(W * 0.86, 0.03, 0.03, '#efe6d2', 0, 0.62, z * d); for (const x of [-1, 1]) g.box(0.03, 0.03, D * 0.86, '#efe6d2', x * w, 0.62, 0);
     if (!wall) { for (let i = 0; i < 5; i++) g.box(0.28, 0.1, 2, ['#d8b283', '#c99f6c'][i % 2], w * 0.55 + (i % 3) * 0.3, 0.16 + Math.floor(i / 3) * 0.11, d * 0.62, [0, 0.35, 0]); for (let i = 0; i < 6; i++) g.box(0.5, 0.32, 0.4, i % 2 ? '#a8abb8' : '#8f93a2', -w * 0.6 + (i % 3) * 0.55, 0.22 + Math.floor(i / 3) * 0.33, d * 0.68, [0, i * 0.2, 0]); }
     if (low) return g;
@@ -66,10 +66,10 @@ export class Piece {
   stroke(task: string) { this.kick = 1; if (task === 'lay') this.given = this.given >= 5 ? 1 : this.given + 1; else if (task === 'pour') this.given = Math.min(5, this.given + 2); else if (task === 'scoop') this.given = Math.max(0, this.given - 0.5); }
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
-  private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
-  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number) { this.owner = owner; this.kind = kind; this.kindOf = look(kind, x, z); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot; this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5 }[kind]; crowd.people.add(this); }
+  private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
+  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number) { this.land = kind === 'farm' ? biomeAt({ x, z }) : 'meadow'; this.owner = owner; this.kind = kind; this.kindOf = look(kind, x, z); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot; this.top = { wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5 }[kind]; crowd.people.add(this); }
   set(level: number, built: number, busy: boolean) {
-    const v = this.kindOf || level, key = `${this.kind}${MAP}${WORN[this.owner].name}${v}`; if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); } if (key !== this.shown) { this.shown = key; this.root.clear(); this.frame = []; this.steps = null; this.hull = wildPart(wildGeo(key, () => (this.kind === 'farm' ? farmGeo(this.owner, v, 'yard') : MODEL[this.kind](this.owner, v))), this.root); this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = this.kind === 'farm' ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}`, () => farmGeo(this.owner, v, i)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
+    const v = this.kindOf || level, key = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}`; if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); } if (key !== this.shown) { this.shown = key; this.root.clear(); this.frame = []; this.steps = null; this.hull = wildPart(wildGeo(key, () => (this.kind === 'farm' ? farmGeo(this.owner, v, 'yard', this.land) : MODEL[this.kind](this.owner, v))), this.root); this.parts = (MOVING[this.kind] ?? []).map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = this.kind === 'farm' ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}`, () => farmGeo(this.owner, v, i)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built;
     // First the scaffolding, storey by storey; the whole building appears when the work is done.
     if (built < 1 && !this.frame.length) this.frame = (this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}`, () => scaffoldGeo(this.kind, i)), this.root)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;
   }
