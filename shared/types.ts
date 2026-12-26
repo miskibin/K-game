@@ -9,8 +9,10 @@ export type Buyable = 'peasant' | 'knight' | 'thief' | 'witch' | 'ram' | 'archer
 export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
-/** Who commands the bot of the stronghold mode. */
+/** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
 export type Lord = 'baron' | 'gromislaw' | 'hrabina';
+/** How well a bot plays. */
+export type Skill = 'easy' | 'normal' | 'hard';
 /** `food` is grain. */
 export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread';
 /** Stone, flour and bread exist only in the stronghold mode. */
@@ -161,9 +163,9 @@ export interface Summary {
 }
 
 /** One of the four chairs at the table. Bots and people sit alike. */
-export interface Chair { kind: 'open' | 'closed' | 'human' | 'easy' | 'normal'; name: string; look: Look; ready: boolean; online: boolean; level: Level; team: number }
+export interface Chair { kind: 'open' | 'closed' | 'human' | Skill; /** For bots: whose manners. */ lord: Lord; name: string; look: Look; ready: boolean; online: boolean; level: Level; team: number }
 /** One kingdom of a match, listed by side. */
-export interface Realm { name: string; look: Look; level: Level; team: number; bot: boolean }
+export interface Realm { name: string; look: Look; level: Level; team: number; bot: boolean; lord: Lord }
 
 export type ServerMsg =
   | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; phase: 'lobby' | 'play' | 'end' }
@@ -182,7 +184,9 @@ export type ClientMsg =
   | { m: 'level'; seat: number; level: Level }
   | { m: 'team'; seat: number; team: number }
   /** The host opens or closes a chair, or puts a bot there. */
-  | { m: 'chair'; seat: number; kind: 'open' | 'closed' | 'easy' | 'normal' }
+  | { m: 'chair'; seat: number; kind: 'open' | 'closed' | Skill }
+  /** The host chooses whose manners a bot has. */
+  | { m: 'lord'; seat: number; lord: Lord }
   /** The host chooses the mode. */
   | { m: 'game'; game: GameMode }
   | { m: 'order'; o: Order }

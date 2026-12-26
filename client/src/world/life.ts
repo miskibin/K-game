@@ -34,7 +34,7 @@ interface Villager { fig: Figure; at: P; stops: { p: P; task: Task | null; face:
  */
 export class Life {
   private hens: Hen[] = []; private cats: Cat[] = []; private folk: Villager[] = [];
-  constructor() {
+  constructor(yards: P[][]) {
     if (!OPEN) return;
     const flock = (c: P, n: number) => { for (let i = 0; i < n; i++) {
       const white = i % 3 === 1, c1 = white ? '#efe6d4' : i % 3 ? '#b5733a' : '#8a5230', c2 = white ? '#d8ccb4' : '#5a3524', k = `hen${i % 3}`, root = new THREE.Group(), hull = new THREE.Object3D(), a = i * 2.1, p = { x: c.x + Math.cos(a) * 2, z: c.z + Math.sin(a) * 2 }; wildPart(wildGeo(`${k}b`, () => henBody(c1, c2)), hull); const head = wildPart(wildGeo(`${k}h`, () => henHead(c1)), hull, 0, 0.56, 0.27), legs = [-1, 1].map((s) => wildPart(wildGeo('henl', henLeg), hull, s * 0.08, 0.2, 0)); root.add(hull); root.scale.setScalar(1.35); root.position.set(p.x, height(p.x, p.z), p.z); root.rotation.y = a * 3;
@@ -48,7 +48,20 @@ export class Life {
     });
     HAMLETS.forEach((h, k) => { for (let i = 0; i < 2; i++) {
       const own = HOUSES.filter((_, q) => HOUSE_OF[q] === k), home = own[(i * 2) % own.length], door = { x: home.x + Math.sin(home.rot) * 4.2, z: home.z + Math.cos(home.rot) * 4.2 }, ring = (deg: number, r: number) => { const a = (deg * Math.PI) / 180 + (k % 2) * 0.1; return { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; }, face = (p: P, q: P) => Math.atan2(q.x - p.x, q.z - p.z);
-      const well = ring(85, 10.1), square = ring(i ? 200 : 20, 3.2), mate = ring(i ? 20 : 200, 1.1), stops = [{ p: door, task: null, face: home.rot }, { p: square, task: 'sweep' as const, face: i ? 1 : 4 }, { p: well, task: 'pickup' as const, face: face(well, ring(85, 12.6)) }, { p: mate, task: 'talk' as const, face: face(mate, h) }, { p: ring(i ? 175 : 265, 9.8), task: 'pickup' as const, face: face(ring(i ? 175 : 265, 9.8), ring(i ? 175 : 265, 12.6)) }].filter((s) => !blocked(s.p) && bank(s.p) > 1);
+      const pickup = (target: P | undefined) => {
+        if (!target) return [];
+        const a = face(target, h);
+        const p = { x: target.x + Math.sin(a) * 2.7, z: target.z + Math.cos(a) * 2.7 };
+        return [{ p, task: 'pickup' as const, face: face(p, target) }];
+      };
+      const square = ring(i ? 200 : 20, 3.2), mate = ring(i ? 20 : 200, 1.1);
+      const stops = [
+        { p: door, task: null, face: home.rot },
+        { p: square, task: 'sweep' as const, face: i ? 1 : 4 },
+        ...pickup(yards[k][0]),
+        { p: mate, task: 'talk' as const, face: face(mate, h) },
+        ...pickup(yards[k][1 + i]),
+      ].filter(s => !blocked(s.p) && bank(s.p) > 1);
       const fig = new Figure(WILD as unknown as Side, HOMESPUN); fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = (k + i * 2 + 1) % 4; fig.trade = 'none'; const v: Villager = { fig, at: { ...stops[0].p }, stops, i: Math.floor(Math.random() * stops.length), stay: 0, hid: false, hamlet: k, pace: 2 + i * 0.4 }; v.at = { ...stops[v.i].p }; fig.root.position.set(v.at.x, height(v.at.x, v.at.z), v.at.z); fig.show(); this.folk.push(v);
     } });
   }

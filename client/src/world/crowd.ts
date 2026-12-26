@@ -1,9 +1,16 @@
 import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
+import { coarse } from './coarse.ts';
 
 /** Beasts, scenery and villagers belong to nobody. The number leaves room for every side. */
 export const WILD = 4 as unknown as Side;
-const CAP = 460;
+/** Room for so many of one shape at first; it doubles when it runs out. */
+const CAP = 128;
+/** How coarse shadows and silhouettes are, and people so far away that this is about one pixel. In metres. */
+const ROUGH = 0.13, FINE = 0.065;
+/** Which of the three shapes fits when a metre takes `dots` pixels: `was` keeps it from flickering between two. */
+const fit = (dots: number, was: number) => { const px = (cell: number, k: number) => dots * cell < (was >= k ? 1.4 : 1.25); return px(ROUGH, 2) ? 2 : px(FINE, 1) ? 1 : 0; };
+interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; tints: Float32Array; dirty: boolean; shapes: THREE.BufferGeometry[] }
 /**
  * Draws everybody at once. A figure is a skeleton of plain objects; each frame the visible parts are sorted into
  * instanced meshes by shape, so forty people cost about as many draw calls as three did before.
@@ -11,30 +18,41 @@ const CAP = 460;
 class Crowd {
   group = new THREE.Group();
   readonly people = new Set<{ root: THREE.Object3D; side: Side; tint: number; ring: { size: number; color: THREE.Color; on?: boolean } | null; plain?: boolean }>();
-  private sets = new Map<string, { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; tints: Float32Array; dirty: boolean }>(); private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
-  private rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.98, 1.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), CAP);
+  private sets = new Map<THREE.BufferGeometry, Part[]>(); private parts: Part[] = []; private level = 0; private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
+  private rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.98, 1.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 600);
   private c = new THREE.Color(); private m = new THREE.Matrix4();
   setup(mats: THREE.Material[], ghosts: THREE.Material[]) { this.mats = mats; this.ghosts = ghosts; this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0; this.group.add(this.rings); }
   /** Forgets shapes of skins that nobody wears any more. */
-  clear() { for (const q of this.sets.values()) { this.group.remove(q.m); q.m.dispose(); if (q.ghost) { this.group.remove(q.ghost); q.ghost.dispose(); } } this.sets.clear(); }
-  private set(geo: THREE.BufferGeometry, side: Side, plain = false) {
-    const key = `${geo.uuid}${side}${plain ? 'p' : ''}`; let q = this.sets.get(key); if (q) return q;
-    const m = new THREE.InstancedMesh(geo, this.mats[side], CAP), ghost = plain ? null : new THREE.InstancedMesh(geo, this.ghosts[side], CAP); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3; if (ghost) { ghost.frustumCulled = false; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
-    m.setColorAt(0, this.c.set('#ffffff')); this.group.add(m); if (ghost) this.group.add(ghost); this.sets.set(key, (q = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true })); return q;
+  clear() { for (const q of this.parts) { this.group.remove(q.m); q.m.dispose(); for (const g of q.shapes.slice(1)) g.dispose(); if (q.ghost) { this.group.remove(q.ghost); q.ghost.dispose(); } } this.sets.clear(); this.parts = []; }
+  private set(geo: THREE.BufferGeometry, side: Side, plain = false): Part {
+    let row = this.sets.get(geo); if (!row) this.sets.set(geo, (row = [])); const at = side * 2 + (plain ? 1 : 0); if (row[at]) return row[at];
+    // The silhouette stands in for the shadow as well: both need the outline only.
+    const shapes = [geo, coarse(geo, FINE), coarse(geo, ROUGH)], m = new THREE.InstancedMesh(shapes[this.level], this.mats[side], CAP), ghost = plain ? null : new THREE.InstancedMesh(shapes[2], this.ghosts[side], CAP); m.frustumCulled = false; m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3; if (ghost) { ghost.frustumCulled = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
+    m.setColorAt(0, this.c.set('#ffffff')); this.group.add(m); if (ghost) this.group.add(ghost); const q = (row[at] = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes }); this.parts.push(q); return q;
+  }
+  private grow(q: Part) {
+    const n = q.tints.length * 2, at = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), tone = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3), tints = new Float32Array(n).fill(-1); at.setUsage(THREE.DynamicDrawUsage);
+    at.array.set(q.m.instanceMatrix.array); tone.array.set(q.m.instanceColor!.array); tints.set(q.tints); q.m.dispose(); q.ghost?.dispose(); q.m.instanceMatrix = at; q.m.instanceColor = tone; if (q.ghost) q.ghost.instanceMatrix = at; q.tints = tints; q.dirty = true;
+  }
+  private tiny = false; private side: Side = WILD; private plain = false; private tint = 0;
+  /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
+  private visit(o: THREE.Object3D, up: THREE.Matrix4 | null) {
+    if (!o.visible || (this.tiny && o.userData.small)) return; o.updateMatrix(); if (up) o.matrixWorld.multiplyMatrices(up, o.matrix); else o.matrixWorld.copy(o.matrix);
+    const g = o.userData.geo as THREE.BufferGeometry | undefined; if (g) { const q = this.set(g, this.side, this.plain); { if (q.n === q.tints.length) this.grow(q); const i = q.n++, t = this.tint, tone = q.m.instanceColor!.array; o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16); if (q.tints[i] !== t) { q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true; } } }
+    for (const k of o.children) this.visit(k, o.matrixWorld);
   }
   private frustum = new THREE.Frustum(); private ball = new THREE.Sphere();
-  /** People far outside the picture cost nothing; the margin leaves room for their shadows. */
-  draw(cam: THREE.Camera, d = 0) {
-    const tiny = d > 210; // from up there nobody can tell a sword from a stick, and nobody hides behind a tree
+  /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
+  draw(cam: THREE.Camera, d = 0, dots = 99) {
+    const tiny = (this.tiny = d > 210), level = fit(dots, this.level); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = q.shapes[level]; }
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const q of this.sets.values()) { q.n = 0; q.dirty = false; } let rings = 0;
+    for (const q of this.parts) { q.n = 0; q.dirty = false; } let rings = 0;
     for (const p of this.people) {
       if (!p.root.visible) continue; this.ball.center.copy(p.root.position); this.ball.radius = 11; if (!this.frustum.intersectsSphere(this.ball)) continue;
-      p.root.updateMatrixWorld(true); const t = p.tint; this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4);
-      const visit = (o: THREE.Object3D) => { if (!o.visible || (tiny && o.userData.small)) return; const g = o.userData.geo as THREE.BufferGeometry | undefined; if (g) { const q = this.set(g, p.side, p.plain); if (q.n < CAP) { const i = q.n++, tone = q.m.instanceColor!.array; o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16); if (q.tints[i] !== t) { q.tints[i] = t; tone[i * 3] = this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true; } } } for (const k of o.children) visit(k); }; visit(p.root);
-      if (p.ring?.on && rings < CAP) { const e = p.root.position; this.m.makeScale(p.ring.size, 1, p.ring.size).setPosition(e.x, e.y + 0.14, e.z); this.rings.setMatrixAt(rings, this.m); this.rings.setColorAt(rings, p.ring.color); rings++; }
+      const t = (this.tint = p.tint); this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.plain = !!p.plain; this.visit(p.root, null);
+      if (p.ring?.on && rings < 600) { const e = p.root.position; this.m.makeScale(p.ring.size, 1, p.ring.size).setPosition(e.x, e.y + 0.14, e.z); this.rings.setMatrixAt(rings, this.m); this.rings.setColorAt(rings, p.ring.color); rings++; }
     }
-    for (const q of this.sets.values()) { q.m.visible = q.n > 0; q.m.count = q.n; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny; q.ghost.count = q.n; } if (q.n) { const c = q.m.instanceColor!; q.m.instanceMatrix.clearUpdateRanges(); q.m.instanceMatrix.addUpdateRange(0, q.n * 16); q.m.instanceMatrix.needsUpdate = true; if (q.dirty) { c.clearUpdateRanges(); c.addUpdateRange(0, q.n * 3); c.needsUpdate = true; } } }
+    for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny; q.ghost.count = q.n; } if (q.n) { const c = q.m.instanceColor!; q.m.instanceMatrix.clearUpdateRanges(); q.m.instanceMatrix.addUpdateRange(0, q.n * 16); q.m.instanceMatrix.needsUpdate = true; if (q.dirty) { c.clearUpdateRanges(); c.addUpdateRange(0, q.n * 3); c.needsUpdate = true; } } }
     this.rings.count = rings; this.rings.instanceMatrix.needsUpdate = true; if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
   }
 }
