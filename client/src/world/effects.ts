@@ -7,6 +7,8 @@ import { height, standY } from './terrain.ts';
 
 type Shot = { target?: P & { lift: number } | null; land?: () => void };
 const MAXP = 1400;
+/** So many flashes of blades at once are enough: more of them only hide the fight. */
+const BLADES = 10, ARROWS = 160;
 /** A burning head with a tail of fire behind it, looking along +z. */
 function fireball() {
   const rows = [[-1.9, 0.02], [-1, 0.2], [-0.3, 0.38], [0.1, 0.34], [0.36, 0.05]], cols = [[1.2, 0.18, 0.04], [1.7, 0.42, 0.08], [2.4, 1.0, 0.3], [2.8, 1.7, 0.8], [2.8, 2.2, 1.3]], pos: number[] = [], col: number[] = [];
@@ -34,6 +36,8 @@ export class Effects {
   private bits: { p: THREE.Vector3; c: THREE.Color; v: THREE.Vector3; t: number; life: number; spin: number }[] = [];
   private rings: { m: THREE.Mesh; t: number; life: number; from: number; to: number }[] = [];
   private built: Built;
+  /** All arrows in the air are drawn at once. Each of them only keeps its place, in a mesh that no camera sees. */
+  private arrows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: '#3a2a20', toneMapped: false }), ARROWS); private quiver = new THREE.Mesh();
   private d = new THREE.Object3D(); private c = new THREE.Color();
   mists: THREE.Sprite[] = [];
   private foe = { value: new THREE.Color('#d8323c') }; private shots: (Shot & { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; arc: number })[] = [];
@@ -66,6 +70,7 @@ export class Effects {
     }), MAXP);
     this.prints.count = 0; this.prints.frustumCulled = false; this.prints.renderOrder = 2; this.group.add(this.prints);
     this.chips.frustumCulled = false; this.chips.renderOrder = 8; this.chips.setColorAt(0, this.c.set('#ffffff')); this.chips.count = 0; this.group.add(this.chips);
+    this.arrows.frustumCulled = false; this.arrows.renderOrder = 8; this.arrows.count = 0; this.group.add(this.arrows);
     // Fireflies.
     const n = 340, fp = new Float32Array(n * 3), fs = new Float32Array(n);
     for (let i = 0; i < n; i++) { const f = FORESTS[i % FORESTS.length], a = r() * 6.28, q = f.r * (0.5 + r() * 1.1), x = f.x + Math.cos(a) * q, z = f.z + Math.sin(a) * q; fp.set([x, height(x, z) + 0.7 + r() * 2.6, z], i * 3); fs[i] = r() * 50; }
@@ -92,6 +97,7 @@ export class Effects {
   warm() { this.pierce(0, 0, 1, 0, '#ffffff'); this.slash(0, 0, 1, 0, '#ffffff'); this.slash(0, 0, 1, 0, '#ffffff', true); this.target(0, 0, 1, 0.01, '#ffffff'); this.blast(0, 0, 1); this.soul(0, 0, '#ffffff'); this.shot(0, 0, 1, 1, true, false); this.shot(0, 0, 1, 1, false, true); }
   /** A crescent of light along the path of a blade. */
   slash(fx: number, fz: number, x: number, z: number, color: string, full = false) {
+    if (this.slashes.length >= (full ? BLADES * 1.5 : BLADES)) return;
     const m = this.take(full ? 'sweep' : 'slash', () => {
       const g = new THREE.RingGeometry(full ? 2.5 : 1.35, full ? 4.4 : 2.95, 36, 4, 0, full ? 5.6 : 2.5).rotateX(-Math.PI / 2), n = g.attributes.position.count, a = new Float32Array(n * 2), arc = 37; for (let i = 0; i < n; i++) { a[i * 2] = (i % arc) / (arc - 1); a[i * 2 + 1] = Math.floor(i / arc) / 4; } g.setAttribute('aK', new THREE.BufferAttribute(a, 2));
       return new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 1 } }, vertexShader: 'attribute vec2 aK; varying vec2 k; void main() { k = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -102,6 +108,7 @@ export class Effects {
   }
   /** A streak of light that runs along a spear or a lance into its target. */
   pierce(fx: number, fz: number, x: number, z: number, color: string, big = false) {
+    if (this.slashes.length >= (big ? BLADES * 1.5 : BLADES)) return;
     const m = this.take('pierce', () => {
       const p: number[] = [], k: number[] = [], n = 10, at = (i: number, s: number) => { const t = i / n; p.push(t * 3.4, 0, s * 0.3 * Math.sin(Math.PI * t ** 1.6) ** 0.8); k.push(t, s ? 0.25 : 0.9); };
       for (let i = 0; i < n; i++) for (const s of [-1, 1]) { at(i, 0); at(i + 1, 0); at(i + 1, s); at(i, 0); at(i + 1, s); at(i, s); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(k, 2));
@@ -144,7 +151,7 @@ export class Effects {
     this.shots.push({m,a,b,t:-0.46,life:sec-0.46,arc:Math.max(4,a.distanceTo(b)*0.26)});
   }
   shot(fx: number, fz: number, x: number, z: number, magic: boolean, high: boolean, sec = 0, shot?: Shot) {
-    const m = this.take(magic ? 'fire' : 'arrow', () => new THREE.Mesh(magic ? fireball() : new THREE.BoxGeometry(0.09, 0.09, 1.3), new THREE.MeshBasicMaterial({ color: magic ? '#ffffff' : '#3a2a20', vertexColors: magic, toneMapped: false, side: THREE.DoubleSide }))), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
+    const m = this.take(magic ? 'fire' : 'arrow', () => { if (magic) return new THREE.Mesh(fireball(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); const a = new THREE.Mesh(this.quiver.geometry, this.quiver.material); a.layers.disableAll(); return a; }), a = new THREE.Vector3(fx, standY(fx, fz) + (high ? 8.5 : 2.4 + this.lift(fx, fz)), fz), b = new THREE.Vector3(x, standY(x, z) + 1.4 + this.lift(x, z), z);
     m.position.copy(a); m.renderOrder = 8; this.shots.push({ m, a, b, t: 0, life: sec || 0.12 + a.distanceTo(b) / 42, arc: magic ? 4.5 : 2, target: shot?.target, land: shot?.land });
   }
   /** A bomb flies high and tumbles; it lands when the blow does. */
@@ -198,6 +205,7 @@ export class Effects {
         q.b.set(x, standY(x, z) + 1.4 + lift, z);
       }
       q.t += dt; if (q.t < 0) return true; q.m.visible = true; const k = Math.min(1, q.t / q.life), y = q.m.position.y; q.m.position.lerpVectors(q.a, q.b, k); q.m.position.y += Math.sin(k * Math.PI) * q.arc; if (q.m.userData.kind === 'bomb') { q.m.rotation.set(q.t * 9, 0, q.t * 5); if (this.bits.length < 200 && Math.random() < dt * 30) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0.2, life: 0.4, spin: 5 }); } else if (k < 0.98) q.m.lookAt(q.b.x, q.b.y + (q.m.position.y - y) * 2, q.b.z); if (q.m.userData.kind === 'fire') { q.m.scale.setScalar(0.85 + Math.sin(q.t * 40) * 0.15); if (this.bits.length < 200 && Math.random() < dt * 45) this.bits.push({ p: q.m.position.clone(), c: this.ember, v: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), t: 0, life: 0.4 + Math.random() * 0.25, spin: 6 }); } if (k >= 1) { q.land?.(); return this.put(q.m); } return true; });
+    { let n = 0; for (const q of this.shots) if (q.t >= 0 && n < ARROWS && q.m.userData.kind === 'arrow') { q.m.updateMatrix(); this.arrows.setMatrixAt(n++, q.m.matrix); } this.arrows.count = n; this.arrows.visible = n > 0; if (n) this.arrows.instanceMatrix.needsUpdate = true; }
     const gone = (m: THREE.Mesh) => this.put(m);
     this.slashes = this.slashes.filter((q) => { q.t += dt; const k = q.t / q.life; if (k >= 1) return gone(q.m); q.m.rotation.y -= q.turn * dt; q.m.scale.setScalar((q.size ?? 1) * (1 + k * q.grow)); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = k; return true; });
     this.marks = this.marks.filter((q) => { q.t += dt; if (q.t >= q.life) return gone(q.m); (q.m.material as THREE.ShaderMaterial).uniforms.uK.value = q.t / q.life; return true; });
