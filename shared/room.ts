@@ -1,10 +1,9 @@
-import { Bot } from './bot.ts';
 import { CFG } from './config.ts';
+import { Far, minds, think, type Ask, type Mind, type Say } from './engine.ts';
 import { choice, HOMES, type MapId } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
-import { Warlord } from './warlord.ts';
-import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, ServerMsg, Side, Skill } from './types.ts';
+import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Plan, Realm, Reckon, ServerMsg, Side, Skill } from './types.ts';
 
 /** `table`: people over the network. `solo`: one person and bots, inside the page. */
 export type RoomKind = 'table' | 'solo' | 'tutorial';
@@ -20,9 +19,14 @@ export class Room {
   seats: Seat[] = [0, 1, 2, 3].map((i) => this.empty(i, i < 2 ? 'open' : 'closed'));
   phase: 'lobby' | 'play' | 'end' = 'lobby';
   sim: Sim | null = null;
+  /** Stands for the simulation while the computer of a player runs it. */
+  far: Far | null = null;
+  /** Who runs the matches of the stronghold mode. The secrets of the hooded one never leave the server. */
+  reckon: Reckon = 'server';
+  private get core(): Pick<Sim, 'map' | 'over' | 'out' | 'order'> & { defeat(lost: Side[], why: 'left' | 'surrender'): void } | null { return this.sim ?? this.far; }
   /** Which side each seat plays, or -1. Moves on with every rematch, so that everybody gets every corner. */
   private sideOf: number[] = [-1, -1, -1, -1]; private rounds = 0;
-  private bots: { mind: Bot | Warlord; side: Side }[] = [];
+  private bots: Mind[] = [];
   /** Which game is played here. The host may change it between matches. */
   game: GameMode = 'hoods';
   /** Where the stronghold mode is played. What does not fit the number of kingdoms gives way to the usual land. */
@@ -34,6 +38,8 @@ export class Room {
   readonly kind: RoomKind;
   private now: () => number;
   static readonly SEAT_HOLD = 60;
+  /** How long the table waits for the computer that runs the match, and how long before it says so. */
+  static readonly FAR_HOLD = 30; static readonly FAR_BLINK = 2;
 
   constructor(code: string, kind: RoomKind = 'table', now: () => number = () => Date.now() / 1000) {
     this.code = code; this.kind = kind; this.now = now; this.emptySince = now();
@@ -55,8 +61,8 @@ export class Room {
       this.seats[i] = { kind: 'human', name: name || (i ? 'Gość' : 'Gospodarz'), look, lord, level, team, token, ready: this.kind === 'tutorial', send, goneAt: 0 }; this.sideOf[i] = -1;
     } else { const s = this.seats[i]; s.send = send; s.goneAt = 0; if (name) s.name = name; }
     this.tellRoom(); const side = this.sideOf[i] as Side;
-    if (this.phase === 'play' && side >= 0) { send({ m: 'start', game: this.game, map: this.sim!.map, side, realms: this.realms }); if (this.pausedLeft !== null && !this.missing()) this.unpause(); }
-    if (this.phase === 'end' && this.sim?.over && side >= 0) send({ m: 'end', summary: this.sim.over, side });
+    if (this.phase === 'play' && side >= 0) { send({ m: 'start', game: this.game, map: this.core!.map, side, realms: this.realms }); if (this.far) { if (i === this.far.seat) send({ m: 'engine', key: this.far.key, plan: null }); else this.far.ask({ t: 'whole', side }); } if (this.pausedLeft !== null && !this.missing()) this.unpause(); }
+    if (this.phase === 'end' && this.core?.over && side >= 0) send({ m: 'end', summary: this.core.over, side });
     this.maybeStart();
     return i;
   }
@@ -74,7 +80,7 @@ export class Room {
     const side = this.sideOf[i]; if (this.seats[i].kind !== 'human') return;
     const { level, team } = this.seats[i]; this.seats[i] = { ...this.empty(i, 'open'), level, team }; this.sideOf[i] = -1;
     if (!this.used) this.emptySince = this.now();
-    if (this.phase === 'play' && side >= 0 && this.sim && !this.sim.over) { if (this.host < 0) { this.phase = 'lobby'; this.sim = null; } else { this.sim.defeat([side as Side], 'left'); if (this.sim.over) this.finished(); else if (this.pausedLeft !== null && !this.missing()) this.unpause(); } }
+    if (this.phase === 'play' && side >= 0 && this.core && !this.core.over) { if (this.host < 0) { this.phase = 'lobby'; this.sim = null; this.far?.stop(); this.far = null; } else if (this.far?.seat === i) { this.abandon(); return; } else { this.core.defeat([side as Side], 'left'); if (this.core.over) this.finished(); else if (this.pausedLeft !== null && !this.missing()) this.unpause(); } }
     this.tellRoom();
   }
 
@@ -88,35 +94,54 @@ export class Room {
     else if (msg.m === 'lord') { const q = this.seats[msg.seat]; if (idle && host && isBot(q) && q.lord !== msg.lord) this.deal(() => { q.lord = msg.lord; }); }
     else if (msg.m === 'game') { if (idle && host && this.kind !== 'tutorial' && this.game !== msg.game) this.deal(() => { this.game = msg.game; }); }
     else if (msg.m === 'land') { if (idle && host && this.land !== msg.land) this.deal(() => { this.land = msg.land; }); }
+    else if (msg.m === 'reckon') { if (idle && host && this.kind === 'table' && this.reckon !== msg.by) this.deal(() => { this.reckon = msg.by; }); }
+    else if (msg.m === 'lost') { if (!idle && this.far?.seat === i) this.abandon(); }
     else if (msg.m === 'ready' && idle) { s.ready = msg.on; this.tellRoom(); this.maybeStart(); }
-    else if (msg.m === 'order' && !idle && this.pausedLeft === null) this.sim!.order(this.sideOf[i] as Side, msg.o);
-    else if (msg.m === 'surrender' && !idle) { this.sim!.defeat([this.sideOf[i] as Side], 'surrender'); if (this.sim!.over) this.finished(); }
+    else if (msg.m === 'order' && !idle && this.pausedLeft === null) this.core!.order(this.sideOf[i] as Side, msg.o);
+    else if (msg.m === 'surrender' && !idle) { this.core!.defeat([this.sideOf[i] as Side], 'surrender'); if (this.core!.over) this.finished(); }
   }
   /** New terms: nobody is dragged into a match they did not agree to. */
   private deal(f: () => void) { f(); for (const q of this.seats) if (q.kind === 'human') q.ready = false; this.tellRoom(); }
 
   /** Call `CFG.tick` times per second. */
   tick() {
-    if (this.phase !== 'play' || !this.sim) { for (let i = 0; i < 4; i++) { const s = this.seats[i]; if (s.kind === 'human' && !s.send && this.now() - s.goneAt > Room.SEAT_HOLD && this.used) this.leave(i); } return; }
+    if (this.phase !== 'play' || !this.core) { for (let i = 0; i < 4; i++) { const s = this.seats[i]; if (s.kind === 'human' && !s.send && this.now() - s.goneAt > Room.SEAT_HOLD && this.used) this.leave(i); } return; }
     const gone = this.missing();
     if (gone) {
       const left = Math.ceil(Room.SEAT_HOLD - (this.now() - gone.goneAt));
       if (left <= 0) { this.pausedLeft = null; this.leave(this.seats.indexOf(gone)); return; }
-      if (left !== this.pausedLeft) { this.pausedLeft = left; this.all({ m: 'pause', left }); }
+      this.pause(left); return;
+    }
+    if (this.far) {
+      const away = this.far.goneAt === null ? 0 : this.now() - this.far.goneAt;
+      if (away >= Room.FAR_HOLD) this.abandon(); else if (away > Room.FAR_BLINK) this.pause(Math.ceil(Room.FAR_HOLD - away)); else if (!away && this.pausedLeft !== null) this.unpause();
       return;
     }
     if (this.pausedLeft !== null) this.unpause();
-    const sim = this.sim; sim.step();
+    const sim = this.sim!; sim.step();
     this.seats.forEach((s, i) => { if (s.send && this.sideOf[i] >= 0) s.send({ m: 'snap', s: sim.view(this.sideOf[i] as Side) }); });
-    // Bots look around only when they are about to think: a view is the dearest part of a step.
-    for (const { mind, side } of this.bots) if (!sim.over && !sim.out[side] && mind.due(sim.time)) for (const o of mind.think(sim.view(side))) sim.order(side, o);
+    think(this.bots, sim);
     if (sim.over) this.finished();
   }
 
   /** Somebody who still plays has lost the connection. */
-  private missing() { return this.seats.find((s, i) => s.kind === 'human' && !s.send && this.sideOf[i] >= 0 && !this.sim?.out[this.sideOf[i]]); }
-  private unpause() { this.pausedLeft = null; this.all({ m: 'pause', left: null }); }
+  private missing() { return this.seats.find((s, i) => s.kind === 'human' && !s.send && this.sideOf[i] >= 0 && !this.core?.out[this.sideOf[i]]); }
+  private pause(left: number) { if (left === this.pausedLeft) return; if (this.pausedLeft === null) this.far?.ask({ t: 'hold', on: true }); this.pausedLeft = left; this.all({ m: 'pause', left }); }
+  private unpause() { this.pausedLeft = null; this.far?.ask({ t: 'hold', on: false }); this.all({ m: 'pause', left: null }); }
   private all(m: ServerMsg) { for (const s of this.seats) s.send?.(m); }
+
+  /** The computer that runs the match reports for work. False when there is no such match. */
+  attach(key: string, send: (a: Ask) => void): boolean { if (this.phase !== 'play' || this.far?.key !== key) return false; this.far.attach(send, this.pausedLeft !== null); return true; }
+  detach(send: (a: Ask) => void) { this.far?.detach(send, this.now()); }
+  hear(key: string, say: Say) {
+    const far = this.far; if (this.phase !== 'play' || far?.key !== key) return;
+    // A view goes on as it is, packed for that player. The cast: whoever sends it on knows both kinds.
+    if (say.t === 'view') { const i = this.sideOf.indexOf(say.side); if (i >= 0 && i !== far.seat) this.seats[i].send?.(say.w as ServerMsg); }
+    else if (say.t === 'out') { if (say.out.length === far.out.length) far.out = say.out.map((q, s) => q || far.out[s]); }
+    else if (say.summary.teams.length === far.out.length) { far.over = say.summary; this.finished(); }
+  }
+  /** Nobody can go on with this match. Those who are left sit at the table again, and the server runs the next one. */
+  private abandon() { this.far?.stop(); this.far = null; this.phase = 'lobby'; this.pausedLeft = null; this.sideOf = [-1, -1, -1, -1]; this.reckon = 'server'; for (const s of this.seats) if (s.kind === 'human') s.ready = false; this.all({ m: 'off' }); this.tellRoom(); }
 
   /** Why the match cannot start yet, or null when it can. */
   private wait(): boolean {
@@ -131,7 +156,7 @@ export class Room {
     // Two players never look alike: the later one at the table gets another colour.
     const skins = new Map(at.slice().sort((a, b) => Number(isBot(this.seats[a])) - Number(isBot(this.seats[b])) || a - b).map((i) => { let k = this.seats[i].look.skin; while (taken.has(k)) k = (k + 1) % 8; taken.add(k); return [i, k] as const; }));
     this.realms = order.map((i) => { const s = this.seats[i]; return { name: s.name, look: { ...s.look, skin: skins.get(i)! }, level: s.level, team: s.team, bot: isBot(s), lord: s.lord }; });
-    const seed = Math.floor(Math.random() * 2 ** 31), levels: Level[] = this.realms.map((r) => r.level), teams = this.realms.map((r) => r.team);
+    this.sim = this.far = null; const seed = Math.floor(Math.random() * 2 ** 31), levels: Level[] = this.realms.map((r) => r.level), teams = this.realms.map((r) => r.team);
     if (this.kind === 'tutorial') {
       this.game = 'hoods'; this.sim = new Sim(seed, []);
       const h = HOMES[0]; this.sim.add(0, 'king', { x: h.x, z: h.z - 3 }); this.sim.add(0, 'knight', { x: h.x + 5, z: h.z + 1 }); this.sim.add(0, 'peasant', { x: h.x - 5, z: h.z + 1 });
@@ -139,23 +164,27 @@ export class Room {
       this.sim.stock[0] = { food: 16, wood: 38 }; this.sim.skyAt = Infinity; // rain would wash the lesson away
       // The rival king passed the first village on his way to the island.
       for (let k = 0; k < 16; k++) { const t = k / 15; this.sim.traces.push({ x: -41.5 + 13 * t, z: -56 + 18.5 * t, a: 0.6, king: true, born: 260, side: 1, known: 0 }); }
+    } else if (this.game === 'siege' && this.reckon === 'host' && this.kind === 'table') {
+      const seat = this.host, plan: Plan = { seed, map: this.chosen(levels.length), levels, teams, bots: this.botList(order), people: order.flatMap((i, side) => (isBot(this.seats[i]) ? [] : [side as Side])), mine: this.sideOf[seat] as Side };
+      this.far = new Far(plan, seat, crypto.randomUUID(), this.now());
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
     this.botSeed = seed;
-    this.makeBots(order, teams);
+    if (this.sim) this.makeBots(order, teams); else this.bots = [];
     this.phase = 'play'; this.pausedLeft = null;
     for (const s of this.seats) if (s.kind === 'human') s.ready = false;
     this.tellRoom();
-    this.seats.forEach((s, i) => s.send?.({ m: 'start', game: this.game, map: this.sim!.map, side: this.sideOf[i] as Side, realms: this.realms }));
+    this.seats.forEach((s, i) => s.send?.({ m: 'start', game: this.game, map: this.core!.map, side: this.sideOf[i] as Side, realms: this.realms }));
+    if (this.far) this.seats[this.far.seat].send?.({ m: 'engine', key: this.far.key, plan: this.far.plan });
   }
   private botSeed = 0;
+  private botList(order: number[]): Plan['bots'] { return order.flatMap((i, side) => { const s = this.seats[i]; return isBot(s) ? [{ side: side as Side, skill: s.kind, lord: s.lord }] : []; }); }
   private makeBots(order: number[], teams: number[]) {
     // Solo bots must continue their own random stream across a reload.
     const random = this.kind === 'solo' ? () => {
       this.botSeed = (Math.imul(this.botSeed, 1664525) + 1013904223) >>> 0;
       return this.botSeed / 4294967296;
     } : Math.random;
-    this.bots = this.kind === 'tutorial' ? [] : order.flatMap((i, side) => { const { kind: k, lord } = this.seats[i]; return isSkill(k) ? [{ mind: this.game === 'siege' ? new Warlord(side as Side, k, random, teams, lord, this.sim!.map) : new Bot(side as Side, k, random, teams, lord), side: side as Side }] : []; });
-    for (const b of this.bots) if (b.mind instanceof Warlord) b.mind.kin = this.bots.map((q) => q.side);
+    this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random);
   }
 
   /** Only local matches can be persisted. Never send this unfiltered state over the wire. */
@@ -191,12 +220,12 @@ export class Room {
   }
 
   private finished() {
-    this.phase = 'end';
-    this.seats.forEach((s, i) => { if (s.kind === 'human') s.ready = false; if (this.sideOf[i] >= 0) s.send?.({ m: 'end', summary: this.sim!.over!, side: this.sideOf[i] as Side }); });
+    this.phase = 'end'; this.far?.stop();
+    this.seats.forEach((s, i) => { if (s.kind === 'human') s.ready = false; if (this.sideOf[i] >= 0) s.send?.({ m: 'end', summary: this.core!.over!, side: this.sideOf[i] as Side }); });
     this.tellRoom();
   }
   private tellRoom() {
     const chairs = this.seats.map(({ kind, lord, name, look, ready, level, team, send }): Chair => ({ kind, lord, name, look, ready, level, team, online: kind !== 'human' || !!send }));
-    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game, land: this.land }));
+    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game, land: this.land, reckon: this.reckon }));
   }
 }

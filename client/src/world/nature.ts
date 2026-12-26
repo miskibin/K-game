@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome } from '../../../shared/map.ts';
+import { boundScenery } from './bounds.ts';
 import { NEST, isNest, scenes } from './scenes.ts';
+import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, ORES, OUTCROPS } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -100,6 +101,8 @@ const plant = () => [pine(1, 6.4), pine(2, 7.4), pine(3, 5.6), oak(4, '#66894c')
 export const TREES = plant(); coarse = true;
 const FAR = plant(); coarse = false;
 
+interface Loose { x: number; z: number; m: THREE.InstancedMesh; i: number; r: number }
+const PATCH = 16;
 /** Trees of the forests. They fall one by one and slowly grow back. */
 export class Woods {
   private trees: { x: number; z: number; forest: number; m: THREE.InstancedMesh; i: number; full: THREE.Matrix4; down: boolean; t: number; dir: number; /** Size it has now, and the one it had when it was struck down. */ size: number; from: number; /** When it fell: the oldest gaps close first. */ turn: number; gone: boolean; stump: { m: THREE.InstancedMesh; i: number; full: THREE.Matrix4 } | null }[] = []; private turns = 0;
@@ -108,15 +111,58 @@ export class Woods {
   /** The stump of the tree at this very spot. It stays hidden until the tree is down. */
   stump(x: number, z: number, m: THREE.InstancedMesh, i: number) { const q = this.trees.find((t) => t.x === x && t.z === z); if (q) { q.stump = { m, i, full: new THREE.Matrix4().fromArray(m.instanceMatrix.array, i * 16) }; this.bare(q, 0); } }
   private bare(q: Woods['trees'][number], k: number) { if (!q.stump) return; const { m, i, full } = q.stump; m.setMatrixAt(i, new THREE.Matrix4().copy(full).scale(new THREE.Vector3(k, k, k))); m.instanceMatrix.needsUpdate = true; }
-  /** Everything small that grows or lies around in the realm. It gives way to buildings and comes back with the next match. */
   /** Patches of small things, and how far away they are still worth drawing. */
   cells: { m: THREE.InstancedMesh; x: number; z: number; r: number; far: number }[] = []; private crowns: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
   /** Two shapes of the same tree: from a distance nobody can count the leaves. */
   two(m: THREE.InstancedMesh, far: THREE.BufferGeometry) { const b = m.boundingSphere!; this.crowns.push({ m, x: b.center.x, z: b.center.z, near: m.geometry, far }); }
-  thin(cam: THREE.Vector3) { for (const c of this.crowns) { const d = Math.hypot(c.x - cam.x, c.z - cam.z, cam.y), g = d > (c.m.geometry === c.far ? 225 : 245) ? c.far : c.near; if (c.m.geometry !== g) c.m.geometry = g; } for (const c of this.cells) { const dx = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - c.r); c.m.visible = dx * dx + cam.y * cam.y < c.far * c.far; } }
-  loose: { x: number; z: number; m: THREE.InstancedMesh; i: number; r: number }[] = []; private gone: { m: THREE.InstancedMesh; i: number; was: THREE.Matrix4 }[] = [];
+  private lastEye = new THREE.Vector3(Infinity, Infinity, Infinity);
+  thin(cam: THREE.Vector3) {
+    if (cam.equals(this.lastEye)) return;
+    this.lastEye.copy(cam);
+    const y2 = cam.y * cam.y;
+    for (const c of this.crowns) {
+      const limit = c.m.geometry === c.far ? 225 : 245;
+      c.m.geometry = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 + y2 > limit * limit ? c.far : c.near;
+    }
+    for (const c of this.cells) {
+      const reach = c.far * c.far - y2;
+      c.m.visible = reach > 0 && (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 < (c.r + Math.sqrt(reach)) ** 2;
+    }
+  }
+  // Index by the point that gives way (a whole pond can share one point).
+  // Restoring a town or erecting a long wall should not scan every grass blade for each piece.
+  private patches = new Map<string, Loose[]>();
+  private radius = 0;
+  private gone: { m: THREE.InstancedMesh; i: number; was: THREE.Matrix4 }[] = [];
+  scatter(q: Loose) {
+    const key = `${Math.floor(q.x / PATCH)},${Math.floor(q.z / PATCH)}`;
+    let patch = this.patches.get(key);
+    if (!patch) this.patches.set(key, (patch = []));
+    patch.push(q); this.radius = Math.max(this.radius, q.r);
+  }
+  private *around(x: number, z: number, w: number, d: number) {
+    for (let i = Math.floor((x - w) / PATCH); i <= Math.floor((x + w) / PATCH); i++) {
+      for (let j = Math.floor((z - d) / PATCH); j <= Math.floor((z + d) / PATCH); j++) {
+        const patch = this.patches.get(`${i},${j}`);
+        if (patch) yield* patch;
+      }
+    }
+  }
+  occupied(x: number, z: number) {
+    for (const q of this.around(x, z, 1.6, 1.6)) {
+      if (q.r === 0 && Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6 && q.m.castShadow) return true;
+    }
+    return false;
+  }
   tidy(x: number, z: number, w: number, d: number) {
-    const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const q of this.loose) if (Math.abs(q.x - x) < w + q.r && Math.abs(q.z - z) < d + q.r) { const was = new THREE.Matrix4(); q.m.getMatrixAt(q.i, was); if (was.elements[0] === 0 && was.elements[5] === 0 && was.elements[10] === 0) continue; this.gone.push({ m: q.m, i: q.i, was }); q.m.setMatrixAt(q.i, none); q.m.instanceMatrix.needsUpdate = true; }
+    const none = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const q of this.around(x, z, w + this.radius, d + this.radius)) {
+      if (Math.abs(q.x - x) >= w + q.r || Math.abs(q.z - z) >= d + q.r) continue;
+      const was = new THREE.Matrix4(); q.m.getMatrixAt(q.i, was);
+      if (was.elements[0] === 0 && was.elements[5] === 0 && was.elements[10] === 0) continue;
+      this.gone.push({ m: q.m, i: q.i, was });
+      q.m.setMatrixAt(q.i, none); q.m.instanceMatrix.needsUpdate = true;
+    }
     this.trees.forEach((q, i) => { if (Math.abs(q.x - x) < w && Math.abs(q.z - z) < d) { q.gone = true; this.moving.delete(i); this.hits.delete(i); this.bare(q, 0); } });
   }
   /** Is something loose still at this place? */
@@ -126,6 +172,7 @@ export class Woods {
     for (const q of this.gone) { q.m.setMatrixAt(q.i, q.was); q.m.instanceMatrix.needsUpdate = true; } this.gone = []; this.moving.clear(); this.hits.clear(); this.known.fill(0);
     for (const q of this.trees) { q.down = q.gone = false; q.t = q.size = q.from = 1; q.m.setMatrixAt(q.i, q.full); q.m.instanceMatrix.needsUpdate = true; this.bare(q, 0); }
   }
+  felled(forest: number) { return this.known[forest]; }
   /** Matches the number of felled trees; those nearest to the woodcutters go first, grown ones before saplings. */
   set(forest: number, felled: number, near: { x: number; z: number }[]) {
     while (this.known[forest] < felled) {
@@ -180,10 +227,10 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   const firm = (p: { x: number; z: number }, d = 2.5) => ![[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([x, z]) => crag({ x: p.x + x, z: p.z + z }));
   const free = (x: number, z: number, pad = 0) => {
     const p = { x, z };
-    return firm(p, 2.5 + pad) && clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && ROCKS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
+    return firm(p, 2.5 + pad) && clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && OUTCROPS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
   };
   // A forest that the rules know is a forest, however close to a castle it lies.
-  const grows = (x: number, z: number) => { const p = { x, z }; return firm(p) && clearOf(footprints, p, 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && ROCKS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
+  const grows = (x: number, z: number) => { const p = { x, z }; return firm(p) && clearOf(footprints, p, 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && OUTCROPS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
   const spots: { x: number; z: number; kind: number }[] = [], any = (a: number[]) => a[Math.floor(r() * a.length)];
   const far = (x: number, z: number, d: number) => spots.every((s) => (s.x - x) ** 2 + (s.z - z) ** 2 > d * d);
   for (const f of FORESTS) for (let i = 0; i < f.r * f.r * 0.8; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (Math.abs(x) < W / 2 - 2 && Math.abs(z) < H / 2 - 2 && grows(x, z) && far(x, z, 3.3)) spots.push({ x, z, kind: any(GROVE[f.grove].trees) }); }
@@ -213,7 +260,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (const c of cells.values()) {
       const m = new THREE.InstancedMesh(geo, mat, c.length), tint = new THREE.Color();
       c.forEach((p, i) => { dummy.position.set(p.x, (p.y ?? height(p.x, p.z)) - sink, p.z); dummy.rotation.set(0, p.rot ?? r() * 6.283, 0); dummy.scale.set(p.s, p.s * (0.92 + r() * 0.2), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint.set(p.c ?? '#ffffff').multiplyScalar(0.86 + r() * 0.28)); });
-      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); to.add(m); if (low) woods.two(m, low); if (far < 1e9) { const b = m.boundingSphere!; woods.cells.push({ m, x: b.center.x, z: b.center.z, r: b.radius, far }); } if (wide) c.forEach((p, i) => woods.loose.push({ x: (p.of ?? p).x, z: (p.of ?? p).z, m, i, r: p.r ?? 0 })); c.forEach((p, i) => seats.push({ x: p.x, z: p.z, m, i })); if (trees) c.forEach((p, i) => woods.add(p.x, p.z, m, i));
+      m.castShadow = shadow; m.receiveShadow = true; boundScenery(m, low, 0.8); to.add(m); if (low) woods.two(m, low); if (far < 1e9) { const b = m.boundingSphere!; woods.cells.push({ m, x: b.center.x, z: b.center.z, r: b.radius, far }); } if (wide) c.forEach((p, i) => woods.scatter({ x: (p.of ?? p).x, z: (p.of ?? p).z, m, i, r: p.r ?? 0 })); c.forEach((p, i) => seats.push({ x: p.x, z: p.z, m, i })); if (trees) c.forEach((p, i) => woods.add(p.x, p.z, m, i));
     }
     return seats;
   };
@@ -228,6 +275,14 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   for (const q of place(new Geo(81).cyl(0.4, 0.52, 0.55, 7, C.timberDark, 0, 0.25, 0).cyl(0.36, 0.36, 0.05, 7, '#d8b283', 0, 0.54, 0).build(), mat, stumps, false)) woods.stump(q.x, q.z, q.m, q.i);
   for (let k = 0; k < 4; k++) { const g = new Geo(30 + k); g.lump(0.85, k % 2 ? '#c2b8ae' : '#cfc7bb', 0, 0.25, 0, 0.2, 1, 0.72, 0.08, true); if (k > 1) g.lump(0.45, '#b4b0b4', 0.9, 0.1, 0.3, 0.25, 0, 0.8); const list = scatter(98 * AREA * (wide ? 0.5 : 1), (x, z) => bank({ x, z }) > -0.4 && roadDist({ x, z }) > 2 && free(x, z, -1.2) && (!wide || (bank({ x, z }) > 1.6 && still(x, z, 1) && far(x, z, 2.4))), () => 0.5 + r() * r() * 1.8, (x, z) => LAND[biomeAt({ x, z })].rock); if (wide) shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(g.build(), stoneMat, list); }
   // Outcrops of stone, pale and angular, so that they stand out from afar. A quarry replaces the middle.
+  // Deposits of iron: dark rock with rusty faces and glitter in it. A rich one is wider, and its middle stands higher.
+  if (ORES.length) {
+    const all: { x: number; z: number; s: number }[][] = [[], [], []]; for (const q of ORES) { const n = q.rich ? 34 : 20, wide = q.rich ? 6.8 : 5; for (let i = 0; i < n; i++) { const a = i * 2.4 + 0.7, d = wide * Math.sqrt((i + 0.3) / n); all[i % 3].push({ x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: (0.7 + r() * 0.75) * (1.3 - d / 11) * (q.rich ? 1.12 : 0.95) }); } }
+    const glint = (g: Geo, list: number[][]) => { for (const [x, y, z, t] of list) g.box(0.2, 0.12, 0.09, '#e3e6f0', x, y, z, [0.2, t, 0.5], 0.02); return g; };
+    place(glint(new Geo(38).box(1.35, 1.4, 1.1, '#6f6a78', 0, 0.55, 0, [0.12, 0, 0.1], 0.06).box(1.2, 0.34, 1.16, '#a4553a', 0.05, 0.72, 0.02, [0.12, 0, 0.42], 0.06).box(0.8, 0.8, 0.9, '#5d5867', 0.8, 0.3, 0.3, [0, 0.5, 0.1], 0.06), [[-0.2, 0.62, 0.62, 0], [0.25, 0.84, 0.62, 0.3], [0.7, 0.72, 0.1, 1.4]]).build(), mat, all[0]);
+    place(glint(new Geo(39).box(1.1, 0.95, 1.25, '#827c88', 0, 0.32, 0, [0, 0, -0.14], 0.06).lump(0.55, '#b8694a', -0.55, 0.38, 0.45, 0.2, 1, 0.85).lump(0.4, '#8a4632', 0.5, 0.3, 0.55, 0.2, 1, 0.8), [[-0.6, 0.75, 0.75, 0], [-0.3, 0.55, 0.92, 0.4], [0.55, 0.52, 0.85, 0.2]]).build(), mat, all[1]);
+    place(glint(new Geo(40).lump(0.72, '#8a4632', 0, 0.32, 0, 0.22, 1, 0.9).lump(0.42, '#a4553a', 0.6, 0.18, 0.3, 0.22, 1, 0.8).box(0.6, 0.7, 0.55, '#5d5867', -0.55, 0.3, -0.2, [0.2, 0.6, 0.1], 0.06), [[0.1, 0.82, 0.38, 0], [-0.25, 0.6, 0.6, -0.4], [0.68, 0.46, 0.55, 0.3]]).build(), mat, all[2]);
+  }
   { const all: { x: number; z: number; s: number }[][] = [[], []]; for (const q of ROCKS) for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 6.4 * Math.sqrt(i / 26); all[i % 2].push({ x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: (0.7 + r() * 0.8) * (1.25 - d / 14) }); } if (ROCKS.length) { place(new Geo(36).box(1.3, 1.5, 1.1, '#b4b7c3', 0, 0.6, 0, [0.12, 0, 0.1], 0.06).box(0.8, 0.9, 0.9, '#8f93a2', 0.8, 0.35, 0.3, [0, 0.5, 0.1], 0.06).build(), mat, all[0]); place(new Geo(37).box(1.1, 1, 1.3, '#a2a6b4', 0, 0.35, 0, [0, 0, -0.14], 0.06).box(0.6, 0.6, 0.7, '#cdd0da', -0.6, 0.25, 0.5, [0.1, 0.8, 0], 0.06).build(), mat, all[1]); } }
   if (wide) {
     // Bushes are small crowns, cut like those of the trees. Half of them grow at the rim of a grove.
@@ -284,7 +339,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   // Things that somebody left behind, a few of each kind, wherever there is room. They give way to buildings like all that grows.
   if (wide) {
     const at = new Map<string, { x: number; z: number; s: number }[]>(), all: { x: number; z: number }[] = [];
-    for (let i = 0; i < 5000 && all.length < 170; i++) { const x = (r() - 0.5) * (W - 16), z = (r() - 0.5) * (H - 16), p = { x, z }, b = biomeAt(p); if (!open(p) || bank(p) < 3 || roadDist(p) < 3 || CASTLES.some((c) => dist(c, p) < 46) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k] + 4) || FORESTS.some((f) => dist(f, p) < f.r + 1) || ROCKS.some((q) => dist(q, p) < 11) || WONDERS.some((q) => dist(q, p) < 11) || PACKS.some((q) => dist(q, p) < 9) || FIELDS.some((q) => inSite(q, p, 3)) || all.some((q) => dist(q, p) < 15) || !far(x, z, 3.4) || !still(x, z, 3)) continue; const kinds = CURIOS[b], k = Math.floor(r() * kinds.length), key = `${b}/${k}`; if (!at.has(key)) at.set(key, []); at.get(key)!.push({ x, z, s: 0.9 + r() * 0.3 }); all.push(p); }
+    for (let i = 0; i < 5000 && all.length < 170; i++) { const x = (r() - 0.5) * (W - 16), z = (r() - 0.5) * (H - 16), p = { x, z }, b = biomeAt(p); if (!open(p) || bank(p) < 3 || roadDist(p) < 3 || CASTLES.some((c) => dist(c, p) < 46) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k] + 4) || FORESTS.some((f) => dist(f, p) < f.r + 1) || OUTCROPS.some((q) => dist(q, p) < 11) || WONDERS.some((q) => dist(q, p) < 11) || PACKS.some((q) => dist(q, p) < 9) || FIELDS.some((q) => inSite(q, p, 3)) || all.some((q) => dist(q, p) < 15) || !far(x, z, 3.4) || !still(x, z, 3)) continue; const kinds = CURIOS[b], k = Math.floor(r() * kinds.length), key = `${b}/${k}`; if (!at.has(key)) at.set(key, []); at.get(key)!.push({ x, z, s: 0.9 + r() * 0.3 }); all.push(p); }
     for (const [key, list] of at) { const [b, k] = key.split('/'), f = CURIOS[b as Biome][Number(k)], seats = place(f().build(), mat, list, true, false, group, 420); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.55 }))); if (f === hives) HIVES.push(...seats.map((q) => ({ x: q.x, z: q.z, y: height(q.x, q.z), live: () => woods.has(q.m, q.i) }))); }
     // What only this land has. It keeps off the ways and out of the woods, and gives way like the rest.
     for (const [make, b, n, R] of scenes()) {
@@ -328,7 +383,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     const ice = new Geo(63); for (let k = 0; k < 6; k++) { const a = k * 1.05, d = k ? 0.55 : 0, h = k ? 0.8 + (k % 3) * 0.45 : 2.2, w = k ? 0.2 : 0.34, l = k ? 0.35 : 0.08, c = k % 2 ? '#a9d8f0' : '#c4e8f8'; ice.loft([[Math.cos(a) * d, -0.2, Math.sin(a) * d, w * 0.8], [Math.cos(a) * (d + l * 0.6), h * 0.7, Math.sin(a) * (d + l * 0.6), w], [Math.cos(a) * (d + l), h, Math.sin(a) * (d + l), 0.02]], 5, c, undefined, 0.12); }
     const pumpkins = new Geo(64); for (const [x, z, q] of [[0, 0, 0.5], [0.85, 0.35, 0.36], [-0.3, 0.8, 0.3]]) { for (let k = 0; k < 7; k++) pumpkins.lump(q * 0.55, k % 2 ? '#e58a34' : '#d97828', x + Math.cos(k * 0.898) * q * 0.5, q * 0.62, z + Math.sin(k * 0.898) * q * 0.5, 0.03, 1, 1.15); pumpkins.cyl(0.04, 0.07, 0.2, 5, '#6a7a3c', x, q * 1.35, z, [0.2, 0, 0.2]); } pumpkins.loft([[0.1, 0.05, 0.3, 0.03], [0.5, 0.12, 0.9, 0.03], [1.2, 0.04, 1, 0.015]], 4, '#6f8a42');
     const finds: [THREE.BufferGeometry, Biome, number][] = [[giant('#c4505c'), 'swamp', 9], [giant('#8a9a58'), 'swamp', 6], [ice.build(), 'snow', 12], [pumpkins.build(), 'autumn', 9]], seen: { x: number; z: number }[] = [];
-    for (const [g, b, n] of finds) { const list: { x: number; z: number; s: number }[] = []; for (let i = 0; i < 3000 && list.length < n; i++) { const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14); if (biomeAt({ x, z }) !== b || !free(x, z, 1) || !far(x, z, 4) || !still(x, z, 2.5) || seen.some((q) => dist(q, { x, z }) < 11) || woods.loose.some((q) => q.r === 0 && Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6 && q.m.castShadow)) continue; list.push({ x, z, s: 0.65 + r() * 0.6 }); seen.push({ x, z }); } if (list.length) place(g, mat, list); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.7 }))); }
+    for (const [g, b, n] of finds) { const list: { x: number; z: number; s: number }[] = []; for (let i = 0; i < 3000 && list.length < n; i++) { const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14); if (biomeAt({ x, z }) !== b || !free(x, z, 1) || !far(x, z, 4) || !still(x, z, 2.5) || seen.some((q) => dist(q, { x, z }) < 11) || woods.occupied(x, z)) continue; list.push({ x, z, s: 0.65 + r() * 0.6 }); seen.push({ x, z }); } if (list.length) place(g, mat, list); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.7 }))); }
     paintGround(shade);
   } else for (let i = 0; i < 2350 * AREA; i++) {
     const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14), b = biomeAt({ x, z }); if (r() > (wide ? 0.05 : 0.16) || !free(x, z, 1) || !clearOf(footprints, { x, z }, 1.2) || !far(x, z, 4)) continue; const y = height(x, z);

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../shared/bot.ts';
-import { FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
+import { CFG } from '../shared/config.ts';
+import { CASTLES, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { Sim } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
@@ -103,4 +104,62 @@ test('falling fire is told only to those who see the spot, and only as a place',
 test('how soldiers were told to behave is known to their own player only, and nobody can change it for others', () => {
   const s = new Siege(3), u = s.add(0, 'knight', { x: -60, z: -20 }), r = s.add(0, 'ram', { x: -60, z: -15 }), e = s.add(1, 'knight', { x: -50, z: -20 }); s.order(1, { t: 'stance', ids: [u.id], stance: 'hold' }); s.order(0, { t: 'stance', ids: [u.id, r.id, e.id], stance: 'fury' }); s.step();
   const mine = s.view(0).units; assert.equal(mine.find((q) => q.id === u.id)!.stance, 'fury'); assert.equal(mine.find((q) => q.id === r.id)!.stance, undefined); assert.equal(s.view(1).units.find((q) => q.id === e.id)!.stance, undefined); assert.ok(s.view(1).foes.length); assert.ok(!JSON.stringify(s.view(1)).includes('stance'));
+});
+
+test('routes and rally points are private, pings reach only current allies at a limited rate', () => {
+  const s = new Siege(17,['king','knight'],['even','even','even'],[0,0,1]);
+  const ids = s.view(0).units.map(q => q.id);
+  s.order(0,{t:'patrol',ids,x:0,z:0});
+  const b = s.add(0,'barracks',HOMES[0]); b.built = 1;
+  s.order(0,{t:'rally',point:{x:3,z:4}});
+  for(let i=0;i<10;i++) s.order(0,{t:'ping',x:12,z:47});
+  const [own,friend,foe] = s.sides.map(side=>s.view(side));
+  assert.ok(own.rally && own.units.some(q=>q.route && q.patrol));
+  assert.equal(friend.events.filter(e=>e.e==='ping').length,1);
+  assert.ok(!foe.events.some(e=>e.e==='ping'));
+  for (const v of [friend,foe]) {
+    assert.ok(!v.rally && !v.units.some(q=>q.route));
+    assert.ok([...v.foes,...v.mates].every(q=>!('route' in q) && !('patrol' in q)));
+  }
+});
+
+test('a siege hit cannot locate an unseen engine, nor does fire disclose a hidden farm', () => {
+  const s = new Siege(17,['king'],['even','even','even'],[0,1,2]);
+  const gun=s.add(0,'catapult',{x:-58,z:-60}), farm=s.add(1,'farm',{x:-24,z:-60});
+  farm.built=1; farm.hp=150; farm.hurt=0;
+  // A scout can see the target. Its owner is not close enough to see the gun.
+  s.add(0,'knight',{x:-26,z:-64});
+  for(let i=0;i<5;i++) s.step();
+  const t=s.view(0).towers.find(t=>t.side===1)!;
+  s.order(0,{t:'attack',ids:[gun.id],target:t.key});
+  for(let i=0;i<24;i++) s.step();
+  const defender=s.view(1), other=s.view(2);
+  assert.ok(defender.towers.some(q=>q.burning));
+  assert.ok(!other.towers.some(q=>q.burning));
+  assert.ok(!defender.foes.some(u=>u.role==='catapult'));
+  assert.ok(!defender.events.some(e=>e.e==='wind' && e.kind==='stone'));
+  assert.ok(defender.events.some(e=>e.e==='hit' && e.kind==='stone'));
+  assert.ok(defender.events.every(e=>e.e!=='hit' || e.kind!=='stone' || (e.x===e.fx && e.z===e.fz)));
+  assert.ok(!other.events.some(e=>e.e==='hit' && e.kind==='stone'));
+});
+
+test('a catapult crew sees a distant wall collapse, a third kingdom does not', () => {
+  const s = new Siege(17,['king'],['even','even','even'],[0,1,2],'crown');
+  const gun=s.add(0,'catapult',{x:-67,z:-60}), wall=s.add(1,'wall',{x:-24,z:-60});
+  wall.built=1; wall.hp=50; wall.hurt=0;
+  for(let i=0;i<5;i++) s.step();
+  assert.ok(!s.sees(0,wall));
+  const target=s.view(0).towers.find(t=>t.side===1)!.key;
+  s.order(0,{t:'attack',ids:[gun.id],target});
+  for(let i=0;i<25;i++) s.step();
+  for (const side of s.sides)
+    assert.equal(s.view(side).events.some(e=>e.e==='slain' && e.role==='wall'),side!==2);
+});
+
+test('iron, arms and the state of a smithy stay with their owner', () => {
+  const s = new Siege(3), c = CASTLES[0]; s.stock[0] = { food: 300, wood: 300, bread: 50, iron: 77, arms: CFG.siege.plenty + 3 }; s.stock[1] = { food: 300, wood: 300, bread: 50, iron: 0, arms: 0 };
+  s.order(0, { t: 'build', what: 'smithy', ids: [], x: c.x, z: c.z + 28 }); const m = s.works(0)[0]; m.built = 1; const spy = s.add(1, 'knight', { x: m.x + 10, z: m.z }); spy.tough = 100; spy.hp *= 100; for (let i = 0; i < 25 * CFG.tick; i++) s.step();
+  const own = s.view(0).towers.find((t) => t.kind === 'smithy')!, foe = s.view(1).towers.find((t) => t.kind === 'smithy'); assert.equal(own.full, true); assert.ok(foe, 'the rival sees the building'); assert.equal(foe.full, undefined); assert.equal(foe.lack, undefined); assert.equal(foe.crew, undefined);
+  s.stock[0].arms = 0; s.stock[0].iron = 0; for (let i = 0; i < 25 * CFG.tick; i++) s.step(); assert.equal(s.view(0).towers.find((t) => t.kind === 'smithy')!.lack, 'iron'); const seen = s.view(1).towers.find((t) => t.kind === 'smithy')!; assert.equal(seen.lack, undefined);
+  assert.equal(s.view(1).stock.iron, Math.floor(s.stock[1].iron!)); assert.equal(s.view(1).stock.arms, Math.floor(s.stock[1].arms!)); assert.ok(!('flow' in s.view(1)) || s.view(1).flow!.arms === 0);
 });

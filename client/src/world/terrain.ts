@@ -24,19 +24,14 @@ export function standY(x: number, z: number): number {
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
-/** In the open lands the painting is read once per small facet, so the ground is cut like everything that stands on it and stays sharp from close by. */
-function facets(mat: THREE.MeshLambertMaterial) {
+/** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
+function mottled(mat: THREE.MeshLambertMaterial) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
-    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `
-        // Bent rows of triangles; each takes one colour. From afar they melt into the painting.
-        vec2 fw = vW.xz + vec2(gn(vW.xz * 0.55), gn(vW.xz * 0.55 + 31.0)) * 1.5, fs = vec2(fw.x - fw.y * 0.577, fw.y * 1.155) * 1.25, fi = floor(fs), ff = fs - fi; float up3 = step(1.0, ff.x + ff.y);
-        vec2 fc = fi + mix(vec2(0.333), vec2(0.667), up3), mid = vec2(fc.x + fc.y * 0.5, fc.y * 0.866) / 1.25 - (fw - vW.xz);
-        float close3 = 1.0 - smoothstep(0.10, 0.24, length(fwidth(vW.xz))), tone3 = gh(fi + up3 * 17.3) - 0.5;
-        vec2 gx3 = dFdx(gu), gy3 = dFdy(gu); vec3 paint = mix(texture2D(uGround, gu).rgb, textureGrad(uGround, (mid + uPaint.zw) / gs, gx3, gy3).rgb * (1.0 + tone3 * 0.09), close3);
-        // Grass is no sheet of paper: its facets are soft, with a mottle of dry and lush blades that fades with the distance.
-        float green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b)), fine3 = 1.0 - smoothstep(0.05, 0.16, length(fwidth(vW.xz))), mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
-        paint = mix(paint, mix(paint, texture2D(uGround, gu).rgb, 0.55) * (1.0 + mot * vec3(0.62, 0.46, 0.30)), green3);`);
+    base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+        float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
+        float mot = gn(vW.xz * 1.3 + 9.0) * 0.5 + gn(vW.xz * vec2(4.2, 3.1)) * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);`);
   };
   mat.customProgramCacheKey = () => `${key}f`; return mat;
 }
@@ -67,7 +62,7 @@ export function buildTerrain(): THREE.Object3D {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if ((i + j) % 2) { face(a, c, b); face(b, c, d); } else { face(a, c, d); face(a, d, b); }
   }
-  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? facets(base) : base;
+  const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? mottled(base) : base;
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals();
@@ -81,17 +76,22 @@ export function buildTerrain(): THREE.Object3D {
 function water() {
   const g0 = new THREE.PlaneGeometry(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, (GROUND.n + GROUND.s) / 2).rotateX(-Math.PI / 2).toNonIndexed(), p = g0.attributes.position;
   // Keep only triangles near the river.
-  const pos: number[] = [], bk: number[] = [], sea: number[] = [];
+  const chunks = new Map<string, { pos: number[]; bk: number[]; sea: number[] }>();
+  const chunk = (x: number, z: number, size: number) => {
+    const key = `${size},${Math.floor(x / size)},${Math.floor(z / size)}`;
+    let q = chunks.get(key);
+    if (!q) chunks.set(key, (q = { pos: [], bk: [], sea: [] }));
+    return q;
+  };
   for (let i = 0; i < p.count; i += 3) {
     const t = [0, 1, 2].map((k) => ({ x: p.getX(i + k), z: p.getZ(i + k) + (GROUND.s - GROUND.n) / 2 })), e = t.map((q) => shore(q.x, q.z)), d = t.map((q, k) => Math.min(bank(q), e[k]));
     if (Math.min(...d) > 2.6) continue;
+    const { pos, bk, sea } = chunk(t[0].x, t[0].z, 110);
     t.forEach((q, k) => { pos.push(q.x, 0, q.z); bk.push(d[k]); sea.push(smooth(9, -3, e[k])); });
   }
   // The open sea in large squares, as far as the eye reaches.
-  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+  { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
+  const mat = new THREE.ShaderMaterial({
     uniforms: U, blending: THREE.NoBlending,
     vertexShader: /* glsl */ `attribute float aBank, aSea; varying float vB, vS; varying vec3 vW; uniform float uTime;
       void main() { vec3 q = position; float u = 0.8 * q.x - 0.6 * q.z, v = 0.6 * q.x + 0.8 * q.z;
@@ -126,9 +126,22 @@ function water() {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  }));
-  m.frustumCulled = false;
-  return m;
+  });
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false;
+  for (const { pos, bk, sea } of chunks.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1));
+    g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
+    g.computeBoundingBox();
+    // The vertex shader places waves below the mesh plane.
+    const box = g.boundingBox!; box.min.y = -1.31; box.max.y = -1.19;
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false;
+    m.intersectsFrustum = (frustum) => frustum.intersectsBox(box);
+    group.add(m);
+  }
+  return group;
 }
 
 function bridges() {

@@ -3,24 +3,25 @@ import type { MapId } from './map.ts';
 export type Side = 0 | 1 | 2 | 3;
 /** How a player dresses his people. Looks only. `queen` puts a queen in the place of the king. */
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
-export type Role = 'king' | 'knight' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'ladder' | 'bomber';
+export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy';
 export type Boon = 'might' | 'swift' | 'sight';
-export type Buyable = 'peasant' | 'knight' | 'thief' | 'witch' | 'ram' | 'archer' | 'ladder' | 'bomber';
+export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
-/** What can be put up in one place. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery';
+/** What can be put up in one place. `shaft` is an iron mine. */
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
 export type Lord = 'baron' | 'gromislaw' | 'hrabina';
 /** How well a bot plays. */
 export type Skill = 'easy' | 'normal' | 'hard';
-/** `food` is grain. */
-export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread';
-export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread'];
-/** Stone, flour and bread exist only in the stronghold mode. */
-export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number };
+/** `food` is grain, `arms` are swords and lances from the smithy. */
+export type Goods = 'food' | 'wood' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms';
+/** New kinds go to the end: the books of a match keep them by their place here. */
+export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms'];
+/** All but grain and timber exist only in the stronghold mode. */
+export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number };
 /** An amount of each kind of goods. */
 export type Bag = Partial<Record<Goods, number>>;
 /** Something one kingdom proposed to another. Only the two of them know about it. */
@@ -38,7 +39,10 @@ export interface P { x: number; z: number }
 
 /** Intentions a client may send. Everything is validated on the server. */
 export type Order =
-  | { t: 'move'; ids: number[]; x: number; z: number }
+  | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean }
+  | { t: 'patrol'; ids: number[]; x: number; z: number }
+  | { t: 'rally'; point: P | null }
+  | { t: 'ping'; x: number; z: number }
   | { t: 'attack'; ids: number[]; target: string }
   | { t: 'gather'; ids: number[]; site: number }
   | { t: 'guard'; ids: number[] }
@@ -77,15 +81,17 @@ export interface MyUnit extends P {
   high?: boolean;
   /** Only his own player knows. */
   stance?: Stance;
+  route?: P[];
+  patrol?: boolean;
 }
 /** What a player may know about a rival unit. `role` and `hp` exist only while it is unmasked. */
 export interface Foe extends P { id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
 /** `key` is what an attack order names. `built` and `up` run from 0 to 1; `up` is null unless an upgrade is under way. */
-export interface TowerView extends P { kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** A rival ladder leans on this wall. */ ladder?: boolean; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods }
+export interface TowerView extends P { burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
 /** A rival footprint. Golden ones belong to a king, or to someone who pretends. */
 export interface Print extends P { a: number; king: boolean; age: number }
 
-export type Blow = 'blade' | 'sweep' | 'stab' | 'magic' | 'arrow' | 'bomb';
+export type Blow = 'stone' | 'fire' | 'blade' | 'sweep' | 'stab' | 'magic' | 'arrow' | 'bomb' | /** With a long spear. */ 'thrust' | /** Of a rider who has gathered speed. */ 'charge';
 export type GameEvent =
   /** A blow begins at (fx, fz), aimed at (x, z), and lands `t` seconds later. */
   /** Fire lands on a spot this player sees. */
@@ -100,6 +106,7 @@ export type GameEvent =
   /** A king fell, and his kingdom with him. The others play on. */
   | { e: 'fallen'; side: Side }
   | { e: 'tree'; x: number; z: number; forest: number }
+  | { e: 'ping'; side: Side; x: number; z: number }
   | { e: 'raid'; hamlet: number }
   | { e: 'captured'; hamlet: number; side: Side }
   | { e: 'spawn'; role: Role }
@@ -122,13 +129,14 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' };
+  | { e: 'denied'; why: Goods | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
 export interface HamletView { owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
 export interface Snapshot {
+  rally?: P;
   time: number; side: Side;
   stock: Stock; queue: { role: Role; left: number }[];
   units: MyUnit[]; foes: Foe[]; /** People of allies. */ mates: Foe[]; towers: TowerView[]; weather: Weather;
@@ -180,17 +188,26 @@ export interface Chair { kind: 'open' | 'closed' | 'human' | Skill; /** For bots
 /** One kingdom of a match, listed by side. */
 export interface Realm { name: string; look: Look; level: Level; team: number; bot: boolean; lord: Lord }
 
+/** Who runs a match of the stronghold mode: the server, or the computer of the host. */
+export type Reckon = 'server' | 'host';
+/** Everything needed to run a match away from the server. `people` are the sides that want to see it, `mine` the one at that computer. */
+export interface Plan { seed: number; map: MapId; levels: Level[]; teams: number[]; bots: { side: Side; skill: Skill; lord: Lord }[]; people: Side[]; mine: Side }
+
 export type ServerMsg =
-  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; phase: 'lobby' | 'play' | 'end' }
+  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; /** Whose computer runs the match. */ reckon: Reckon; phase: 'lobby' | 'play' | 'end' }
   | { m: 'start'; game: GameMode; map: MapId; side: Side; realms: Realm[] }
   | { m: 'snap'; s: Snapshot }
+  /** For the player whose computer is to run the match. Without a plan: the one that should be running there already. */
+  | { m: 'engine'; key: string; plan: Plan | null }
+  /** The computer that ran the match is gone, and the match with it. */
+  | { m: 'off' }
   | { m: 'pause'; left: number | null }
   | { m: 'end'; summary: Summary; side: Side }
-  | { m: 'error'; code: 'noroom' | 'full' | 'bad' };
+  | { m: 'error'; code: 'noroom' | 'full' | 'bad' | /** Another version of the rules. */ 'old' };
 
 export type ClientMsg =
-  | { m: 'create'; name: string }
-  | { m: 'join'; code: string; name: string; token?: string }
+  | { m: 'create'; name: string; /** Version of the rules. */ v?: string }
+  | { m: 'join'; code: string; name: string; token?: string; v?: string }
   | { m: 'ready'; on: boolean }
   | { m: 'look'; look: Look }
   /** Sets how hard a seat has it, or its team. Guests may change their own, the host all. */
@@ -204,6 +221,10 @@ export type ClientMsg =
   | { m: 'game'; game: GameMode }
   /** The host chooses the land of the stronghold mode. */
   | { m: 'land'; land: Land }
+  /** The host chooses whose computer runs the match. */
+  | { m: 'reckon'; by: Reckon }
+  /** The page that ran the match has started anew and has nothing to go on with. */
+  | { m: 'lost' }
   | { m: 'order'; o: Order }
   | { m: 'surrender' }
   | { m: 'leave' };

@@ -8,7 +8,7 @@ import { tr } from './lang.ts';
 import * as T from './text.ts';
 import { CORNER } from './world/geo.ts';
 
-const GOODS: [Goods, string][] = [['food', tr('Zboże')], ['wood', tr('Drewno')], ['stone', tr('Kamień')], ['flour', tr('Mąka')], ['bread', tr('Chleb')]], STEP = 10;
+const GOODS: [Goods, string][] = [['food', tr('Zboże')], ['wood', tr('Drewno')], ['stone', tr('Kamień')], ['iron', tr('Żelazo')], ['arms', tr('Broń')], ['flour', tr('Mąka')], ['bread', tr('Chleb')]], STEP = 10;
 export const bag = (b: Bag) => GOODS.filter(([k]) => b[k]).map(([k]) => el('span', { class: 'good' }, el('i', { html: ICON[k] }), el('b', {}, String(b[k]))));
 
 /** Diplomacy of the stronghold mode: a scroll with the other kingdoms, a pair of scales for goods, and cards with what others propose. */

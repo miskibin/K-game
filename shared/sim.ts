@@ -11,7 +11,7 @@ export interface Unit extends P {
   path: P[]; mode: Mode; masked: boolean; unseen: number; still: number;
   /** Who it fights, whether it chose the fight itself, and where it stood before. */
   target: Unit | null; auto: boolean; post: P | null; swing: number; repath: number; hurt: number;
-  turnedAt?: number; stance?: Stance;
+  turnedAt?: number; stance?: Stance; struckAt?: number;
   guard: boolean;
   /** Gathering: which site, how long the current load has taken, and what is carried. */
   site: number | null; work: number; load: Goods | null; amount: number;
@@ -24,6 +24,7 @@ export interface Unit extends P {
   rot: number; kills: number; den: number;
   /** Times stronger than usual, for buildings. The house of a village a worker lives in, or -1. */
   tough: number; folk: number;
+  /** Riders: metres covered since the last blow or halt. */ run?: number;
 }
 export interface Hit { by: Unit | null; /** Whose archers, when nobody in particular strikes. */ side?: Side; from: P; to: Unit; dmg: number; kind: Blow }
 /** A blow on its way: it lands at `at`, on a person or, for fire, on a place. */
@@ -34,16 +35,16 @@ interface Trace extends P { a: number; king: boolean; born: number; side: Side; 
 /** Beasts belong to a third party that never gets a view. */
 export const WILD = 9 as unknown as Side;
 const F = CFG.fort, BEAST = new Set<Role>(['wolf', 'troll']);
-export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery']);
+export const BUILT: ReadonlySet<Role> = new Set<Role>(['tower', 'wall', 'trap', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
 /** Nobody attacks these on their own; it takes an order. */
-const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery']);
+const QUIET = new Set<Role>(['wall', 'trap', 'troll', 'gate', 'barracks', 'cottage', 'house', 'lair', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy']);
 const PEOPLE: ReadonlySet<Role> = new Set((Object.keys(CFG.hp) as Role[]).filter((r) => !BUILT.has(r) && !BEAST.has(r)));
 export const isPerson = (r: Role) => PEOPLE.has(r);
 export type Work = TowerView['kind'];
 const T = CFG.tower;
 export const maxHp = (u: { role: Role; level: number; tough: number }) => (u.role === 'tower' ? T.hp[u.level] : u.role === 'wall' || u.role === 'gate' ? CFG.wall.hp[u.level] : CFG.hp[u.role]) * u.tough;
 const CALM = { aggro: CFG.aggro, leash: CFG.leash, crowd: true };
-export const isFighter = (r: Role) => r === 'knight' || r === 'thief' || r === 'witch' || r === 'archer' || r === 'bomber';
+export const isFighter = (r: Role) => r === 'knight' || r === 'templar' || r === 'thief' || r === 'witch' || r === 'archer' || r === 'bomber' || r === 'spear' || r === 'rider';
 
 /**
  * Authoritative game state. Knows everything; `view()` is the only way out to a player.
@@ -104,7 +105,7 @@ export class Sim {
   constructor(seed = 1, start: readonly Role[] = CFG.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
     const n = levels.length, per = <T>(f: () => T): T[] => levels.map(f); this.map = useMap(map ?? (this.constructor as typeof Sim).lands(n)); this.sides = levels.map((_, i) => i as Side); this.teams = [...(teams ?? this.sides)]; this.sworn = [...this.teams]; this.out = per(() => false);
     this.stock = per(() => ({ ...CFG.startStock })); this.earned = per(() => 0); this.owners = HAMLETS.map(() => null); this.captures = HAMLETS.map(() => null); this.felled = FORESTS.map(() => 0); this.queue = per(() => []); this.forts = per(() => 0); this.boons = per(() => null); this.shrines = SHRINES.map(() => ({ ready: 0, side: 0 as Side, k: 0 })); this.fence = newFence();
-    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
+    this.log.paths = per(() => []); this.log.goods = per(() => []); this.made = per(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0 })); this.log.kills = per(() => 0); this.events = per(() => []); this.names = per(() => new Map()); this.spied = per(() => new Set()); this.foundKing = per(() => new Set()); this.alarmAt = per(() => -99); this.eyes = per(() => new Sight()); this.far = per(() => new Sight());
     this.sortBits();
     this.levels = levels; levels.forEach((l, s) => { const n = CFG.handicap[l].stock; this.stock[s].food += n; this.stock[s].wood += n; });
     this.randomState = seed >>> 0;
@@ -165,6 +166,7 @@ export class Sim {
   // ---------- orders ----------
   order(side: Side, o: Order) {
     if (this.over || this.out[side]) return; useMap(this.map);
+    if (o.t === 'patrol' || o.t === 'ping' || o.t === 'rally' || (o.t === 'move' && o.append)) return;
     if (o.t === 'buy') return this.buy(side, o.role);
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
@@ -227,8 +229,8 @@ export class Sim {
   /** Far enough from the homes of everybody else? */
   protected clearOf(side: Side, p: P, r: number) { return HOMES.every((h, s) => s === side || dist(h, p) >= r); }
   protected pay1(side: Side, c: Partial<Stock>): boolean {
-    const s = this.stock[side]; for (const k of ['food', 'wood', 'stone', 'flour', 'bread'] as Goods[]) if ((s[k] ?? 0) < (c[k] ?? 0)) { this.emit(side, { e: 'denied', why: k }); return false; }
-    s.food -= c.food ?? 0; s.wood -= c.wood ?? 0; for (const k of ['stone', 'flour', 'bread'] as const) if (c[k]) s[k] = (s[k] ?? 0) - c[k]!; return true;
+    const s = this.stock[side]; for (const k of KINDS_OF_GOODS) if ((s[k] ?? 0) < (c[k] ?? 0)) { this.emit(side, { e: 'denied', why: k }); return false; }
+    for (const k of KINDS_OF_GOODS) if (c[k]) s[k] = (s[k] ?? 0) - c[k]!; return true;
   }
   protected begun(side: Side, role: Work, p: P): Unit { const t = this.add(side, role, p); t.x = p.x; t.z = p.z; t.built = 0; t.hp = maxHp(t) * 0.15; return t; }
   protected found(side: Side, p: P, what: 'tower' | 'trap'): Unit | null {
@@ -278,7 +280,7 @@ export class Sim {
     if (u.build) this.go(u, this.by(u, u.build)); else if (u.site !== null) { if (u.load) this.carry(u); else this.go(u, spot(SITES[u.site], u.id)); } else if (auto && post && !u.guard && dist(u, post) > 3) this.go(u, post);
   }
   protected buy(side: Side, role: Buyable) {
-    if (role === 'bomber') return; const cost = CFG.cost[role], s = this.stock[side];
+    if (role === 'catapult' || role === 'bomber' || role === 'templar' || role === 'spear' || role === 'rider') return; const cost = CFG.cost[role], s = this.stock[side];
     if (cost === undefined) return;
     if (this.alive(side).length + this.queue[side].length >= this.limit(side)) return this.emit(side, { e: 'denied', why: 'limit' });
     for (const k of ['food', 'wood'] as const) if (s[k] < cost[k]) return this.emit(side, { e: 'denied', why: k });
@@ -320,7 +322,7 @@ export class Sim {
   /** Teams without a king left. They watch the rest of the match from above. */
   protected gone: boolean[] = [];
   protected near(side: Side, p: P, r: number) { return this.units.some((u) => u.alive && u.side === side && u.folk < 0 && isPerson(u.role) && dist(u, p) < r); }
-  hidden(u: Unit) { return u.still >= CFG.ambushStill && forestAt(u) >= 0 && u.masked; }
+  hidden(u: Unit) { return u.masked && u.still >= CFG.ambushStill && forestAt(u) >= 0; }
   protected visibleTo(side: Side, u: Unit) {
     if (u.role === 'trap') return this.units.some((q) => q.alive && this.friend(q.side, side) && q.role === 'thief' && dist(q, u) < CFG.spy);
     if (isPerson(u.role) && this.blessed(side, 'sight')) return true;
@@ -371,6 +373,7 @@ export class Sim {
     this.weather = was === 'sun' ? (['fog', 'rain', 'fog', 'storm'] as const)[Math.floor(this.rnd() * 4)] : 'sun';
     this.skyAt = this.time + this.weatherDuration(); this.emit('both', { e: 'weather', kind: this.weather });
   }
+  protected towerAim(target: Unit): P { return { x: target.x, z: target.z }; }
   /** A tower grows, and shoots at the nearest rival once it stands. */
   protected stand(t: Unit, dt: number) {
     if (t.up > 0 && (t.up -= dt) <= 0) { const was = maxHp(t); t.up = 0; t.level++; t.hp += maxHp(t) - was; if (t.role === 'tower') this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: t.level, kind: 'tower' }); }
@@ -381,7 +384,8 @@ export class Sim {
     if (!best) return; const from = { x: t.x, z: t.z };
     if (!pot) { this.hits.push({ by: t, from, to: best, dmg: T.dmg[t.level], kind: 'arrow' }); return; }
     // The highest tower hurls pots of fire.
-    this.swings.push({ by: t, to: best, spot: { x: best.x, z: best.z }, kind: 'magic', at: this.time + CFG.wind.tower - 0.001 }); this.show(t, { e: 'wind', x: round(best.x), z: round(best.z), fx: round(t.x), fz: round(t.z), kind: 'magic', t: CFG.wind.tower, side: t.side });
+    const spot = this.towerAim(best);
+    this.swings.push({ by: t, to: best, spot, kind: 'magic', at: this.time + CFG.wind.tower - 0.001 }); this.show(t, { e: 'wind', x: round(spot.x), z: round(spot.z), fx: round(t.x), fz: round(t.z), kind: 'magic', t: CFG.wind.tower, side: t.side });
   }
   protected construct(u: Unit, dt: number) {
     const t = u.build!;
@@ -475,19 +479,35 @@ export class Sim {
   protected temper(_: Unit): { aggro: number; leash: number; crowd: boolean } { return CALM; }
   /** Does he leave the march for a fight? */
   protected eager(_: Unit) { return false; }
+  /** A stronghold assault can continue against buildings once the defenders are gone. */
+  protected raidTarget(_u: Unit): Unit | null { return null; }
   /** Fighters without orders look after themselves and their king. */
   protected watch() {
     const on = new Map<Unit, number>(); for (const q of this.units) if (q.alive && q.target) on.set(q.target, (on.get(q.target) ?? 0) + 1);
     const prey = this.sides.map((s) => this.units.filter((f) => f.alive && !this.friend(f.side, s) && !QUIET.has(f.role)));
     for (const u of this.units) {
-      if (!u.alive || u.target || this.above(u) || !isFighter(u.role) || u.site !== null || u.build || (u.mode !== 'idle' && !u.guard && !this.eager(u))) continue;
-      const king = this.king(u.side); const { aggro, crowd } = this.temper(u); let best: Unit | null = null, bd = crowd ? aggro : Infinity;
+      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build) continue;
+      const fury = !this.hoods && !u.guard && u.stance === 'fury';
+      const raiding = fury && u.auto && u.target && BUILT.has(u.target.role);
+      if (!raiding && (u.target || (u.mode !== 'idle' && !u.guard && !this.eager(u)))) continue;
+      const king = this.king(u.side), { aggro, crowd } = this.temper(u);
+      const bow = !this.hoods && u.role === 'archer';
+      const scan = bow ? Math.max(aggro + 6, CFG.reach.archer + CFG.siege.hill.reach) : aggro + 6;
+      let best: Unit | null = null, bd = Infinity;
       for (const f of prey[u.side]) {
-        if (!u.guard && Math.abs(f.x - u.x) > aggro + 6) continue;
-        const near = Math.min(dist(u, f), u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0); if (!crowd && near >= aggro) continue;
-        const d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0); if (d < bd && this.visibleTo(u.side, f)) { bd = d; best = f; }
+        if (fury && f.role === 'tower') continue; // ranked with the other buildings
+        if (!u.guard && Math.abs(f.x - u.x) > scan) continue;
+        const distance = dist(u, f);
+        const near = Math.min(distance, u.guard ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0);
+        const d = near + (u.role === 'thief' && f.role === 'witch' && this.knows(u.side, f) ? -5 : 0) + 1.6 * (on.get(f) ?? 0);
+        if (d >= bd) continue;
+        // Crowd and pursuit limits still rank targets, but should never
+        // prevent a free shot at a visible unit from the archer's position.
+        if ((crowd ? d : near) >= aggro && !(bow && !BUILT.has(f.role) && distance <= scan && distance <= this.reach(u, f))) continue;
+        if (this.visibleTo(u.side, f)) { bd = d; best = f; }
       }
-      if (best) { u.target = best; u.auto = true; u.post = { x: u.x, z: u.z }; u.repath = 0; }
+      if (!best && fury && !raiding) best = this.raidTarget(u);
+      if (best) { u.target = best; u.auto = true; if (!raiding) u.post = { x: u.x, z: u.z }; u.repath = 0; }
     }
   }
 
@@ -521,21 +541,27 @@ export class Sim {
     const bit = this.bit(u); u.repath = dist(u, t) < 8 ? 0.2 : 0.6;
     if (dist(u, t) < 45 && clear(u, t, this.fence, bit)) u.path = [{ x: t.x, z: t.z }]; else if (this.spare-- > 0) { u.path = findPath(u, this.bulk(t) > 1.6 ? this.by(u, t) : t, this.fence, bit); if (!u.path.length) u.repath = 1.5; } else u.repath = 0.1;
   }
+  /** What kind of blow comes next. */
+  protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
   protected begin(u: Unit, t: Unit) {
-    u.swing = CFG.strike[u.role]; u.blows++; const kind: Blow = u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : u.role === 'knight' && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade', wind = CFG.wind[u.role];
+    u.swing = CFG.strike[u.role]; u.blows++; const kind = this.manner(u, t), wind = CFG.wind[u.role];
     this.swings.push({ by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 });
-    this.show(u, { e: 'wind', x: round(t.x), z: round(t.z), fx: round(u.x), fz: round(u.z), kind, t: wind, side: u.side });
+    const e: GameEvent = { e: 'wind', x: round(t.x), z: round(t.z), fx: round(u.x), fz: round(u.z), kind, t: wind, side: u.side };
+    if (kind === 'stone') {
+      for (const s of this.sides) if (this.sees(s, u) && this.visibleTo(s, t)) this.emit(s, e);
+    } else this.show(u, e);
     if (u.masked) { u.masked = false; u.unseen = 0; }
   }
   /** Turns finished wind-ups into hits. Whoever was called away or fell strikes nobody. */
   protected land() {
     const now = this.swings.filter((q) => q.at <= this.time); if (!now.length) return; this.swings = this.swings.filter((q) => q.at > this.time);
     for (const { by, to, spot, kind } of now) {
+      if (kind === 'stone' && (by.target !== to || this.friend(by.side, to.side) || !this.visibleTo(by.side, to) || dist(by,to) < CFG.siege.catapult.min)) continue;
       if (!by.alive || by.mode !== 'fight') continue; const from = { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
       if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind });
       else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; q.push = { x: ((q.x - by.x) / d) * CFG.sweepPush, z: ((q.z - by.z) / d) * CFG.sweepPush }; } }
-      else if (to.alive && dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to))) this.hits.push({ by, from, to, dmg, kind });
+      else if (to.alive && dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
     }
   }
   /** Figures keep a little distance, so that a group never melts into one. */
@@ -544,9 +570,9 @@ export class Sim {
     // Nearly every pair is far apart, so positions lie side by side in plain arrays and most pairs cost one comparison.
     if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const ex = xs[i] - xs[j]; if (ex >= 3 || ex <= -3) continue; const ez = zs[i] - zs[j]; if (ez >= 3 || ez <= -3) continue;
-      const a = us[i], b = us[j], wide = a.role === 'tower' || b.role === 'tower' ? 2.3 : a.mode === 'fight' || b.mode === 'fight' ? 3 : 1.5, d = dist(a, b); if (d >= wide) continue;
-      const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang) * k, dz = Math.sin(ang) * k;
+      const ex = xs[i] - xs[j]; if (ex >= HORSES || ex <= -HORSES) continue; const ez = zs[i] - zs[j]; if (ez >= HORSES || ez <= -HORSES) continue;
+      const a = us[i], b = us[j], wide = a.role === 'tower' || b.role === 'tower' ? 2.3 : a.role === 'rider' && b.role === 'rider' && a.side === b.side ? HORSES : a.mode === 'fight' || b.mode === 'fight' ? 3 : a.role === 'rider' || b.role === 'rider' ? 2.4 : 1.5, d = dist(a, b); if (d >= wide) continue;
+      const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang) * k, dz = Math.sin(ang) * k;
       const p = { x: a.x - dx, z: a.z - dz }, q = { x: b.x + dx, z: b.z + dz };
       if (a.role !== 'tower' && !this.shut(a, p)) { xs[i] = a.x = p.x; zs[i] = a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { xs[j] = b.x = q.x; zs[j] = b.z = q.z; }
     }
@@ -609,15 +635,23 @@ export class Sim {
   /** All blows of one moment land together, so nobody gains from being listed first. */
   /** Does he go at whoever has just hit him? */
   protected minds(_u: Unit, _by: Unit) { return true; }
+  protected observesLoss(side: Side, u: Unit) { return this.sees(side, u); }
+  protected damaged(_h: Hit) {}
   protected resolve() {
     const dead = new Map<Unit, Hit>();
     for (const h of this.hits) {
       const t = h.to; if (!t.alive) continue;
       const n = h.dmg * this.scale(h) * (this.shielded(t) ? CFG.shield : 1) * (h.by && isPerson(h.by.role) ? CFG.handicap[this.levels[h.by.side]].deal : 1) * (isPerson(t.role) ? CFG.handicap[this.levels[t.side]].take : 1); t.hp -= n; t.hurt = this.time;
+      // hurt also tracks the attacker for visibility. Only the recipient loses pace.
+      if (!this.hoods && n > 0 && isFighter(t.role)) t.struckAt = this.n;
       for (const u of [h.by, t]) if (u && isPerson(u.role)) { u.masked = false; u.unseen = 0; u.hurt = this.time; }
       const e: GameEvent = { e: 'hit', x: round(t.x), z: round(t.z), fx: round(h.from.x), fz: round(h.from.z), kind: h.kind, n: Math.round(n), side: t.side, king: t.role === 'king' };
-      this.show(t, e);
-      if (h.by && !BUILT.has(t.role) && t.role !== 'ram' && !t.target && (t.mode !== 'walk' || t.guard || this.eager(t)) && this.minds(t, h.by)) { t.target = h.by; t.auto = true; if (t.side !== WILD) t.post = { x: t.x, z: t.z }; t.repath = 0; }
+      if (h.kind === 'stone') {
+        // A hit on a visible wall must never pinpoint a launcher in the fog.
+        for (const s of this.sides) if (this.sees(s, t)) this.emit(s, this.sees(s, h.from) ? e : { ...e, fx:e.x, fz:e.z });
+      } else this.show(t, e);
+      if (BUILT.has(t.role)) this.damaged(h);
+      if (h.by && !BUILT.has(t.role) && t.role !== 'ram' && t.role !== 'catapult' && !t.target && (t.mode !== 'walk' || t.guard || this.eager(t)) && this.minds(t, h.by)) { t.target = h.by; t.auto = true; if (t.side !== WILD) t.post = { x: t.x, z: t.z }; t.repath = 0; }
       if (t.side !== WILD && t.role !== 'wall') if (t.role === 'king' || this.time - this.alarmAt[t.side] > 8) { if (this.time - this.alarmAt[t.side] > 3) this.emit(t.side, { e: 'alarm', x: round(t.x), z: round(t.z), king: t.role === 'king' }); this.alarmAt[t.side] = this.time; }
       if (t.hp <= 0) dead.set(t, h);
     }
@@ -627,7 +661,7 @@ export class Sim {
       const by = h.by; if (t.role === 'king') { t.hp = 0; lost.push(t.side); continue; }
       if (by && by.side !== WILD && isPerson(by.role) && !BUILT.has(t.role) && ++by.kills === CFG.vetKills) { by.hp = Math.min(maxHp(by), by.hp + maxHp(by) * 0.4); this.emit(by.side, { e: 'vet', x: round(by.x), z: round(by.z), role: by.role }); }
       if (by && t.load && by.alive && by.side !== WILD) this.pay(by.side, t.load, t.amount, by, true);
-      for (const s of this.sides) if (s === t.side || this.sees(s, t)) this.emit(s, { e: 'slain', x: round(t.x), z: round(t.z), mine: s === t.side, role: t.role, side: t.side });
+      for (const s of this.sides) if (s === t.side || this.observesLoss(s, t)) this.emit(s, { e: 'slain', x: round(t.x), z: round(t.z), mine: s === t.side, role: t.role, side: t.side });
       const won = by ? by.side : h.side ?? (this.sides.length === 2 && t.side !== WILD ? this.foesOf(t.side)[0] : undefined); if (isPerson(t.role) && won !== undefined && won !== WILD) this.log.kills[won]++; this.kill(t); if (BUILT.has(t.role)) this.toppled(t, by); if (t.side === WILD) this.tamed(t, by);
     }
     if (lost.length) this.defeat(lost, 'king');
@@ -720,6 +754,7 @@ export class Sim {
   view(side: Side): Snapshot {
     useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
       id: u.id, role: u.role, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
+      ...(u.stance ? { stance: u.stance } : {}),
       crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,
       aim: u.target ? { x: round(u.target.x), z: round(u.target.z), foe: true } : u.path.length ? { x: round(u.path[u.path.length - 1].x), z: round(u.path[u.path.length - 1].z), foe: false } : null,
     }));
@@ -768,6 +803,8 @@ export const spot = (q: Site, n: number): P => {
 const beside = (t: P, n: number): P => ({ x: t.x + Math.cos(n * 2.4) * 3, z: t.z + Math.sin(n * 2.4) * 3 });
 export const round = (v: number) => Math.round(v * 100) / 100;
 /** Formation offsets: forward, right. The first unit walks in the middle. */
+/** Two horses side by side need this much room. */
+const HORSES = 3.6;
 const SLOTS: [number, number][] = [[0, 0], [2.2, 0], [-1.3, -1.9], [-1.3, 1.9], [1.2, 2.8], [1.2, -2.8], [-3.2, 0], [3.6, 1.6], [3.6, -1.6], [-3, 3], [-3, -3], [4.8, 0], [-5, 1.5], [-5, -1.5], [5, 3.2], [5, -3.2], [-6.6, 0], [-5, 4.4]];
 /** Beyond the hand-made formation people stand on a widening spiral. */
 const slot = (i: number): [number, number] => (i < SLOTS.length ? SLOTS[i] : [Math.cos(i * 2.4) * 1.75 * Math.sqrt(i), Math.sin(i * 2.4) * 1.75 * Math.sqrt(i)]);

@@ -56,7 +56,7 @@ export class Music {
     for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, isAmbient(id) ? this.nature : this.master, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm(id) : null);
   }
   async unlock() { if (this.ctx.state !== 'running') { await this.ctx.resume(); for (const l of Object.values(this.loops)) l.play(); } }
-  setVolume(music: number, effects: number) { this.master.gain.setTargetAtTime(music * 0.7, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(effects * 0.8, this.ctx.currentTime, 0.1); }
+  setVolume(music: number, world: number) { this.master.gain.setTargetAtTime(music * 0.7, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(world * 0.8, this.ctx.currentTime, 0.1); }
 
   menu() { this.scene = 'menu'; this.mix(2.5); }
   match(stronghold: boolean) {
@@ -73,11 +73,7 @@ export class Music {
     if (this.scene !== 'match') return;
     if (level === this.level && closing === this.closing) { this.breathe(); return; }
     this.level = level; this.closing = closing;
-    if (this.stronghold && level === 2) {
-      this.resting = true;
-      this.turn = Math.max(this.turn, this.ctx.currentTime + 18);
-      this.mix(0.4);
-    } else this.mix(level === 2 ? 0.9 : 3.5);
+    this.mix(this.stronghold ? (level === 2 ? 3 : 5) : (level === 2 ? 0.9 : 3.5));
   }
   private nextCalm(id: Id) {
     // An old track can end while fading out or after leaving the match.
@@ -88,7 +84,7 @@ export class Music {
   }
   private breathe() {
     const t = this.ctx.currentTime;
-    if (this.scene !== 'match' || this.closing || this.level === 2 || t < this.turn) return;
+    if (this.scene !== 'match' || this.closing || (this.level === 2 && (!this.stronghold || this.resting)) || t < this.turn) return;
     if (!this.resting) return this.nextCalm(CALM[this.calm]);
     this.resting = false;
     this.calm = (this.calm + 1) % CALM.length;
@@ -97,7 +93,7 @@ export class Music {
     this.mix(8);
   }
   sawPlaying() { return this.shops.sawPlaying(); }
-  workplaces(towers: readonly TowerView[], cam: P & { d: number }, friendly: (side: Side) => boolean = () => true) {
+  workplaces(towers: readonly TowerView[], cam: P & { d: number; yaw?: number }, friendly: (side: Side) => boolean = () => true) {
     if (this.scene === 'match') this.shops.update(workshopMix(towers, cam, friendly));
   }
   private mix(sec: number) {
@@ -106,8 +102,11 @@ export class Music {
     if (this.scene === 'menu') on.menu = 1;
     if (this.scene === 'match') {
       const base: Id = this.closing ? 'dread' : CALM[this.calm];
-      if (this.level === 2) {
-        if (!this.stronghold) on.combat = 1;
+      if (this.stronghold) {
+        // Duck the current piece by 8 dB without pausing or restarting it.
+        if (!this.resting || this.closing) on[base] = 0.85 * (this.level === 2 ? 0.4 : 1);
+      } else if (this.level === 2) {
+        on.combat = 1;
       } else if (!this.resting || this.closing) {
         on[base] = this.level === 1 ? 0.7 : 0.85;
         if (this.level === 1) on.drums = 0.4;

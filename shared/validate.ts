@@ -1,4 +1,5 @@
 import { CHOICE } from './map.ts';
+import type { Say } from './engine.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
 
 const num = (v: unknown, m = 480): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= m;
@@ -6,21 +7,24 @@ const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v
 const some = (v: unknown): v is number[] => Array.isArray(v) && (v.length === 0 || ids(v));
 const name = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) : '');
 
-const GOODS: Goods[] = ['food', 'wood', 'stone', 'flour', 'bread'];
+const GOODS: Goods[] = ['food', 'wood', 'stone', 'flour', 'bread', 'iron', 'arms'];
 /** Whole amounts of known goods, or null. */
 function bag(v: any): Bag | null { if (!v || typeof v !== 'object') return null; const out: Bag = {}; for (const k of GOODS) if (v[k] !== undefined) { if (!Number.isInteger(v[k]) || v[k] < 0 || v[k] > 9999) return null; if (v[k]) out[k] = v[k]; } return out; }
 
 function order(o: any): Order | null {
   if (!o || typeof o !== 'object') return null;
   switch (o.t) {
-    case 'move': return ids(o.ids) && num(o.x) && num(o.z) ? { t: 'move', ids: o.ids, x: o.x, z: o.z } : null;
+    case 'move': return ids(o.ids) && num(o.x) && num(o.z) && (o.append === undefined || typeof o.append === 'boolean') ? { t: 'move', ids: o.ids, x: o.x, z: o.z, ...(o.append ? { append:true } : {}) } : null;
+    case 'patrol': return ids(o.ids) && num(o.x) && num(o.z) ? { t: 'patrol', ids: o.ids, x: o.x, z: o.z } : null;
+    case 'rally': return o.point === null ? { t:'rally', point:null } : num(o.point?.x) && num(o.point?.z) ? { t:'rally', point:{ x:o.point.x, z:o.point.z } } : null;
+    case 'ping': return num(o.x) && num(o.z) ? { t:'ping', x:o.x, z:o.z } : null;
     case 'attack': return ids(o.ids) && typeof o.target === 'string' && o.target.length < 20 ? { t: 'attack', ids: o.ids, target: o.target } : null;
     case 'gather': return ids(o.ids) && Number.isInteger(o.site) && o.site >= 0 && o.site < 100 ? { t: 'gather', ids: o.ids, site: o.site } : null;
     case 'guard': return ids(o.ids) ? { t: 'guard', ids: o.ids } : null;
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
-    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'ram', 'archer', 'ladder', 'bomber'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
+    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
+    case 'build': return some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy'].includes(o.what) ? { t: 'build', ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) ? { t: 'wall', ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz } : null;
     case 'fort': return { t: 'fort' };
     case 'help': return ids(o.ids) && ids([o.id]) ? { t: 'help', ids: o.ids, id: o.id } : null;
@@ -43,15 +47,17 @@ const upto = (v: unknown, n: number): v is number => Number.isInteger(v) && (v a
 export const LOOKS = { skin: 8, trim: 5, hair: 7, extra: 6 };
 export const look = (v: any): Look | null => (v && upto(v.skin, LOOKS.skin) && upto(v.trim, LOOKS.trim) && upto(v.hair, LOOKS.hair) && upto(v.extra, LOOKS.extra) ? { skin: v.skin, trim: v.trim, hair: v.hair, extra: v.extra, queen: v.queen === true } : null);
 
+const version = (v: unknown) => (typeof v === 'string' && v.length < 40 ? { v } : {});
+
 /** Turns untrusted text into a known message, or null. */
 export function parse(text: string): ClientMsg | null {
   if (text.length > 1000) return null;
   let v: any;
   try { v = JSON.parse(text); } catch { return null; }
   switch (v?.m) {
-    case 'create': return { m: 'create', name: name(v.name) };
+    case 'create': return { m: 'create', name: name(v.name), ...version(v.v) };
     case 'join': return typeof v.code === 'string' && /^[a-z0-9]{4,16}$/.test(v.code)
-      ? { m: 'join', code: v.code, name: name(v.name), ...(typeof v.token === 'string' && v.token.length < 64 ? { token: v.token } : {}) } : null;
+      ? { m: 'join', code: v.code, name: name(v.name), ...(typeof v.token === 'string' && v.token.length < 64 ? { token: v.token } : {}), ...version(v.v) } : null;
     case 'look': { const l = look(v.look); return l && { m: 'look', look: l }; }
     case 'team': return seat(v.seat) && upto(v.team, 4) ? { m: 'team', seat: v.seat, team: v.team } : null;
     case 'chair': return seat(v.seat) && ['open', 'closed', 'easy', 'normal', 'hard'].includes(v.kind) ? { m: 'chair', seat: v.seat, kind: v.kind } : null;
@@ -59,10 +65,27 @@ export function parse(text: string): ClientMsg | null {
     case 'level': return seat(v.seat) && ['light', 'even', 'heavy'].includes(v.level) ? { m: 'level', seat: v.seat, level: v.level } : null;
     case 'game': return v.game === 'hoods' || v.game === 'siege' ? { m: 'game', game: v.game } : null;
     case 'land': return v.land === 'any' || CHOICE.includes(v.land) ? { m: 'land', land: v.land } : null;
+    case 'reckon': return v.by === 'server' || v.by === 'host' ? { m: 'reckon', by: v.by } : null;
+    case 'lost': return { m: 'lost' };
     case 'ready': return { m: 'ready', on: v.on === true };
     case 'order': { const o = order(v.o); return o && { m: 'order', o }; }
     case 'surrender': return { m: 'surrender' };
     case 'leave': return { m: 'leave' };
+  }
+  return null;
+}
+
+/**
+ * What the computer of a player says about the match it runs. It goes on to other people, so it may only be a view or an end of the match,
+ * and no text in it may hold a mark that means something in HTML. Numbers may lie: whoever runs the match can cheat anyway.
+ */
+export function parseSay(text: string): Say | null {
+  let v: any; try { v = JSON.parse(text); } catch { return null; }
+  if (/[<\\]/.test(JSON.stringify(v) ?? '')) return null; const thing = (q: any) => !!q && typeof q === 'object' && !Array.isArray(q);
+  switch (v?.t) {
+    case 'view': if (!seat(v.side) || !thing(v.w)) return null; return v.w.m === 'snap' && thing(v.w.s) ? { t: 'view', side: v.side as 0, w: { m: 'snap', s: v.w.s } } : v.w.m === 'next' && thing(v.w.d) ? { t: 'view', side: v.side as 0, w: { m: 'next', d: v.w.d } } : null;
+    case 'out': return Array.isArray(v.out) && v.out.length <= 4 && v.out.every((q: unknown) => typeof q === 'boolean') ? { t: 'out', out: v.out } : null;
+    case 'over': { const s = v.summary; return thing(s) && (s.winner === null || seat(s.winner)) && ['teams', 'units', 'paths', 'crowns', 'captures', 'earned', 'kills', 'goods'].every((k) => Array.isArray(s[k])) && s.teams.every(seat) && Number.isFinite(s.time) && typeof s.reason === 'string' ? { t: 'over', summary: s } : null; }
   }
   return null;
 }

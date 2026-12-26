@@ -17,7 +17,13 @@ test('only visible completed workplaces with no known production block make soun
 test('moving out fades workshops, nearby copies share a voice and dense towns stay bounded', () => {
   const loud = workshopMix([mill], cam).get('mill')!.gain;
   assert.ok(loud > 0 && loud <= 0.43);
-  assert.equal(workshopMix([mill], { ...cam, d: 96 }).size, 0);
+  const normal = workshopMix([mill], { ...cam, d: 96 }).get('mill')!.gain;
+  assert.ok(normal > 0 && normal < loud);
+  const high = workshopMix([mill], { ...cam, d: 210 }).get('mill')!.gain;
+  assert.ok(high < normal && high > loud * 0.35, 'the town is still heard from the farthest view');
+  assert.equal(workshopMix([mill], { ...cam, z: 40, d: 210 }).size, 1, 'and so is a place away from the middle of it');
+  assert.equal(workshopMix([mill], { ...cam, z: 90, d: 210 }).size, 0);
+  assert.ok(workshopMix([mill], { ...cam, x: 10, yaw: Math.PI }).get('mill')!.pan > 0, 'a turned view swaps the ears');
   assert.equal(workshopMix([mill], { ...cam, z: 25 }).size, 0);
   const left = workshopMix([mill], { ...cam, x: 10, d: 45 }).get('mill')!;
   assert.ok(left.pan < 0 && left.gain > 0 && left.gain < loud);

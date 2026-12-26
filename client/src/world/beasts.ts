@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, ROCKS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
@@ -332,7 +332,19 @@ export class Fauna {
   update(dt: number, folk: Iterable<P>, view: { x: number; z: number; d: number }, time = 0) {
     const near = [...folk];
     // Nobody stands inside a neighbour.
-    if (view.d < 150) for (let i = 0; i < this.all.length; i++) { const a = this.all[i]; if (!a.root.visible || a.fly || a.lead || a.perch !== undefined || a.kind === 'ibex') continue; for (let j = i + 1; j < this.all.length; j++) { const b = this.all[j]; if (!b.root.visible || b.fly || b.lead || b.perch !== undefined || b.kind === 'ibex' || a.swims !== b.swims) continue; const A = a.root.position, B = b.root.position, x = A.x - B.x, z = A.z - B.z, R = (girth(a) + girth(b)); if (Math.abs(x) > R || Math.abs(z) > R) continue; const d = Math.hypot(x, z) || 0.01, m = Math.min((R - d) / 2, dt * 1.5); if (m > 0) { A.x += (x / d) * m; A.z += (z / d) * m; B.x -= (x / d) * m; B.z -= (z / d) * m; } } }
+    if (view.d < 150) {
+      const walking = this.all.filter((a) => a.root.visible && !a.fly && !a.lead && a.perch === undefined && a.kind !== 'ibex');
+      for (let i = 0; i < walking.length; i++) {
+        const a = walking[i], A = a.root.position, ra = girth(a);
+        for (let j = i + 1; j < walking.length; j++) {
+          const b = walking[j]; if (a.swims !== b.swims) continue;
+          const B = b.root.position, x = A.x - B.x, z = A.z - B.z, R = ra + girth(b);
+          if (Math.abs(x) > R || Math.abs(z) > R) continue;
+          const d = Math.hypot(x, z) || 0.01, m = Math.min((R - d) / 2, dt * 1.5);
+          if (m > 0) { A.x += (x / d) * m; A.z += (z / d) * m; B.x -= (x / d) * m; B.z -= (z / d) * m; }
+        }
+      }
+    }
     for (const a of this.all) {
       const p = a.root.position; a.root.visible = Math.hypot(p.x - view.x, p.z - view.z) < 45 + view.d * 0.9 && (!a.live || a.live()); if (!a.root.visible) continue;
       if (a.scare < 0.5) { const f = near.find((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 42); if (f && a.perch === undefined) { if (a.kind === 'hedgehog' || a.kind === 'turtle') a.gape = 2.5; else if (a.kind === 'donkey') a.gape = Math.max(a.gape ?? 0, 0.4); else this.startle(a, f); } }
@@ -343,11 +355,11 @@ export class Fauna {
     }
     this.leap(dt, view);
     // Pairwise separation keeps grazing herd members from walking into each other.
-    for (let i = 0; i < this.all.length; i++) {
-      const a = this.all[i]; if (!a.root.visible || apart(a)) continue;
-      const ra = SEP[a.kind] ?? 0.9, A = a.root.position;
-      for (let j = i + 1; j < this.all.length; j++) {
-        const b = this.all[j]; if (!b.root.visible || apart(b)) continue;
+    const herd = this.all.filter((a) => a.root.visible && !apart(a));
+    for (let i = 0; i < herd.length; i++) {
+      const a = herd[i], ra = SEP[a.kind] ?? 0.9, A = a.root.position;
+      for (let j = i + 1; j < herd.length; j++) {
+        const b = herd[j];
         const B = b.root.position, minD = ra + (SEP[b.kind] ?? 0.9);
         const dx = A.x - B.x, dz = A.z - B.z;
         if (Math.abs(dx) > minD || Math.abs(dz) > minD) continue;
@@ -464,7 +476,7 @@ function pose(a: Creature, dt: number, t: number) {
 }
 /** Swimmers, birds in the air and frogs at a pond mind their own places. */
 const apart = (a: Creature) => !!(a.swims || a.fly || a.lead || a.perch !== undefined || a.act !== undefined || a.rival || a.kind === 'ibex' || a.kind === 'fish' || (a.kind === 'frog' && a.pond));
-const open = (p: P) => !solid(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && ROCKS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
+const open = (p: P) => !solid(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && OUTCROPS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
 /** An animal in the middle of something, for the stand of `gallery.ts`. */
 export function caught(kind: string, now: Partial<Creature>): Creature { const c: Creature = { ...animal(kind), kind, home: { x: 0, z: 0 }, to: { x: 0, z: 0 }, wait: 0, v: 0, scare: 0, phase: 1, air: -1, calm: 1, down: 0, seed: 0, ...now }; for (let i = 0; i < 60; i++) { pose(c, 0.05, 1); flourish(c, 0.05, 1); } return c; }
 export { geo as wildGeo, part as wildPart };

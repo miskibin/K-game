@@ -4,7 +4,11 @@ Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://k
 
 **Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Sojusz zawarty dopiero w trakcie partii nie daje wspólnego zwycięstwa: gdy zostaną sami sprzymierzeńcy, gra toczy się dalej, aż któryś go zerwie. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
 
-**Twierdza.** Zaczynasz z samą wieżą i spichlerzem na otwartej mapie z siedmioma krainami. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, młynie i piekarni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. To pierwsza wersja, kolejne dodatki są w planie. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może wejść na nie po drabinie albo rozbić je taranem. Przy każdym zamku mieszkają dwa jamniczki, które można pogłaskać.
+**Twierdza.** Zaczynasz z samą wieżą i spichlerzem na otwartej mapie z siedmioma krainami. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, kopalni, młynie, piekarni i kuźni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Kopalnia na złożu rudy daje żelazo, a kuźnia robi z niego i z drewna broń dla rycerzy i husarzy. Kamieniołom stoi tylko na jasnych skałach, a kopalnia tylko na rudzie. Małe złoże rudy leży przy każdym zamku, bogate między zamkami. Husarz z rozpędu rozbija łuczników, a tani włócznik zatrzymuje konnych. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. To pierwsza wersja, kolejne dodatki są w planie. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może je rozbić taranem albo katapultą. Przy każdym zamku mieszkają dwa jamniczki, które można pogłaskać.
+
+**Dowodzenie w Twierdzy.** Prawy przycisk na minimapie wydaje rozkaz marszu. Przytrzymaj Shift i klikaj prawym, aby dodać do ośmiu kolejnych punktów trasy. Alt i prawy przycisk wyznaczają patrol dla żołnierzy między obecną pozycją a wskazanym miejscem. X lub zwykły rozkaz kończy trasę. Ctrl i prawy przycisk oznaczają miejsce dla sojuszników. Spacja przenosi kamerę do ostatniego zgłoszenia. Zaznacz gotowe koszary i kliknij prawym na ziemi, aby ustawić miejsce zbiórki dla wszystkich nowych rekrutów. X przy zaznaczonych koszarach usuwa zbiórkę.
+
+**Katapulty i ogień.** W koszarach możesz zamówić do dwóch katapult, wliczając te w kolejce. Wskaż budynek przeciwnika prawym przyciskiem. Katapulta ostrzeliwuje go z daleka, ale poniżej 12 metrów nie strzela i nie obroni się przed żołnierzami. Uszkodzone warsztaty, chaty i koszary mogą zapalić się po trafieniu kamieniem lub bombą. Ogień gaśnie po kilku sekundach albo z chwilą nadejścia deszczu.
 
 **Gra z botami.** Przycisk pauzy lub klawisz `Pause` zatrzymuje grę. W menu pauzy wybierz „Zapisz grę”. W menu głównym pod „Wczytaj grę” znajdziesz ostatni zapis ręczny i osobny autozapis wykonywany co minutę gry. Zapisy są lokalne dla tej przeglądarki. W Twierdzy chata mieści 6, 8 lub 10 osób. Im bliżej zamku, tym więcej miejsc. Liczbę zobaczysz przed budową.
 
@@ -40,6 +44,20 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 
 **Na stałe.** Gra działa na https://kaptury.onrender.com (Render, plan darmowy, Frankfurt). Push na `main` sam nie wgrywa nowej wersji, dopóki konto GitHub nie jest połączone z Render: w panelu usługi trzeba kliknąć „Manual Deploy”. Wgranie kończy trwające partie. Jeden proces Node obsługuje stronę i WebSocket na porcie z `PORT`, więc wystarczy dowolny hosting z Dockerem lub Node. W repozytorium jest `Dockerfile` i `render.yaml`. Pokoje żyją w pamięci: używaj jednej instancji, a restart serwera kończy trwające partie.
 
+**Kto liczy partię.** Przy stole Twierdzy gospodarz wybiera „serwer” albo „komputer gospodarza”. W drugim przypadku zasady i boty działają u niego w osobnym wątku, a serwer trzyma stół i przekazuje wiadomości. Żaden port się nie otwiera i nikt nie widzi cudzego adresu IP. Komputer gospodarza zna jednak wszystkie tajemnice partii, więc to wybór do gry ze znajomymi. Gdy gospodarz wyjdzie albo odświeży stronę, partia przepada, a reszta wraca do stołu.
+
+## Aplikacja na Windows
+
+Instalator jest w [wydaniach](https://github.com/miskibin/k-game/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
+
+Aplikacja, strona i serwer muszą mieć te same zasady (`shared/`), inaczej serwer odmówi wejścia do stołu. **Przy wydaniu wgraj więc na Render ten sam commit.** Wydanie tworzy tag:
+
+```sh
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start`.
+
 ## Dla programisty
 
 | Polecenie | Działanie |
@@ -47,6 +65,7 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 | `npm run dev` | serwer (3000) i klient z odświeżaniem na żywo (5173) |
 | `npm test` | zasady, tajność i połączenia |
 | `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
+| `npm run balance -- 4 200 even even siege 01 baron,hrabina --room` | Próba bez ofert między botami, jak przy stole w grze. Wynik pokazuje również, ile razy na mecz wioska została odbita w mniej niż minutę. |
 | `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
 | `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |
 | `npm run build` | kontrola typów i wersja produkcyjna w `dist/` |
@@ -57,6 +76,9 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.
 - `shared/config.ts` – **wszystkie liczby decydujące o balansie**.
+- `shared/engine.ts` – partia liczona u gospodarza: `Engine` u niego, `Far` w jej miejscu na serwerze.
+- `client/src/desk.ts` – partie na tym komputerze, w workerze: solo i u gospodarza.
+- `desktop/` – aplikacja (Electron) z własnym `package.json`.
 - `server/` – strona i WebSocket.
 - `client/gallery.html` – galeria modeli, przy włączonym `npm run dev` pod adresem http://localhost:5173/gallery.html.
 - `client/` – Three.js, interfejs i dźwięk. Teksty są w `client/src/text.ts` i `screens.ts`, a ich angielskie wersje w `client/src/en.ts`. Język zmienia się w menu, domyślny jest polski.

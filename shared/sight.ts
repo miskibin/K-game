@@ -25,15 +25,19 @@ export class Sight {
     if (this.at.length < this.n + 3) { const a = new Float64Array(this.at.length * 2); a.set(this.at); this.at = a; }
     const i = this.n, r2 = r ** 2; this.at[i] = x; this.at[i + 1] = z; this.at[i + 2] = r2; this.n += 3;
     const a = this.col(x - r), b = this.col(x + r), c = this.row(z - r), d = this.row(z + r);
-    for (let v = c; v <= d; v++) for (let u = a; u <= b; u++) {
-      const s = v * this.wide + u; if (this.head[s] === ALL) continue;
-      // The outermost squares stand for everything beyond the edge as well, so no circle ever covers them.
-      if (u > 0 && v > 0 && u < this.wide - 1 && v < this.high - 1) {
-        const x0 = (u - 1) * Q - W / 2, z0 = (v - 1) * Q - H / 2, fx = Math.max(Math.abs(x - x0), Math.abs(x - x0 - Q)), fz = Math.max(Math.abs(z - z0), Math.abs(z - z0 - Q));
-        if (fx * fx + fz * fz < r2) { this.head[s] = ALL; continue; }
+    for (let v = c; v <= d; v++) {
+      const dz = z - ((v - 1) * Q - H / 2), fz = dz >= Q / 2 ? dz : dz - Q;
+      const row = v * this.wide, inner = v > 0 && v < this.high - 1;
+      for (let u = a; u <= b; u++) {
+        const s = row + u; if (this.head[s] === ALL) continue;
+        // The outermost squares stand for everything beyond the edge as well.
+        if (inner && u > 0 && u < this.wide - 1) {
+          const dx = x - ((u - 1) * Q - W / 2), fx = dx >= Q / 2 ? dx : dx - Q;
+          if (fx * fx + fz * fz < r2) { this.head[s] = ALL; continue; }
+        }
+        if (this.links === this.next.length) { const p = new Int32Array(this.links * 2), q = new Int32Array(this.links * 2); p.set(this.next); q.set(this.who); this.next = p; this.who = q; }
+        this.next[this.links] = this.head[s]; this.who[this.links] = i; this.head[s] = this.links++;
       }
-      if (this.links === this.next.length) { const p = new Int32Array(this.links * 2), q = new Int32Array(this.links * 2); p.set(this.next); q.set(this.who); this.next = p; this.who = q; }
-      this.next[this.links] = this.head[s]; this.who[this.links] = i; this.head[s] = this.links++;
     }
   }
   has(p: P): boolean {
