@@ -181,17 +181,26 @@ export interface Chair { kind: 'open' | 'closed' | 'human' | Skill; /** For bots
 /** One kingdom of a match, listed by side. */
 export interface Realm { name: string; look: Look; level: Level; team: number; bot: boolean; lord: Lord }
 
+/** Who runs a match of the stronghold mode: the server, or the computer of the host. */
+export type Reckon = 'server' | 'host';
+/** Everything needed to run a match away from the server. `people` are the sides that want to see it, `mine` the one at that computer. */
+export interface Plan { seed: number; map: MapId; levels: Level[]; teams: number[]; bots: { side: Side; skill: Skill; lord: Lord }[]; people: Side[]; mine: Side }
+
 export type ServerMsg =
-  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; phase: 'lobby' | 'play' | 'end' }
+  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; /** Whose computer runs the match. */ reckon: Reckon; phase: 'lobby' | 'play' | 'end' }
   | { m: 'start'; game: GameMode; map: MapId; side: Side; realms: Realm[] }
   | { m: 'snap'; s: Snapshot }
+  /** For the player whose computer is to run the match. Without a plan: the one that should be running there already. */
+  | { m: 'engine'; key: string; plan: Plan | null }
+  /** The computer that ran the match is gone, and the match with it. */
+  | { m: 'off' }
   | { m: 'pause'; left: number | null }
   | { m: 'end'; summary: Summary; side: Side }
-  | { m: 'error'; code: 'noroom' | 'full' | 'bad' };
+  | { m: 'error'; code: 'noroom' | 'full' | 'bad' | /** Another version of the rules. */ 'old' };
 
 export type ClientMsg =
-  | { m: 'create'; name: string }
-  | { m: 'join'; code: string; name: string; token?: string }
+  | { m: 'create'; name: string; /** Version of the rules. */ v?: string }
+  | { m: 'join'; code: string; name: string; token?: string; v?: string }
   | { m: 'ready'; on: boolean }
   | { m: 'look'; look: Look }
   /** Sets how hard a seat has it, or its team. Guests may change their own, the host all. */
@@ -205,6 +214,10 @@ export type ClientMsg =
   | { m: 'game'; game: GameMode }
   /** The host chooses the land of the stronghold mode. */
   | { m: 'land'; land: Land }
+  /** The host chooses whose computer runs the match. */
+  | { m: 'reckon'; by: Reckon }
+  /** The page that ran the match has started anew and has nothing to go on with. */
+  | { m: 'lost' }
   | { m: 'order'; o: Order }
   | { m: 'surrender' }
   | { m: 'leave' };

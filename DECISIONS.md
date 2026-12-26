@@ -10,7 +10,7 @@
 - **Castle archers** cover the home green, so early rushes fail.
 - **New name after every disappearance.** Rival units get a fresh random id whenever they come back into sight.
 - **Hints weigh the odds.** The goal panel shows one next step and never sends a weak group against a castle.
-- **Solo play runs the same `Room` in the page.** The bot receives the filtered snapshot a human would get.
+- **Solo play runs the same `Room` in a worker of the page** (`client/src/desk.ts`), so that a step of the rules never costs a frame. It waits for a page that is three snapshots behind. Where a worker cannot start, the same desk stands in the page. The bot receives the filtered snapshot a human would get.
 - **One Node process, no database.** Rooms live in memory. Use a single instance.
 - **Loudness is measured, not guessed.** `scripts/levels.py` writes a gain for every file; volumes in `sfx.ts` and `music.ts` start from equal loudness.
 - **Music comes from Warbell, effects are made for what they show.** A sound borrowed from another game's action always felt wrong: an arrow is not a sword swing. Tension changes only with what the player can perceive.
@@ -154,3 +154,7 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Stronghold pursuit.** A damaging hit slows a fighter by 20% for 0.6 seconds. More hits refresh it without stacking. Archers use their full firing range even when other soldiers cover the target. Fury engages visible defenders within 28 metres, then hostile buildings. Explicit targets and retreats home take precedence.
 - **Sound controls.** Effects cover UI and combat, world ambience includes weather, work and steps, and the voice control covers dialogue, animal calls and battle cries. One speaker comments on a village changing hands.
 - **One barracks per kingdom**, including the construction site. A Templar trains for four knights’ worth of bread and arms and takes one place in the army. His 320 health, 36 damage and fourth-blow sweep let him defeat two knights in the open and fall to three. On normal and hard the lords can hire one per five regular knights when they can still afford a replacement knight.
+- **The host may run the match** (`shared/engine.ts`), in the stronghold mode only. The table, its secret tokens and pauses stay on the server, which passes on views packed by the host's computer, so no port is opened and no address is shown. That computer knows everything, so the server is the default in a browser, everybody at the table sees the choice, and the hooded mode, which is all about a secret, has none. The installed game chooses the host, because that is what people install it for.
+- **What the host's computer says is not trusted.** The server passes on only views and the end of the match, never with `<` or a backslash in them, since other people's pages show them. The host can still cheat in his own match.
+- **A match dies with the computer that runs it.** A short break of the line is waited out; otherwise everybody returns to the table and the server is chosen for the next match.
+- **Page, application and server compare a hash of `shared/`**, because an installed game may be older than the server.

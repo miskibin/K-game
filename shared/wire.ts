@@ -50,7 +50,9 @@ function patch(was: Row[], d: Rows): Row[] {
 /** One for every connection, on the side of the server. */
 export class Packer {
   private last: Row | null = null;
-  pack(m: ServerMsg): WireMsg {
+  pack(m: ServerMsg | WireMsg): WireMsg {
+    // Packed elsewhere already, by the computer that runs the match.
+    if (m.m === 'next') { this.last = null; return m; }
     if (m.m === 'start') this.last = null; if (m.m !== 'snap') return m;
     const now = m.s as unknown as Row, was = this.last; this.last = now; if (!was) return m;
     const d: Delta = { set: {}, lists: {} }; for (const k of NAMES) { const q = diff(was[k] as Row[], now[k] as Row[], LISTS[k]); if (q) d.lists[k] = q; }
