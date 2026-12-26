@@ -42,7 +42,7 @@ export class Life {
     } };
     HAMLETS.forEach((h, i) => { const a = 1.1 + i; flock({ x: h.x + Math.cos(a) * 5.5, z: h.z + Math.sin(a) * 5.5 }, 3); }); HOMES.forEach((h) => flock({ x: h.x + 12, z: h.z + 4 }, 4));
     GRANARIES.forEach((p, i) => {
-      const c = FURS[i % FURS.length], root = new THREE.Group(), hull = new THREE.Object3D(), home = { x: p.x, z: p.z + 4 }, mouse = new THREE.Group(); root.add(hull); wildPart(wildGeo(`cat${i}b`, () => catBody(c)), hull); const head = wildPart(wildGeo(`cat${i}h`, () => catHead(c)), hull, 0, 0.4, 0.44), tail = wildPart(wildGeo(`cat${i}t`, () => catTail(c)), hull, 0, 0.2, -0.4), paws = wildPart(wildGeo(`cat${i}p`, () => catPaws(c)), root, 0, 0, 0.24);
+      const c = FURS[i % FURS.length], root = new THREE.Group(), hull = new THREE.Object3D(), home = { x: p.x, z: p.z + 3 }, mouse = new THREE.Group(); root.add(hull); wildPart(wildGeo(`cat${i}b`, () => catBody(c)), hull); const head = wildPart(wildGeo(`cat${i}h`, () => catHead(c)), hull, 0, 0.4, 0.44), tail = wildPart(wildGeo(`cat${i}t`, () => catTail(c)), hull, 0, 0.2, -0.4), paws = wildPart(wildGeo(`cat${i}p`, () => catPaws(c)), root, 0, 0, 0.24);
       root.scale.setScalar(1.5); root.position.set(home.x, height(home.x, home.z), home.z); root.rotation.y = 0.7; mouse.scale.setScalar(1.4); mouse.visible = false; wildPart(wildGeo('mouse', mouseBody), mouse); for (const o of [root, mouse]) crowd.people.add({ root: o, side: WILD, tint: 0, ring: null, plain: true });
       this.cats.push({ root, hull, head, tail, paws, mouse, home, up: 0, awake: 0, t: 0, run: 8 + i * 5 + Math.random() * 14, way: 1, joy: 0, seed: i * 2.4 });
     });

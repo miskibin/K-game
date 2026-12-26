@@ -38,7 +38,7 @@ export function course(a: P, b: P): Thing[] {
 }
 /** Is the ground itself fit for this? */
 export function fits(t: Thing): boolean {
-  const [w, d] = half(t); if (HOMES.some((h) => gap(t, h) < 6) || (t.kind === 'quarry' && !ROCKS.some((q) => dist(q, t) < 1)) || GRANARIES.some((h) => gap(t, h) < 6.2)) return false;
+  const [w, d] = half(t); if (HOMES.some((h) => gap(t, h) < 6) || (t.kind === 'quarry' && !ROCKS.some((q) => dist(q, t) < 1)) || GRANARIES.some((h) => gap(t, h) < 7.6)) return false;
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
     const p = { x: t.x + w * (i / 2 - 1) * 0.97, z: t.z + d * (j / 2 - 1) * 0.97 };
     if (solid(p) || blocked(p) || bank(p) < 1.6 || (t.kind !== 'quarry' && ROCKS.some((q) => dist(q, p) < ROCK_R)) || FIELDS.some((q) => inSite(q, p, 0.6)) || FORESTS.some((q) => dist(q, p) < q.r + 0.5) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k])) return false;
@@ -355,8 +355,8 @@ export class Siege extends Sim {
   /** Goes away without a fight: the village has a new master, or the house is gone. */
   private leave(u: Unit) { u.alive = false; u.lostAt = this.time; this.drop(u); }
   protected override armful(u: Unit) { return u.folk === TOWN ? u.amount : u.folk >= 0 ? (this.sides.length > 2 ? S.haulCrowd : S.haul) : super.armful(u); }
-  protected override store(u: Unit) { const g = GRANARIES[u.side]; return Math.abs(u.x - g.x) < 7 && Math.abs(u.z - g.z) < 6.6; }
-  protected override carry(u: Unit) { const g = GRANARIES[u.side], k = ((u.id * 5) % 12) / 11 - 0.5; this.go(u, { x: g.x + k * 9, z: g.z + 5.6 }); }
+  protected override store(u: Unit) { const g = GRANARIES[u.side]; return Math.abs(u.x - g.x) < 8.4 && u.z - g.z > 3.4 && u.z - g.z < 7.2; }
+  protected override carry(u: Unit) { const g = GRANARIES[u.side], k = ((u.id * 5) % 12) / 11 - 0.5; this.go(u, { x: g.x + k * 13, z: g.z + 5.6 }); }
   protected override gather(u: Unit, dt: number) {
     if (!u.path.length && u.load) { if ((u.repath -= dt) > 0) return; this.carry(u); u.repath = u.path.length ? 0 : 2; return; }
     super.gather(u, dt);

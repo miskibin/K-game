@@ -7,7 +7,7 @@ import { height } from './terrain.ts';
 
 /* The store of a stronghold: a granary for grain, flour and bread, and next to it a storehouse for timber and stone. */
 
-const FLOOR = 1.02, FRONT = 1.5, LEAF = 1.92, AT = { barn: -3.05, shed: 3.05 };
+const FLOOR = 1.02, FRONT = 1.5, LEAF = 1.92, AT = { barn: -4.75, shed: 4.75 };
 /** A yellow sheaf, tied in the middle: the sign of the granary. */
 const sheaf = (g: Geo, x: number, y: number, z: number, k = 1) => { for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.13; g.box(0.07 * k, 1.05 * k, 0.07 * k, i % 2 ? '#e2b954' : '#f0cf72', x + a * 0.9 * k, y, z, [0, 0, -a * 1.5]); g.box(0.13 * k, 0.3 * k, 0.1 * k, '#f6dc8a', x + a * 1.75 * k, y + 0.6 * k, z, [0, 0, -a * 1.5]); } g.box(0.42 * k, 0.15 * k, 0.16 * k, '#a8452f', x, y - 0.06 * k, z); };
 const base = (g: Geo, r: () => number, w: number) => {
@@ -35,6 +35,8 @@ export function shedGeo(side: Side) {
   g.box(0.24, 0.24, 2.6, C.timber, 0, top + 1.55, 1.5); g.box(0.2, 1.5, 0.2, C.timberDark, 0, top + 0.9, 1.1, [0.7, 0, 0]); g.box(0.05, 1, 0.05, '#d8c49a', 0, top + 0.95, 2.6); g.box(0.62, 0.5, 0.56, '#b9bcc8', 0, top + 0.25, 2.6, [0, 0.4, 0]);
   for (const k of [-1, 1]) g.at(k * (w - 0.42), 2.95, FRONT + 0.16, 0, () => cloth(g, s, 0.6, 1.4)); g.cyl(0.42, 0.42, 0.3, 11, '#7a553c', -1.35, top + 0.55, 1.95, [Math.PI / 2, 0, 0]); g.cyl(0.35, 0.35, 0.32, 11, '#e0bd8c', -1.35, top + 0.55, 1.97, [Math.PI / 2, 0, 0]); g.cyl(0.16, 0.16, 0.34, 9, '#c2966a', -1.35, top + 0.55, 1.98, [Math.PI / 2, 0, 0]); return g.ground(0.66, 2.4);
 }
+/** The alley between the two houses: barrels and an empty crate, and room for a cat. */
+const nookGeo = () => { const g = new Geo(55), barrel = (x: number, z: number, h = 1) => { g.loft([[x, 0, z, 0.36], [x, 0.5 * h, z, 0.45], [x, h, z, 0.36]], 10, '#94704f'); for (const y of [0.2, 0.78]) g.cyl(0.42, 0.42, 0.07, 10, '#4a4d5a', x, y * h, z); g.cyl(0.33, 0.33, 0.04, 10, '#6d4f38', x, h, z); }; barrel(-0.75, -1.7); barrel(0.2, -1.95, 1.1); g.box(0.95, 0.6, 0.8, '#b98f5c', 0.85, 0.32, -0.9, [0, 0.3, 0]); g.box(0.75, 0.5, 0.62, '#a87c4a', 0.85, 0.42, -0.9, [0, 0.3, 0]); return g; };
 /** One leaf of a door, hinged at x = 0. */
 const leafGeo = (barn: boolean, high: number) => { const g = new Geo(barn ? 63 : 64), a = barn ? ['#a8553c', '#97492f'] : ['#7a5a42', '#6b4d38']; for (let i = 0; i < 4; i++) g.box(LEAF / 4 - 0.03, high, 0.12, a[i % 2], (i + 0.5) * (LEAF / 4), high / 2, 0, undefined, 0.07); for (const y of [0.3, high - 0.3]) g.box(LEAF, 0.18, 0.18, barn ? '#f0e2c4' : '#4a4d5a', LEAF / 2, y, 0); g.box(0.16, high * 1.02, 0.17, barn ? '#f0e2c4' : '#4a4d5a', LEAF / 2, high / 2, 0, [0, 0, -0.55]); return g; };
 
@@ -54,7 +56,7 @@ export class Stores {
   constructor() {
     const mat = solidMat(), put = (g: Geo, x: number, to: THREE.Object3D) => { const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; m.position.x = x; to.add(m); return m; };
     GRANARIES.forEach((p, i) => {
-      const o = new THREE.Group(); o.position.set(p.x, height(p.x, p.z), p.z); this.group.add(o); this.at.push(o); put(barnGeo(i as Side), AT.barn, o); put(shedGeo(i as Side), AT.shed, o);
+      const o = new THREE.Group(); o.position.set(p.x, height(p.x, p.z), p.z); this.group.add(o); this.at.push(o); put(barnGeo(i as Side), AT.barn, o); put(shedGeo(i as Side), AT.shed, o); put(nookGeo(), 0, o);
       for (const barn of [true, false]) for (const k of [-1, 1]) { const m = put(leafGeo(barn, barn ? 3.1 : 2.55), 0, o); m.position.set((barn ? AT.barn : AT.shed) + k * LEAF, FLOOR, FRONT + 0.2); m.scale.x = 1; this.doors.push({ side: i, barn, o: m, k, a: 0, want: 0 }); }
     });
     for (const k of Object.keys(HEAPS) as Goods[]) { const g = new Geo(70), marks: number[] = [0]; HEAPS[k].make(g, () => marks.push(g.pos.length / 3)); const m = put(g, 0, this.group); m.visible = false; m.geometry.setDrawRange(0, 0); this.heaps.set(k, { m, marks, full: HEAPS[k].full, shown: 0, want: 0, t: 0 }); }

@@ -31,18 +31,19 @@ function mosaic(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   const ground = (px: number, pz: number): string => { const s = shore(px, pz), b = biomeAt({ x: px, z: pz }); return s < 1 ? 'wet' : s < 7.5 ? `sand/${b}` : b; };
   const look = (k: string): [string, string, string] => { if (k === 'wet') return ['#a58f66', '#b59f74', '#bda87d']; if (k.startsWith('sand/')) { const c = SAND[k.slice(5) as Biome]; return [blend(c, '#b08f5c', 0.22), c, blend(c, '#ffffff', 0.18)]; } const l = LAND[k as Biome]; return [`rgb(${l.spots[1]})`, l.ground, `rgb(${l.spots[0]})`]; };
   const gx = new Float32Array((nx + 1) * (nz + 1)), gz = new Float32Array(gx.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { gx[j * (nx + 1) + i] = -X + (i + (r() - 0.5) * 0.75) * step; gz[j * (nx + 1) + i] = -N + (j + (r() - 0.5) * 0.75) * step; }
-  const lands = new Map<string, Path2D[]>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+  // Paths stay small: a single one over the whole land takes seconds to fill.
+  const BLOCK = 12, tiles = new Map<string, Map<number, Path2D[]>>(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; for (const t of (i + j) % 2 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) {
-      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); let q = lands.get(k); if (!q) lands.set(k, (q = Array.from({ length: 7 }, () => new Path2D())));
+      const cx = (gx[t[0]] + gx[t[1]] + gx[t[2]]) / 3, cz = (gz[t[0]] + gz[t[1]] + gz[t[2]]) / 3, k = ground(cx, cz); const at = Math.floor(j / BLOCK) * 1000 + Math.floor(i / BLOCK); let m = tiles.get(k); if (!m) tiles.set(k, (m = new Map())); let q = m.get(at); if (!q) m.set(at, (q = Array.from({ length: 7 }, () => new Path2D())));
       // Broad patches of light and dark first, a little grain from facet to facet on top.
       const v = (noise2(cx * 0.045 + 3, cz * 0.06 + 8) - 0.5) * 7.5 + (noise2(cx * 0.16, cz * 0.2 + 4) - 0.5) * 3.4 + (r() - 0.5) * 1.1, w = q[Math.max(0, Math.min(6, Math.round(3 + v)))]; w.moveTo(gx[t[0]], gz[t[0]]); w.lineTo(gx[t[1]], gz[t[1]]); w.lineTo(gx[t[2]], gz[t[2]]); w.closePath();
     }
   }
   // Taller growth and snow lie over the lower and cast a thin edge on it.
   const rank = ['wet', 'sand', 'swamp', 'desert', 'autumn', 'meadow', 'blossom', 'heath', 'snow'], of = (k: string) => rank.indexOf(k.split('/')[0]);
-  for (const [k, tones] of [...lands].sort((a, b) => of(a[0]) - of(b[0]))) {
-    const [lo, mid, hi] = look(k), all = new Path2D(); for (const t of tones) all.addPath(t); x.save(); x.translate(0.05, 0.42); x.fillStyle = k === 'snow' ? '#9db2cc' : 'rgba(38,48,34,.26)'; x.fill(all); x.restore(); x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; x.fill(all); x.stroke(all);
-    tones.forEach((t, i) => { if (i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
+  for (const [k, blocks] of [...tiles].sort((a, b) => of(a[0]) - of(b[0]))) {
+    const [lo, mid, hi] = look(k), whole = [...blocks.values()].map((tones) => { const all = new Path2D(); for (const t of tones) all.addPath(t); return all; }); x.save(); x.translate(0.05, 0.42); x.fillStyle = k === 'snow' ? '#9db2cc' : 'rgba(38,48,34,.26)'; for (const all of whole) x.fill(all); x.restore(); x.fillStyle = mid; x.strokeStyle = mid; x.lineWidth = 0.25; for (const all of whole) { x.fill(all); x.stroke(all); }
+    for (const tones of blocks.values()) tones.forEach((t, i) => { if (i === 3) return; x.globalAlpha = 0.3 + Math.abs(i - 3) / 6; x.fillStyle = i < 3 ? lo : hi; x.fill(t); }); x.globalAlpha = 1;
   }
   // Stray clumps on both sides of every border, and loose dabs elsewhere.
   for (let i = 0; i < AREA * 15000; i++) { const p = any(), a = r() * 6.283, d = 1 + r() * 2.6, k = ground(p.x, p.z), o = ground(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); if (k === o || o === 'wet' || k === 'wet') continue; shard(p.x, p.z, 0.25 + r() * 0.6, look(o)[1]); }
@@ -108,6 +109,6 @@ export function paintGround(trees: Shade[]) {
   for (const h of HOUSES) { x.save(); x.translate(h.x, h.z); x.rotate(-h.rot); x.filter = 'blur(9px)'; x.fillStyle = 'rgba(44,48,46,.45)'; x.fillRect(-h.w / 2 - 0.9, -h.d / 2 - 0.9, h.w + 1.8, h.d + 1.8); x.filter = 'none'; x.restore(); }
   for (const q of CASTLES) { x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.filter = 'blur(12px)'; x.strokeStyle = OPEN ? 'rgba(0,0,0,0)' : 'rgba(44,46,52,.5)'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(-2.6, 9.7); x.lineTo(-9.7, 9.7); x.lineTo(-9.7, -9.7); x.lineTo(9.7, -9.7); x.lineTo(9.7, 9.7); x.lineTo(2.6, 9.7); x.stroke(); x.fillStyle = 'rgba(44,46,52,.42)'; x.fillRect(-5.2, -9, 10.4, 8.2); x.filter = 'none'; x.restore(); }
   if (!OPEN) for (const q of ROCKS) blob(q.x, q.z, 10, '168,168,172', 0.85);
-  for (const g of GRANARIES) { x.filter = 'blur(9px)'; x.fillStyle = 'rgba(70,58,44,.5)'; x.fillRect(g.x - 5, g.z - 4.6, 10, 9.2); x.filter = 'none'; }
+  for (const g of GRANARIES) { x.filter = 'blur(9px)'; x.fillStyle = 'rgba(70,58,44,.5)'; for (const k of [-1, 1]) x.fillRect(g.x + k * 4.75 - 2.9, g.z - 4.4, 5.8, 8.8); x.filter = 'none'; }
   groundTexture.value?.dispose(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; groundTexture.value = t;
 }

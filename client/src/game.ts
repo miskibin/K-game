@@ -239,7 +239,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private fondle(px: number, py: number): boolean {
     const p = this.stage.pick(px, py), g = GRANARIES[this.side]; if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
     const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'dmg love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(`beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
-    if (!this.selected.size && Math.abs(p.x - g.x) < 6 && p.z - g.z > -3.5 && p.z - g.z < 5) { this.stage.stores?.knock(this.side, p.x < g.x); this.sfx.build(0.35); return true; }
+    // Somebody who is giving orders is not looking for hedgehogs.
+    const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { v.world(`beast-${wild.kind}`, 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
+    if (!this.selected.size && Math.abs(p.x - g.x) < 8 && p.z - g.z > -3.5 && p.z - g.z < 5) { this.stage.stores?.knock(this.side, p.x < g.x); this.sfx.build(0.35); return true; }
     return false;
   }
   private *hands() { for (const a of this.actors.values()) if (a.fig instanceof Figure && a.fig.role === 'peasant') yield a as Actor & { fig: Figure }; }
@@ -639,7 +641,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (s.chests.some((c) => dist(c, p) < 2.2)) return this.hud.tip(`<b>${tr('Skrzynia')}</b>${act(tr('otwórz'))}`, m);
     const k = SHRINES.findIndex((q) => dist(q, p) < 8.5); if (k >= 0) return this.hud.tip(`<b>${tr('Kamienny krąg')}</b>${s.shrines[k].rest ? tr('Znów gotowy za {time}', { time: T.time(s.shrines[k].rest) }) : `${tr('Postój tu 5 sekund, a zyskasz dar.')}${act(tr('módl się'))}`}`, m);
     const ruin = this.standAt(p); if (ruin >= 0) { const q = this.stand[ruin]; return this.hud.tip(`<b>${T.ROLE[q.kind as Role]}</b>${q.kind === 'lair' ? T.SKILL.lair : ''}${act(tr('zburz'))}`, m); }
-    if (this.siege) { const g = GRANARIES[this.side]; if (Math.abs(p.x - g.x) < 6 && Math.abs(p.z - g.z) < 4) { const barn = p.x < g.x, own = s.stock, list = (barn ? ['food', 'flour', 'bread'] : ['wood', 'stone']) as (keyof typeof own)[]; return this.hud.tip(`<b>${barn ? tr('Spichlerz') : tr('Skład')}</b>${list.filter((q) => (own[q] ?? 0) >= 1).map((q) => `${T.GOODS[q][0]}: ${Math.floor(own[q] ?? 0)}`).join(' · ') || tr('Pusto')}`, m); } }
+    if (this.siege) { const g = GRANARIES[this.side]; if (Math.abs(p.x - g.x) < 8 && Math.abs(p.z - g.z) < 4) { const barn = p.x < g.x, own = s.stock, list = (barn ? ['food', 'flour', 'bread'] : ['wood', 'stone']) as (keyof typeof own)[]; return this.hud.tip(`<b>${barn ? tr('Spichlerz') : tr('Skład')}</b>${list.filter((q) => (own[q] ?? 0) >= 1).map((q) => `${T.GOODS[q][0]}: ${Math.floor(own[q] ?? 0)}`).join(' · ') || tr('Pusto')}`, m); } }
     else if (dist(p, CASTLES[this.side]) < 12) return this.hud.tip(`<b>${tr('Twój zamek')}</b><em>${tr('Kliknij: rozbudowa')}</em>`, m);
     const w = this.siege ? -1 : SITES.findIndex((q) => inSite(q, p, 1)); if (w >= 0) return this.hud.tip(u ? act(w < FIELDS.length ? tr('koś zboże') : tr('ścinaj drzewa')) : null, m);
     const h = HAMLETS.findIndex((q, i) => dist(q, p) < (i === ISLE ? CFG.captureRadius : VILLAGE_R[i])); if (h >= 0) return this.hud.tip(`<b>${T.hamlet(h)}</b>${s.hamlets[h].owner === this.side ? (this.siege ? tr('Pracuje dla Ciebie') : tr('Twoja')) : act(tr('zajmij'))}`, m);
