@@ -67,7 +67,7 @@ input:not([type]), select { background: rgba(10, 7, 22, .6); border: 1px solid v
 .toasts { display: grid; gap: 5px; justify-items: start; } .toast { background: var(--panel); border-left: 3px solid #a99ad6; padding: 5px 11px; border-radius: 7px; font-size: 13px; font-weight: 600; animation: slide .2s; transition: opacity .4s; } .toast.good { border-color: #7fe0a0; } .toast.bad { border-color: #ff5f67; } .toast.out { opacity: 0; }
 .boon { display: flex; align-items: center; gap: 4px; color: var(--gold); font-size: 18px; } .boon i { width: 32px; height: 32px; } .boon[hidden] { display: none; }
 .menus { position: absolute; right: 12px; top: 12px; display: flex; gap: 5px; } .menus .btn.icon { width: 34px; height: 34px; padding: 7px; }
-.dock { display: grid; gap: 8px; justify-items: start; } .map { padding: 4px; line-height: 0; } .map canvas { width: clamp(140px, 14vw, 210px); border-radius: 8px; cursor: pointer; }
+.dock { display: grid; gap: 8px; justify-items: start; } .map { padding: 4px; line-height: 0; } .map canvas { width: clamp(140px, 16vw, 260px); border-radius: 8px; cursor: pointer; }
 .idlers { position: relative; width: 42px; height: 42px; padding: 4px; } .idlers::after { content: 'zZ'; position: absolute; left: 5px; top: 1px; font-size: 11px; font-weight: 800; color: var(--gold); } .idlers b:last-child { position: absolute; right: 4px; bottom: 1px; font-size: 13px; text-shadow: 0 0 3px #000, 0 0 3px #000; } .idlers:hover, .trick:hover:not(:disabled), .chip:hover, .better:hover:not(:disabled) { background: rgba(255, 255, 255, .2); }
 em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15px; height: 15px; margin: 0 1px 0 2px; } .trick:disabled, .better:disabled { opacity: .4; filter: saturate(.4); }
 .pick { display: grid; justify-items: start; gap: 7px; pointer-events: none; } .chips { display: flex; gap: 6px; } .chip { position: relative; width: 48px; height: 53px; padding: 2px 3px 8px; border: 2px solid rgba(255, 240, 200, .75); border-radius: 12px; background: rgba(27, 24, 46, .86); } .chip > b { position: absolute; right: 5px; top: 1px; font-size: 16px; text-shadow: 0 0 3px #000, 0 0 3px #000; } .chip s { position: absolute; left: 6px; right: 6px; bottom: 5px; }
@@ -87,7 +87,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .speech .spoken { clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { .speech.on canvas { animation: none; } .speech { transition: none; } }
 .banner { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -10px); text-align: center; opacity: 0; transition: opacity .3s, transform .3s; text-shadow: 0 2px 18px #140d2a, 0 0 4px #140d2a, 0 0 2px #140d2a; } .banner.on { opacity: 1; transform: translate(-50%, 0); } .banner strong { display: block; font: 600 clamp(26px, 4vw, 46px)/1.1 var(--head); } .banner span { font-size: 17px; }
-.tip { position: fixed; z-index: 9; max-width: 240px; background: rgba(16, 12, 32, .95); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font-size: 13px; opacity: 0; transition: opacity .1s; pointer-events: none; } .tip.on { opacity: 1; } .tip b { display: block; font-size: 14px; } .tip em { color: var(--gold); }
+.tip { position: fixed; z-index: 9; max-width: 240px; background: rgba(16, 12, 32, .95); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font-size: 13px; opacity: 0; transition: opacity .1s; pointer-events: none; } .tip.on { opacity: 1; } .tip b { display: block; font-size: 14px; } .legend { display: grid; gap: 3px; } .legend span { display: flex; align-items: center; gap: 8px; } .legend canvas { width: 18px; height: 18px; flex: none; } .tip em { color: var(--gold); }
 .selbox { position: fixed; border: 1px solid #fff0c4; background: rgba(255, 240, 196, .12); border-radius: 3px; }
 .labels { position: fixed; inset: 0; overflow: hidden; } .marks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .place { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 4px; border-radius: 99px; background: rgba(27, 24, 46, .8); font-size: 14px; font-weight: 800; white-space: nowrap; } .place i { width: 28px; height: 28px; } .place.blue { background: var(--blue-bg); } .place.red { background: var(--red-bg); } .place.green { background: var(--green-bg); } .place.amber { background: var(--amber-bg); } .place.no { background: #7a2430; } .place.seen { background: var(--gold); color: #2b1c0b; }
@@ -157,7 +157,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .production span { flex: 1; color: var(--soft); }
 @media (max-width: 950px) { .keep:has(.production) { gap: 7px; } .keep:has(.production) .big { display: none; } }
 @media (max-width: 1000px) { .top { gap: 6px; } .purse i { width: 20px; height: 20px; } .purse b { font-size: 14px; min-width: 16px; } .page { gap: 2px; } }
-@media (max-width: 860px) { .sky { display: none; } }
+@media (max-width: 860px) { .sky { display: none; } .stronghold .purse .name { font-size: 9px; } .stronghold .realm-line b { font-size: 16px; } }
 @media (max-width: 1000px) { .map canvas { width: 120px; } .card > span { display: none; } .card { min-width: 50px; } .page { min-width: 0; } }
 .page:has(> hr[hidden]) { min-width: 0; }
 
@@ -182,11 +182,10 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 
 /* Oak and brass around the map and command bar in the stronghold. */
 .stronghold {
-  --oak: repeating-linear-gradient(178deg,#180d080d 0 1px,transparent 1px 5px),linear-gradient(#543829,#392419 55%,#2d1f19);
-  --gilt: inset 0 0 0 1px #e6b866,inset 0 0 0 3px #523725,inset 0 4px 0 #f7c67a7d,0 3px 7px #160c094d;
+  --oak:linear-gradient(#3d2a20,#2f2019); --gilt:inset 0 0 0 1px #b98b4c80,0 2px 7px #160c0952;
   --garnet: linear-gradient(#ac4332,#752319);
 }
-.stronghold :is(.top,.civic-toggle,.forge,.map,.menus .icon,.goal:not(.urgent),.keep,.pick.panel) {
+.stronghold :is(.top,.forge,.map,.menus .icon,.goal:not(.urgent),.keep,.pick.panel) {
   background:var(--oak); color:#ffedc8; border:2px solid #2e1d15; border-radius:7px; box-shadow:var(--gilt);
   --line:#cfa96c62; --soft:#e1c49d;
 }
@@ -196,23 +195,19 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .tab { font:600 12px/1.3 var(--head); letter-spacing:.25px; padding-block:5px; }
 .stronghold .tab+.tab { border-left:1px solid #bd8f525e; }
 .stronghold .tab.on { background:var(--garnet); color:#fff1b9; box-shadow:inset 0 -2px #f4c368; }
-.stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .civic-toggle:hover,.stronghold .goal:hover { filter:brightness(1.19); }
+.stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .goal:hover { filter:brightness(1.19); }
 .stronghold .card { border-radius:4px; background:#ffdf970f; box-shadow:inset 0 0 0 1px #cea96845; }
 .stronghold .card:hover,.stronghold .card.on { background:#ffc26535; }
 .stronghold .card:hover:not(.off) > i { transform:translateY(-1px); }
 .stronghold .card em { color:#ffda8b; }
 .stronghold .card.off em { color:#f5a090; }
 .stronghold .civic-toggle[aria-expanded=true] { background:var(--garnet); }
-.civic-toggle { display:flex; align-items:center; gap:5px; padding:4px 9px; font-size:12px; font-variant-numeric:tabular-nums; }
-.civic-toggle i,.council i,.council u { width:21px; height:21px; flex:none; }
-.civic-toggle i:nth-child(3) { margin-left:6px; width:17px; height:17px; }
-.civic-toggle strong:nth-child(4) { color:#ffdc84; }
-.civic-toggle kbd { padding:3px 4px; margin-left:4px; font-size:10px; border:1px solid #fbd48a74; border-radius:3px; }
+.council i,.council u { width:21px; height:21px; flex:none; }
 
 /* The council charter. Only the body scrolls on short screens. */
 .council {
   --rule:1px solid #94633263; --vine:linear-gradient(#437050,#234b38);
-  position:absolute; left:12px; top:94px; z-index:12; width:min(366px,100vw - 24px); max-height:calc(100dvh - 106px);
+  position:absolute; left:12px; top:58px; z-index:12; width:min(366px,100vw - 24px); max-height:calc(100dvh - 220px);
   display:flex; flex-direction:column; padding:4px; background:var(--oak); color:#422512;
   border:2px solid #301b0c; border-radius:7px; box-shadow:var(--gilt),0 10px 24px #24100854;
   font-size:13px; font-weight:650; font-variant-numeric:tabular-nums;
@@ -294,9 +289,6 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
   .rates { margin:7px 0; }
   .civic-lots>div { padding-block:2px; }
 }
-@media (min-height:680px) and (min-width:1001px) {
-  .council { max-height:max(402px,100dvh - clamp(140px,14vw,210px) - 124px); }
-}
 @media (max-width:380px) {
   .council header { padding-left:8px; gap:7px; }
   .council header strong { font-size:clamp(15px,4.7vw,18px); }
@@ -312,7 +304,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 /* The village ledger shares the dark wood and brass of the castle council. */
 .stronghold .flags { cursor:pointer; pointer-events:auto }
 .stronghold .flags:hover { color:#ffe3a3 }
-.manor { position:absolute; top:clamp(72px,13vh,152px); right:18px; width:min(340px,94vw); max-height:72vh; overflow:auto;
+.manor { position:absolute; top:58px; left:12px; width:min(340px,94vw); max-height:calc(100dvh - 220px); overflow:auto;
   padding:13px; z-index:12; pointer-events:auto; color:#f6e5bb; text-align:left; font-size:13px;
   background:linear-gradient(110deg,#3b2c23ed,#211c1afc),#211b18; border:1px solid #b48b50; border-radius:9px;
   box-shadow:inset 0 0 0 3px #241b18,inset 0 0 0 4px #82643b,0 10px 24px #150d0b77 }
@@ -334,24 +326,73 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .manor .owned em,.manor .send-watch[hidden],.manor[hidden] { display:none }
 .manor .send-watch { margin-top:8px; width:100%; background:#735034; justify-content:center; padding:8px; border:1px solid #a87d45 }
 
-.stronghold .arsenal { gap: 6px; padding: 6px; align-items:stretch; }
-.arsenal .artisan { flex:1; display:grid; border:1px solid #bc92534f; border-radius:4px; background:#1b100d80; }
-.stronghold .artisan .card { display:grid; grid-template-columns:46px 1fr; text-align:left; align-items:center; justify-items:start; column-gap:3px; padding:2px 6px 3px 1px; border-radius:3px 3px 0 0; box-shadow:none; }
-.stronghold .artisan .card > i { grid-row:1/3; width:46px; height:48px }
-.stronghold .artisan .card > span { align-self:end; color:#f8dfaf; }
-.stronghold .artisan .card > em { align-self:start; }
-.stronghold .artisan .card .n { display:none; }
-.stronghold .artisan .owned > em { display:none; }
-.stronghold .artisan .owned > span { grid-row:1/3; align-self:center; }
-.ready-kit { display:flex; align-items:center; gap:4px; padding:3px 7px; color:#e7cca3; font-size:11px; white-space:nowrap; border-top:1px solid #93683a7a; }
-.ready-kit i { width:20px; height:20px; }
-.ready-kit b { margin-left:auto; color:#ffdf91; font-variant-numeric:tabular-nums }
-.stronghold .card.fitted { box-shadow:inset 0 0 0 1px #e6ad58, inset 0 -12px 25px #af7c292e; }
-.stronghold .card.fitted em { gap:1px; }
-@media(max-width:1050px) {
-  .stronghold .tab { padding-inline:5px }
-  .stronghold .tab i { display:none }
-  .stronghold .arsenal { gap:3px; }
-  .stronghold .artisan .card { grid-template-columns:39px 1fr; }
-  .stronghold .artisan .card > i { width:39px }
+/* ---------- The stronghold board ----------
+   As much of the screen as can be is left to the valley: the map stands in its corner, and the building bar on the bottom edge
+   is only as large as its cards. What is pressed is parchment, dark on light. */
+.wares,.realm-line { display:flex; align-items:center; gap:9px; }
+.do { display:none; } .glyph { filter:drop-shadow(0 1px 1px #1c0d0499); overflow:visible; }
+.stronghold {
+  --bar:116px; --paper:linear-gradient(#f8e7c0,#e9cd97); --leaf:linear-gradient(#fdf1d2,#e6c88f);
+  --sepia:#42250f; --panel:#2f2019f2; --line:#cfa96c62; --soft:#e1c49d; --ink:#ffedc8;
 }
+.stronghold .base { left:0; right:0; bottom:0; display:flex; align-items:flex-end; gap:8px; }
+.stronghold .dock { flex:none; gap:6px; } .stronghold .map { padding:2px; border-radius:0 8px 0 0; } .stronghold .map canvas { width:clamp(140px,13vw,210px); display:block; border-radius:0 5px 0 0; }
+.stronghold .mid { position:relative; flex:1; min-width:0; display:flex; justify-content:center; }
+.stronghold .chosen { position:absolute; left:0; right:0; bottom:calc(100% + 7px); width:auto; }
+.stronghold .forge { width:min(100%,940px); height:var(--bar); box-sizing:border-box; display:flex; flex-direction:column; padding:0; pointer-events:auto; border-bottom:0; border-radius:8px 8px 0 0; overflow:hidden; }
+.stronghold .tabs { flex:none; background:#1c110b8c; border:0; } .stronghold .tab { font-size:12.5px; line-height:1; padding-block:5px; color:#e9cc97; }
+.stronghold .page { flex:1; min-width:0; min-height:0; gap:4px; padding:3px 4px; } .stronghold .page[hidden] { display:none; }
+.stronghold .page hr,.stronghold .tab i { display:none; }
+.stronghold .card { flex:1 1 0; min-width:0; max-width:124px; height:100%; box-sizing:border-box; grid-template-columns:100%; align-content:center; padding:0 2px; border-radius:4px; color:var(--sepia); background:var(--leaf); border:1px solid #2a170c; box-shadow:inset 0 1px 0 #fffbe9,inset 0 0 0 1px #c89a5870; }
+.stronghold .card > i { width:34px; height:34px; } .stronghold .page > .card > i { width:44px; height:44px; }
+.stronghold .card > span { max-width:100%; font-size:12px; font-weight:750; line-height:1.05; white-space:normal; text-align:center; }
+.stronghold .card > em { flex-wrap:wrap; justify-content:center; line-height:1.05; font-size:12.5px; font-weight:800; color:var(--sepia); }
+.stronghold .card kbd { display:none; } .stronghold .card:hover kbd { display:block; z-index:1; color:#fff0c4; background:#42250f; border-radius:3px; }
+.stronghold .card .n { color:#8a2d1a; text-shadow:none; font-weight:800; }
+.stronghold .card:hover,.stronghold .card.glow { filter:brightness(1.07); border-color:#f2bd5a; } .stronghold .card.on { box-shadow:0 0 0 2px #c94a33; }
+.stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .tab.next:not(.on)::after { animation:none; }
+.stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#b3261a; }
+.stronghold .card.locked { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.locked > i { filter:grayscale(.85); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#b89a70; }
+.stronghold .card.fitted { box-shadow:inset 0 0 0 2px #4f9048; }
+bdi { display:inline-flex; align-items:center; }
+
+/* Two strips at the top, read the same way: the state of the realm, then the stores. The name of each figure is in its hint. */
+.boards { display:flex; flex-wrap:wrap; gap:7px; } .realm[hidden] { display:none; }
+.stronghold .corner { right:176px; }
+.stronghold .top { padding:3px 7px; } .stronghold :is(.wares,.realm-line,.chain) { display:flex; align-items:center; gap:2px; } .stronghold .chain .purse::before { content:none !important; }
+.stronghold .purse { gap:5px; padding:2px 7px 2px 3px; border-radius:5px; opacity:1; pointer-events:auto; } .stronghold .purse > i { width:28px; height:28px; flex:none; }
+.stronghold .purse b { font-size:17px; white-space:nowrap; min-width:0; } .stronghold .purse small,.stronghold .realm-line .hams { display:none; }
+.stronghold .gold b { color:#ffdc84; font-size:20px; }
+.stronghold .civic-toggle { border:0; background:none; color:inherit; font:inherit; } .stronghold :is(.gold,.civic-toggle,.flags) { cursor:pointer; } .stronghold :is(.gold,.civic-toggle,.flags):hover { background:#ffffff1c; color:inherit; }
+.stronghold .civic-toggle[aria-expanded=true] { background:var(--garnet); }
+.civic-toggle[data-cheer=bad] b { color:#ff9a8c; } .civic-toggle[data-cheer=good] b { color:#a9e07a; }
+.stronghold .low b { animation:none; color:#ff9a8c; } .stronghold .wares .falls b::after { content:'▼'; margin-left:3px; font-size:9px; vertical-align:2px; color:#ff8a78; }
+
+/* A chain of production: one frame under the name of what it gives, and arrows with what goes from house to house. */
+.prod-line { flex:var(--n) 1 0; max-width:calc(var(--n) * 132px); min-width:0; height:100%; display:flex; flex-direction:column; border-radius:6px; background:#ffdf9717; }
+.prod-name { flex:none; display:flex; align-items:center; justify-content:center; gap:4px; height:16px; font-size:11.5px; line-height:1; font-weight:750; white-space:nowrap; color:#f5ddae; } .prod-name i { width:14px; height:14px; } .prod-name b { margin-left:4px; color:#ffdc84; }
+.prod-houses { flex:1; min-height:0; display:flex; align-items:center; gap:2px; padding:0 2px 2px; justify-content:center; }
+.stronghold .link { flex:none; display:grid; justify-items:center; margin:0; } .stronghold .link i { width:18px; height:18px; } .stronghold .link::after { content:'➜'; font-size:13px; line-height:1; color:#ffcf6b; }
+
+/* What is selected stands on its own sheet above the board. */
+.stronghold :is(.keep,.pick .orders) { background:var(--paper); color:var(--sepia); border:2px solid #2e1d15; border-radius:7px; padding-block:4px; box-shadow:0 2px 7px #160c0952; --soft:#754524; --gold:#9a5a12; }
+.stronghold .keep strong { font:700 16px var(--head); } .stronghold .stars span { color:#7545244d; } .stronghold .state.good { color:#2f6a34; } .stronghold .state.bad { color:#b3261a; }
+.stronghold :is(.better,.trick) { width:auto; min-width:56px; height:auto; display:grid; justify-items:center; align-content:center; gap:1px; padding:2px 7px 3px; color:var(--sepia); background:var(--leaf); box-shadow:inset 0 1px 0 #fffbe9; border:1px solid #a87840; border-radius:5px; }
+.stronghold :is(.better,.trick) > i { width:32px; height:32px; } .stronghold .cross { font:700 30px/32px Georgia,serif; text-align:center; color:#a3331f; }
+.stronghold .do { display:block; font-size:11.5px; line-height:1.1; font-weight:750; white-space:nowrap; } .stronghold :is(.better,.trick):hover:not(:disabled) { filter:brightness(1.06); border-color:#6d3a16; } .stronghold .trick.on { background:var(--garnet); color:#fff1b9; }
+.stronghold .trick[hidden],.stronghold .better[hidden] { display:none; }
+.stronghold .keep .production .btn { color:var(--sepia); }
+
+.stronghold .goal { padding:5px 13px 5px 7px; font-size:14.5px; } .stronghold .goal.new { animation:none; }
+.stronghold .chip { background:linear-gradient(#fff0c4,#ebc583); border-color:#2e1d15; box-shadow:0 0 0 1px #e6b866; border-radius:7px; color:var(--sepia); } .stronghold .chip > b { text-shadow:0 0 3px #fff0c4,0 0 3px #fff0c4; }
+.stronghold .toast { font-size:14px; } .stronghold .tip { background:#2f2019f7; font-size:13.5px; } .stronghold .parley,.stronghold .fate { background:#2f2019f7; } .stronghold .parley { max-height:calc(100dvh - 215px); }
+/* The village ledger is on parchment like the council. */
+.stronghold .manor { color:var(--sepia); background:var(--paper); border:2px solid #301b0c; border-radius:7px; box-shadow:var(--gilt),0 10px 24px #24100854; }
+.stronghold .manor small { color:#754524; } .stronghold .manor header { border-color:#94633263; } .stronghold .manor header button { color:#8a2d1a; } .stronghold .manor .plots button { border-color:#94633240; } .stronghold .manor .plots button:enabled:hover { background:#fff3cf; color:inherit; } .stronghold .manor button.owned { color:#2f6a34; background:#8bba5438; } .stronghold .manor .send-watch { color:#fff0c4; }
+@media (max-width:1240px) { .boards { gap:5px; } .stronghold .top { padding-inline:4px; } .stronghold .purse { gap:3px; padding-inline:2px 4px; } .stronghold .purse > i { width:24px; height:24px; } .stronghold .purse b { font-size:15px; } .stronghold .gold b { font-size:17px; } .stronghold .page { gap:3px; padding-inline:3px; } .stronghold .card { padding-inline:1px; } .stronghold .card > span { font-size:10.5px; letter-spacing:-.2px; } .stronghold .card > em { font-size:12px; } .stronghold .base { gap:5px; } .stronghold .link i { width:15px; height:15px; } .prod-houses { gap:1px; padding-inline:2px; } }
+@media (max-width:1000px) { .stronghold .map canvas { width:112px; } .stronghold .card > i { width:30px; height:30px; } }
+
+.stronghold .goal > div { display:grid; gap:1px; } .stronghold .goal small { font-size:12.5px; font-weight:500; color:var(--soft); } .stronghold .goal small:empty { display:none; }
+.stronghold .goal i { width:30px; height:30px; }
+.stronghold .tip { max-width:270px; padding:8px 12px; line-height:1.4; } .stronghold .tip p { margin:0; } .stronghold .tip .title { display:flex; justify-content:space-between; gap:14px; font-size:15px; margin-bottom:2px; }
+.stronghold .tip kbd { position:static; font-size:12px; padding:0 6px; color:#ffedc8; border:1px solid #cfa96c80; border-radius:4px; } .stronghold .tip .why { margin-top:5px; font-weight:700; }

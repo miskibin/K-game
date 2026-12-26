@@ -24,7 +24,9 @@ export class Parley {
   private accords = el('div', { class: 'treaties' });
   private game: Game | null = null; private give: Bag = {}; private want: Bag = {}; private with: Side | null = null; private key = ''; private sure = 0; private sureT = 0; private known = new Map<number, HTMLElement>();
   bind(g: Game | null) { this.fate.hidden = true; this.fateId = 0; this.game = g; this.button.hidden = !g?.siege; this.sheet.hidden = true; this.with = null; this.key = ''; this.known.clear(); this.plan = null; this.accords.replaceChildren(); this.cards.replaceChildren(this.accords); }
-  toggle() { this.sheet.hidden = !this.sheet.hidden; this.key = ''; this.with = null; this.plan = null; this.sure = 0; if (this.game?.snap) this.update(this.game.snap, this.game); }
+  /** Told before the sheet opens, so that whatever stands in its place can close. */
+  onOpen = () => {};
+  toggle() { if (this.sheet.hidden) this.onOpen(); this.sheet.hidden = !this.sheet.hidden; this.key = ''; this.with = null; this.plan = null; this.sure = 0; if (this.game?.snap) this.update(this.game.snap, this.game); }
 
   update(s: Snapshot, g: Game) {
     if (!g.siege) return; const c = s.card ?? null; this.fate.hidden = !c; if (c) { if (c.id !== this.fateId) { this.fateId = c.id; this.fate.replaceChildren(...this.question(c, g)); } (this.fate.lastElementChild as HTMLElement).style.width = `${(c.left / CFG.siege.fate.stand) * 100}%`; [...this.fate.querySelectorAll('.way')].forEach((b, i) => { const { cost } = CFG.siege.fate.cards[c.kind][i]; b.classList.toggle('off', (Object.keys(cost) as Goods[]).some((k) => (s.stock[k] ?? 0) < cost[k]!)); }); }
