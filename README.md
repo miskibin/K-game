@@ -44,6 +44,20 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 
 **Na stałe.** Gra działa na https://kaptury.onrender.com (Render, plan darmowy, Frankfurt). Push na `main` sam nie wgrywa nowej wersji, dopóki konto GitHub nie jest połączone z Render: w panelu usługi trzeba kliknąć „Manual Deploy”. Wgranie kończy trwające partie. Jeden proces Node obsługuje stronę i WebSocket na porcie z `PORT`, więc wystarczy dowolny hosting z Dockerem lub Node. W repozytorium jest `Dockerfile` i `render.yaml`. Pokoje żyją w pamięci: używaj jednej instancji, a restart serwera kończy trwające partie.
 
+**Kto liczy partię.** Przy stole Twierdzy gospodarz wybiera „serwer” albo „komputer gospodarza”. W drugim przypadku zasady i boty działają u niego w osobnym wątku, a serwer trzyma stół i przekazuje wiadomości. Żaden port się nie otwiera i nikt nie widzi cudzego adresu IP. Komputer gospodarza zna jednak wszystkie tajemnice partii, więc to wybór do gry ze znajomymi. Gdy gospodarz wyjdzie albo odświeży stronę, partia przepada, a reszta wraca do stołu.
+
+## Aplikacja na Windows
+
+Instalator jest w [wydaniach](https://github.com/miskibin/k-game/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
+
+Aplikacja, strona i serwer muszą mieć te same zasady (`shared/`), inaczej serwer odmówi wejścia do stołu. **Przy wydaniu wgraj więc na Render ten sam commit.** Wydanie tworzy tag:
+
+```sh
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start`.
+
 ## Dla programisty
 
 | Polecenie | Działanie |
@@ -62,6 +76,9 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.
 - `shared/config.ts` – **wszystkie liczby decydujące o balansie**.
+- `shared/engine.ts` – partia liczona u gospodarza: `Engine` u niego, `Far` w jej miejscu na serwerze.
+- `client/src/desk.ts` – partie na tym komputerze, w workerze: solo i u gospodarza.
+- `desktop/` – aplikacja (Electron) z własnym `package.json`.
 - `server/` – strona i WebSocket.
 - `client/gallery.html` – galeria modeli, przy włączonym `npm run dev` pod adresem http://localhost:5173/gallery.html.
 - `client/` – Three.js, interfejs i dźwięk. Teksty są w `client/src/text.ts` i `screens.ts`, a ich angielskie wersje w `client/src/en.ts`. Język zmienia się w menu, domyślny jest polski.

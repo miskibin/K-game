@@ -7,6 +7,7 @@ import type { Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
 import { HAMLETS, HOMES, NEAR_WOOD, SITES, dist, type MapId } from '../../shared/map.ts';
 import { el } from './dom.ts';
 import { Game, soundscape } from './game.ts';
+import { APP } from './home.ts';
 import { Hud } from './hud.ts';
 import { LANG, tr } from './lang.ts';
 import { Music } from './music.ts';
@@ -46,7 +47,7 @@ const play = (what: 'menu' | 'match') => { if (music === what) return; music = w
 let restoring: Save | null = null, nextSave = 60;
 async function save(slot: Save['slot']) {
   if (!(link instanceof Local)) throw new Error('No local match');
-  await writeSave({ slot, date: Date.now(), camera: { ...stage.cam }, data: link.checkpoint() });
+  const camera = { ...stage.cam }; await writeSave({ slot, date: Date.now(), camera, data: await link.checkpoint() });
 }
 function resume() {
   screens.close();
@@ -57,13 +58,14 @@ const screens = new Screens(ui, prefs, {
   solo(k) { leave(); kind = k; link = new Local(k, prefs.name || tr('Ty'), receive, k === 'tutorial' ? 'hoods' : prefs.game, prefs.lord); }, tell(msg) { link?.send(msg); },
   host() { connect(null); }, join(code) { connect(code); }, quit() { home(); },
   ready(on) { link?.send({ m: 'ready', on }); }, surrender() { link?.send({ m: 'surrender' }); screens.close(); },
-  look(l) { dress(); link?.send({ m: 'look', look: l }); }, show: parade, table() { if (room) screens.room(room, kind === 'solo'); else home(); },
+  look(l) { dress(); link?.send({ m: 'look', look: l }); }, show: parade, table() { if (room) screens.room(room, kind === 'solo', note); else home(); },
   resume, prefs: apply, save: () => save('manual'),
   load(record) {
     try {
-      const match = Room.restore(record.data);
+      // Tried out on a copy here, so that a broken save never gets further. The match itself starts from the record.
+      const match = Room.restore(structuredClone(record.data));
       leave(); kind = 'solo'; stage.setMap(match.sim!.map); restoring = record;
-      link = new Local('solo', '', receive, match.game, prefs.lord, match);
+      link = new Local('solo', '', receive, match.game, prefs.lord, record.data);
     } catch { stage.setMap(stage.map); home(tr('Nie udało się odczytać zapisu.')); }
   },
 });
@@ -80,14 +82,16 @@ function dress() {
 }
 hud.modal = () => screens.open !== '';
 
+/** Something to say above the table. */
+let note = '';
 function connect(code: string | null) {
-  leave(); kind = 'table'; screens.wait(tr('Łączę z doliną…'));
+  leave(); kind = 'table'; screens.wait(APP ? tr('Łączę z doliną. Jeśli serwer spał, potrwa to około minuty…') : tr('Łączę z doliną…'));
   link = new Online(prefs.name, code, receive, (s) => {
     veil.textContent = s === 'lost' && room ? tr('Utracono połączenie. Próbuję wrócić…') : ''; veil.classList.toggle('on', s === 'lost' && !!room);
     if (s === 'failed') home(tr('Nie udało się połączyć z serwerem gry. Gra z botami działa bez niego.'));
   });
 }
-function leave() { restoring = null; held = null; link?.close(); link = null; room = null; step = -1; veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
+function leave() { note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
 function home(note = '') { leave(); setUrl(null); stage.orbit = 0; stage.look(0, 2, 215); stage.setTime(0.3); stage.setVision(null); play('menu'); screens.menu(null, note); }
 function menu() {
   if (!game || !link || room?.phase !== 'play') return;
@@ -97,7 +101,7 @@ function menu() {
     sfx.battle(null, stage.cam);
     if (game.rival) game.rival.paused = true;
   }
-  screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo');
+  screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo', link.hosting);
 }
 
 const odds = (all: Realm[], me: Side) => {
@@ -115,12 +119,12 @@ function receive(m: ServerMsg) {
   if (held) { if (m.m !== 'snap') held.push(m); return; } if (m.m === 'start' && land(m.map)) { held!.push(m); return; }
   switch (m.m) {
     case 'room': {
-      const first = !room; room = m; if (first && kind !== 'tutorial') { link?.send({ m: 'look', look: prefs.look }); if (kind === 'table' && m.chairs.findIndex((c) => c.kind === 'human') === m.seat && m.phase === 'lobby') link?.send({ m: 'game', game: prefs.game }); if (m.phase === 'lobby') link?.send({ m: 'land', land: prefs.land }); /* What was just sent has already changed the table, so the newest one is shown. */ }
+      const first = !room; room = m; if (first && kind !== 'tutorial') { link?.send({ m: 'look', look: prefs.look }); if (kind === 'table' && m.chairs.findIndex((c) => c.kind === 'human') === m.seat && m.phase === 'lobby') link?.send({ m: 'game', game: prefs.game }); if (m.phase === 'lobby') link?.send({ m: 'land', land: prefs.land }); if (kind === 'table' && m.phase === 'lobby' && m.reckon && m.reckon !== prefs.reckon && m.chairs.findIndex((c) => c.kind === 'human') === m.seat) link?.send({ m: 'reckon', by: prefs.reckon }); /* What was just sent has already changed the table, so the newest one is shown. */ }
       if (kind === 'table') setUrl(m.code); if (kind === 'tutorial') break;
-      if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(room, kind === 'solo'); if (m.phase === 'end') screens.rematch(m); break;
+      if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(room, kind === 'solo', note); if (m.phase === 'end') screens.rematch(m); break;
     }
     case 'start':
-      screens.close(); parade(false); stage.orbit = null; stage.goal.yaw = stage.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
+      note = ''; screens.close(); parade(false); stage.orbit = null; stage.goal.yaw = stage.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
       game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
       hud.pauseButton.hidden = !link?.solo;
       nextSave = (restoring?.data.sim.time ?? 0) + 60;
@@ -151,13 +155,12 @@ function receive(m: ServerMsg) {
       if (kind === 'tutorial') teach();
       if (kind === 'solo' && m.s.time >= nextSave && !m.s.out[m.s.side]) {
         nextSave = m.s.time + 60;
-        // Room.tick still has to run the bots for this snapshot.
         const current = link;
-        queueMicrotask(() => {
-          if (current === link && room?.phase === 'play') void save('auto').catch(() => hud.toast(tr('Błąd autozapisu'), 'bad'));
-        });
+        void save('auto').catch(() => { if (current === link && room?.phase === 'play') hud.toast(tr('Błąd autozapisu'), 'bad'); });
       }
       break;
+    case 'off':
+      note = tr('Komputer, który liczył partię, rozłączył się i partia przepadła. Następną policzy serwer, chyba że wybierzecie inaczej.'); veil.classList.remove('on'); sound.hush(); game?.dispose(); game = null; hud.bind(null); hud.show(false); stage.orbit = 0; stage.look(0, 2, 215); stage.setVision(null); music = ''; play('menu'); screens.open = ''; break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
       const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((_, i) => s.teams[i] !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
@@ -165,7 +168,7 @@ function receive(m: ServerMsg) {
       setTimeout(() => { if (game !== g) return; hud.show(false); if (kind === 'tutorial' && won) screens.lessonDone(); else { screens.end(s, m.side, realms, kind !== 'table'); if (room) screens.rematch(room); } play('menu'); }, s.reason === 'king' || s.reason === 'zone' ? 3400 : 900);
       break;
     }
-    case 'error': if (m.code === 'bad') break; home(m.code === 'noroom' ? tr('Ten pokój już nie istnieje. Poproś o nowy link albo utwórz własny.') : tr('W tym pokoju nie ma już wolnych miejsc.')); break;
+    case 'error': if (m.code === 'bad') break; home(m.code === 'old' ? (APP ? tr('Serwer ma inną wersję gry. Uruchom aplikację ponownie, żeby pobrała nową.') : tr('Serwer ma inną wersję gry. Odśwież stronę.')) : m.code === 'noroom' ? tr('Ten pokój już nie istnieje. Poproś o nowy link albo utwórz własny.') : tr('W tym pokoju nie ma już wolnych miejsc.')); break;
   }
 }
 
@@ -189,6 +192,8 @@ function teach() {
 }
 
 // ---------- wiring ----------
+// The installed game closes at once; a page asks first, because the others would lose the match.
+if (!APP) addEventListener('beforeunload', (e) => { if (link?.hosting && game) e.preventDefault(); });
 const wake = () => { void sound.unlock(); void sfx.unlock(); };
 addEventListener('pointerdown', wake); addEventListener('keydown', wake); addEventListener('resize', () => stage.resize());
 addEventListener('keydown', (e) => { if (!game || e.repeat) return; if (e.code === 'Pause' && link?.solo && (!screens.open || screens.open === 'pause')) { e.preventDefault(); menu(); return; } if (e.code !== 'Escape') return; if (!screens.open && game.cancel()) return; if (['', 'pause', 'settings', 'rules'].includes(screens.open)) menu(); });

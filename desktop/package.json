@@ -1,0 +1,30 @@
+{
+  "name": "kaptury-desktop",
+  "productName": "Kaptury",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kaptury: gra strategiczna dla 1–4 graczy",
+  "author": "miskibin",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.miskibin.kaptury",
+    "directories": { "output": "out" },
+    "files": ["main.cjs", "preload.cjs", "icon.png", { "from": "../dist", "to": "dist" }],
+    "electronLanguages": ["pl", "en-US"],
+    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Kaptury-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "linux": { "target": "AppImage", "icon": "icon.png", "category": "Game", "artifactName": "Kaptury-${version}.${ext}" },
+    "publish": { "provider": "github", "owner": "miskibin", "repo": "k-game" }
+  }
+}
