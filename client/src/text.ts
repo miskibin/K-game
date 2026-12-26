@@ -113,4 +113,20 @@ export const LORDS = table({
       lose: ['Remis! Zapisać: remis!'],
     },
   },
+  hrabina: {
+    name: 'Hrabina Żałoba',
+    about: 'Zaprasza pod mury. Kopie doły i czeka.',
+    lines: {
+      start: ['Wejdź, kochanie. Uważaj na trawnik.', 'Przyszłam wcześniej. Wieniec trzeba zamówić na wymiar.'],
+      took: ['Wioskę zabieram. Będziesz miał krótszy testament.', 'Ci ludzie potrzebowali kobiecej ręki. Czarne im rozdam.'],
+      lost: ['Weź ją, weź. Trzeci mąż też był zachłanny.', 'Smacznego, kochanie. Studni bym nie próbowała.'],
+      hurt: ['Zbladłeś, mój drogi. Do trumny będzie pasować.', 'Nie krwaw na stojąco. To nie wypada.'],
+      bleed: ['To mój szósty. Zaczynałam się przywiązywać.', 'Ostrożnie z mężem. Jeszcze nie podpisał.'],
+      pit: ['Mówiłam: uważaj na trawnik.', 'Och. Znalazłeś czwartego męża.'],
+      routed: ['Już wychodzicie? Dopiero nakryłam.', 'Zostawiliście u mnie kolegów. Dosypię ziemi.'],
+      bored: ['Tak tu cicho. Jak u mnie po kolacji.', 'Nie śpiesz się, kochanie. Herbata musi naciągnąć.'],
+      win: ['Piękna uroczystość. Szkoda, że nie dotrwałeś.'],
+      lose: ['Trudno. Czarne i tak już mam na sobie.'],
+    },
+  },
 });

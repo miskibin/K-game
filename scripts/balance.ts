@@ -5,27 +5,28 @@ import { CFG } from '../shared/config.ts';
 import { Sim } from '../shared/sim.ts';
 import { Siege } from '../shared/siege.ts';
 import { Warlord } from '../shared/warlord.ts';
-import type { Level, Lord, Side, Summary } from '../shared/types.ts';
+import type { Level, Lord, Side, Skill, Summary } from '../shared/types.ts';
 
 /**
  * Bot against bot, many times, on all processors.
  * Usage: npm run balance -- 200 [first seed] [blue level] [red level] [siege], where a level is light, even or heavy.
  * With `siege` at the end the bots play the stronghold mode; a match longer than forty minutes counts as a draw.
  * One more argument gives the team of every side and adds kingdoms: `0011` is two against two, `012` everyone for himself.
- * The last one names the lords of the stronghold mode, such as `gromislaw,baron`.
+ * Then the lords, such as `gromislaw,baron`, and how well each bot plays, such as `hard,normal`.
  */
 const N = Number(process.argv[2] ?? 200), FROM = Number(process.argv[3] ?? 0), LEVELS = [process.argv[4] ?? 'even', process.argv[5] ?? 'even'] as Level[], SIEGE = process.argv[6] === 'siege', TEAMS = (process.argv[7] ?? '01').split('').map(Number); while (LEVELS.length < TEAMS.length) LEVELS.push('even');
-const LORDS = (process.argv[8] ?? '').split(',') as Lord[];
+const LORDS = (process.argv[8] ?? '').split(',') as Lord[], SKILLS = (process.argv[9] ?? '').split(',') as Skill[];
 
 type Short = Pick<Summary, 'winner' | 'reason' | 'time' | 'kills'> & { crowns: number; captures: number };
 function play(g: number, levels: Level[]): Short {
   let a = g * 7919 + 13;
   const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
-  const sim = SIEGE ? new Siege(g + 1, CFG.siege.start, levels, TEAMS) : new Sim(g + 1, CFG.start, levels, TEAMS), bots = TEAMS.map((_, s) => SIEGE ? new Warlord(s as Side, 'normal', rnd, TEAMS, LORDS[s] || 'baron') : new Bot(s as Side, 'normal', rnd, TEAMS));
+  const sim = SIEGE ? new Siege(g + 1, CFG.siege.start, levels, TEAMS) : new Sim(g + 1, CFG.start, levels, TEAMS), bots = TEAMS.map((_, s) => SIEGE ? new Warlord(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron') : new Bot(s as Side, SKILLS[s] || 'normal', rnd, TEAMS, LORDS[s] || 'baron'));
   while (!sim.over) {
     sim.step(); if (sim.time > 2400) sim.finish(null, 'draw'); if (sim.over) break;
     const order = sim.sides.slice(); if (sim.n % 4 >= 2) order.reverse();
-    if (sim.n % 2 === 0) for (const s of order) if (!sim.out[s]) for (const o of bots[s].think(sim.view(s))) sim.order(s, o);
+    // They look when a bot at a real table looks: a view is the dearest part of a step.
+    for (const s of order) if (!sim.out[s] && bots[s].due(sim.time)) for (const o of bots[s].think(sim.view(s))) sim.order(s, o);
   }
   const r = sim.over!; return { winner: r.winner, reason: r.reason, time: r.time, kills: r.kills, crowns: r.crowns.length, captures: r.captures.length };
 }
@@ -40,7 +41,7 @@ else {
   const wins = TEAMS.map(() => 0), reasons: Record<string, number> = {}, sum = (f: (r: Short) => number) => done.reduce((n, r) => n + f(r), 0) / N, times = done.map((r) => r.time).sort((x, y) => x - y);
   for (const r of done) { if (r.winner !== null) wins[r.winner]++; reasons[r.reason] = (reasons[r.reason] ?? 0) + 1; }
   const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`, pct = (n: number) => `${((n / N) * 100).toFixed(1)}%`;
-  console.log(`mecze: ${N}, poziomy: ${LEVELS.join(' / ')}`);
+  console.log(`mecze: ${N}, poziomy: ${LEVELS.join(' / ')}, boty: ${TEAMS.map((_, s) => `${SKILLS[s] || 'normal'} ${LORDS[s] || 'baron'}`).join(' / ')}`);
   console.log(`wygrane: ${wins.map((n, i) => `drużyna ${i + 1}: ${pct(n)}`).join(', ')}, remisy ${pct(N - wins.reduce((a, b) => a + b, 0))}`);
   console.log(`czas: średnio ${mmss(sum((r) => r.time))}, 10% ${mmss(times[Math.floor(N * 0.1)])}, mediana ${mmss(times[N >> 1])}, 90% ${mmss(times[Math.floor(N * 0.9)])}`);
   console.log('zakończenia:', reasons); console.log(`fałszywe korony na mecz: ${sum((r) => r.crowns).toFixed(1)}`);

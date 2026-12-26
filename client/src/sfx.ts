@@ -1,3 +1,4 @@
+import type { Lord } from '../../shared/types.ts';
 import { level } from './levels.ts';
 import { Voices } from './voices.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
@@ -7,7 +8,7 @@ const TAKES = {
   axe: ['axe-1', 'axe-2', 'axe-3', 'axe-4'], pick: ['pick-1', 'pick-2', 'pick-3'], nail: ['nail-1', 'nail-2', 'nail-3'], saw: ['saw-1', 'saw-2', 'saw-3'], mow: ['mow-1', 'mow-2'], pluck: ['pluck-1', 'pluck-2', 'pluck-3'],
   crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
   beam: ['beam-1', 'beam-2', 'beam-3'], treefall: ['tree-fall-1', 'tree-fall-2'], collapse: ['collapse-1', 'collapse-2', 'collapse-3'],
-  crit: ['crit-hit'], bell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
+  crit: ['crit-hit'], bell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], spoon: ['spoon-1', 'spoon-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
   grass: ['step-grass-1', 'step-grass-2', 'step-grass-3', 'step-grass-4'], dirt: ['step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4'], mud: ['step-mud-1', 'step-mud-2', 'step-mud-3', 'step-mud-4'],
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
@@ -73,8 +74,8 @@ export class Sfx {
   build(vol: number) { this.play('beam', vol * 0.28); }
   found() { this.play('bell', 0.4, 1, 0); }
   flag(mine: boolean) { if (mine) this.play('flourish', 0.28, 1, 0.01); else this.play('horn', 0.3, 1.1, 0); }
-  /** A trumpeter with more pride than practice. Returns how long he takes. */
-  herald() { this.play('herald', 0.24, 1, 0); return 1.9; }
+  /** What sounds before a lord speaks, and how long it takes: a trumpeter with more pride than practice, or a spoon against a cup. */
+  herald(who: Lord) { if (who === 'gromislaw') { this.play('herald', 0.24, 1, 0); return 1.9; } if (who === 'hrabina') { this.play('spoon', 0.2, 1, 0.01); return 1; } return 0; }
   horn() { this.play('horn', 0.36, 0.85, 0); this.play('roll', 0.28, 1, 0, 0.7); }
   unhood() { this.play('hood', 0.4, 0.85, 0); this.play('roll', 0.34, 1, 0, 0.3); }
   end(won: boolean, king: boolean) { if (king) this.play('crit', 0.36, 1, 0); if (won) this.play('fanfare', 0.45, 1, 0, 0.45); else { this.play('hum', 0.4, 0.8, 0, 0.35); this.play('roll', 0.3, 0.9, 0, 0.5); } }

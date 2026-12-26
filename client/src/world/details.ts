@@ -16,9 +16,9 @@ function stall(g: Geo, r: () => number, tone: string) {
   for (let i = 0; i < 6; i++) g.box(0.5, 0.08, 2.1, i % 2 ? '#efe6d2' : tone, -1.25 + i * 0.5, 2.42, 0, [0.27, 0, 0]); for (let i = 0; i < 6; i++) g.box(0.5, 0.26, 0.05, i % 2 ? '#efe6d2' : tone, -1.25 + i * 0.5, 2.03, 1.02);
   for (let i = 0; i < 14; i++) g.ball(0.13, ['#d0402f', '#e0a035', '#86a94a'][Math.floor(i / 5)], -1.1 + (i % 5) * 0.2 + Math.floor(i / 5) * 0.72, 1.1, 0.05 + (i % 3) * 0.2); keg(g, 1.9, 0, 0.3); void r;
 }
-function well(g: Geo, r: () => number) {
-  g.cyl(1, 1.12, 0.95, 12, C.stoneDark, 0, 0.45, 0); for (let y = 0; y < 2; y++) for (let i = 0; i < 10; i++) g.at(0, 0, 0, (i + (y % 2) / 2) * 0.628, () => g.box(0.6, 0.34, 0.2, [C.stone, C.stoneLight, '#8b8e9b'][Math.floor(r() * 3)], 0, 0.22 + y * 0.38, 1.05, undefined, 0.09)); g.cyl(1.16, 1.16, 0.15, 12, C.stoneLight, 0, 0.98, 0); g.cyl(0.8, 0.8, 0.05, 12, '#2b4d66', 0, 1.05, 0);
-  for (const x of [-1, 1]) g.box(0.17, 2.2, 0.17, C.timberDark, x, 2, 0); g.cyl(0.1, 0.1, 2.1, 7, C.timber, 0, 2.4, 0, [0, 0, Math.PI / 2]); g.cyl(0.2, 0.15, 0.3, 8, C.timber, 0.15, 1.7, 0); g.box(0.04, 0.6, 0.04, '#c0a67c', 0.15, 2.1, 0); gable(g, r, 1.35, 0.8, 2.95, 0.7, ['#8f5a48', '#9c6552'], false);
+function well(g: Geo, r: () => number, snow: boolean) {
+  g.cyl(1, 1.17, 1.45, 12, C.stoneDark, 0, 0.2, 0); for (let y = 0; y < 2; y++) for (let i = 0; i < 10; i++) g.at(0, 0, 0, (i + (y % 2) / 2) * 0.628, () => g.box(0.6, 0.39, 0.25, [C.stone, C.stoneLight, '#8b8e9b'][Math.floor(r() * 3)], 0, 0.17 + y * 0.4, 1.05, undefined, 0.09)); g.cyl(1.16, 1.16, 0.15, 12, C.stoneLight, 0, 0.98, 0); g.cyl(0.8, 0.8, 0.05, 12, '#2b4d66', 0, 1.05, 0);
+  for (const x of [-1, 1]) g.box(0.17, 2.2, 0.17, C.timberDark, x, 2, 0); g.cyl(0.1, 0.1, 2.1, 7, C.timber, 0, 2.4, 0, [0, 0, Math.PI / 2]); g.cyl(0.2, 0.15, 0.3, 8, C.timber, 0.15, 1.7, 0); g.box(0.04, 0.6, 0.04, '#c0a67c', 0.15, 2.1, 0); gable(g, r, 1.35, 0.8, 2.95, 0.7, ['#8f5a48', '#9c6552'], false, snow ? 0.85 : 0);
 }
 function cart(g: Geo, r: () => number, load: string) {
   g.box(1.7, 0.13, 2.8, C.timber, 0, 0.95, 0); for (const x of [-0.85, 0.85]) { g.box(0.1, 0.55, 2.8, C.timber, x, 1.28, 0); for (const z of [-0.8, 0.8]) { g.cyl(0.6, 0.6, 0.13, 10, C.timberDark, x * 1.2, 0.6, z, [0, 0, Math.PI / 2]); g.cyl(0.4, 0.4, 0.15, 10, C.timber, x * 1.2, 0.6, z, [0, 0, Math.PI / 2]); } g.box(0.1, 0.1, 1.9, C.timber, x * 0.6, 0.85, 2.2, [0.18, 0, 0]); } for (let i = 0; i < 6; i++) g.lump(0.42, load, (i % 2 - 0.5) * 0.8, 1.35 + r() * 0.15, -1 + Math.floor(i / 2) * 0.85, 0.15, 1, 0.8);
@@ -82,8 +82,19 @@ function puddle(g: Geo, r: () => number, x: number, z: number, pts: [number, num
   const ga = pts[0], gb = pts[1];
   g.tri([x + ga[0] * 0.15, watY + 0.008, z + ga[1] * 0.15], [x + gb[0] * 0.5, watY + 0.008, z + gb[1] * 0.5], [x + ga[0] * 0.52, watY + 0.008, z + ga[1] * 0.52], '#74a3a0', 1);
 }
+// Sample all sides of a rigid prop. A centre-only test misses downhill wheels and log ends.
+function levelSite(p: P, radius: number, tolerance: number) {
+  const centre = height(p.x, p.z);
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, x = p.x + Math.cos(a) * radius, z = p.z + Math.sin(a) * radius;
+    if (bank({ x, z }) < 1 || Math.abs(height(x, z) - centre) > tolerance) return false;
+  }
+  return true;
+}
+
 /** Small details across the world plus crisp 3D low-poly swamp puddles. Returns exclusion footprints for nature placement. */
-export function buildDetails(): { group: THREE.Group; footprints: Footprint[] } {
+export function buildDetails() {
+  const yards = HAMLETS.map((): P[] => []);
   const group = new THREE.Group(), footprints: Footprint[] = [], r = rng(77);
 
   // Crisp 3D low-poly faceted swamp puddles on ALL maps.
@@ -129,24 +140,33 @@ export function buildDetails(): { group: THREE.Group; footprints: Footprint[] } 
     group.add(pm);
   }
 
-  if (!OPEN) return { group, footprints };
+  if (!OPEN) return { group, footprints, yards };
 
   HAMLETS.forEach((h, k) => {
     const g = new Geo(90 + k);
-    [85, 175, 265, 355].forEach((deg, i) => {
-      const a = (deg * Math.PI) / 180 + (k % 2) * 0.1;
-      const p = { x: h.x + Math.cos(a) * 12.6, z: h.z + Math.sin(a) * 12.6 };
-      if (roadDist(p) < 2.6 || bank(p) < 2) return;
-      if (HOUSES.some((house) => dist(house, p) < 5.8)) return;
-      const face = Math.atan2(h.x - p.x, h.z - p.z), what = (i + k) % 4;
+    // Place the well first. Search around the square if the original slot faces a road or a door.
+    for (let what = 0; what < 4; what++) {
+      const start = 85 + 90 * (what - k) + (k % 2) * 6;
+      let p: P | undefined;
+      for (let j = 0; j < 72; j++) {
+        const a = (start + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 5) * Math.PI / 180;
+        const q = { x: h.x + Math.cos(a) * 12.6, z: h.z + Math.sin(a) * 12.6 };
+        if (roadDist(q) < 2.6 || HOUSES.some(house => dist(house, q) < 6.3)) continue;
+        if (yards[k].some(other => dist(other, q) < 5.2) || !levelSite(q, 2, 0.06)) continue;
+        p = q;
+        break;
+      }
+      if (!p) break;
+      yards[k].push(p);
+      const face = Math.atan2(h.x - p.x, h.z - p.z);
       g.at(p.x, height(p.x, p.z), p.z, face, () => {
-        if (what === 0) well(g, r);
+        if (what === 0) well(g, r, biomeAt(h) === 'snow');
         else if (what === 1) stall(g, r, CLOTH[k % 4]);
         else if (what === 2) cart(g, r, biomeAt(h) === 'desert' ? '#c98a4a' : '#d9b45c');
         else { for (const [x, z] of [[0, 0], [0.9, 0.2], [0.4, 0.9]]) keg(g, x, 0, z); g.box(0.9, 0.8, 0.9, '#a07a50', -1.1, 0.4, 0.2, [0, 0.3, 0]); g.box(0.7, 0.6, 0.7, '#8f6b47', -1, 1.1, 0.2, [0, 0.6, 0]); }
       });
       footprints.push({ x: p.x, z: p.z, r: 2.3 });
-    });
+    }
     const m = new THREE.Mesh(g.ground(0.66, 1.6).build(), solidMat()); m.castShadow = m.receiveShadow = true; group.add(m);
   });
 
@@ -156,9 +176,8 @@ export function buildDetails(): { group: THREE.Group; footprints: Footprint[] } 
     for (const f of FORESTS.slice((half * FORESTS.length) / 2, ((half + 1) * FORESTS.length) / 2)) for (let i = 0; i < 4; i++) {
       const a = r() * 6.283, p = { x: f.x + Math.cos(a) * (f.r - 0.6), z: f.z + Math.sin(a) * (f.r - 0.6) };
       if (bank(p) < 1.5 || roadDist(p) < 3.5) continue;
+      if (!levelSite(p, i < 2 ? 1.82 : 1, i < 2 ? 0.12 : 0.07)) continue;
       if (i < 2) {
-        const y0 = height(p.x, p.z);
-        if (Math.abs(height(p.x + 1.5, p.z) - y0) > 0.35 || Math.abs(height(p.x, p.z + 1.5) - y0) > 0.35) continue;
         put(p, a, () => { g.cyl(0.36, 0.44, 3.6, 8, '#6d5140', 0, 0.36, 0, [0, 0, Math.PI / 2], 0.1); g.cyl(0.3, 0.3, 0.05, 8, '#d8b283', 1.82, 0.36, 0, [0, 0, Math.PI / 2]); g.lump(0.4, '#7c9a55', -0.4, 0.66, 0, 0.2, 1, 0.35); g.cyl(0.12, 0.16, 0.9, 6, '#6d5140', -0.9, 0.85, 0.1, [0.3, 0, 0.6]); });
         footprints.push({ x: p.x, z: p.z, r: 2.3 });
       } else {
@@ -168,7 +187,7 @@ export function buildDetails(): { group: THREE.Group; footprints: Footprint[] } 
     }
     for (const q of ROCKS.slice((half * ROCKS.length) / 2, ((half + 1) * ROCKS.length) / 2)) {
       const a = r() * 6.283, p = { x: q.x + Math.cos(a) * 8.6, z: q.z + Math.sin(a) * 8.6 };
-      if (!blocked(p) && bank(p) > 2 && roadDist(p) > 3) {
+      if (!blocked(p) && roadDist(p) > 3 && levelSite(p, 1.5, 0.06)) {
         put(p, a, () => { cart(g, r, '#a8abb8'); g.cyl(0.05, 0.05, 1.5, 5, '#8a5f3c', 1.5, 0.75, 0.4, [0, 0, 0.3]); g.box(0.9, 0.12, 0.14, '#9aa2b4', 1.3, 1.45, 0.4, [0, 0, 0.3]); });
         footprints.push({ x: p.x, z: p.z, r: 2.2 });
       }
@@ -220,7 +239,7 @@ export function buildDetails(): { group: THREE.Group; footprints: Footprint[] } 
   const pad = new Geo(120); pad.cyl(0.5, 0.5, 0.05, 9, '#6fa05a', 0, 0, 0, undefined, 0.1); pad.cyl(0.32, 0.32, 0.05, 8, '#82b066', 0.72, 0, 0.35, undefined, 0.1); for (let i = 0; i < 6; i++) pad.cone(0.09, 0.32, 4, i % 2 ? '#f7dbe4' : '#ffffff', Math.cos(i * 1.047) * 0.12, 0.15, Math.sin(i * 1.047) * 0.12, [Math.sin(i * 1.047) * 0.6, 0, -Math.cos(i * 1.047) * 0.6]); pad.ball(0.07, '#f0c040', 0, 0.16, 0);
   const at: P[] = []; for (let i = 0; i < 9000 && at.length < 120; i++) { const p = { x: (r() - 0.5) * (W - 10), z: (r() - 0.5) * (H - 10) }, b = bank(p); if (b < -0.9 && b > -2.2 && !['snow', 'desert'].includes(biomeAt(p)) && BRIDGES.every((q) => dist(q, p) > 8) && boats.every((q) => dist(q, p) > 3.6)) { at.push(p); for (let k = 0; k < 3; k++) { const q = { x: p.x + (r() - 0.5) * 3, z: p.z + (r() - 0.5) * 3 }; if (bank(q) < -0.7 && boats.every((bt) => dist(bt, q) > 3.6)) at.push(q); } } }
   const lily = new THREE.InstancedMesh(pad.build(), duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), at.length), o = new THREE.Object3D(); at.forEach((p, i) => { o.position.set(p.x, WATER + 0.04, p.z); o.rotation.y = r() * 6.28; o.scale.setScalar(0.7 + r() * 0.7); o.updateMatrix(); lily.setMatrixAt(i, o.matrix); }); lily.computeBoundingSphere(); group.add(lily);
-  return { group, footprints };
+  return { group, footprints, yards };
 }
 export let WATER = -1.25;
 

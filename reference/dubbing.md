@@ -277,3 +277,28 @@ These are temporary and will be replaced. Keep the file name, put the new `.ogg`
 | `sfx/dough-1.ogg` | the baker kneads | about 0.3 s |
 | `sfx/crane-1.ogg` | the crane of the quarry, every 6 to 13 s | about 2 s |
 | `sfx/clack-1.ogg`, `sfx/clack-2.ogg` | a wooden sword hits a straw man | about 0.3 s |
+
+## Hrabina Żałoba
+
+Trzecia władczyni bota w Twierdzy. Pięciokrotna wdowa: przerysowana, dystyngowana, słodka i lodowata; nigdy nie podnosi głosu. Głos `IH0v2sLD1lHvF3SS3hXn`. Przed kwestią łyżeczka dzwoni o filiżankę (`sfx/spoon`). Król w jej zamku to szósty mąż. Po angielsku są tylko napisy.
+
+| Plik | Kwestia |
+| --- | --- |
+| `hrabina-start-1` | [warmly, graciously] Wejdź, kochanie. [sweetly] Uważaj na trawnik. |
+| `hrabina-start-2` | [politely] Przyszłam wcześniej. [matter-of-fact] Wieniec trzeba zamówić na wymiar. |
+| `hrabina-took-1` | [graciously] Wioskę zabieram. [consoling] Będziesz miał krótszy testament. |
+| `hrabina-took-2` | [condescendingly] Ci ludzie potrzebowali kobiecej ręki. [pleased] Czarne im rozdam. |
+| `hrabina-lost-1` | [indulgently] Weź ją, weź. [sighs] Trzeci mąż też był zachłanny. |
+| `hrabina-lost-2` | [sweetly] Smacznego, kochanie. [casually] Studni bym nie próbowała. |
+| `hrabina-hurt-1` | [with mock concern] Zbladłeś, mój drogi. [approvingly] Do trumny będzie pasować. |
+| `hrabina-hurt-2` | [reproachfully] Nie krwaw na stojąco. [primly] To nie wypada. |
+| `hrabina-bleed-1` | [wistfully] To mój szósty. [drily] Zaczynałam się przywiązywać. |
+| `hrabina-bleed-2` | [sharply, still polite] Ostrożnie z mężem. [confidentially] Jeszcze nie podpisał. |
+| `hrabina-pit-1` | [sighs] Mówiłam: uważaj na trawnik. |
+| `hrabina-pit-2` | [mildly surprised] Och. [delighted] Znalazłeś czwartego męża. |
+| `hrabina-routed-1` | [disappointed hostess] Już wychodzicie? Dopiero nakryłam. |
+| `hrabina-routed-2` | [graciously] Zostawiliście u mnie kolegów. [casually] Dosypię ziemi. |
+| `hrabina-bored-1` | [softly] Tak tu cicho. [fondly] Jak u mnie po kolacji. |
+| `hrabina-bored-2` | [unhurried] Nie śpiesz się, kochanie. [with quiet menace] Herbata musi naciągnąć. |
+| `hrabina-win-1` | [touched] Piękna uroczystość. [regretfully] Szkoda, że nie dotrwałeś. |
+| `hrabina-lose-1` | [sighs, composed] Trudno. [drily] Czarne i tak już mam na sobie. |

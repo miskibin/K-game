@@ -125,7 +125,8 @@ export function paintGround(trees: Shade[]) {
   // Wheat fields in ploughed rows, and trodden earth around the mines and ruins.
   for (const q of FIELDS) {
     x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); const w = q.w / 2, d = q.d / 2; x.filter = OPEN ? 'none' : 'blur(6px)'; x.fillStyle = OPEN ? 'rgba(84,66,42,.4)' : 'rgba(96,72,44,.55)'; x.fillRect(-w - 1.4, -d - 1.4, q.w + 2.8, q.d + 2.8); x.filter = 'none';
-    x.fillStyle = '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); for (let i = 0; i * 1.25 < q.d; i++) { x.fillStyle = '#b98f50'; x.fillRect(-w, -d + i * 1.25, q.w, 0.72); x.fillStyle = 'rgba(70,46,28,.45)'; x.fillRect(-w, -d + i * 1.25 + 0.78, q.w, 0.34); } x.restore();
+    const winter = biomeAt(q) === 'snow';
+    x.fillStyle = winter ? '#dce6ef' : '#8f6d44'; x.fillRect(-w - 0.6, -d - 0.6, q.w + 1.2, q.d + 1.2); for (let i = 0; i * 1.25 < q.d; i++) { x.fillStyle = winter ? '#73583f' : '#b98f50'; x.fillRect(-w, -d + i * 1.25, q.w, 0.72); x.fillStyle = winter ? '#f0f5ff' : 'rgba(70,46,28,.45)'; x.fillRect(-w, -d + i * 1.25 + 0.78, q.w, 0.34); } x.restore();
   }
   for (const q of RUINS) { blob(q.x, q.z, 10, '170,166,140', 0.8); x.strokeStyle = 'rgba(150,146,134,.7)'; x.lineWidth = 1.2; x.beginPath(); x.arc(q.x, q.z, 3.4, 0, 7); x.stroke(); }
   for (const [o, col, w] of [[-1.1, 'rgba(226,192,142,.4)', 0.34], [0.9, 'rgba(226,192,142,.36)', 0.4], [0.1, 'rgba(214,180,132,.36)', 0.5], [-0.5, 'rgba(120,92,64,.28)', 0.16], [1.4, 'rgba(120,92,64,.26)', 0.16], [-1.55, 'rgba(120,92,64,.22)', 0.14]] as const) solid(col, w, o, 0.3);
