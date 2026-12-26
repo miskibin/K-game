@@ -8,6 +8,7 @@ import { CFG } from '../shared/config.ts';
 import { Room } from '../shared/room.ts';
 import type { ServerMsg } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
+import { Packer } from '../shared/wire.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const DIST = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
@@ -43,7 +44,7 @@ const newCode = () => Array.from(randomBytes(8), (b) => alphabet[b % alphabet.le
 const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } } });
 wss.on('connection', (ws: WebSocket) => {
   let room: Room | null = null, seat = -1, budget = 40, silent = 0;
-  const send = (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
+  const wire = new Packer(), send = (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(wire.pack(m))); };
   const refill = setInterval(() => { budget = Math.min(40, budget + 20); }, 1000);
   // A computer that is busy drawing may answer late, so only a long silence ends the connection.
   const ping = setInterval(() => { if (silent >= 3) { ws.terminate(); return; } silent++; ws.ping(); }, 8000);

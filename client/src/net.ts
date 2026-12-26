@@ -1,6 +1,7 @@
 import type { Sim } from '../../shared/sim.ts';
 import { CFG } from '../../shared/config.ts';
 import { Room, type RoomKind } from '../../shared/room.ts';
+import { Unpacker, type WireMsg } from '../../shared/wire.ts';
 import type { ClientMsg, GameMode, Lord, ServerMsg } from '../../shared/types.ts';
 
 export interface Link { send(m: ClientMsg): void; close(): void; paused: boolean; readonly solo: boolean }
@@ -40,9 +41,9 @@ export class Online implements Link {
     this.open();
   }
   private open() {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${new URL('ws', location.href.split('?')[0]).pathname}`); this.ws = ws;
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${new URL('ws', location.href.split('?')[0]).pathname}`); this.ws = ws; const wire = new Unpacker();
     ws.onopen = () => { this.tries = 0; this.state('open'); ws.send(JSON.stringify(this.seat ? { m: 'join', name: this.name, ...this.seat } : this.first)); };
-    ws.onmessage = (e) => { const m = JSON.parse(e.data) as ServerMsg; if (m.m === 'room') { this.seat = { code: m.code, token: m.token }; try { sessionStorage.setItem(`seat:${m.code}`, m.token); } catch { /* private mode */ } } if (m.m === 'error' && m.code !== 'bad') this.closed = true; this.get(m); };
+    ws.onmessage = (e) => { const m = wire.open(JSON.parse(e.data) as WireMsg); if (!m) return; if (m.m === 'room') { this.seat = { code: m.code, token: m.token }; try { sessionStorage.setItem(`seat:${m.code}`, m.token); } catch { /* private mode */ } } if (m.m === 'error' && m.code !== 'bad') this.closed = true; this.get(m); };
     ws.onclose = () => { if (this.closed || this.ws !== ws) return; if (!this.seat && this.tries >= 1) { this.closed = true; this.state('failed'); return; } this.state('lost'); this.tries++; if (this.tries > 40) { this.state('failed'); return; } setTimeout(() => { if (!this.closed) this.open(); }, Math.min(3000, 400 * this.tries)); };
   }
   send(m: ClientMsg) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
