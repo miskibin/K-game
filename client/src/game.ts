@@ -7,6 +7,7 @@ import type { Rival } from './rival.ts';
 import type { Line } from './voices.ts';
 import * as THREE from 'three';
 import { plan } from './counsel.ts';
+import { depositAt } from './deposit.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
@@ -668,6 +669,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
       if (hit && !a) { this.poke('peasant'); this.sfx.voices.reply(this.mood(hit)); }
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), whose = q && this.stage.dogs.near(q)?.side, pet = q && this.stage.dogs.pet(q); if (pet) { if (whose === this.side) this.remark('pet', 40); this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
+      // A free deposit puts its building in hand at once; the next click builds it.
+      const lode = !hit && !d.on ? this.lode(e.clientX, e.clientY) : null; if (lode) { this.selected.clear(); this.tower = null; this.hud.villages.close(); this.hud.showCard(lode.kind); this.refresh(); this.quick(lode.kind); return; }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
       this.hud.villages.close();
@@ -831,6 +834,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Everyone without work, and the camera to them. */
   idlers() { const us = this.snap?.units.filter((q) => q.role === 'peasant' && q.mode === 'idle' && q.site === null) ?? []; if (!us.length) return; this.selected = new Set(us.map((u) => u.id)); this.tower = null; this.stage.look(us[0].x, us[0].z, Math.min(this.stage.goal.d, 80)); this.sfx.click(); this.refresh(); }
   // The roof may project outside the village boundary when viewed from the centre.
+  /** The free deposit under the cursor, unless a building stands in front of it. */
+  private lode(px: number, py: number) { if (!this.siege || !this.snap || this.towerAt(px, py, true)) return null; const p = this.stage.pick(px, py); return p && depositAt(p, this.snap.towers.filter((t) => t.kind !== 'trap')); }
   private outpostAt(px:number,py:number) {
     return this.snap?.hamlets.findIndex((h,i)=>h.owner===this.side && h.works?.some(({kind,left},j)=>{
       const p=villagePlots(i)[j], y=height(p.x,p.z);
@@ -1085,6 +1090,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) + (keep.level ? S.extraBeds : 0) }) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.pups && keep.built === 1 ? this.pupsAt(keep.pups) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
     const p = this.stage.pick(m.x, m.y); if (!p) return this.hud.tip(null);
     const dog = this.stage.dogs.near(p); if (dog) return this.hud.tip(`<b>${dog.kind === 'jamnik' ? tr('Jamnik') : tr('Jamniczka')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
+    const lode = this.lode(m.x, m.y); if (lode) return this.hud.tip(`<b>${lode.kind === 'quarry' ? tr('Złoże kamienia') : lode.rich ? tr('Bogate złoże żelaza') : tr('Małe złoże żelaza')}</b><em>${lode.kind === 'quarry' ? tr('Kliknij: postaw kamieniołom') : tr('Kliknij: postaw kopalnię')}</em>`, m);
     const pet = this.siege ? this.stage.life.near(p) : null; if (pet === 'cat') return this.hud.tip(`<b>${tr('Kot')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
     const t = this.stage.fx.printNear(p.x, p.z), s = this.snap!;
     if (t) { this.onHoverPrint?.(t.p.king); return this.hud.tip(`<b>${t.p.king ? tr('Złote ślady') : tr('Obce ślady')}</b>${tr('{n} s temu', { n: Math.max(5, Math.round(t.age / 5) * 5) })}`, m); }
