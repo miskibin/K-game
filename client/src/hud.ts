@@ -109,7 +109,7 @@ export class Hud {
       el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root)), this.banner, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);
-    TIPS.set(this.purses.get('people')!.root, () => [el('b', {}, tr('Twoi ludzie')), this.game?.siege ? tr('Zajęte i wszystkie miejsca. Osada pomieści najwyżej {n} ludzi.', { n: populationCap(this.game.realms.length) }) : null]);
+    TIPS.set(this.purses.get('people')!.root, () => [el('b', {}, tr('Twoi ludzie')), this.game?.siege && this.game.snap ? tr('Zajęte i wszystkie miejsca. Osada pomieści najwyżej {n} ludzi.', { n: populationCap(this.game.snap.out) }) : null]);
     this.pick.append(el('div', { class: 'chips' }), this.orders); this.keep.hidden = true;
     parent.append(this.root); this.show(false);
     // Hints on buttons stay for as long as the pointer rests on them.

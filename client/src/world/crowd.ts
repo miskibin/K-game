@@ -66,7 +66,7 @@ class Crowd {
   private create(geo: THREE.BufferGeometry): Part {
     let batch = this.sets.get(geo);
     if (!batch) {
-      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH), coarse(geo, STUB)], parts: [] }; geo.computeBoundingSphere();
+      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH), coarse(geo, STUB, true)], parts: [] }; geo.computeBoundingSphere();
       this.sets.set(geo, batch);
     }
     const { shapes } = batch, side = this.side, plain = this.plain;

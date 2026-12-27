@@ -20,10 +20,11 @@ export function cottageTier(side: Side, at: P) {
   return d <= S.housing.inner ? 2 : d <= S.housing.outer ? 1 : 0;
 }
 export const beds = (side: Side, at: P) => S.housing.beds[cottageTier(side, at)];
-export const populationCap = (players: number) => players > 2 ? S.roomCrowd : S.roomMax;
+/** Count surviving kingdoms, including allies. A disconnected player still owns a town. */
+export const populationCap = (out: readonly boolean[]) => out.reduce((n, lost) => lost ? n : n + 1, 0) > 3 ? S.roomCrowd : S.roomMax;
 /** Whether these cottages, sites and storeys under way included, already hold everybody a kingdom may have. One more would be wasted. */
-export const crowded = (side: Side, players: number, cottages: readonly (P & { level: number; up: number | null })[]) =>
-  cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(players);
+export const crowded = (side: Side, out: readonly boolean[], cottages: readonly (P & { level: number; up: number | null })[]) =>
+  cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(out);
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates lie along an edge of the grid. */
 export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], playground: [8, 8], house: [7, 7], lair: [9, 9] };
@@ -228,7 +229,7 @@ export class Siege extends Sim {
   private raised(side: Side, t: Thing): Unit { const u = this.begun(side, t.kind as Work, t); u.rot = t.rot; if (isWall(t.kind)) { u.tough = S.wallTough; u.hp = maxHp(u) * 0.15; } return u; }
   private full(side: Side, kind: Work) { if (this.works(side).filter((u) => u.role === kind).length < S.max[kind]) return false; this.emit(side, { e: 'denied', why: 'many' }); return true; }
   /** Refuses more beds than the kingdom may fill. */
-  private packed(side: Side) { if (!crowded(side, this.sides.length, this.works(side).filter((u) => u.role === 'cottage'))) return false; this.emit(side, { e: 'denied', why: 'full' }); return true; }
+  private packed(side: Side) { if (!crowded(side, this.out, this.works(side).filter((u) => u.role === 'cottage'))) return false; this.emit(side, { e: 'denied', why: 'full' }); return true; }
   protected override found(side: Side, p: P, what: Build): Unit | null {
     if (this.locked(side, S.civic.requires[what])) return null;
     const own = this.works(side), t = snap(what, p, own.map(this.thing)); if (this.full(side, what) || (what === 'cottage' && this.packed(side))) return null;
@@ -694,7 +695,7 @@ export class Siege extends Sim {
   override limit(side: Side) {
     let places: number = S.room;
     for (const u of this.works(side)) if (u.role === 'cottage' && u.built >= 1) places += beds(side, u) + (u.level ? S.extraBeds : 0);
-    return Math.min(populationCap(this.sides.length), places);
+    return Math.min(populationCap(this.out), places);
   }
   /** Own walls stop their owner, gates let him through, and houses stop everyone. */
   protected override refence() {
