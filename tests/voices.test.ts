@@ -93,3 +93,8 @@ test('a lord with nothing to remark on speaks every few minutes, waits for his f
   assert.equal(r.answer(2, false), false, 'only his own refusals'); run(1530); said.length = 0;
   time = 1700; assert.equal(r.answer(1, false), true); r.dispose();
 });
+
+test('every word of the own ruler about dachshunds is recorded, and nothing recorded is without words', async () => {
+  const { RULERS } = await import('../client/src/text.ts');
+  for (const [who, cues] of Object.entries(RULERS)) for (const [cue, all] of Object.entries(cues) as [string, string[]][]) { all.forEach((_, i) => assert.ok(recorded(`voice/${who}-${cue}-${i + 1}`), `${who}-${cue}-${i + 1}`)); assert.ok(!recorded(`voice/${who}-${cue}-${all.length + 1}`)); }
+});

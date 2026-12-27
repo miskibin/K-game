@@ -8,7 +8,7 @@ const LINES = [
   'fate-merchant', 'fate-refugees', 'fate-loggers', 'fate-cake', 'fate-birthday', 'fate-granary', 'fate-bet', 'fate-auction', 'fate-cook', 'fate-loan', 'fate-goat', 'fate-letter', 'fate-debt', 'fate-bill',
   'peasant-pick', 'peasant-go', 'peasant-food', 'peasant-wood', 'peasant-build', 'peasant-annoyed', 'news-timber', 'life-village', 'folk-fire', 'folk-mill', 'folk-bakery', 'folk-quarry', 'folk-hungry', 'folk-raid',
   'knight-pick', 'knight-go', 'knight-attack', 'knight-guard', 'knight-annoyed',
-  'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'baron-start', 'baron-took', 'baron-lost',
+  'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'king-dogs', 'king-pet', 'king-pack', 'king-thanks', 'queen-dogs', 'queen-pet', 'queen-pack', 'queen-thanks', 'baron-start', 'baron-took', 'baron-lost',
   'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-chat', 'baron-deal', 'baron-refused', 'baron-win', 'baron-lose',
   'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-chat', 'gromislaw-deal', 'gromislaw-refused', 'gromislaw-win', 'gromislaw-lose',
   'hrabina-start', 'hrabina-took', 'hrabina-lost', 'hrabina-hurt', 'hrabina-bleed', 'hrabina-pit', 'hrabina-routed', 'hrabina-bored', 'hrabina-chat', 'hrabina-deal', 'hrabina-refused', 'hrabina-win', 'hrabina-lose', 'troll-spot', 'troll-roar', 'troll-die',

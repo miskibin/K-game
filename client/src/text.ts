@@ -126,6 +126,21 @@ export const SIEGE_RULES = table([
   'Plac zabaw to cztery małe jamniki. Gdy ktoś zaatakuje władcę, bronią go i biorą na siebie ciosy, więc najpierw trzeba pokonać je. Pokonane wracają leczyć się na plac.',
 ]);
 
+/** What the own ruler says about dachshunds in the stronghold mode. The order of the lines is the order of the files `<king or queen>-<cue>-<n>.ogg`. */
+export const RULERS = table({
+  king: {
+    dogs: ['Dobry piesek. Straż niech patrzy i się uczy.', 'Długi, uparty i wiecznie głodny. Urodzony następca tronu.', 'Nikomu ani słowa, że go głaskałem.'],
+    pet: ['Ostrożnie. Za tego psa oddałem prowincję.'],
+    pack: ['Bierzcie ich! Po kostkach!', 'Jamniki, do mnie! Wreszcie ktoś mnie broni!'],
+    thanks: ['Uratowały mnie jamniki. Straż przyszła popatrzeć.', 'Od dziś jamniki jedzą przy moim stole. Straż pod stołem.'],
+  },
+  queen: {
+    dogs: ['Kto jest moim skarbem? Nie ty, skarbniku.', 'Krótkie nóżki, długi rodowód. Jak połowa dworu.', 'Kładź się na sukni, kochanie. Szyli ją tylko rok.'],
+    pet: ['Możesz pogłaskać. Raz.'],
+    pack: ['Do kostek, moje kochane! Do kostek!', 'Brać ich! Tylko się nie pobrudźcie, słoneczka!'],
+    thanks: ['Moi mali rycerze. Duzi niech się wstydzą.', 'Po kiełbasie dla każdego jamnika. Straży wystarczy zapach.'],
+  },
+});
 /** The lords behind the bot in the stronghold mode. The order of the lines is the order of the files `<lord>-<cue>-<n>.ogg`. */
 export const LORDS = table({
   baron: {

@@ -15,7 +15,7 @@ import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
 import * as T from './text.ts';
 import type { Hud } from './hud.ts';
-import { Figure } from './world/figure.ts';
+import { Figure, type Task } from './world/figure.ts';
 import { Dachshund, defender } from './world/dachshund.ts';
 import { Beast } from './world/beasts.ts';
 import { Drill } from './world/drill.ts';
@@ -301,9 +301,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'gain': this.pops.push({ x: e.x, z: e.z, t: performance.now(), el: `+${e.n}`, kind: e.kind }); if (e.loot) { this.sfx.coin(); } break;
       case 'pack': {
         const own = e.side === this.side, queen = this.realms[e.side].look.queen, king = [...this.actors.values()].find((a) => a.fig.role === 'king' && a.fig.side === e.side), mate = !own && this.friend(e.side);
-        if (e.now === 'home') { if (own) h.toast(tr('Jamniki wracają na plac zabaw'), 'good'); break; }
+        if (e.now === 'home') { if (own) { h.toast(tr('Jamniki wracają na plac zabaw'), 'good'); this.due = { cue: 'thanks', from: this.clock + 0.6, by: this.clock + 9 }; this.fuss = { task: 'clap', at: null, until: this.clock + 4 }; } break; }
         if (king) h.ping(king, uiOf(e.side));
-        if (e.now === 'out') { if (king) fx.pulse(king.x, king.z, 1.2, 6, 0.8, uiOf(e.side)); if (own) { h.toast(queen ? tr('Jamniki do boju! Dopóki walczą, królowej nic nie grozi') : tr('Jamniki do boju! Dopóki walczą, królowi nic nie grozi'), 'good'); this.sfx.voices.news('news-pack'); } else if (!mate) { h.toast(queen ? tr('Jamniki bronią królowej! Najpierw pokonaj je') : tr('Jamniki bronią króla! Najpierw pokonaj je'), 'bad'); } }
+        if (e.now === 'out') { if (king) fx.pulse(king.x, king.z, 1.2, 6, 0.8, uiOf(e.side)); if (own) { h.toast(queen ? tr('Jamniki do boju! Dopóki walczą, królowej nic nie grozi') : tr('Jamniki do boju! Dopóki walczą, królowi nic nie grozi'), 'good'); this.sfx.voices.news('news-pack'); this.due = { cue: 'pack', from: this.clock + 2.7, by: this.clock + 10 }; } else if (!mate) { h.toast(queen ? tr('Jamniki bronią królowej! Najpierw pokonaj je') : tr('Jamniki bronią króla! Najpierw pokonaj je'), 'bad'); } }
         else if (own) { h.toast(queen ? tr('Jamniki pokonane. Królowa bez obrony!') : tr('Jamniki pokonane. Król bez obrony!'), 'bad'); this.sfx.voices.news('news-packdown'); } else if (!mate) { h.toast(queen ? tr('Jamniki pokonane. Teraz królowa!') : tr('Jamniki pokonane. Teraz król!'), 'good'); }
         break;
       }
@@ -377,7 +377,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     for (const a of this.actors.values()) this.animate(a, dt);
     this.dying = this.dying.filter((a) => { a.gone += dt; a.fig.update(dt); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
     this.damage?.update(dt);
-    this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.aimTower(); this.thread();
+    this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.dote(dt); this.aimTower(); this.thread();
     for (const { t, v, seen: keepSeen } of this.keeps.values()) if (t instanceof Piece) { t.open = false; if (v.kind === (this.siege ? 'gate' : 'wall') && v.built === 1) for (const a of this.actors.values()) if (a.fig.side === v.side && a.fig.moving > 0.4 && (a.x - v.x) ** 2 + (a.z - v.z) ** 2 < (this.siege ? 20 : 9)) { t.open = true; break; } if (t.litter) t.near = keepSeen && this.stage.cam.d < 170 && dist(t.root.position, this.stage.cam) < this.stage.cam.d * 1.1 + 15; t.update(dt); }
     if (this.siege) this.yards(dt);
     if (this.marker.visible) this.marker.scale.setScalar(1 + Math.sin(performance.now() / 220) * 0.12);
@@ -452,6 +452,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const b = a.buf, t = this.clock; let i = b.length - 1; while (i > 0 && b[i - 1].t > t) i--;
     const q = b[i], p = b[Math.max(0, i - 1)], k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 1, f = a.fig; let x = p.x + (q.x - p.x) * k, z = p.z + (q.z - p.z) * k; a.px = x; a.pz = z;
     // People at work step up to the very tree or row, a few feet from where the rules have them.
+    if (this.siege && f instanceof Figure && a.mine?.role === 'king') { const w = f.mode === 'idle' && f.moving < 0.4 ? this.fuss : null; f.task = w?.task ?? null; if (w?.at) f.heading = Math.atan2(w.at.x - a.x, w.at.z - a.z); }
     if (f instanceof Figure && f.role === 'peasant') { this.employ(a, f, dt); const to = a.duty?.at, gx = to ? to.x - x : 0, gz = to ? to.z - z : 0, ex = gx - a.ox, ez = gz - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (to ? 3.2 : 4.5)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
     // A knight in a small scene is only drawn elsewhere. Any order, and he is back in a moment.
     else if (a.skit || a.ox || a.oz) { const to = a.skit ?? { x: 0, z: 0 }, ex = to.x - a.ox, ez = to.z - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (a.skit ? 5 : 7)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
@@ -562,6 +563,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.placing === 'shaft') ORES.forEach((q, i) => add(`o${i}`, q, 6, 'place seen', 'iron', q.rich ? tr('bogate złoże') : tr('małe złoże')));
     if (this.lineCost) add('cost', this.lineCost.at, 6, `place ${this.lineCost.ok ? '' : 'no'}`, 'wood', String(this.lineCost.n * (this.siege ? S.cost.wall.wood : CFG.wall.cost)));
     if (this.kingSeen && s.time - this.kingSeen.time < 60) add('k', this.kingSeen.at, 15, 'place seen foe', 'king', `${Math.round(s.time - this.kingSeen.time)} s`);
+    if (this.saying) { const a = this.monarch, q = a && this.stage.project(a.x, standY(a.x, a.z) + a.lift + 4.9, a.z); if (q?.ok) out.push({ key: 'words', x: Math.max(130, Math.min(innerWidth - 130, q.x)), y: Math.max(110, q.y - 34), cls: 'words', icon: null, text: this.saying.text }); }
     this.pops = this.pops.filter((p) => now - p.t < 1500); this.pops.forEach((p) => add(`p${p.t}${p.x}`, p, 5 + (now - p.t) / 450, `pop ${p.kind}`, p.kind === 'love' ? null : (p.kind as 'food' | 'wood' | 'stone'), p.el));
     return out;
   }
@@ -667,7 +669,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
       if (hit && !a) { this.poke('peasant'); this.sfx.voices.reply(this.mood(hit)); }
-      if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), pet = q && this.stage.dogs.pet(q); if (pet) { this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
+      if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), whose = q && this.stage.dogs.near(q)?.side, pet = q && this.stage.dogs.pet(q); if (pet) { if (whose === this.side) this.remark('pet', 40); this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
       this.hud.villages.close();
@@ -883,6 +885,21 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private comment(line: Line, chance: number) {
     const time = this.snap!.time;
     if (time >= this.nextComment && this.sfx.voices.reply(line, chance)) this.nextComment = time + 35;
+  }
+  /** The own ruler has a weakness for dachshunds: words in a bubble, spoken when they are recorded, and a gesture. `due` waits until the others have finished talking. */
+  private saying: { text: string; until: number } | null = null; private due: { cue: keyof typeof T.RULERS.king; from: number; by: number } | null = null; private spoke = new Map<string, { n: number; at: number }>(); private fuss: { task: Task; at: P | null; until: number } | null = null; private fondness = 25;
+  private get monarch() { for (const a of this.actors.values()) if (a.mine?.role === 'king') return a; return null; }
+  private remark(cue: keyof typeof T.RULERS.king, gap: number) {
+    const a = this.monarch, was = this.spoke.get(cue); if (!this.siege || this.ended || !a || this.saying || this.sfx.voices.talking || (was && this.clock - was.at < gap)) return false;
+    const who = this.queen ? 'queen' : 'king', all = T.RULERS[who][cue], n = was ? (was.n + 1) % all.length : Math.floor(Math.random() * all.length), p = this.sfx.voices.exact(`${who}-${cue}`, n + 1, cue === 'pack' ? 0.8 : 0.62 * Math.max(0.5, this.near(a)));
+    this.spoke.set(cue, { n, at: this.clock }); this.saying = { text: all[n], until: this.clock + (p ? p.duration + 0.4 : 3.4) }; return true;
+  }
+  /** Now and then, when all is quiet and somebody is looking, the ruler calls a dachshund over. */
+  private dote(dt: number) {
+    if (!this.siege) return; if (this.saying && this.clock > this.saying.until) this.saying = null; if (this.fuss && this.clock > this.fuss.until) this.fuss = null;
+    if (this.due) { if (this.clock > this.due.by || (this.clock > this.due.from && this.remark(this.due.cue, 20))) this.due = null; return; }
+    if ((this.fondness -= dt) > 0) return; this.fondness = 4; const a = this.monarch, c = this.stage.cam; if (!a || a.fig.mode !== 'idle' || a.fig.moving > 0.3 || a.mine!.high || c.d > 115 || dist(a, c) > 12 + c.d * 0.3 || this.saying || this.sfx.voices.talking || this.battle()) return;
+    const at = this.stage.dogs.visit(this.side, 6.5); if (!at) return; this.fuss = { task: 'stroke', at, until: this.clock + 6.2 }; this.due = { cue: 'dogs', from: this.clock + 2.2, by: this.clock + 5 }; this.fondness = 70 + Math.random() * 60;
   }
   private advised = new Map<Line, number>();
   /** Routine news sits behind direct orders. A royal alarm still plays at full priority. */
