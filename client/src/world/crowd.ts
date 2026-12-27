@@ -127,6 +127,19 @@ class Crowd {
   }
   private tiny = false; private side: Side = WILD; private plain = false; private recruit = false; private slot = 0; private tint = 0;
   /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
+  /** Read only visible, completed hulls. Window anchors live on the original shape at every LOD. */
+  lights(emit: (points: THREE.Vector3[], matrix: THREE.Matrix4, lantern: boolean) => void) {
+    for (const q of this.parts) {
+      if (!q.n) continue;
+      const data = q.batch.shapes[0]!.userData;
+      if (!data.structure || !(data.windows || data.lanterns)) continue;
+      for (let i = 0; i < q.n; i++) {
+        const matrix = this.m.fromArray(this.places.array, (q.at + i) * 16);
+        if (data.windows) emit(data.windows, matrix, false);
+        if (data.lanterns) emit(data.lanterns, matrix, true);
+      }
+    }
+  }
   private visit(o: THREE.Object3D, up: THREE.Matrix4 | null, poseChanged: boolean) {
     if (!o.visible || (this.tiny && o.userData.small)) return;
     if (poseChanged) {

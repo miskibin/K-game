@@ -3,12 +3,12 @@ import { keepHip, keepSpire } from './roofs.ts';
 import * as THREE from 'three';
 import { themeOf, type Build } from './villages.ts';
 import { MAP, OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
-import { C, Geo, ROOF, duskify, lights, rng, solidMat } from './geo.ts';
+import { C, Geo, ROOF, duskify, lights, rng, facadeMat, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { regionalKeep } from './architecture.ts';
 import { height } from './terrain.ts';
 
-export interface Glow { x: number; y: number; z: number; r: number; color: string; k: number; lamp?: number; /** Shines only in the evening. */ dusk?: boolean }
+export interface Glow { x: number; y: number; z: number; r: number; color: string; k: number; lamp?: number; fire?: boolean; fungus?: boolean; /** Shines only in the evening. */ dusk?: boolean }
 export interface Built { group: THREE.Group; flames: THREE.Vector3[]; chimneys: THREE.Vector3[]; glows: Glow[]; wheels: THREE.Object3D[]; banners: THREE.Mesh[]; lampHeads: THREE.Mesh[]; /** Flames that are lit only in the evening. */ torches: Set<THREE.Vector3>; /** Campfires. */ fires: { x: number; z: number }[] }
 
 function tower(g: Geo, r: () => number, x: number, z: number, h: number, w: number) {
@@ -99,7 +99,7 @@ export function castle(out: Built, side: number) {
     if (ground) out.glows.push({ x: p.x, y: 0, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55, dusk: true });
   };
   torch(-1.9, 3, -1.4); torch(1.9, 3, -1.4); if (!bare) { torch(-3.6, 3.4, T + 1.5); torch(3.6, 3.4, T + 1.5); torch(-T, 9.9, T, false); torch(T, 9.9, -T, false); }
-  const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), solidMat()); mesh.castShadow = mesh.receiveShadow = true;
+  const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), facadeMat()); mesh.castShadow = mesh.receiveShadow = true;
   const flags = new THREE.Mesh(bg.build(), solidMat()); flags.castShadow = true; out.banners.push(flags);
   root.add(mesh, flags, lights(l)); out.group.add(root);
 }
@@ -161,6 +161,7 @@ function adobe(out: Built, g: Geo, l: Geo, h: House, i: number) {
     const dx = -w * 0.4; g.at(dx, 0.4, d + 0.05, 0, () => door(g, 1.15, 2.1, '#6d4a34', '#b8a486')); for (let k = 0; k < 3; k++) g.box(0.62, 0.22, 0.9, pick(stone), dx - 0.64 + k * 0.64, 0.2, d + 0.55, [0, (r() - 0.5) * 0.08, 0], 0.08);
     // A window in a deep frame: a lintel of one rough beam, a sill of stone, shutters of faded boards.
     const win = (x: number, y: number, z: number, ry: number) => g.at(x, y, z, ry, () => l.at(x, y, z, ry, () => {
+      if (OPEN) l.window(0, 0, .08);
       g.box(0.86, 1.1, 0.1, '#3a2b24', 0, 0, 0.04); l.box(0.62, 0.86, 0.06, C.glow, 0, 0, 0.08, undefined, 0); for (const u of [-0.16, 0.16]) g.box(0.05, 0.9, 0.06, beam[2], u, 0, 0.13); for (const k of [-0.2, 0.2]) g.box(0.66, 0.05, 0.06, beam[2], 0, k, 0.13); g.box(1.5, 0.2, 0.24, pick(beam), 0, 0.64, 0.1, [0, 0, (r() - 0.5) * 0.05], 0.08); g.box(1.12, 0.15, 0.3, pick(stone), 0, -0.6, 0.12, undefined, 0.08); for (const e of [-1, 1]) g.box(0.1, 1.12, 0.16, beam[0], e * 0.4, 0, 0.1, undefined, 0.08);
       for (const e of [-1, 1]) { for (let k = 0; k < 3; k++) g.box(0.14, 1.02 - (k === 1 ? 0 : 0.04), 0.05, paints[(k + (e > 0 ? 1 : 0)) % 3], e * (0.56 + k * 0.15), r() * 0.03, 0.1 + k * 0.012, [0, e * -0.1, 0], 0.1); for (const k of [-0.32, 0.32]) g.box(0.44, 0.07, 0.04, shade(paint, 0.66), e * 0.71, k, 0.15); }
     }));
@@ -191,7 +192,7 @@ function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
     for (const sx of [-1, 1]) g.at(0, 0, 0, sx * Math.PI / 2, () => { g.tri([-d, top, w], [d, top, w], [0, top + rise, w], st.plaster); for (const s of [-1, 0, 1]) beam(s * (d - 0.08), 0.8 + wall / 2, w + 0.03, 0, wall); g.box(h.d + 0.1, 0.22, 0.2, C.timber, 0, top, w + 0.03); g.box(h.d, 0.18, 0.16, C.timber, 0, 0.95, w + 0.03); beam(0, top + rise * 0.45, w + 0.03, 0, rise * 0.9); for (const s of [-1, 1]) { beam(s * d * 0.42, top + rise * 0.26, w + 0.04, s * -0.75, rise * 0.62); beam(s * (d - 0.45), top - 0.5, w + 0.04, s * 0.72, 1.15); } });
     for (const s of [-1, 1]) g.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => { g.box(h.w + 0.1, 0.24, 0.2, C.timber, 0, top - 0.08, d + 0.03); g.box(h.w, 0.18, 0.16, C.timber, 0, 0.95, d + 0.03); for (const x of [-1, -0.2, 1]) beam(x * (w - 0.08), 0.8 + wall / 2, d + 0.03, 0, wall); for (const x of [-1, 1]) beam(x * w * 0.84, top - 0.62, d + 0.04, x * 0.72, 1.15); for (let x = -w + 0.5; x < w; x += 0.9) g.box(0.14, 0.14, 0.5, C.timberDark, x, top - 0.24, d + 0.24); });
     // Door with a step, a lantern and a small canopy; then the windows.
-    const dx = -w * 0.62; g.at(dx, 0.62, d + 0.03, 0, () => door(g, 1.15, 2.15, paint, land === 'desert' ? '#d8b88a' : C.stoneLight)); g.box(1.9, 0.26, 0.8, C.stoneLight, dx, 0.42, d + 0.55); g.box(2.2, 0.2, 1.2, C.stone, dx, 0.18, d + 0.75); g.box(0.07, 0.07, 0.4, '#2a2733', dx + 1.1, 2.55, d + 0.25); g.box(0.24, 0.06, 0.24, '#2a2733', dx + 1.1, 2.48, d + 0.42); l.box(0.17, 0.26, 0.17, '#ffcf7d', dx + 1.1, 2.3, d + 0.42, undefined, 0);
+    const dx = -w * 0.62; g.at(dx, 0.62, d + 0.03, 0, () => door(g, 1.15, 2.15, paint, land === 'desert' ? '#d8b88a' : C.stoneLight)); g.box(1.9, 0.26, 0.8, C.stoneLight, dx, 0.42, d + 0.55); g.box(2.2, 0.2, 1.2, C.stone, dx, 0.18, d + 0.75); g.box(0.07, 0.07, 0.4, '#2a2733', dx + 1.1, 2.55, d + 0.25); g.box(0.24, 0.06, 0.24, '#2a2733', dx + 1.1, 2.48, d + 0.42); if (OPEN) l.window(dx + 1.1, 2.3, d + .42); l.box(0.17, 0.26, 0.17, '#ffcf7d', dx + 1.1, 2.3, d + 0.42, undefined, 0);
     const win = (x: number, y: number, z: number, ry: number, box = true) => g.at(x, y, z, ry, () => l.at(x, y, z, ry, () => pane(g, l, r, paint, box && land !== 'snow' && land !== 'desert')));
     win(w * 0.42, 2.45, d + 0.02, 0); win(w * 0.35, 2.45, -d - 0.02, Math.PI); win(-w * 0.55, 2.45, -d - 0.02, Math.PI, false); win(w + 0.02, 2.45, d * 0.45, Math.PI / 2); win(-w - 0.02, 2.45, -d * 0.45, -Math.PI / 2); g.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => l.at(w + 0.04, top + rise * 0.42, 0, Math.PI / 2, () => { l.cyl(0.26, 0.26, 0.06, 8, C.glow, 0, 0, 0.08, [Math.PI / 2, 0, 0], 0); g.add(new THREE.TorusGeometry(0.31, 0.07, 4, 9), C.timberDark, 0, 0, 0.1); }));
     gable(g, r, w, d, top, rise, thatch ? st.thatch : st.tile, thatch, land === 'snow' ? 0.72 : 0); if (land === 'swamp') for (let k = 0; k < 7; k++) { const t = 0.2 + r() * 0.7, s = r() > 0.4 ? 1 : -1; g.lump(0.3 + r() * 0.3, '#7f9a56', (r() - 0.5) * h.w, top + rise + 0.24 - t * (rise + 0.45), s * t * (d + 0.75), 0.25, 1, 0.45); }
@@ -214,7 +215,7 @@ function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
       g.box(2.35, 0.17, 1.56, land === 'snow' ? '#e5eef7' : st.tile[0], dx, 3.36, d + 0.72, [0.24, 0, 0]);
     }
     // Dormer on tiled roofs.
-    if (!thatch) { const y = top + rise * 0.3, z = d * 0.72; g.at(w * 0.05, y, z, 0, () => l.at(w * 0.05, y, z, 0, () => { g.box(1.25, 1.1, 1.3, st.plaster, 0, 0.3, 0); g.tri([-0.62, 0.85, 0.65], [0.62, 0.85, 0.65], [0, 1.5, 0.65], st.plaster); for (const s of [-1, 1]) { g.box(1.05, 0.13, 1.9, st.tile[s > 0 ? 0 : 1], s * 0.4, 1.18, 0, [0, 0, -s * 0.8]); g.box(0.12, 1.05, 0.12, C.timber, s * 0.58, 0.32, 0.64); } l.box(0.6, 0.65, 0.08, C.glow, 0, 0.42, 0.64, undefined, 0); g.box(0.07, 0.65, 0.12, C.timberDark, 0, 0.42, 0.67); g.box(0.6, 0.07, 0.12, C.timberDark, 0, 0.42, 0.67); for (const q of [0.05, 0.79]) g.box(0.8, 0.1, 0.14, C.timberDark, 0, q, 0.68); })); }
+    if (!thatch) { const y = top + rise * 0.3, z = d * 0.72; g.at(w * 0.05, y, z, 0, () => l.at(w * 0.05, y, z, 0, () => { g.box(1.25, 1.1, 1.3, st.plaster, 0, 0.3, 0); g.tri([-0.62, 0.85, 0.65], [0.62, 0.85, 0.65], [0, 1.5, 0.65], st.plaster); for (const s of [-1, 1]) { g.box(1.05, 0.13, 1.9, st.tile[s > 0 ? 0 : 1], s * 0.4, 1.18, 0, [0, 0, -s * 0.8]); g.box(0.12, 1.05, 0.12, C.timber, s * 0.58, 0.32, 0.64); } if (OPEN) l.window(0, .42, .64); l.box(0.6, 0.65, 0.08, C.glow, 0, 0.42, 0.64, undefined, 0); g.box(0.07, 0.65, 0.12, C.timberDark, 0, 0.42, 0.67); g.box(0.6, 0.07, 0.12, C.timberDark, 0, 0.42, 0.67); for (const q of [0.05, 0.79]) g.box(0.8, 0.1, 0.14, C.timberDark, 0, q, 0.68); })); }
     // Chimney of rough stones.
     const cx = w * 0.6, ch = top + rise + 0.7; g.box(0.85, 3, 0.85, C.stone, cx, ch - 1.1, -d * 0.3); for (let k = 0; k < 14; k++) g.at(cx, 0, -d * 0.3, k * 1.5708, () => g.box(0.42, 0.24, 0.1, r() > 0.5 ? C.stoneLight : C.stoneDark, (r() - 0.5) * 0.36, ch - 1.5 + (k / 14) * 1.7, 0.42)); g.box(1.12, 0.2, 1.12, C.stoneLight, cx, ch + 0.42, -d * 0.3); g.box(1, 0.14, 1, C.stoneDark, cx, ch + 0.24, -d * 0.3); g.cyl(0.2, 0.24, 0.4, 7, '#9a5a44', cx, ch + 0.7, -d * 0.3); if (land === 'snow') g.box(1.16, 0.1, 1.16, '#f4f8fd', cx, ch + 0.56, -d * 0.3);
     // Something by the wall: firewood, a bench or a barrel.
@@ -323,5 +324,5 @@ export function buildBuildings(): Built {
 /** A ring of stones, burning logs and three trunks to sit on. */
 export function campfire(out: Built, p: { x: number; z: number }) {
   const g = new Geo(58), y = height(p.x, p.z); g.at(p.x, y, p.z, 0, () => { for (let k = 0; k < 9; k++) g.lump(0.3, k % 2 ? C.stone : C.stoneLight, Math.cos(k * 0.698) * 1.05, 0.12, Math.sin(k * 0.698) * 1.05, 0.2, 1, 0.75); g.cyl(0.95, 0.95, 0.06, 10, '#2f2724', 0, 0.05, 0); for (let k = 0; k < 5; k++) g.at(0, 0.3, 0, k * 1.257, () => g.cyl(0.13, 0.13, 1.5, 6, '#5f4433', 0, 0.1, 0.25, [Math.PI / 2 - 0.5, 0, 0])); for (const a of [0.5, 2.6, 4.4]) g.at(Math.cos(a) * 2.6, 0.26, Math.sin(a) * 2.6, -a, () => g.cyl(0.26, 0.26, 1.7, 7, '#7a553c', 0, 0, 0, [Math.PI / 2, 0, 0])); });
-  const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true; out.fires.push({ x: p.x, z: p.z }); out.flames.push(new THREE.Vector3(p.x, y + 0.35, p.z)); out.glows.push({ x: p.x, y: 0, z: p.z, r: 5.5, color: '#ff9a4a', k: 0.6 }); return m;
+  const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true; out.fires.push({ x: p.x, z: p.z }); out.flames.push(new THREE.Vector3(p.x, y + 0.35, p.z)); out.glows.push({ x: p.x, y: 0, z: p.z, r: 5.5, color: '#ff9a4a', k: 0.6, fire: true }); return m;
 }

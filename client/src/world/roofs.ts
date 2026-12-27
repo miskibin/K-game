@@ -94,6 +94,7 @@ export function keepHip(g: Geo, glass: Geo, color: string) {
         g.box(1.36, 0.135, 0.15, C.gold, k * 0.41, 1.39, 0.19, [0, 0, -k * 0.75]);
       }
     });
+    glass.window(x, 8.7, 3.41);
     glass.box(0.84, 0.78, 0.08, C.glow, x, 8.7, 3.41);
   }
 }

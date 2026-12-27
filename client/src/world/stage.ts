@@ -30,7 +30,8 @@ import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
 import { Butterflies, buildDetails } from './details.ts';
 import { Outposts } from './outposts.ts';
-import { landscape, setLandscape } from './turf.ts';
+import { NightSources } from './night.ts';
+import { landscape, nightfall, setLandscape } from './turf.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
@@ -63,6 +64,8 @@ export class Stage {
   goal = { x: 0, z: 0, d: 120, yaw: 0 }; cam = { x: 0, z: 0, d: 120, yaw: 0 };
   orbit: number | null = null;
   clock = 0;
+  private lamps?: NightSources;
+  private fill: THREE.DirectionalLight;
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
   private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
   private flags: { cloth: THREE.Mesh; base: THREE.Mesh; mats: THREE.MeshLambertMaterial; y: number; phase: number }[] = [];
@@ -79,7 +82,7 @@ export class Stage {
     const s = this.scene; s.matrixAutoUpdate = false; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
     s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
-    const fill = new THREE.DirectionalLight('#a9c4ff', 0.35); fill.position.set(60, 40, -50); s.add(fill);
+    this.fill = new THREE.DirectionalLight('#a9c4ff', 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
     s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
     this.light();
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
@@ -100,6 +103,7 @@ export class Stage {
     this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group); still(terrain); still(n.group);
     // In the valley a small fire burns next to every castle, off the road and clear of the trees.
     if (!OPEN) for (const h of HOMES) { let best: P | null = null, bd = 1e9; for (let i = 0; i < 400; i++) { const a = i * 2.4, d = 10.5 + i * 0.03, p = { x: h.x + Math.cos(a) * d, z: h.z + Math.sin(a) * d }; if (d < bd && roomy(p, 3.4) && roadDist(p) > 5 && !n.woods.all.some((q) => dist(q, p) < 4.5)) { best = p; bd = d; } } if (best) s.add(campfire(b, best)); }
+    this.lamps = this.stands ? new NightSources(b, this.stands.group, n.wild) : undefined;
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
     this.traces = new Traces(); s.add(this.traces.group); this.traces.built = (p) => this.hooks.built(p, 1); this.traces.onCaw = (p) => this.hooks.noise('flap', p);
     this.scenes = new Scenes({ dogs: this.dogs, woods: this.woods, fx: this.fx, breeze: this.breeze, fires: b.fires, clutter: details.footprints, standing: (i) => (this.stands?.hp(i) ?? 1) > 0, built: (p, r) => this.hooks.built(p, r), folk: () => this.folk, cursor: () => this.hooks.cursor(), knight: () => this.hooks.knight(), noise: (n, p) => this.hooks.noise(n, p) }); this.scenes.danger = (k) => this.danger(k);
@@ -110,7 +114,7 @@ export class Stage {
   /** Shows the additions of a castle up to its level. */
   setFort(side: Side, level: number) { this.forts[side]?.forEach((t, i) => { t.visible = i < level; }); }
   private sky() {
-    this.skyMat = new THREE.ShaderMaterial({ uniforms: { uDusk: U.uDusk }, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform float uDusk; void main() { vec3 a = mix(vec3(0.98, 0.80, 0.56), vec3(0.62, 0.38, 0.46), uDusk), b = mix(vec3(0.62, 0.74, 0.86), vec3(0.45, 0.30, 0.56), uDusk), c = mix(vec3(0.26, 0.46, 0.74), vec3(0.13, 0.09, 0.27), uDusk); gl_FragColor = vec4(h < 0.12 ? mix(a, b, smoothstep(-0.05, 0.12, h)) : mix(b, c, smoothstep(0.12, 0.6, h)), 1.0); }' });
+    this.skyMat = new THREE.ShaderMaterial({ uniforms: { uDusk: U.uDusk, uLandscape: landscape }, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform float uDusk; uniform bool uLandscape; void main() { vec3 a = mix(vec3(0.98, 0.80, 0.56), vec3(0.62, 0.38, 0.46), uDusk), b = mix(vec3(0.62, 0.74, 0.86), vec3(0.45, 0.30, 0.56), uDusk), c = mix(vec3(0.26, 0.46, 0.74), vec3(0.13, 0.09, 0.27), uDusk); gl_FragColor = vec4(h < 0.12 ? mix(a, b, smoothstep(-0.05, 0.12, h)) : mix(b, c, smoothstep(0.12, 0.6, h)), 1.0); if (uLandscape) gl_FragColor.rgb *= mix(vec3(1.),vec3(.06,.13,.26),smoothstep(.47,1.,uDusk)); }' });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1350, 24, 12), this.skyMat); m.renderOrder = -20; m.onBeforeRender = (_r, _s, cam) => { m.position.set(cam.position.x, 0, cam.position.z); };
     m.frustumCulled = false; return m;
   }
@@ -133,11 +137,18 @@ export class Stage {
    * Its size changes in steps, and the light keeps one direction: every change of either would make all edges crawl.
    */
   private lx = new THREE.Vector3(); private ly = new THREE.Vector3(); private spot = new THREE.Vector3(); private boxed = 0;
+  private sunOffset = new THREE.Vector3();
   private placeSun(x: number, z: number, d: number) {
     const cam = this.sun.shadow.camera, want = Math.min(190, 20 + d * 0.62); let r = this.boxed;
     if (want > r || want < r * 0.68) { r = this.boxed = Math.min(190, 24 * 1.22 ** Math.ceil(Math.log(want / 24) / Math.log(1.22))); cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 10; cam.far = 520; cam.updateProjectionMatrix(); }
-    this.lx.crossVectors(UP, SUN).normalize(); this.ly.crossVectors(SUN, this.lx).normalize(); this.spot.set(x, 0, z); const texel = (r * 2) / this.sun.shadow.mapSize.x, a = this.spot.dot(this.lx), b = this.spot.dot(this.ly);
-    this.spot.addScaledVector(this.lx, Math.round(a / texel) * texel - a).addScaledVector(this.ly, Math.round(b / texel) * texel - b); this.sun.target.position.copy(this.spot); this.sun.position.copy(this.spot).add(SUN);
+    // Keep the basis for snapping and caster culling aligned with the actual light.
+    this.sunOffset.copy(SUN);
+    if (landscape.value) {
+      this.sunOffset.y *= .79;
+      this.sunOffset.setLength(SUN.length());
+    }
+    this.lx.crossVectors(UP, this.sunOffset).normalize(); this.ly.crossVectors(this.sunOffset, this.lx).normalize(); this.spot.set(x, 0, z); const texel = (r * 2) / this.sun.shadow.mapSize.x, a = this.spot.dot(this.lx), b = this.spot.dot(this.ly);
+    this.spot.addScaledVector(this.lx, Math.round(a / texel) * texel - a).addScaledVector(this.ly, Math.round(b / texel) * texel - b); this.sun.target.position.copy(this.spot); this.sun.position.copy(this.spot).add(this.sunOffset);
   }
   tune: Tune = { ...DEFAULTS }; get time() { return this.day; } readonly size2 = new THREE.Vector2();
   applyTune() { const t = this.tune, a = (t.turn * Math.PI) / 180, h = (t.height * Math.PI) / 180; SUN.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(248); U.uCloud.value = t.clouds; this.post.light.value = t.light; this.post.colour.value = t.colour; this.post.soften = t.blur; this.setTime(this.day); }
@@ -254,11 +265,14 @@ export class Stage {
     const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value;
     // Keep skylight in the shade, but favour the sun on clear afternoons.
     const clear = landscape.value ? (1 - this.day) * (1 - gl) : 0;
-    this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.17);
-    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.17);
+    const night = nightfall(this.day);
+    this.fill.intensity = .35 * (1 - .67 * night);
+    this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.36) * (1 - .63 * night);
+    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 - .68 * night);
     this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18));
-    this.sun.shadow.radius = 3 + 1.65 * clear;
+    this.sun.shadow.radius = 3 + 2.45 * clear;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
+    this.haze.multiplyScalar(1 - .78 * night);
     const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
@@ -270,7 +284,7 @@ export class Stage {
     const map = this.renderer.shadowMap as unknown as { render(l: THREE.Light[], s: THREE.Scene, c: THREE.Camera): void; needsUpdate: boolean }, own = map.render;
     map.render = (l, s, c) => {
       if (!map.needsUpdate) return;
-      this.reach.aim(c, this.way.copy(SUN).negate(), this.slack()); this.woods.cast(true); crowd.cast(true);
+      this.reach.aim(c, this.way.copy(this.sunOffset).negate(), this.slack()); this.woods.cast(true); crowd.cast(true);
       try { own.call(map, l, s, c); } finally { this.woods.cast(false); crowd.cast(false); }
     };
   }
@@ -283,5 +297,6 @@ export class Stage {
     if (due) { this.nth = 0; this.litFrom.copy(at); } return due;
   }
   render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows();
-    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }); }
+    this.lamps?.update(nightfall(this.day));
+    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
 }

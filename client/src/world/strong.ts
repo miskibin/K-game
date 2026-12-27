@@ -10,7 +10,7 @@ import { campfire, house, type Built } from './buildings.ts';
 import { crowd } from './crowd.ts';
 import { gustAt } from './breeze.ts';
 import { PLANK_AT, plankGeo } from './playground.ts';
-import { C, Geo, WORN, lights, rng, solidMat } from './geo.ts';
+import { C, Geo, WORN, lights, rng, facadeMat } from './geo.ts';
 import { flag, cloth, door, gable, ivy, furrow, masonry, pane, slit, soil } from './parts.ts';
 import { height } from './terrain.ts';
 import { LAND } from './theme.ts';
@@ -64,6 +64,7 @@ export function gateGeo(side: Side, level: number) {
     g.box(1.9, 4.9, 0.8, main, 0, 2.45, k * 1.68); g.box(2.3, 0.7, 1, dark, 0, 0.35, k * 1.68); if (stone) for (let y = 0.95, i = 0; y < 4.6; y += 0.5, i++) for (const f of [-1, 1]) g.box(0.14, 0.42, i % 2 ? 0.76 : 0.5, r() > 0.5 ? C.stoneLight : '#8d90a0', f * 0.98, y, k * 1.68, undefined, 0.08);
     else for (let i = 0; i < 5; i++) for (const f of [-1, 1]) g.cyl(0.2, 0.2, 4.9, 6, ['#8a6343', '#7a553c'][i % 2], f * 0.95, 2.45, k * (1.4 + i * 0.16));
   }
+  for (const z of [-1.57, 1.57]) g.lantern(0, 5.01, z);
   g.box(2.1, 0.7, 4.2, main, 0, 4.45, 0); g.box(2.4, 0.22, 4.4, stone ? C.stoneLight : '#7d5a45', 0, 4.9, 0);
   for (const f of [-1, 1]) for (let i = 0; i < 4; i++) g.box(0.26, stone ? 0.66 : 0.8, 0.62, stone ? C.stoneLight : '#8a6343', f * 1.05, 5.35, -1.55 + i * 1.03, undefined, 0.07);
   for (const z of [-1.7, 1.7]) for (const f of [-1, 1]) { g.cyl(0.05, 0.06, 1.5, 5, C.timberDark, f * 1.05, 6.4, z); g.tri([f * 1.05, 7.1, z], [f * 1.05, 6.5, z], [f * 1.05, 6.8, z + 0.8], s.main); g.tri([f * 1.05, 6.5, z], [f * 1.05, 7.1, z], [f * 1.05, 6.8, z + 0.8], s.main); }
@@ -520,7 +521,12 @@ export function shaftGeo(side: Side, land: Biome = 'meadow') {
   g.box(1.75, 2.3, 0.5, '#17131a', 0, 1.2, -0.42); g.box(1.3, 1.9, 0.06, '#0d0a10', 0, 1, -0.14);
   for (const [z, w, h] of [[-0.02, 1.02, 2.4], [0.72, 1.1, 2.5]] as const) { for (const k of [-1, 1]) { g.box(0.28, h, 0.28, T[k > 0 ? 0 : 1], k * w, h / 2, z, [0, 0, k * 0.05]); g.box(0.16, 0.8, 0.16, T[2], k * (w - 0.3), h - 0.3, z, [0, 0, k * 0.78]); } g.box(w * 2 + 0.8, 0.32, 0.36, T[2], 0, h + 0.12, z); for (const k of [-1, 1]) { g.cyl(0.11, 0.11, 0.38, 7, '#d8b283', k * (w + 0.3), h + 0.12, z, [Math.PI / 2, 0, 0]); } }
   for (let i = 0; i < 6; i++) g.box(0.4, 0.1, 1.15, T[i % 3], -1.05 + i * 0.42, 2.84, 0.38, [0.08, (r() - 0.5) * 0.06, 0]); g.at(0, 2.7, 0.93, 0, () => { g.box(0.09, 0.95, 0.07, '#aab1c2', 0, 0.42, 0.03, [0, 0, 0.75]); g.box(0.09, 0.95, 0.07, '#aab1c2', 0, 0.42, 0.06, [0, 0, -0.75]); for (const k of [-1, 1]) g.loft([[k * 0.05, 0.78, 0.06, 0.02], [k * 0.33, 0.78, 0.06, 0.07, 0.05], [k * 0.55, 0.6, 0.06, 0.015]], 5, '#8d95a8'); g.ball(0.1, C.gold, 0, 0.42, 0.11, 1); });
-  g.box(0.5, 0.06, 0.06, '#3a3e4c', 1.48, 2.15, 0.82); g.box(0.26, 0.36, 0.26, '#3a3e4c', 1.66, 1.88, 0.82); g.box(0.29, 0.22, 0.2, '#ffcf6a', 1.66, 1.88, 0.82); g.box(0.2, 0.22, 0.29, '#ffcf6a', 1.66, 1.88, 0.82); g.cone(0.22, 0.18, 4, '#3a3e4c', 1.66, 2.15, 0.82, [0, 0.785, 0]);
+  g.box(0.5, 0.06, 0.06, '#3a3e4c', 1.48, 2.15, 0.82); g.box(0.26, 0.36, 0.26, '#3a3e4c', 1.66, 1.88, 0.82);
+  const glass = g.pos.length;
+  g.box(0.29, 0.22, 0.2, '#ffcf6a', 1.66, 1.88, 0.82);
+  g.box(0.2, 0.22, 0.29, '#ffcf6a', 1.66, 1.88, 0.82);
+  g.nightGlass(glass, 1.66, 1.88, .82);
+  g.cone(0.22, 0.18, 4, '#3a3e4c', 1.66, 2.15, 0.82, [0, 0.785, 0]);
   // Rails on sleepers, and a stop at the end.
   for (let i = 0; i < 8; i++) g.box(1.35, 0.1, 0.2, T[i % 3], 0, 0.17, -0.1 + i * 0.5, [0, (r() - 0.5) * 0.1, 0]); for (const k of [-1, 1]) g.box(0.09, 0.1, 3.85, '#8d95a8', k * 0.42, 0.26, 1.7); g.box(1.4, 0.24, 0.22, T[2], 0, 0.52, 3.43); for (const k of [-1, 1]) { g.box(0.2, 0.62, 0.2, T[0], k * 0.5, 0.35, 3.43); g.box(0.14, 0.7, 0.14, T[1], k * 0.5, 0.32, 3.21, [0.6, 0, 0]); }
   // The winding frame on the hill.
@@ -660,7 +666,7 @@ const rubble = (seed: number, tones: string[]) => { const g = new Geo(seed), r =
 export class Stands {
   group = new THREE.Group(); private all: { whole: THREE.Group; ruin: THREE.Mesh; smoke: THREE.Vector3[]; high: number[]; down: boolean; t: number; hp: number }[] = [];
   constructor(out: Built) {
-    const mat = solidMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: Geo | null, smoke: THREE.Vector3[], tones: string[], i: number) => {
+    const mat = facadeMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: Geo | null, smoke: THREE.Vector3[], tones: string[], i: number) => {
       const whole = new THREE.Group(), m = new THREE.Mesh(body, mat), ruin = new THREE.Mesh(rubble(90 + i, tones).build(), mat); m.castShadow = m.receiveShadow = ruin.castShadow = ruin.receiveShadow = true; whole.add(m); if (light) whole.add(lights(light)); ruin.position.set(x, height(x, z), z); ruin.visible = false; this.group.add(whole, ruin); this.all.push({ whole, ruin, smoke, high: smoke.map((p) => p.y), down: false, t: 9, hp: 1 });
     };
     HOUSES.forEach((h, i) => { const g = new Geo(40 + i), l = new Geo(2), own: Built = { ...out, chimneys: [], glows: [] }; house(own, g, l, h, i); out.chimneys.push(...own.chimneys); add(h.x, h.z, g.ground(0.62, 2.6).build(), l, own.chimneys, [C.stone, C.stoneDark, '#8a6a50'], i); });

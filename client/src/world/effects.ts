@@ -1,3 +1,4 @@
+import { landscape, nightfall } from './turf.ts';
 import * as THREE from 'three';
 import { FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
@@ -179,14 +180,16 @@ export class Effects {
   update(dt: number, zoom: number) {
     this.settle(dt);
     const t = U.uTime.value, d = this.d, cols = ['#ff6a2a', '#ffab3d', '#ffe9a0'];
+    (this.flames.material as THREE.MeshBasicMaterial).color.setScalar(landscape.value ? 3.7 : 1.8);
     this.flameAt.forEach((p, i) => { const lit = this.built.torches.has(p) ? litAt(p.x, p.z) : 1, blow = gustAt(p.x, p.z); for (let k = 0; k < 3; k++) { const s = [1, 0.7, 0.4][k] * lit, f = 0.85 + Math.sin(t * (9 + k * 3) + i * 2.1 + k) * 0.16; d.position.set(p.x + Math.sin(t * 7 + i) * 0.04, p.y, p.z + (k ? 0.05 * k : 0)); d.scale.set(s, s * f * 1.15, s); d.rotation.set(Math.sin(t * 5 + i + k) * 0.1, blow ? 0 : t * 0.7 + k, Math.cos(t * 6 + i) * 0.1 - blow * (0.6 + Math.sin(t * 23 + i) * 0.15)); d.updateMatrix(); this.flames.setMatrixAt(i * 3 + k, d.matrix); if (this.dye > 0) this.flames.setColorAt(i * 3 + k, this.c.set(cols[k])); } });
     this.dye--; this.flames.instanceMatrix.needsUpdate = true; if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
     const fires = this.hearths.length ? [...this.chimneys, ...this.hearths.slice(0, this.spare)] : this.chimneys; this.smoke.count = fires.length * 6;
     fires.forEach((p, i) => { for (let k = 0; k < 6; k++) { const a = (t * 0.13 + k / 6 + i * 0.17) % 1, s = Math.sin(Math.PI * Math.min(1, a * 1.15)) * (0.55 + a * 1.5); d.position.set(p.x + a * a * 2.4 + Math.sin(t * 0.6 + k * 2 + i) * 0.25 * a, p.y + a * 5.2, p.z + Math.cos(k * 3 + i) * 0.3 * a); d.rotation.set(k, t * 0.2 + k, 0); d.scale.setScalar(Math.max(0.001, s)); d.updateMatrix(); this.smoke.setMatrixAt(i * 6 + k, d.matrix); } });
     this.smoke.instanceMatrix.needsUpdate = true;
-    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (g.dusk ? litAt(g.x, g.z) * (g.lamp === undefined ? 1 : 1.25) : 1) * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
+    const night = nightfall(U.uDusk.value);
+    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (g.fire || g.dusk || g.fungus ? 1 - .93 * night : 1) * (g.dusk ? litAt(g.x, g.z) * (g.lamp === undefined ? 1 : 1.25) : 1) * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
     this.glow.instanceColor!.needsUpdate = true;
-    for (const h of this.built.lampHeads) { const k = litAt(h.position.x, h.position.z); (h.material as THREE.MeshBasicMaterial).color.setRGB(0.22 + 1.48 * k, 0.26 + 1.44 * k, 0.34 + 1.36 * k); }
+    for (const h of this.built.lampHeads) { const k = litAt(h.position.x, h.position.z); (h.material as THREE.MeshBasicMaterial).color.setRGB(0.22 + (1.48 + 1.9 * night) * k, 0.26 + 1.44 * k, 0.34 + (1.36 - night) * k); }
     this.built.wheels.forEach((w) => { if (w.userData.wind) w.rotation.z -= dt * 0.7; else w.rotation.x += dt * 0.5; });
     this.built.banners.forEach((b, i) => { b.position.y = 0; const c = b.parent!.position, g = gustAt(c.x, c.z); b.rotation.z = Math.sin(t * 1.4 + i) * 0.006 * (1 - g) + Math.sin(t * 17 + i) * 0.003 * g; });
     this.mists.forEach((m, i) => { m.position.x = m.userData.x + Math.sin(t * 0.09 + i * 1.7) * 3; });
