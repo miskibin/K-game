@@ -35,22 +35,32 @@ export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k ===
 export const diagonal = (rot: number) => Math.abs(Math.abs(rot) - Math.PI / 4) < 0.01 ? Math.sign(rot) : 0;
 export const wallScale = (rot: number) => diagonal(rot) ? Math.SQRT2 : 1;
 const slant = (t: Thing) => isWall(t.kind) ? diagonal(t.rot) : 0;
+/** Whatever has no front stands the same way round for ever: a gate follows its wall. */
+export const turnable = (kind: string) => !isWall(kind) && kind !== 'tower' && kind !== 'trap';
+/** Quarter turns to the left of a kingdom's building. Village houses stand at any angle and keep square plots along the axes. */
+export const quarter = (t: Thing) => turnable(t.kind) && t.kind !== 'house' && t.kind !== 'lair' ? Math.round(t.rot / (Math.PI / 2)) & 3 : 0;
+const ANGLES = [0, Math.PI / 2, Math.PI, -Math.PI / 2], SIN = [0, 1, 0, -1], COS = [1, 0, -1, 0];
 /** Half extents in world axes. */
 export function half(t: Thing): [number, number] {
   if (slant(t)) { const r = G / 2 + 0.5 * Math.SQRT1_2; return [r, r]; }
   if (isWall(t.kind)) return Math.abs(Math.sin(t.rot)) > 0.5 ? [G / 2, 0.5] : [0.5, G / 2];
+  const [w, d] = SIZE[t.kind]; return quarter(t) & 1 ? [d / 2, w / 2] : [w / 2, d / 2];
+}
+/** Half extents in the frame of `localOffset`: diagonal walls have their own, and so has a building that was turned. */
+export function footprint(t: Thing): [number, number] {
+  if (slant(t)) return [0.5, G * Math.SQRT1_2];
+  if (isWall(t.kind)) return half(t);
   const [w, d] = SIZE[t.kind]; return [w / 2, d / 2];
 }
-/** Keep axis-aligned footprints in world axes. Only diagonal walls need a local frame. */
-export function footprint(t: Thing): [number, number] {
-  return slant(t) ? [0.5, G * Math.SQRT1_2] : half(t);
-}
 export function localOffset(t: Thing, x: number, z: number): P {
-  const k = slant(t);
+  const k = slant(t), q = quarter(t);
+  if (q) return { x: x * COS[q] - z * SIN[q], z: x * SIN[q] + z * COS[q] };
   return k ? { x: (x - k * z) * Math.SQRT1_2, z: (z + k * x) * Math.SQRT1_2 } : { x, z };
 }
-function onPlot(t: Thing, x: number, z: number): P {
-  const k = slant(t);
+/** A place given from the middle of a building whose front faces +z, wherever that building has been turned to. */
+export function onPlot(t: Thing, x: number, z: number): P {
+  const k = slant(t), q = quarter(t);
+  if (q) return { x: t.x + x * COS[q] + z * SIN[q], z: t.z + z * COS[q] - x * SIN[q] };
   return k ? { x: t.x + (x + k * z) * Math.SQRT1_2, z: t.z + (z - k * x) * Math.SQRT1_2 } : { x: t.x + x, z: t.z + z };
 }
 /** Distance from a point to the edge of a building; 0 inside. */
@@ -58,16 +68,17 @@ export function gap(t: Thing, p: P) {
   const [w, d] = footprint(t), q = localOffset(t, p.x - t.x, p.z - t.z);
   return Math.hypot(Math.max(0, Math.abs(q.x) - w), Math.max(0, Math.abs(q.z) - d));
 }
-/** The place on the grid a building takes when the pointer is at `p`. A gate prefers to replace a wall. */
-export function snap(kind: Build, p: P, all: readonly Thing[] = []): Thing {
+/** The place on the grid a building takes when the pointer is at `p`. A gate prefers to replace a wall. `turn` counts quarter turns to the left. */
+export function snap(kind: Build, p: P, all: readonly Thing[] = [], turn = 0): Thing {
+  const rot = turnable(kind) ? ANGLES[turn & 3] : 0;
   if (kind === 'gate') {
     let best: Thing | null = null, bd = 3; for (const t of all) if (t.kind === 'wall' && dist(t, p) < bd) { bd = dist(t, p); best = t; } if (best) return { x: best.x, z: best.z, kind, rot: best.rot };
     const a = { x: near(p.x), z: near(p.z, G / 2), kind, rot: 0 }, b = { x: near(p.x, G / 2), z: near(p.z), kind, rot: Math.PI / 2 }; return dist(b, p) <= dist(a, p) ? b : a;
   }
   if (kind === 'trap') return { x: round(p.x), z: round(p.z), kind, rot: 0 };
   // A quarry and a mine jump to their deposit even from a little farther: they can stand nowhere else.
-  if (kind === 'quarry' || kind === 'shaft') { const q = (kind === 'quarry' ? ROCKS : ORES).find((v) => dist(v, p) < ROCK_R + 5); if (q) return { x: q.x, z: q.z, kind, rot: 0 }; }
-  const [w, d] = SIZE[kind], odd = (v: number) => ((v / G) % 2 ? G / 2 : 0); return { x: near(p.x, kind === 'tower' ? 0 : odd(w)), z: near(p.z, kind === 'tower' ? 0 : odd(d)), kind, rot: 0 };
+  if (kind === 'quarry' || kind === 'shaft') { const q = (kind === 'quarry' ? ROCKS : ORES).find((v) => dist(v, p) < ROCK_R + 5); if (q) return { x: q.x, z: q.z, kind, rot }; }
+  const [w, d] = half({ x: 0, z: 0, kind, rot }).map((v) => v * 2), odd = (v: number) => ((v / G) % 2 ? G / 2 : 0); return { x: near(p.x, kind === 'tower' ? 0 : odd(w)), z: near(p.z, kind === 'tower' ? 0 : odd(d)), kind, rot };
 }
 export const corner = (p: P): P => ({ x: near(p.x), z: near(p.z) });
 /** One straight leg and one diagonal, or the original square bend for old orders and Ctrl. */
@@ -142,8 +153,14 @@ export const siteOf = (hamlet: number) => SITES.map((q, i) => [dist(q, HAMLETS[h
 
 /** Why something cannot be built. */
 export type Bar = 'ground' | 'far' | 'steep' | 'close' | 'castle' | 'taken' | 'ore' | 'rock';
-/** A kingdom has its borders. Only stone and iron may be fetched from any deposit. */
-export const within = (t: Thing, side: Side) => t.kind === 'quarry' || t.kind === 'shaft' || dist(t, CASTLES[side]) <= S.land * SPREAD[side];
+/** Metres from the keep to each side of the square border, on the lines of the grid. */
+export const border = (side: Side) => near(S.border * SPREAD[side]);
+/** Does it stand inside the border? */
+export const inland = (t: P, side: Side) => Math.max(Math.abs(t.x - CASTLES[side].x), Math.abs(t.z - CASTLES[side].z)) <= border(side);
+/** What lives off the land may stand anywhere on it: at a deposit, by a wood, on good soil. */
+export const roams = (kind: string) => kind === 'quarry' || kind === 'shaft' || kind === 'hut' || kind === 'farm' || kind === 'orchard' || kind === 'hopyard';
+/** A kingdom has its borders, but its farms, orchards, lumber camps, quarries and mines may lie beyond them. */
+export const within = (t: Thing, side: Side) => roams(t.kind) || inland(t, side);
 /** What stands in the way of a building, as far as its owner knows: the rival castles, the soldiers and the buildings that he can see. The page asks the same question. */
 export function barred(t: Thing, side: Side, castles: readonly P[], soldiers: readonly P[], things: readonly Thing[]): Bar | null {
   if (castles.some((h) => dist(h, t) < S.keepOut)) return 'castle'; if (!within(t, side)) return 'far'; if (!rooted(t)) return t.kind === 'shaft' ? 'ore' : 'rock'; if (!fits(t)) return steep(t) ? 'steep' : 'ground'; if (things.some((q) => clash(t, q))) return 'taken'; return soldiers.some((f) => dist(f, t) < S.foeGap) ? 'close' : null;
@@ -319,7 +336,7 @@ export class Siege extends Sim {
     const sites = this.sites[side], own = this.works(side), batch = ++this.serial[side];
     const queued = sites.filter(p => !p.ruin);
     const plots = o.t === 'wall' ? course({x:o.ax,z:o.az},{x:o.bx,z:o.bz},o.diagonal).slice(0,60)
-      : [snap(o.what,o,[...own.map(this.thing),...queued])];
+      : [snap(o.what,o,[...own.map(this.thing),...queued],o.turn)];
     if (o.t === 'build' && this.locked(side,S.civic.requires[o.what])) return;
     const foes = this.menace(side);
     let why: Bar | 'many' | null = null;
@@ -413,9 +430,9 @@ export class Siege extends Sim {
     for (const k of KINDS_OF_GOODS) if (paid[k]) stock[k] = (stock[k] ?? 0) + paid[k]!;
     this.add(side,'peasant',fromCastle(side,{x:0,z:3})).folk = TOWN;
   }
-  protected override found(side: Side, p: P, what: Build): Unit | null {
+  protected override found(side: Side, p: P & { turn?: number }, what: Build): Unit | null {
     if (this.locked(side, S.civic.requires[what])) return null;
-    const own = this.works(side), t = snap(what, p, own.map(this.thing)); if (this.full(side, what) || (what === 'cottage' && this.packed(side))) return null;
+    const own = this.works(side), t = snap(what, p, own.map(this.thing), p.turn); if (this.full(side, what) || (what === 'cottage' && this.packed(side))) return null;
     const bar = this.bar(side, t); if (bar) { this.emit(side, { e: 'denied', why: bar }); return null; } const wood = priceOf(what, own.filter((u) => u.role === what).length).wood!;
     if (!this.pay1(side,{wood})) return null;
     const u = this.foundation(side,t,++this.serial[side],wood);
@@ -1049,7 +1066,7 @@ export class Siege extends Sim {
   /** Somebody strikes at the ruler: everyone who is fit runs out. */
   private rouse(side: Side) {
     this.assault[side] = this.time; if (this.out[side]) return; let n = 0;
-    for (const [b, all] of this.litters) if (b.alive && b.side === side) for (const pup of all) { if (pup.out || pup.rest > 0) continue; const u = this.add(side, 'dog', b); u.tough = this.sides.length > 2 ? S.kingToughCrowd / S.kingTough : 1; u.hp = maxHp(u); Object.assign(u, this.nook(u, { x: b.x + (n % 4 - 1.5) * 1.3, z: b.z + 5.2 }, 0)); pup.out = u; this.hounds.set(u, { pup, home: b, far: 0, dig: 0 }); n++; }
+    for (const [b, all] of this.litters) if (b.alive && b.side === side) for (const pup of all) { if (pup.out || pup.rest > 0) continue; const u = this.add(side, 'dog', b); u.tough = this.sides.length > 2 ? S.kingToughCrowd / S.kingTough : 1; u.hp = maxHp(u); Object.assign(u, this.nook(u, onPlot(this.thing(b), (n % 4 - 1.5) * 1.3, 5.2), 0)); pup.out = u; this.hounds.set(u, { pup, home: b, far: 0, dig: 0 }); n++; }
     if (n) { this.abroad[side] = true; this.bark(side, 'out'); }
   }
   protected override begin(u: Unit, t: Unit) { if (t.role === 'king') this.rouse(t.side); super.begin(u, t); }
@@ -1067,7 +1084,7 @@ export class Siege extends Sim {
     return all[0] ?? nearestFree(p);
   }
   private hound(u: Unit, dt: number) {
-    const q = this.hounds.get(u), king = this.king(u.side); if (!q || !king?.alive) return this.leave(u); const bit = this.bit(u), home = this.peace(u.side), door = { x: q.home.x, z: q.home.z + 5.2 };
+    const q = this.hounds.get(u), king = this.king(u.side); if (!q || !king?.alive) return this.leave(u); const bit = this.bit(u), home = this.peace(u.side), door = onPlot(this.thing(q.home), 0, 5.2);
     if (u.push.x || u.push.z) { const p = { x: u.x + u.push.x * 0.5, z: u.z + u.push.z * 0.5 }; if (!this.shut(u, p)) { u.x = p.x; u.z = p.z; } u.push = { x: 0, z: 0 }; } u.swing = Math.max(0, u.swing - dt); u.still = 0;
     // Under the ground: in here, out there.
     if (q.dig > 0) {
@@ -1166,7 +1183,7 @@ export class Siege extends Sim {
       for (let i=0, index=0; i<slots; i++) {
         if ((q[index].left -= dt) > 0) { index++; continue; }
         const [{role,kit}] = q.splice(index,1);
-        const at = b ? { x: b.x + (slots > 1 ? i * 3 - 1.5 : 0), z: b.z + 9.2 } : fromCastle(s, { x: 0, z: 3 });
+        const at = b ? onPlot(this.thing(b), slots > 1 ? i * 3 - 1.5 : 0, 9.2) : fromCastle(s, { x: 0, z: 3 });
         const u = this.add(s, role, at);
         if(kit) u.kit=kit;
         if ((role === 'knight' || role === 'rider' || role === 'templar') &&
@@ -1174,7 +1191,10 @@ export class Siege extends Sim {
         this.evade(u);
         const rally = b && this.rallies.get(s);
         if (rally) this.marchTo(s, [u.id], rally);
-        else this.go(u, { x: at.x + (this.rnd() - 0.5) * 12, z: at.z + (b ? this.rnd() * 1.6 : 3 + this.rnd() * 5) });
+        else {
+          const x = (this.rnd() - 0.5) * 12, z = b ? this.rnd() * 1.6 : 3 + this.rnd() * 5;
+          this.go(u, b ? onPlot({ ...this.thing(b), ...at }, x, z) : { x: at.x + x, z: at.z + z });
+        }
         this.emit(s, { e: 'spawn', role });
       }
     }
@@ -1216,7 +1236,7 @@ export class Siege extends Sim {
       if (u.mode !== 'idle') return; const h = HOMES[s]; let w = this.whims.get(u);
       if (!w || w.until < this.time) {
         const a = i * 2.4 + 0.6, r = 2.5 + Math.sqrt(i) * 1.05, fire = { x: h.x + Math.cos(a) * r, z: h.z + 3 + Math.sin(a) * r * 0.9 }, near = this.works(s).filter((b) => b.built >= 1 && !isWall(b.role) && b.role !== 'trap' && b.role !== 'farm' && dist(b, h) < 42), b = near.length && this.rnd() < 0.3 ? near[Math.floor(this.rnd() * near.length)] : null;
-        w = { at: b ? { x: b.x + (this.rnd() - 0.5) * 4, z: b.z + half(this.thing(b))[1] + 1.4 + this.rnd() * 1.5 } : fire, until: this.time + (b ? 9 : 16) + this.rnd() * 18 }; this.whims.set(u, w);
+        w = { at: b ? onPlot(this.thing(b), (this.rnd() - 0.5) * 4, footprint(this.thing(b))[1] + 1.4 + this.rnd() * 1.5) : fire, until: this.time + (b ? 9 : 16) + this.rnd() * 18 }; this.whims.set(u, w);
       }
       if (dist(u, w.at) > 1.1 && !u.path.length) { this.go(u, w.at); if (!u.path.length) w.until = 0; }
     });
@@ -1226,7 +1246,7 @@ export class Siege extends Sim {
   /** Sites with rival soldiers close by, or that nobody finds a way to: they wait. */
   private scared = new Set<Unit>(); private lost = new Map<Unit, number>();
   /** A place right beside a building, another one for every helper. */
-  private side4(b: Unit, k: number): P { const [w, d] = half(this.thing(b)), i = k % 4, o = 1.1; return i === 0 ? { x: b.x - w * 0.4, z: b.z + d + o } : i === 1 ? { x: b.x + w * 0.4, z: b.z + d + o } : i === 2 ? { x: b.x + w + o, z: b.z + d * 0.3 } : { x: b.x - w - o, z: b.z + d * 0.3 }; }
+  private side4(b: Unit, k: number): P { const t = this.thing(b), [w, d] = footprint(t), i = k % 4, o = 1.1; return i < 2 ? onPlot(t, (i ? 1 : -1) * w * 0.4, d + o) : onPlot(t, (i === 2 ? 1 : -1) * (w + o), d * 0.3); }
   private assign(u: Unit, b: Unit) {
     const j: Job = { at: b, stage: 'fetch', aim: b, t: 0, wood: -1, row: 0 };
     this.jobs.set(u,j);
@@ -1321,9 +1341,9 @@ export class Siege extends Sim {
     if (b.role === 'hut') { const n = FORESTS.map((_, i) => i).filter((i) => this.felled[i] < CFG.trees).sort((p, q) => dist(FORESTS[p], b) - dist(FORESTS[q], b))[0]; j.wood = n ?? -1; if (n !== undefined) j.dry = false; // Woodcutters begin at the edge that faces their hut.
       if (n === undefined) j.aim = this.by(u, b); else { const F = FORESTS[n], to = Math.atan2(b.z - F.z, b.x - F.x) + (a / 6.283 - 0.5) * 1.9, R = F.r * (0.6 + r * 0.32); j.aim = { x: F.x + Math.cos(to) * R, z: F.z + Math.sin(to) * R }; } }
     else if (b.role === 'orchard' || b.role === 'hopyard') {
-      j.aim = { x: b.x + (Math.floor(r * 3) - 1) * 3.6, z: b.z + (a < Math.PI ? -1.6 : 2.4) };
+      j.aim = onPlot(this.thing(b), (Math.floor(r * 3) - 1) * 3.6, a < Math.PI ? -1.6 : 2.4);
     }
-    else j.aim = b.role === 'farm' ? { x: b.x + (this.rnd() - 0.5) * 8, z: b.z + (this.rnd() - 0.2) * 5.6 } : this.by(u, b);
+    else j.aim = b.role === 'farm' ? onPlot(this.thing(b), (this.rnd() - 0.5) * 8, (this.rnd() - 0.2) * 5.6) : this.by(u, b);
     this.go(u, j.aim);
   }
   /** Never discard a paid batch, felled tree or delivery when changing jobs. */
@@ -1346,7 +1366,7 @@ export class Siege extends Sim {
     const w = S.jobs[j.at.role as Shop]; if (j.stage === 'home' || j.stage === 'get') { this.carry(u); j.aim = u.path[u.path.length - 1] ?? j.aim; return; }
     if (j.stage === 'fetch' && j.at.role === 'hut' && (j.wood < 0 || this.felled[j.wood] >= CFG.trees)) { j.dry = j.wood < 0; if ((j.t += dt) > 3) this.fetch(u, j); return; }
     // A harvest goes along the rows, not all in one place.
-    if (j.at.role === 'farm' && j.t > w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = j.at; j.aim = { x: Math.max(b.x - 4.6, Math.min(b.x + 4.6, u.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), z: Math.max(b.z - 1.4, Math.min(b.z + 4.6, u.z + 1.4)) }; this.go(u, j.aim); if (u.path.length) return; }
+    if (j.at.role === 'farm' && j.t > w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = this.thing(j.at), at = localOffset(b, u.x - b.x, u.z - b.z); j.aim = onPlot(b, Math.max(-4.6, Math.min(4.6, at.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), Math.max(-1.4, Math.min(4.6, at.z + 1.4))); this.go(u, j.aim); if (u.path.length) return; }
     if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
     if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (j.at.role === 'inn') {
@@ -1358,7 +1378,7 @@ export class Siege extends Sim {
   }
   private zeal(side: Side) { const r = this.rested[side]; return r.rest > this.time ? 0 : r.haste > this.time ? F.haste[0] : 1; }
   /** The yard in front of a workplace. */
-  private door(u: Unit, b: Unit): P { const p = { x: b.x - 0.15, z: b.z + 3.95 }; return blocked(p) || this.fence[cell(p)] & this.bit(u) ? this.by(u, b) : p; }
+  private door(u: Unit, b: Unit): P { const p = onPlot(this.thing(b), -0.15, 3.95); return blocked(p) || this.fence[cell(p)] & this.bit(u) ? this.by(u, b) : p; }
   /** Wheat on its way to the mill is not handed in again. */
   protected override deliver(u: Unit) {
     const job = this.jobs.get(u);
@@ -1413,7 +1433,7 @@ export class Siege extends Sim {
   protected override carry(u: Unit) {
     const b = this.depot(u), k = ((u.id * 5) % 12) / 11 - 0.5; if (!b) { const h = HOMES[u.side]; this.go(u, { x: h.x + k * 6, z: h.z + 1.5 }); return; }
     // The granary has a doorway on both of its long sides, the others only in front.
-    const [, d] = half(this.thing(b)), way = b.role === 'depot' && u.z < b.z ? -1 : 1, door = (s: number) => ({ x: b.x + k * 3.4, z: b.z + s * (d + 1.3) }), shut = (p: P) => blocked(p) || !!(this.fence[cell(p)] & this.bit(u));
+    const t = this.thing(b), [, d] = footprint(t), way = b.role === 'depot' && localOffset(t, u.x - b.x, u.z - b.z).z < 0 ? -1 : 1, door = (s: number) => onPlot(t, k * 3.4, s * (d + 1.3)), shut = (p: P) => blocked(p) || !!(this.fence[cell(p)] & this.bit(u));
     const at = [door(way), ...(b.role === 'depot' ? [door(-way)] : [])].find((p) => !shut(p)); this.go(u, at ?? this.by(u, b));
   }
   protected override gather(u: Unit, dt: number) {
@@ -1607,6 +1627,7 @@ export class Siege extends Sim {
     if (this.n % 10) return; this.dens.forEach((d, i) => { if (d.back > this.time || this.units.some((u) => u.alive && u.den === i)) return; for (let k = 0; k < 3; k++) { const u = this.add(WILD, d.role, { x: d.at.x + Math.cos(k * 2.1 + 0.5) * 6.4, z: d.at.z + Math.sin(k * 2.1 + 0.5) * 6.4 }); u.den = i; u.post = { x: u.x, z: u.z }; } });
   }
   protected override eye() { return S.eyes; }
+  protected override towerReach(level: number) { return S.towerReach[level]; }
   override zone() { return null; }
   /** There is no closing fog: a siege lasts until a king falls. */
   protected override closing() { if (this.n % CFG.tick === 0) this.lookout(); }

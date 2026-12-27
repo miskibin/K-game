@@ -52,19 +52,22 @@ const SIZE = 0.66;
 /** The small dachshunds of one yard. Those that are out defending their ruler are missing here. */
 export class Litter {
   private pups: Pet[]; private ball: { root: THREE.Object3D; side: typeof WILD; tint: number; ring: null; plain: true }; private t = Math.random() * 40; private run = 0; private v = 0; private ride = { x: 0, dir: 1, rest: 1, tilt: 0.2, fall: 0 }; private p = new THREE.Vector3(); private q = new THREE.Vector3(); private counts: [number, number] = [0, 0];
-  private at: THREE.Vector3; private plank: THREE.Object3D;
-  constructor(side: Side, at: THREE.Vector3, plank: THREE.Object3D) {
-    this.at = at; this.plank = plank; const flat = () => at.y + 0.09; void flat;
+  private at: THREE.Vector3; private turn: number; private plank: THREE.Object3D;
+  /** `turn` is the angle of the yard; everything below is in its own frame. */
+  constructor(side: Side, at: THREE.Vector3, plank: THREE.Object3D, turn = 0) {
+    this.at = at; this.turn = turn; this.plank = plank; const flat = () => at.y + 0.09; void flat;
     this.pups = COATS.map((c, i) => { const q = new Pet(c, SIZE, WORN[side][i % 2 ? 'trim' : 'main'], { x: at.x, z: at.z }); q.root.visible = false; q.onEarth = null; q.show(); return q; });
     const root = new THREE.Object3D(); wildPart(wildGeo('pupball', ballGeo), root); this.ball = { root, side: WILD, tint: 0, ring: null, plain: true }; root.visible = false; crowd.people.add(this.ball);
   }
   set(pups: [number, number]) { this.counts = pups; }
   dispose() { for (const q of this.pups) q.hide(); crowd.people.delete(this.ball); }
-  private put(q: Pet, x: number, z: number, dt: number, y = 0.09, moving = 0) { q.at.x = this.at.x + x; q.at.z = this.at.z + z; q.moving = moving; q.root.position.set(q.at.x, this.at.y + y, q.at.z); q.update(dt); }
+  /** From the frame of the yard to the land. */
+  private spot(x: number, z: number) { const c = Math.cos(this.turn), s = Math.sin(this.turn); return { x: this.at.x + x * c + z * s, z: this.at.z + z * c - x * s }; }
+  private put(q: Pet, x: number, z: number, dt: number, y = 0.09, moving = 0) { const p = this.spot(x, z); q.at.x = p.x; q.at.z = p.z; q.moving = moving; q.root.position.set(p.x, this.at.y + y, p.z); q.heading += this.turn; q.update(dt); q.heading -= this.turn; }
   update(dt: number, on: boolean) {
     const [up, bed] = this.counts; this.t += dt; const t = this.t; this.pups.forEach((q, i) => { q.root.visible = on && i < up + bed; }); this.ball.root.visible = on; if (!on) return;
     const r = this.ride, rider = up > 2;
-    for (let i = up; i < up + bed && i < 4; i++) { const b = BEDS[i - up], q = this.pups[i]; q.nurse(true); q.trick = 'sleep'; q.face(0); this.put(q, b.x, b.z, dt, 0.42); }
+    for (let i = up; i < up + bed && i < 4; i++) { const b = BEDS[i - up], q = this.pups[i]; q.nurse(true); q.trick = 'sleep'; q.face(this.turn); q.heading = 0; this.put(q, b.x, b.z, dt, 0.42); }
     for (let i = 0; i < Math.min(up, 4); i++) this.pups[i].nurse(false);
     // The first two chase each other round and through the barrel. Now and then they stop, and the ball changes owners.
     if (up > 0) {
@@ -73,12 +76,12 @@ export class Litter {
       if (b) { const gap = 1.75, w = lap.at(this.run - gap, this.q); bx = w.x; bz = w.z; const n = lap.at(this.run - gap + 0.4, this.q); b.heading = quiet ? Math.atan2(ax - bx, az - bz) : Math.atan2(n.x - bx, n.z - bz); if (quiet) a.heading = Math.atan2(bx - ax, bz - az); }
       a.trick = quiet && !b ? (beat > 14 ? 'sit' : 'sniff') : beat > 14.6 ? 'tug' : 'bow'; this.put(a, ax, az, dt, 0.09, this.v); if (b) { b.trick = beat > 14.6 ? 'tug' : beat > 13.2 ? 'bark' : 'bow'; this.put(b, bx, bz, dt, 0.09, this.v); }
       a.mouth.updateWorldMatrix(true, false); this.ball.root.position.setFromMatrixPosition(a.mouth.matrixWorld); this.ball.root.scale.setScalar(SIZE * 1.3);
-    } else { this.ball.root.position.set(this.at.x - 1.2, this.at.y + 0.2, this.at.z + 1.6); this.ball.root.scale.setScalar(SIZE * 1.3); }
+    } else { const p = this.spot(-1.2, 1.6); this.ball.root.position.set(p.x, this.at.y + 0.2, p.z); this.ball.root.scale.setScalar(SIZE * 1.3); }
     // The third walks up the plank until it tips, slides a little, looks surprised, and turns round.
     if (rider) {
       const q = this.pups[2]; let speed = 0; if (r.rest > 0) { r.rest -= dt; if (r.rest <= 0) r.dir = -r.dir; } else { speed = 0.85; r.x += r.dir * speed * dt; if (Math.abs(r.x) > PLANK.half - 0.62) { r.x = Math.sign(r.x) * (PLANK.half - 0.62); r.rest = 1.7; } }
       const goal = Math.max(-0.235, Math.min(0.235, r.x * 1.4)), fast = Math.sign(goal) !== Math.sign(r.tilt); r.fall += (goal - r.tilt) * dt * (fast ? 26 : 60); r.fall *= Math.exp(-dt * 5); r.tilt += r.fall * dt; if (Math.abs(r.tilt) > 0.24) { r.tilt = Math.sign(r.tilt) * 0.24; r.fall *= -0.35; }
-      q.face(q.root.rotation.y + Math.atan2(Math.sin(r.dir * Math.PI / 2 - q.root.rotation.y), Math.cos(r.dir * Math.PI / 2 - q.root.rotation.y)) * Math.min(1, dt * 6)); q.trick = r.rest > 0.9 ? 'bow' : 'stand'; this.put(q, PLANK.x + r.x, PLANK.z, dt, PLANK.y + 0.05 - Math.sin(r.tilt) * r.x, speed); q.root.rotation.x = r.tilt * Math.sin(q.root.rotation.y);
+      const way = q.root.rotation.y - this.turn, left = r.dir * Math.PI / 2 - way; q.face(q.root.rotation.y + Math.atan2(Math.sin(left), Math.cos(left)) * Math.min(1, dt * 6)); q.heading -= this.turn; q.trick = r.rest > 0.9 ? 'bow' : 'stand'; this.put(q, PLANK.x + r.x, PLANK.z, dt, PLANK.y + 0.05 - Math.sin(r.tilt) * r.x, speed); q.root.rotation.x = r.tilt * Math.sin(q.root.rotation.y - this.turn);
     } else { r.tilt += (0.235 - r.tilt) * Math.min(1, dt * 3); this.pups[2].root.rotation.x = 0; } if (up <= 2) this.pups[2].root.rotation.x = 0;
     this.plank.rotation.z = -r.tilt;
     // The fourth looks for bones in the sand, finds one now and then, and cannot believe its luck.

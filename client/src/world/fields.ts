@@ -1,5 +1,5 @@
 import { CFG } from '../../../shared/config.ts';
-import { SIZE } from '../../../shared/siege.ts';
+import { SIZE, localOffset, quarter } from '../../../shared/siege.ts';
 import type { GardenCrop, P, Side } from '../../../shared/types.ts';
 import { Geo, C } from './geo.ts';
 
@@ -13,6 +13,7 @@ export interface Plot extends P {
   side: Side;
   kind: FieldKind;
   crop?: GardenCrop;
+  rot?: number;
 }
 export interface Layout {
   style: FieldStyle;
@@ -32,7 +33,21 @@ for (const end of [-radius, radius]) {
 const entrance = sections.findIndex((s) => s.z === radius && s.x === 0);
 
 /** Keep the simulation's plots independent. Compute the perimeter of each visible group when membership changes. */
-export function layouts<T extends Plot>(plots: T[]): Map<T, Layout> {
+export function layouts<T extends Plot>(all: T[]): Map<T, Layout> {
+  // Only fields that face the same way join. Each group is planned as if its front faced south.
+  const facing: { from: T; plot: Plot }[][] = [[], [], [], []];
+  for (const p of all) {
+    const t = { x: p.x, z: p.z, kind: p.kind, rot: p.rot ?? 0 }, q = quarter(t);
+    facing[q].push({ from: p, plot: q ? { ...p, ...localOffset(t, p.x, p.z) } : p });
+  }
+  const result = new Map<T, Layout>();
+  for (const group of facing) {
+    const plans = arrange(group.map((g) => g.plot));
+    for (const { from, plot } of group) result.set(from, plans.get(plot)!);
+  }
+  return result;
+}
+function arrange<T extends Plot>(plots: T[]): Map<T, Layout> {
   const edges = new Map<string, { index: number; bit: number }>();
   const links = plots.map(() => new Set<number>());
   const masks = plots.map(() => (1 << sections.length) - 1);

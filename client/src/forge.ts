@@ -55,6 +55,14 @@ export class Forge {
     return el('div', { class: 'prod-line', style: `--n:${way.filter((q) => q in S.cost).length}` }, el('div', { class: 'prod-name' }, el('i', { html: ICON[out] }), name),
       el('div', { class: 'prod-houses' }, ...way.map((q) => (q in S.cost ? this.house(q as Place) : el('div', { class: 'link', 'data-good': q }, el('i', { html: ICON[q as Goods] }))))));
   }
+  /** Only the first two houses, then everything but them. If one falls, it comes back. */
+  private found(g: Game) {
+    const { left, only } = g.founding(), page = this.pages.get('work')!; if (only) this.open('work');
+    this.head.hidden = only;
+    [...page.children].forEach((row, i) => { (row as HTMLElement).hidden = i ? only : !left.length; });
+    (page.children[0] as HTMLElement).style.setProperty('--n', String(left.length || 1));
+    for (const k of ['barn', 'depot'] as const) this.cards.get(k)!.b.hidden = !left.includes(k);
+  }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], Object.values(S.cost[k]).some(Boolean) ? price(S.cost[k]) : el('em', {}, tr('za darmo')), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
     const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (c.why && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
@@ -99,6 +107,7 @@ export class Forge {
       return g.siege && need>s.castle ? (need===1 ? T.DENIED.keep : T.DENIED.citadel) : null;
     };
     const lack = (c: Partial<Stock>) => { for (const k of COINS) { const d = (c[k] ?? 0) - (s.stock[k] ?? 0); if (d > 0) return tr('Brakuje: {what} {n}', { what: T.GOODS[k][0].toLowerCase(), n: d }); } return null; };
+    if (g.siege) this.found(g);
     if (g.siege) for (const k of Object.keys(KEY) as Place[]) {
       const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood); if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;
       if(isArsenal(k) || isStore(k)) {

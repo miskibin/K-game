@@ -1,7 +1,7 @@
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
-import { enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, within, type Thing } from './siege.ts';
+import { enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
 import { approach, approachPoint, bottleneck, crossing, exposed, observe, route, supplyValue, village, type Reports } from './strategy.ts';
 import { Tactics } from './tactics.ts';
 import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
@@ -681,7 +681,7 @@ export class Warlord {
         const score=(f:typeof targets[number])=>(f.hp??1)/(CFG.siege.versus[u.role]?.[f.role!]??1);
         const t=targets.filter(f=>dist(f,u)<=CFG.reach[u.role]).sort((a,b)=>score(a)-score(b))[0];
         if(!t || party.filter(v=>dist(v,u)<c.observe).length<targets.filter(v=>dist(v,u)<c.observe).length ||
-          s.towers.some(b=>b.kind==='tower' && this.foes.includes(b.side) && dist(b,u)<CFG.tower.range[b.level])) continue;
+          s.towers.some(b=>b.kind==='tower' && this.foes.includes(b.side) && dist(b,u)<CFG.siege.towerReach[b.level])) continue;
         orders.set(t.id,[...(orders.get(t.id)??[]),u.id]);
         this.busy.set(u.id,s.time+c.hold);
       }
@@ -733,7 +733,7 @@ export class Warlord {
   private guarded(s: Snapshot, p: P) {
     const c = CFG.bots.prospect;
     return s.foes.filter(u => u.role && FALLS.has(u.role) && dist(u,p) < c.guard).length >= c.force ||
-      s.towers.some(t => this.foes.includes(t.side) && t.kind === 'tower' && t.built === 1 && dist(t,p) < CFG.tower.range[t.level]);
+      s.towers.some(t => this.foes.includes(t.side) && t.kind === 'tower' && t.built === 1 && dist(t,p) < CFG.siege.towerReach[t.level]);
   }
 
   /** The walk to a rich deposit: where to, until when, and not before when the next one. */
@@ -885,7 +885,7 @@ export class Warlord {
         if (d >= distance) continue;
         const offset = this.to(x,z);
         const q = snap(kind,{x:plot.x+offset.x-origin.x,z:plot.z+offset.z-origin.z});
-        if (!within(q,this.side) || walls.some(w=>clash(q,w)) || barred(q,this.side,castles,enemies,known)) continue;
+        if (!inland(q,this.side) || walls.some(w=>clash(q,w)) || barred(q,this.side,castles,enemies,known)) continue;
         best = q;
         distance = d;
       }
@@ -1102,7 +1102,7 @@ export class Warlord {
         const have = own.filter(t=>t.kind===p.kind).length;
         if (things.some(t=>t.kind===p.kind && dist(t,intended)<3)) continue;
         let q = intended;
-        if (things.some(t=>clash(intended,t)) || !fits(intended) || !within(intended,this.side)) {
+        if (things.some(t=>clash(intended,t)) || !fits(intended) || !inland(intended,this.side)) {
           // No displaced wall, speculative extra factory or fallback for a depleted deposit.
           if (have || !['barracks','hut','farm','mill','bakery','smithy','playground'].includes(p.kind)) continue;
           const alternative = this.replacement(p.kind,intended,s);
@@ -1121,7 +1121,7 @@ export class Warlord {
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
   private plot(things: Thing[]): P | null {
-    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (within(q, this.side) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
+    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (inland(q, this.side) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
     const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   // Owning nearly the entire valley gives time to bring artillery to a dug-in rival.

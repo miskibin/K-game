@@ -116,5 +116,15 @@ test('a catapult goes on to the next building in reach by itself, towers first, 
 
 test('a catapult never outranges a tower of the third level or higher', () => {
   const s=new Siege(3,['king']), tower=s.add(1,'tower',{x:0,z:0}), bulk=(s as unknown as {bulk(t:unknown):number}).bulk(tower);
-  for(const level of [2,3]) assert.ok(CFG.reach.catapult+bulk<=CFG.tower.range[level]); assert.ok(CFG.reach.catapult+bulk>CFG.tower.range[1]);
+  for(const level of [2,3]) assert.ok(CFG.reach.catapult+bulk<=CFG.siege.towerReach[level]); assert.ok(CFG.reach.catapult+bulk>CFG.siege.towerReach[1]);
+});
+
+test('a tower of the stronghold shoots farther than a tower of the hoods, and as far as it says', () => {
+  for(const level of [0,1,2,3]) {
+    const reach=CFG.siege.towerReach[level], hurt=(at:number) => {
+      const s=new Siege(3,['king']), t=s.add(1,'tower',{x:0,z:0}), foe=s.add(0,'spear',{x:at,z:0}); t.level=level; t.built=1; foe.built=1; foe.mode='idle';
+      const hp=foe.hp; for(let i=0;i<CFG.tick*4;i++) { foe.x=at; foe.z=0; foe.path=[]; s.step(); } return foe.hp<hp||!foe.alive;
+    };
+    assert.ok(reach>CFG.tower.range[level]); assert.ok(hurt(reach-0.5),`level ${level}`); assert.ok(!hurt(reach+0.5),`level ${level}`);
+  }
 });

@@ -15,7 +15,7 @@ export const CFG = {
   sweepEvery: 4, sweepRadius: 4.4, sweepPush: 2.2, fireRadius: 3.4, stab: 2,
   hp: { king: 320, knight: 175, templar: 320, medic: 90, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350, bowyer: 310, shieldmaker: 310, armorer: 310, engineer: 310, barn: 460, depot: 420, armory: 420, playground: 260, dog: 60 },
   dmg: { king: 17, knight: 20, templar: 37, medic: 0, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 6 },
-  reach: { king: 3.3, knight: 3.3, templar: 3.3, medic: 3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 19, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 2.8 },
+  reach: { king: 3.3, knight: 3.3, templar: 3.3, medic: 3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 22, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 2.8 },
   /** Idle fighters attack rivals this close, and give up this far from their post. */
   aggro: 12,
   leash: 20,
@@ -182,6 +182,8 @@ export const CFG = {
     /** How much of a blow a building feels: from a ram, from a bomb, from everyone else. */
     /** Its reach goes from the edge of a building, so on a tower it comes to just under the range of one of the third level. */
     catapult: { min: 12, limit: 2 },
+    /** How far a tower shoots here, by level. The hoods keep `tower.range`. A catapult still outranges the first two levels only. */
+    towerReach: [21, 24, 28, 31],
     fire: { threshold: 0.55, seconds: 6, damage: 4 },
     onWall: { ram: 1, bomb: 0.45, other: 0.35 }, onTower: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
@@ -204,7 +206,8 @@ export const CFG = {
     arrowOnRam: 0.2,
     /** Up on a wall one shoots farther, and arrows from below do half the harm. Climbing takes a moment; a falling wall hurts. */
     highReach: 6, highShield: 0.65, /** Archers on the ground reach so much farther at people on a wall. */ upReach: 4, climb: 0.55, drop: 35, stand: 2,
-    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 100, /** With two kingdoms left there is room for bigger armies. */ roomDuel: 150, /** The largest matches keep a separate ceiling. */ roomCrowd: 88, keepOut: 52, /** Everything but quarries and mines stands within this many metres of the own keep. */ land: 72,
+    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 100, /** With two kingdoms left there is room for bigger armies. */ roomDuel: 150, /** The largest matches keep a separate ceiling. */ roomCrowd: 88, keepOut: 52, /** On his own land, so many metres around his keep, a king is not given away by the ship. */ land: 72,
+    /** The border is a square around the keep: so many metres to each side. It covers as much ground as the circle of 72 m it replaced. Its sides lie on the grid. */ border: 64,
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
     lairGift: 25,

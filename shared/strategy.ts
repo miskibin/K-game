@@ -33,7 +33,7 @@ export function observe(old: Reports, s: Snapshot, enemies: Side[]) {
     }
   }
   for(const t of s.towers) if(enemies.includes(t.side) && t.built===1){
-    if(t.kind==='tower') mark('tower',t,t.side,CFG.tower.range[t.level]);
+    if(t.kind==='tower') mark('tower',t,t.side,CFG.siege.towerReach[t.level]);
     else if(supplyValue(t)) mark('supply',t,t.side,supplyValue(t));
   }
   const troops=s.foes.filter(u=>u.role && isFighter(u.role) && enemies.includes(u.side));

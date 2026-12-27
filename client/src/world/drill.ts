@@ -1,4 +1,5 @@
 import type { P, Side } from '../../../shared/types.ts';
+import { onPlot, quarter, type Thing } from '../../../shared/siege.ts';
 import { drillVisibility } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
 import type { Piece } from './fort.ts';
@@ -20,13 +21,13 @@ interface Recruit { fig: Figure; x: number; z: number; t: number }
  * of them, so a rival learns nothing about the army. When fighting comes close they run inside.
  */
 export class Drill {
-  private men: Recruit[]; private side: Side; private at: P; private home: Piece;
+  private men: Recruit[]; private side: Side; private at: Thing; private home: Piece;
   readonly extended: boolean;
-  constructor(home: Piece, side: Side, at: P & {level?:number}, onHit: (task: Task, p: P) => void) {
+  constructor(home: Piece, side: Side, at: Thing & {level?:number}, onHit: (task: Task, p: P) => void) {
     this.side = side; this.at = at; this.home = home;
     this.extended=!!at.level;
     this.men = POSTS.slice(0,this.extended?5:3).map((q, i) => {
-      const fig = new Figure(this.side); fig.recruit = true; fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { if(q.mark)home.stroke(t, q.mark); onHit(t, { x: at.x + q.x, z: at.z + q.z }); }; fig.show();
+      const fig = new Figure(this.side); fig.recruit = true; fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = i * 2 % 4; fig.trade = i === 2 ? 'arrow' : 'sword'; fig.bow = i === 2; fig.onBeat = (t) => { if(q.mark)home.stroke(t, q.mark); onHit(t, onPlot(at, q.x, q.z)); }; fig.show();
       return { fig, x: DOOR.x, z: DOOR.z, t: i * 5.3 };
     });
   }
@@ -38,8 +39,8 @@ export class Drill {
       m.t += dt; if (d > 0.08) { m.x += (dx / d) * step; m.z += (dz / d) * step; f.heading = Math.atan2(dx, dz); } else if (!danger) f.heading = q.face;
       // Fifteen seconds of work, then a short breath: a hand to the forehead, a look around.
       const rest = !keen && m.t % 21 > 15, set = q.tasks[Math.floor(m.t / 5) % q.tasks.length];
-      f.moving = sp; f.mode = 'idle'; f.task = sp || danger || rest ? null : set; f.root.visible = seen && !(danger && !sp); if (!f.root.visible) return;
-      const x = this.at.x + m.x, z = this.at.z + m.z; f.root.position.set(x, Math.max(height(x, z), this.home.root.position.y + 0.14), z); f.plain = true; f.update(dt);
+      f.moving = sp; f.mode = 'idle'; f.task = sp || danger || rest ? null : set; f.heading += quarter(this.at) * Math.PI / 2; f.root.visible = seen && !(danger && !sp); if (!f.root.visible) return;
+      const { x, z } = onPlot(this.at, m.x, m.z); f.root.position.set(x, Math.max(height(x, z), this.home.root.position.y + 0.14), z); f.plain = true; f.update(dt);
     });
   }
   dispose() { for (const m of this.men) m.fig.hide(); }

@@ -5,7 +5,7 @@ import { garden, civicModels } from './civic.ts';
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
 import type { Side, TowerView } from '../../../shared/types.ts';
-import { SIZE, extensionCost, cottageTier, isWall, diagonal, wallScale } from '../../../shared/siege.ts';
+import { SIZE, extensionCost, cottageTier, isWall, diagonal, wallScale, localOffset, type Thing } from '../../../shared/siege.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { KINDS, extendedMotion, type Moving, MOVING, shaftGeo, smithyGeo, PATCHES, patchAt, bakeryGeo, barracksGeo, cottageGeo, farmGeo, gateGeo, hutGeo, leafGeo, millGeo, quarryGeo, rampartGeo } from './strong.ts';
@@ -74,7 +74,7 @@ export class Piece {
   root = new THREE.Group(); top = 3; tint = 0; ring = null; plain = true; private hull: THREE.Object3D | null = null; private fall = -1; private gate = 0; open = false; private built = 1; readonly crowdSide = WILD;
   readonly owner: Side; readonly kind: Kind; private leaf: THREE.Object3D | null = null; private parts: THREE.Object3D[] = []; private t = Math.random() * 9; private pop = 0; private frame: THREE.Object3D[] = []; /** Called once when the last plank is in place. */ onDone: (() => void) | null = null; private crops: THREE.Object3D[] = []; private grown = Array(PATCHES).fill(1) as number[];
   /** The scythe or a hand reached (x, z): the patch right there falls, and grows again later. */
-  reap(x: number, z: number, all: boolean) { const i = patchAt((x - this.root.position.x) / (this.field.style === 'single' ? 1 : joinedWidth), z - this.root.position.z); this.grown[i] = all ? 0.12 : Math.max(0.12, this.grown[i] - 0.45); }
+  reap(x: number, z: number, all: boolean) { const at = localOffset(this.plot, x - this.plot.x, z - this.plot.z), i = patchAt(at.x / (this.field.style === 'single' ? 1 : joinedWidth), at.z); this.grown[i] = all ? 0.12 : Math.max(0.12, this.grown[i] - 0.45); }
   /** The dachshunds of a playground. */ litter: Litter | null = null; near = true; private kick = 0; private given = 2; /** Blows to the marks in the yard, one for each moving part. */ private marks = [0, 0, 0, 0];
   /** The worker's hands or tool have met what he works on. */
   stroke(task: string, mark = 0) { if (task === 'quench') this.given = this.given >= 5 ? 1 : this.given + 1; if (mark) { this.marks[mark] = 1; if (task === 'blow') this.kick = 1; return; } this.kick = 1; if (task === 'lay') this.given = this.given >= 5 ? 1 : this.given + 1; else if (task === 'pour') this.given = Math.min(5, this.given + 2); else if (task === 'scoop') this.given = Math.max(0, this.given - 0.5); }
@@ -85,10 +85,10 @@ export class Piece {
   get tall() { return this.bare ? 3 : this.top; }
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
-  private motions: Moving[] = [];
+  private motions: Moving[] = []; private readonly plot: Thing;
   private readonly longWall: boolean;
   private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
-  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number, crop?: TowerView['crop']) { this.land = biomeAt({ x, z }); this.owner = owner; this.kind = kind; this.kindOf = kind === 'orchard' && crop ? bedModel[crop] : look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
+  constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number, crop?: TowerView['crop']) { this.land = biomeAt({ x, z }); this.plot = { x, z, kind, rot }; this.owner = owner; this.kind = kind; this.kindOf = kind === 'orchard' && crop ? bedModel[crop] : look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
     this.longWall = OPEN && kind === 'wall' && !!diagonal(rot);
     if (OPEN && isWall(kind) && diagonal(rot)) {
       this.root.rotation.y = diagonal(rot) * Math.PI / 4;
@@ -144,7 +144,7 @@ export class Piece {
       }
       if (isStore(this.kind)) { const kind = this.kind; this.roof = wildPart(wildGeo(`${model}roof`, () => storeRoof(this.owner, kind)), this.hull); this.roof.userData.geo.userData.structure = true; }
       this.motions = extended ? extendedMotion(this.kind,v) : MOVING[this.kind] ?? [];
-      this.parts = this.motions.map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}/${extended}/${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built; if (this.kind === 'playground' && built >= 1 && !this.litter) this.litter = new Litter(this.owner, this.root.position, this.parts[0]);
+      this.parts = this.motions.map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}/${extended}/${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built; if (this.kind === 'playground' && built >= 1 && !this.litter) this.litter = new Litter(this.owner, this.root.position, this.parts[0], this.root.rotation.y);
     if (OPEN && this.hull && this.kind !== 'trap') {
       this.hull.userData.geo.userData.structure = true;
       this.damage = damage;
@@ -164,7 +164,7 @@ export class Piece {
 export function arrangeFields(keeps: Iterable<{ t: object; v: TowerView }>) {
   const plots: (Plot & { piece: Piece })[] = [];
   for (const { t, v } of keeps) if (isField(v.kind) && v.built === 1 && t instanceof Piece)
-    plots.push({ x: v.x, z: v.z, side: v.side, kind: v.kind, crop: v.crop, piece: t });
+    plots.push({ x: v.x, z: v.z, side: v.side, kind: v.kind, crop: v.crop, rot: v.rot, piece: t });
   for (const [plot, plan] of layouts(plots)) plot.piece.setField(plan);
 }
 

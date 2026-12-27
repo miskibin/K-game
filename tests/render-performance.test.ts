@@ -10,7 +10,7 @@ import type { Piece } from '../client/src/world/fort.ts';
 import { coarse } from '../client/src/world/coarse.ts';
 
 test('drill fades through the old threshold and returns on zoom-in, except during danger', () => {
-  const pos = { x: 0, z: 0 };
+  const pos = { x: 0, z: 0, kind: 'barracks' as const, rot: 0 };
   const home = { root: new THREE.Group(), stroke() {} } as unknown as Piece;
   const drill = new Drill(home, 0, pos, () => {});
   try {

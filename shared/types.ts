@@ -69,7 +69,7 @@ export type Order =
   | { t: 'stop'; ids: number[] }
   | { t: 'buy'; role: Buyable }
   | { t: 'crown'; id: number }
-  | { t: 'build'; ids: number[]; x: number; z: number; what: Build; plan?: true }
+  | { t: 'build'; ids: number[]; x: number; z: number; what: Build; plan?: true; /** Quarter turns to the left. Without it the front faces south. */ turn?: 1 | 2 | 3 }
   /** A line of wall from a to b. */
   | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean; plan?: true }
   /** Strengthen the castle. */
