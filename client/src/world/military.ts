@@ -62,12 +62,12 @@ function cuirass(g:Geo,side:Side){
   for(let i=0;i<2;i++)g.cyl(.51+i*.05,.56+i*.05,.15,10,i?iron:steel,0,-.63-.15*i,0);
 }
 
-export function wheel(g:Geo,teeth=true){
+function wheel(g:Geo){
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8,x=Math.sin(a),y=Math.cos(a);
     g.box(.33,.145,.2,i%2?oak:heart,.78*x,.78*y,0,[0,0,-a]);
     g.box(.34,.057,.234,iron,.86*x,.86*y,0,[0,0,-a]);
-    if(teeth)g.box(.17,.18,.18,ash,.946*x,.946*y,0,[0,0,-a]);
+    g.box(.17,.18,.18,ash,.946*x,.946*y,0,[0,0,-a]);
     if(i%2===0)g.box(.104,.75,.115,ash,.4*x,.4*y,0,[0,0,-a]);
   }
   disk(g,.23,.34,rim,0,0,0,10);

@@ -22,7 +22,9 @@ function shell(g: Geo, r: () => number, w: number, wall: string[], post: string,
   for (let i = 0; i < boards; i++) {
     const x = -w + (i + 0.5) * width, joint = (i % 3 - 1) * 1.42;
     for (const [a, b] of [[-DEEP, joint], [joint, DEEP]]) {
-      g.box(width - 0.028, 0.08, b - a - 0.03, floor[(i + +(a === joint)) % 2], x, FLOOR - 0.04, (a + b) / 2);
+      const l = x - width / 2 + 0.014, r = x + width / 2 - 0.014;
+      // The stone base and sill hide the undersides of the planks.
+      g.quad([l,FLOOR,a+.015], [l,FLOOR,b-.015], [r,FLOOR,b-.015], [r,FLOOR,a+.015], floor[(i + +(a === joint)) % 2]);
       for (const k of [-1, 1]) {
         const u = x + k * width * 0.3;
         g.tri([u - 0.018, FLOOR + 0.014, a + 0.21], [u, FLOOR + 0.014, b - 0.24], [u + 0.038, FLOOR + 0.014, a + 0.16], floor[0], k < 0 ? 0.62 : 1.25);
@@ -84,8 +86,12 @@ export function storeGeo(side: Side, kind: Storehouse) {
   else {
     shell(g, r, w, [C.stone, C.stoneLight, '#8d90a0'], C.timberDark, [1], ['#8b8f9c', '#7d818f']); masonry(g, r, w * 2 + 0.3, DEEP * 2 + 0.3, 0.2, 1.7, 0);
     for (const k of [-1, 1]) g.at(k * 3.4, 0, 0, k * Math.PI / 2, () => {
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++)
-        g.box(0.94, 0.41, 0.07, [C.stone, C.stoneLight, '#8e8c92'][(i + j) % 3], (j - 2.5) + (i % 2 ? 0.18 : -0.18), 0.68 + i * 0.45, 0.09);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
+        const x = j - 2.5 + (i % 2 ? .18 : -.18), y = .68 + i * .45;
+        const tone = [C.stone, C.stoneLight, '#8e8c92'][(i+j)%3];
+        g.quad([x-.47,y-.21,.125],[x+.47,y-.21,.125],[x+.47,y+.19,.125],[x-.47,y+.19,.125],tone);
+        g.quad([x-.47,y+.19,.125],[x+.47,y+.19,.125],[x+.47,y+.21,.066],[x-.47,y+.21,.066],tone,1.14);
+      }
     });
     // Racks along the back wall wait for swords and bows.
     for (const y of [0.5, 1.35]) g.box(w * 2 - 0.6, 0.1, 0.12, '#6b4d38', 0, FLOOR + y, -DEEP + 0.4);
@@ -102,7 +108,13 @@ function loft(g: Geo, barn: boolean, wall: string, tones: string[]) {
     g.box(0.14, 1.3, 0.19, C.timber, k * 0.84, 0, 0.06);
     g.box(1.55, 0.16, 2.26, C.timberDark, k * 0.58, 0.99, -0.81, [0, 0, -k * 0.62]);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
-      g.box(0.45, 0.145, 0.44, tones[(i + j) % tones.length], k * (0.16 + 0.31 * i), 1.46 - 0.22 * i, 0.14 - j * 0.46, [0, 0, -k * 0.52]);
+      // Top and drip edge only. The timber beneath closes the roof.
+      const tone = tones[(i + j) % tones.length], z = .36 - j * .46;
+      const x = .31 * i, y = 1.65 - .22 * i;
+      const a = [k*x, y, z], b = [k*(x+.34), y-.19, z], c = [b[0], b[1], z-.45], d = [a[0], y, z-.45];
+      const e = [b[0], b[1]-.12, z], f = [b[0], b[1]-.12, z-.45];
+      if (k > 0) { g.quad(a,b,c,d,tone); g.quad(b,e,f,c,tone,.65); }
+      else { g.quad(d,c,b,a,tone); g.quad(c,f,e,b,tone,.65); }
     }
     g.box(1.57, 0.14, 0.12, '#a76b3d', k * 0.6, 1.04, 0.36, [0, 0, -k * 0.62]);
   }
@@ -147,7 +159,7 @@ export function storeRoof(side: Side, kind: Storehouse) {
       for (let i = -1; i <= 1; i++) g.box(1.54, 0.12, 0.14, '#aa7950', 0, EAVE + 0.68 + i * 0.24, w + 0.26, [-0.38, 0, 0]);
     });
   }
-  gable(g, r, w, d, EAVE, rise, tones, barn, 0, depot ? 24 : 16);
+  gable(g, r, w, d, EAVE, rise, tones, barn, 0, depot ? 24 : 14);
   if (barn || depot) {
     for (const k of [-1, 1]) for (const x of barn ? [0] : [-3.92, 3.92])
       g.at(x, EAVE + 0.64, k * 3.83, k > 0 ? 0 : Math.PI, () => loft(g, barn, wall, tones));

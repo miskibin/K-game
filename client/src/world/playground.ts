@@ -58,9 +58,9 @@ export function playgroundGeo(side: Side) {
     g.cyl(0.035, 0.035, 0.7, 5, '#3a3644', 1.1, 2.55, 0); g.at(1.02, 2.98, 0, 0.5, () => sign(g, '#d2a03c', 0.42));
   });
   // Cushions for the hurt, under a strip of cloth with a sign of a bandaged paw.
-  g.box(3.5, 0.14, 1.75, '#c79f6c', 1.95, 0.11, -2.55); for (const [i, b] of BEDS.entries()) { g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z - 0.32, 0.03, 2, 0.34, 0.03); g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z + 0.28, 0.03, 2, 0.34, 0.03); g.box(0.6, 0.06, 0.1, '#f6f1e6', b.x, 0.36, b.z - 0.02); }
+  g.box(3.5, 0.14, 1.75, '#c79f6c', 1.95, 0.11, -2.55); for (const [i, b] of BEDS.entries()) { g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z - 0.32, 0.03, 1, 0.34, 0.03); g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z + 0.28, 0.03, 1, 0.34, 0.03); g.box(0.6, 0.06, 0.1, '#f6f1e6', b.x, 0.36, b.z - 0.02); }
   for (const x of [0.32, 3.55]) g.box(0.12, 1.9, 0.12, C.timberDark, x, 0.95, -3.5); for (let i = 0; i < 9; i++) g.box(0.37, 0.05, 0.95, i % 2 ? '#f3ead6' : s.main, 0.46 + i * 0.37, 1.86, -3.3, [0.42, 0, 0]);
-  g.at(1.95, 1.42, -2.98, 0, () => { g.cyl(0.33, 0.33, 0.06, 14, '#f8f2e4', 0, 0, 0, [Math.PI / 2, 0, 0]); g.ball(0.13, '#5f9a6a', 0, -0.06, 0.04, 1, 0.9); for (const [x, y] of [[-0.16, 0.06], [-0.05, 0.16], [0.07, 0.16], [0.17, 0.06]]) g.ball(0.055, '#5f9a6a', x, y, 0.04, 1); });
+  g.at(1.95, 1.42, -2.98, 0, () => { g.cyl(0.33, 0.33, 0.06, 14, '#f8f2e4', 0, 0, 0, [Math.PI / 2, 0, 0]); g.ball(0.13, '#5f9a6a', 0, -0.06, 0.04, 0, 0.9); for (const [x, y] of [[-0.16, 0.06], [-0.05, 0.16], [0.07, 0.16], [0.17, 0.06]]) g.ball(0.055, '#5f9a6a', x, y, 0.04, 1); });
   for (const x of [0.32, 3.55]) g.box(0.12, 1.73, 0.12, C.timberDark, x, 0.87, -2.91);
   g.box(3.55, 0.09, 0.09, C.timber, 1.95, 1.64, -2.91);
   for (let i = 0; i < 9; i++) {
@@ -70,7 +70,7 @@ export function playgroundGeo(side: Side) {
   // The barrel without ends.
   g.at(BARREL.x, 0, BARREL.z, 0, () => { const n = 12, R = BARREL.r; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if (Math.sin(a) < -0.8) continue; g.box(0.4, 0.09, BARREL.len, i % 2 ? '#a5744a' : '#94643e', Math.cos(a) * R, 0.55 + Math.sin(a) * R * 0.92, 0, [0, 0, a + Math.PI / 2]); } for (const z of [-0.85, 0.85]) for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; if (Math.sin(a) < -0.7) continue; g.box(0.38, 0.05, 0.14, '#5f6678', Math.cos(a) * (R + 0.06), 0.55 + Math.sin(a) * (R + 0.06) * 0.93, z, [0, 0, a + Math.PI / 2]); } });
   // Sand with treasures in it, a stump for the seesaw, bowls and a ball.
-  g.cyl(1.05, 1.12, 0.14, 14, '#e6cd92', PIT.x, 0.1, PIT.z, undefined, 0.02); for (let i = 0; i < 12; i++) g.lump(0.17, i % 2 ? '#a8abb8' : '#c6c9d4', PIT.x + Math.cos(i * 0.5236) * 1.1, 0.12, PIT.z + Math.sin(i * 0.5236) * 1.1, 0.15, 1, 0.75); g.lump(0.42, '#d9bd7e', PIT.x + 0.5, 0.18, PIT.z - 0.42, 0.12, 1, 0.55); bone(g, PIT.x + 0.62, 0.42, PIT.z - 0.35, 0.6); bone(g, PIT.x - 0.55, 0.22, PIT.z + 0.55, 1.9, 0.9);
+  g.cyl(1.05, 1.12, 0.14, 14, '#e6cd92', PIT.x, 0.1, PIT.z, undefined, 0.02); for (let i = 0; i < 12; i++) g.lump(0.17, i % 2 ? '#a8abb8' : '#c6c9d4', PIT.x + Math.cos(i * 0.5236) * 1.1, 0.12, PIT.z + Math.sin(i * 0.5236) * 1.1, 0.15, 0, 0.75); g.lump(0.42, '#d9bd7e', PIT.x + 0.5, 0.18, PIT.z - 0.42, 0.12, 1, 0.55); bone(g, PIT.x + 0.62, 0.42, PIT.z - 0.35, 0.6); bone(g, PIT.x - 0.55, 0.22, PIT.z + 0.55, 1.9, 0.9);
   g.cyl(0.24, 0.3, PLANK.y - 0.04, 9, '#8a6343', PLANK.x, PLANK.y / 2 - 0.02, PLANK.z); g.cyl(0.24, 0.24, 0.04, 9, '#d8b283', PLANK.x, PLANK.y - 0.03, PLANK.z);
   for (const [x, c] of [[-0.35, s.main], [0.12, s.trim]] as const) { g.cyl(0.2, 0.25, 0.14, 10, c, x - 0.15, 0.13, -1.3); g.cyl(0.16, 0.16, 0.02, 10, '#8a4a2c', x - 0.15, 0.205, -1.3); } g.box(0.07, 1.5, 0.07, C.timberDark, -3.55, 0.75, 3.3); bone(g, -3.2, 1.42, 3.3, 0, 1.3); return g.ground(0.72, 1.4);
 }

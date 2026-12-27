@@ -2,6 +2,7 @@ import { FIELDS, FORESTS, HOMES, dist, inSite } from '../../../shared/map.ts';
 import { localOffset, onPlot, quarter } from '../../../shared/siege.ts';
 import type { P, TowerView } from '../../../shared/types.ts';
 import type { Figure, Task, Tool } from './figure.ts';
+import { look } from './fort.ts';
 import type { Woods } from './nature.ts';
 
 /** What somebody does, where exactly he stands for it, and which way he turns. */
@@ -47,7 +48,11 @@ export function approachStation(h: Walker, dt: number) {
 
 /** Where a worker of this building stands and what he does there. `me` is in the frame of the building. */
 function station(h: Hand, all: Iterable<Hand>, own: TowerView, me: P, time: number): Duty | null {
-  if (own.kind === 'hut') return { task: 'saw', at: { x: own.x - 0.15, z: own.z + 3.95 }, face: Math.PI, tree: -1, key: 'saw' };
+  if (own.kind === 'hut') {
+    // The log and plank stack swap sides between the two mirrored yards.
+    const horse = look('hut', own.x, own.z) ? -.99 : .99;
+    return { task: 'saw', at: { x: own.x + horse, z: own.z + 3.93 }, face: Math.PI, tree: -1, key: 'saw' };
+  }
   if (own.kind === 'quarry') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `m0${own.key}` && h.duty?.key !== `m0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? -0.17 : 1.61), z: own.z - 0.22 }, face: Math.PI + (slot ? 0.1 : -0.1), tree: -1, key: `m${slot}${own.key}` }; }
   // One miner on either side of the mouth, at the seams of ore.
   if (own.kind === 'shaft') { let slot = 0; for (const q of all) if (q !== h && q.duty?.key === `s0${own.key}` && h.duty?.key !== `s0${own.key}`) slot = 1; return { task: 'mine', at: { x: own.x + (slot ? 2.3 : -2.3), z: own.z + 1.59 }, face: Math.PI + (slot ? -0.08 : 0.08), tree: -1, key: `s${slot}${own.key}` }; }
@@ -67,7 +72,7 @@ function station(h: Hand, all: Iterable<Hand>, own: TowerView, me: P, time: numb
   // The miller empties a sack into the hopper and then shovels flour. The baker kneads, bakes and lays out the loaves.
   if (own.kind === 'mill' || own.kind === 'bakery') {
     const t0 = h.duty?.t0 ?? time, t = time - t0, o = own, job = (task: Task, x: number, z: number, face: number): Duty => ({ task, at: { x: o.x + x, z: o.z + z }, face, tree: -1, key: task, t0 });
-    if (own.kind === 'mill') return t < 4.2 ? job('pour', 0.02, 3.28, Math.PI / 2)
+    if (own.kind === 'mill') return t < 4.2 ? job('pour', 0.14, 2.95, Math.PI / 2)
       : job('scoop', own.level ? 0.18 : -0.24, 3.28, -Math.PI / 2);
     // Keep the second baker in his bay even if the first goes out to deliver.
     const key = 'oven' + own.key;

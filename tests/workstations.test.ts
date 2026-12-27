@@ -86,3 +86,52 @@ test('the far baker goes around an occupied kneading station', () => {
   }
   assert.ok(Math.abs(b.x - 3.05) < 0.05);
 });
+
+test('the saw strokes the log across the two mirrored lumber yards', () => {
+  const pos = new THREE.Vector3();
+  const slots = new Set<number>();
+  for (let i = 0; i < 8; i++) {
+    const { v, hands: [h], think } = crew(0);
+    v.kind = 'hut'; v.x = h.px = i; h.fig.kind = i % 4;
+    think(h, 0);
+    const f = h.fig, d = h.duty!;
+    assert.equal(d.task, 'saw');
+    slots.add(Math.round(d.at!.x - i));
+    f.root.position.set(d.at!.x, 0, d.at!.z);
+    f.task = d.task; f.heading = f.root.rotation.y = Math.PI;
+    let min = Infinity, max = -Infinity;
+    for (let frame = 0; frame < 60; frame++) {
+      f.update(1 / 30); f.root.updateMatrixWorld(true);
+      if (frame < 10) continue;
+      const blade = f['tool']!.matrixWorld;
+      pos.set(0, -.14, .18).applyMatrix4(blade);
+      assert.ok(pos.z > 2.5 && pos.y > 1 && pos.y < 1.31);
+      min = Math.min(min, pos.z); max = Math.max(max, pos.z);
+      pos.set(0, -.14, 1.27).applyMatrix4(blade);
+      assert.ok(pos.z < 2.5 && Math.abs(pos.x - d.at!.x) < .75);
+    }
+    assert.ok(max - min > .3);
+  }
+  assert.deepEqual([...slots].sort(), [-1, 1]);
+});
+
+test('the grain sack tips over the hopper at the pouring beat for all four builds', () => {
+  for (let kind = 0; kind < 4; kind++) {
+    const { v, hands: [h], think } = crew(0);
+    v.kind = 'mill';
+    const f = h.fig;
+    f.kind = kind; think(h, 0);
+    const d = h.duty!;
+    assert.equal(d.task, 'pour');
+    f.root.position.set(d.at!.x, 0, d.at!.z);
+    f.heading = f.root.rotation.y = d.face!; f.task = d.task;
+    let pouring = false;
+    f.onBeat = () => { pouring = true; };
+    for (let i = 0; i < 60 && !pouring; i++) f.update(1 / 30);
+    assert.ok(pouring);
+    f.root.updateMatrixWorld(true);
+    const lip = new THREE.Vector3(0, .62, 0).applyMatrix4(f['sack']!.matrixWorld);
+    assert.ok(Math.abs(lip.x - 1.95) < .25 && Math.abs(lip.z - 2.9) < .25);
+    assert.ok(lip.y > 1.85 && lip.y < 2.2);
+  }
+});
