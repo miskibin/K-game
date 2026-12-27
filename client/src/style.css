@@ -397,3 +397,19 @@ bdi { display:inline-flex; align-items:center; }
 .stronghold .goal i { width:30px; height:30px; }
 .stronghold .tip { max-width:270px; padding:8px 12px; line-height:1.4; } .stronghold .tip p { margin:0; } .stronghold .tip .title { display:flex; justify-content:space-between; gap:14px; font-size:15px; margin-bottom:2px; }
 .stronghold .tip kbd { position:static; font-size:12px; padding:0 6px; color:#ffedc8; border:1px solid #cfa96c80; border-radius:4px; } .stronghold .tip .why { margin-top:5px; font-weight:700; }
+
+.stronghold .tab.planning { color:#97eaff; box-shadow:inset 0 -2px #69dbff; }
+.stronghold .card .cancel-hire { pointer-events:auto; top:1px; right:1px; background:#742b19; color:#ffedc8; padding:2px 5px; border-radius:4px; cursor:pointer; }
+.stronghold .order-page { justify-content:flex-start; color:#ffe4ae; font-size:12px; }
+.order-actions { display:grid; gap:4px; flex:none; }
+.order-page button { background:var(--leaf); border:1px solid #6f4a27; color:var(--sepia); border-radius:4px; font-size:12px; font-weight:750; padding:6px 9px; white-space:nowrap; }
+.order-page button:hover { filter:brightness(1.1); }
+.order-list { display:flex; flex:1; min-width:0; max-height:100%; overflow:auto; flex-wrap:wrap; align-items:center; gap:4px; scrollbar-width:thin; }
+.order-list > span { padding-inline:10px; }
+.order-list .job { display:flex; align-items:center; gap:3px; border-radius:5px; background:#213d49; padding-left:5px; border:1px solid #78bbd1; font-weight:700; }
+.order-list .job.ruin { background:#65391d; border-color:#eda452; }
+.order-list .job.train { background:#343d24; border-color:#9bb876; }
+.order-list .job i { width:21px; height:21px; }
+.order-list .job button { color:#fff1cf; background:transparent; padding:5px; border:0; }
+.order-list .job button:last-child { padding:2px 7px; font-size:17px; }
+.order-list .job button:hover { background:#ffffff22; }

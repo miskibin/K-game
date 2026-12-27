@@ -8,6 +8,11 @@ import type { GardenCrop, Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
   crop?: GardenCrop;
+  facing?: number;
+  batch?: number;
+  paidWood?: number;
+  rebuilding?: boolean;
+  previousWall?: Pick<Unit,'built'|'hp'|'level'|'up'|'batch'>;
   tempered?: boolean;
   kit?: Equipment;
   id: number; side: Side; role: Role; alive: boolean; lostAt: number | null; hp: number;
@@ -70,7 +75,7 @@ export class Sim {
   captures: (Capture | null)[];
   traces: Trace[] = [];
   felled: number[];
-  queue: { role: Role; left: number; kit?: Equipment }[][];
+  queue: { id?: number; paid?: Partial<Stock>; role: Role; left: number; kit?: Equipment }[][];
   over: Summary | null = null;
   /** Castle levels, blessings, chests and shrines. */
   forts: number[]; boons: ({ kind: Boon; until: number } | null)[]; chests: P[] = []; chestAt = Infinity; shrines: { ready: number; side: Side; k: number }[];
@@ -169,6 +174,7 @@ export class Sim {
   // ---------- orders ----------
   order(side: Side, o: Order) {
     if (this.over || this.out[side]) return; useMap(this.map);
+    if (o.t === 'undo' || o.t === 'unqueue' || o.t === 'dismiss' || o.t === 'rebuild') return;
     if (o.t === 'patrol' || o.t === 'ping' || o.t === 'rally' || (o.t === 'move' && o.append)) return;
     if (o.t === 'buy') return this.buy(side, o.role);
     if (o.t === 'crown') return this.crown(side, o.id);
@@ -192,15 +198,17 @@ export class Sim {
     for (const u of us) this.drop(u);
     if (o.t === 'move') {
       const c = nearestFree(o), cx = us.reduce((s, u) => s + u.x, 0) / us.length, cz = us.reduce((s, u) => s + u.z, 0) / us.length;
-      const a = Math.atan2(c.x - cx, c.z - cz);
+      const formation = this.hoods ? undefined : o.formation;
+      const a = formation?.angle ?? Math.atan2(c.x - cx, c.z - cz);
       // Whoever finds a way of his own leads: those who come after him join it as far along as they can see. A crowd that stands together needs one search.
       const leads: { u: Unit; way: P[] }[] = [];
-      const places = this.places(us, a);
+      const places = this.places(us, a, formation?.files);
       us.forEach((u, i) => {
+        if (formation) u.facing = a;
         const [f, r] = places[i], sa = Math.sin(a), ca = Math.cos(a);
         u.goal = us.length === 1 ? c : { x: c.x + sa * f + ca * r, z: c.z + ca * f - sa * r };
         const g = nearestFree(u.goal), bit = this.bit(u), end = (way: P[]) => { if (clear(way[way.length - 2] ?? u, g, this.fence, bit)) way[way.length - 1] = g; u.path = way; u.mode = 'walk'; };
-        const close = leads.filter((q) => dist(u, q.u) < 45).sort((p, q) => dist(u, p.u) - dist(u, q.u));
+        const close = leads.filter((q) => dist(u, q.u) < 45 && (!formation || clear(q.way[q.way.length - 2] ?? q.u, g, this.fence, bit))).sort((p, q) => dist(u, p.u) - dist(u, q.u));
         for (const { way } of close) { let k = Math.min(3, way.length - 1); while (k >= 0 && !clear(u, way[k], this.fence, bit)) k--; if (k >= 0) return end(way.slice(k)); }
         // Around a corner from everybody: first to the closest one who knows the way.
         if (close.length) { const to = findPath(u, close[0].u, this.fence, bit); if (to.length && dist(to[to.length - 1], close[0].u) < 2) { const way = [...to, ...close[0].way]; leads.push({ u, way }); return end(way.slice()); } }
@@ -275,7 +283,7 @@ export class Sim {
   limit(side: Side) { return CFG.maxUnits + this.forts[side] * F.units; }
   protected go(u: Unit, p: P) { u.path = findPath(u, p, this.fence, this.bit(u)); u.mode = u.path.length ? 'walk' : 'idle'; }
   /** Forget the current order. */
-  protected drop(u: Unit) { u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
+  protected drop(u: Unit) { if (u.facing !== undefined) u.facing = undefined; u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
   /** The fight is over: back to whatever this unit was doing. */
   protected calm(u: Unit) {
     const post = u.post, auto = u.auto; u.target = null; u.post = null; u.auto = false; u.path = []; u.mode = 'idle';
@@ -316,7 +324,7 @@ export class Sim {
     for (const u of this.units) if (u.alive && ours[u.side] && (u.built > 0 || this.hoods) && (u.role !== 'wall' || u.id % 2)) add(u, u.role === 'tower' ? eye.tower : BUILT.has(u.role) ? eye.house : r);
   }
   /** Where people of a group stand when they arrive: metres forward and sideways. */
-  protected places(us: Unit[], _way: number): [number, number][] { return us.map((_, i) => slot(i)); }
+  protected places(us: Unit[], _way: number, _files?: number): [number, number][] { return us.map((_, i) => slot(i)); }
   /** Those who march together keep together. */
   protected drill(_dt: number) {}
   protected held(_u: Unit) { return false; }
@@ -765,6 +773,7 @@ export class Sim {
   view(side: Side): Snapshot {
     useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
       id: u.id, role: u.role, ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
+      ...(u.facing !== undefined ? { facing: u.facing } : {}),
       ...(u.stance ? { stance: u.stance } : {}),
       crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,
       aim: u.target ? { x: round(u.target.x), z: round(u.target.z), foe: true } : u.path.length ? { x: round(u.path[u.path.length - 1].x), z: round(u.path[u.path.length - 1].z), foe: false } : null,
@@ -800,7 +809,7 @@ export class Sim {
     const events = this.events[side]; this.events[side] = [];
     return {
       time: this.time, side, stock: { food: Math.floor(this.stock[side].food), wood: Math.floor(this.stock[side].wood) },
-      queue: this.queue[side].map((q) => ({ role: q.role, left: round(q.left), ...(q.kit ? {kit:q.kit} : {}) })), units, foes, mates, towers, out: [...this.out], weather: this.weather,
+      queue: this.queue[side].map((q) => ({ ...(q.id ? {id:q.id} : {}), role: q.role, left: round(q.left), ...(q.kit ? {kit:q.kit} : {}) })), units, foes, mates, towers, out: [...this.out], weather: this.weather,
       chests: this.chests.filter((c) => this.sees(side, c)).map((c) => ({ x: round(c.x), z: round(c.z) })), shrines: this.shrines.map((q, i) => ({ rest: Math.ceil(Math.max(0, q.ready - this.time)), k: this.sees(side, SHRINES[i]) ? round(q.k) : 0 })),
       boon: this.boons[side] && this.boons[side]!.until > this.time ? { kind: this.boons[side]!.kind, left: Math.ceil(this.boons[side]!.until - this.time) } : null, castle: this.forts[side], castles: this.sides.map((s) => (this.sees(side, HOMES[s]) ? this.forts[s] : null)), limit: this.limit(side),
       hamlets: HAMLETS.map((h, i) => {

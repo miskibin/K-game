@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { idleWorkshop } from '../client/src/recruitment.ts';
+import { Siege } from '../shared/siege.ts';
+import { availableSoldier, idleWorkshop } from '../client/src/recruitment.ts';
 import type { TowerView } from '../shared/types.ts';
 
 const barracks: TowerView = { kind: 'barracks', side: 0, id: 1, key: 't1', x: 0, z: 0, rot: 0, level: 0, hp: 1, built: 1, up: null };
@@ -23,4 +24,14 @@ test('prefer surplus arms to temporary shortages and never target a working or e
   assert.equal(pick({ ...dry, kind: 'hut', lack: 'wood' })?.kind, 'hut');
   assert.equal(pick({ ...smith, full: false }, { ...smith, crew: [0, 1] }, { ...smith, side: 1 }, { ...smith, id: null },
     { ...dry, kind: 'mill' }, { ...dry, kind: 'bakery' }, { ...dry, kind: 'inn' }, { ...dry, kind: 'armorer' }), undefined);
+});
+
+test('select idle soldiers leaves guards, garrisons, patrols, reserves and marching units in place',()=>{
+  const units=new Siege(7).view(0).units, soldier=units.find(u=>u.role==='knight')!;
+  assert.ok(availableSoldier(soldier));
+  assert.ok(!availableSoldier(units.find(u=>u.role==='king')!));
+  const assignments: Partial<typeof soldier>[] = [
+    {guard:true}, {high:true}, {patrol:true}, {route:[{x:1,z:2}]}, {stance:'hold'}, {mode:'walk'}, {mode:'fight'},
+  ];
+  for (const assignment of assignments) assert.ok(!availableSoldier({...soldier,...assignment}));
 });
