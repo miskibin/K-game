@@ -50,7 +50,7 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 
 **Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i własny styl. Na poziomie normalnym i trudnym Gromisław wcześnie wysyła zwiad, napada na odsłonięte warsztaty i korzysta z okazji do ataku na króla. Hrabina obstawia przeprawy i ostrożniej wybiera drogę po stratach. Baron Lichwa wcześniej rozbudowuje produkcję chleba i szykuje katapultę, gdy zwiad doniesie o basztach.
 
-**Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Przy spadku wydajności najpierw wyłącza najdroższe dodatki, zamiast od razu obniżać rozdzielczość.
+**Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Ultra zachowuje pełną jakość nawet przy spadku płynności. W trybie Twierdza gra może wtedy zaproponować przejście na „Wysoką”. Zmiana wymaga Twojej zgody.
 
 ![Dolina](reference/gra.jpg)
 

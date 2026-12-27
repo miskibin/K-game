@@ -132,6 +132,17 @@ export class Screens {
       el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table(),m.game)), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 
+  suggestHigh(back: () => void) {
+    const dialog = el('dialog', { class: 'panel sheet', 'aria-labelledby': 'quality-title', oncancel: back },
+      el('h2', { id: 'quality-title' }, tr('Płynność gry')),
+      el('p', {}, tr('Na ustawieniu Ultra gra traci płynność. Przejście na wysoką jakość może pomóc.')),
+      el('div', { class: 'row' },
+        btn(tr('Zostaw Ultra'), back, 'main', { autofocus: true }),
+        btn(tr('Zmień na wysoką'), () => { this.p.quality = 'high'; this.a.prefs(this.p); back(); })));
+    this.show('quality', 'mid', dialog);
+    dialog.showModal();
+  }
+
   settings(back: () => void) {
     const slide = (label: string, key: 'music' | 'sfx' | 'world' | 'voices') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
     const check = (label: string, key: 'mute' | 'edge') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };

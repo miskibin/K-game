@@ -9,7 +9,7 @@ import { lanternSites } from '../client/src/world/wildLights.ts';
 import { Piece } from '../client/src/world/fort.ts';
 import { nightfall, setLandscape } from '../client/src/world/turf.ts';
 
-test('local lighting follows dusk only on full Siege Ultra, including adaptive changes', () => {
+test('local lighting follows dusk only on full Siege Ultra, including manual preset changes', () => {
   setLandscape(true, 'ultra');
   assert.equal(nightfall(.4), 0);
   assert.ok(nightfall(.7) > 0 && nightfall(.7) < 1);

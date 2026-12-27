@@ -24,7 +24,7 @@ import { crowd } from './crowd.ts';
 import { drawIcons } from './portraits.ts';
 import { Post } from './post.ts';
 import { Reach } from './reach.ts';
-import { qualityAt, type Quality } from './quality.ts';
+import { QualityPace, qualityAt, type Quality } from './quality.ts';
 import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
@@ -180,20 +180,16 @@ export class Stage {
     }
   }
 
-  /** Steps down on its own when frames take too long: Ultra extras first, then resolution and contact shadows. Later it tries to step back up, once per level. */
-  private slow = 0; private calmFor = 0; private floor = 0; private frames = 0; private spent = 0; private step = 0;
-  private pace(dt: number) {
-    if (document.hidden || dt > 0.09 && this.clock < 4) return; this.frames++; this.spent += dt; if (this.spent < 1.5) return; const ms = (this.spent / this.frames) * 1000; this.frames = 0; this.spent = 0;
-    this.slow = ms > 23 ? this.slow + 1 : 0; this.calmFor = ms < 17.6 ? this.calmFor + 1 : 0;
-    if (this.slow >= 2 && this.step < 4 && this.clock > 5) { this.step++; this.slow = this.calmFor = 0; this.resize(); } else if (this.calmFor >= 10 && this.step > this.floor) { this.step--; this.floor = this.step + 1; this.calmFor = 0; this.resize(); }
-  }
-  setQuality(q: Quality) { this.step = this.floor = this.slow = this.calmFor = 0;
+  private pace = new QualityPace();
+  get suggestHigh() { return this.quality === 'ultra' && this.pace.suggestHigh; }
+  setQuality(q: Quality) {
+    this.pace = new QualityPace();
     this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0;
     this.sun.castShadow = size > 0; if (size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.fx?.mists.forEach((m) => { m.visible = q !== 'low'; }); this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.step);
+    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.pace.step);
     setLandscape(OPEN, effective.tier);
     if (this.lush) this.lush.visible = effective.lush;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * effective.ratio);
@@ -243,9 +239,12 @@ export class Stage {
     return { x, z };
   }
 
-  update(dt: number) {
+  update(dt: number, playing: boolean) {
     this.outposts.update(this.gameTime());
-    U.uTime.value += dt; this.clock += dt; this.pace(dt);
+    U.uTime.value += dt; this.clock += dt;
+    const step = this.pace.step;
+    if (!document.hidden || this.quality === 'ultra') this.pace.sample(dt, this.quality, this.clock, playing && !document.hidden);
+    if (step !== this.pace.step) this.resize();
     const g = this.goal, c = this.cam, k = 1 - Math.exp(-dt * 9);
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;

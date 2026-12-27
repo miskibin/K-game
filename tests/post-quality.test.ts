@@ -1,18 +1,40 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { landscape, setLandscape, turf } from '../client/src/world/turf.ts';
-import { qualityAt, type Quality } from '../client/src/world/quality.ts';
+import { QualityPace, qualityAt, type Quality } from '../client/src/world/quality.ts';
 
-test('Ultra drops expensive effects and lush detail before lowering resolution', () => {
-  assert.deepEqual(qualityAt('ultra', 0), { ratio: 1, tier: 'ultra', lush: true });
-  assert.deepEqual(qualityAt('ultra', 1), qualityAt('high', 0));
-  assert.equal(qualityAt('ultra', 2).ratio, 0.85);
-  assert.equal(qualityAt('ultra', 2).tier, 'fine');
+test('sustained slow frames suggest High without ever reducing Ultra', () => {
+  const pace = new QualityPace();
+  const frames = (n: number, dt = .025, playing = true) => {
+    for (let i = 0; i < n; i++) pace.sample(dt, 'ultra', 10, playing);
+    assert.equal(pace.step, 0);
+    assert.deepEqual(qualityAt('ultra', pace.step), { ratio: 1, tier: 'ultra', lush: true });
+  };
+  frames(500, .025, false);
+  assert.equal(pace.suggestHigh, false);
+  frames(200);
+  assert.equal(pace.suggestHigh, false);
+  frames(300, .01);
+  frames(200);
+  assert.equal(pace.suggestHigh, false);
+  frames(1000);
+  assert.equal(pace.suggestHigh, true);
+  frames(1, .025, false);
+  assert.equal(pace.suggestHigh, false);
+  assert.deepEqual(qualityAt('ultra', 4), qualityAt('ultra', 0));
+});
+
+test('High still adapts and recovers after a sustained change in frame time', () => {
+  const pace = new QualityPace();
+  for (let i = 0; i < 130; i++) pace.sample(.025, 'high', 10, true);
+  assert.equal(pace.step, 1);
+  for (let i = 0; i < 1800; i++) pace.sample(.01, 'high', 10, true);
+  assert.equal(pace.step, 0);
 });
 
 test('each adaptive step can only reduce or maintain cost settings', () => {
   const ranks = ['plain', 'basic', 'fine', 'ultra'];
-  for (const q of ['low', 'medium', 'high', 'ultra'] as Quality[]) {
+  for (const q of ['low', 'medium', 'high'] as Quality[]) {
     for (let step = 1; step <= 4; step++) {
       const current = qualityAt(q, step), previous = qualityAt(q, step - 1);
       assert.ok(current.ratio <= previous.ratio);
@@ -23,7 +45,7 @@ test('each adaptive step can only reduce or maintain cost settings', () => {
   }
 });
 
-test('only full Ultra on open maps uses the meadow and reuses its mipmaps after fallback', () => {
+test('only full Ultra on open maps uses the meadow and reuses its mipmaps after a manual switch to High', () => {
   const full = qualityAt('ultra', 0).tier;
   setLandscape(false, full);
   setLandscape(true, qualityAt('high', 0).tier);
@@ -33,7 +55,7 @@ test('only full Ultra on open maps uses the meadow and reuses its mipmaps after 
   assert.equal(landscape.value, true);
   const texture = turf.value;
   assert.ok(texture && texture.generateMipmaps);
-  setLandscape(true, qualityAt('ultra', 1).tier);
+  setLandscape(true, qualityAt('high', 0).tier);
   assert.equal(landscape.value, false);
   setLandscape(true, full);
   assert.equal(turf.value, texture);
