@@ -40,7 +40,7 @@ import { villagePlots } from '../../shared/plots.ts';
 
 type Place = Build | 'wall';
 /** The building bar: what feeds the castle, then the castle itself. */
-const S = CFG.siege, HARMLESS: Role[] = ['peasant', 'ram', 'catapult', 'dog'];
+const S = CFG.siege, HARMLESS: Role[] = ['peasant', 'medic', 'ram', 'catapult', 'dog'];
 /** A dashed line on the ground around the castle. */
 function borderGeo(c: P, r: number) {
   const n = 240, at: number[] = []; for (let i = 0; i < n; i++) if (i % 4 < 3) { const q = [i, i + 1].flatMap((k) => [r - 0.4, r + 0.4].map((d) => { const a = (k / n) * Math.PI * 2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; return [x, standY(x, z) + 0.35, z]; })); at.push(...q[0], ...q[1], ...q[2], ...q[1], ...q[3], ...q[2]); }
@@ -299,7 +299,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'chest': this.sfx.chest(); if (e.gift !== 'wolves') this.sfx.voices.news('news-chest'); fx.burst(e.x, e.z, '#ffd84a', 26, 8); if (e.gift === 'food' || e.gift === 'wood') this.pops.push({ x: e.x, z: e.z, t: performance.now(), el: `+${e.n}`, kind: e.gift }); else h.toast(e.gift === 'knight' ? tr('W skrzyni czekał rycerz!') : e.gift === 'wolves' ? tr('Zasadzka! Wilki!') : tr('Magiczna skrzynia!'), e.gift === 'wolves' ? 'bad' : 'good'); break;
       case 'boon': if (e.mine) { this.sfx.flag(true); this.comment('news-boon', 0.55); h.big(T.BOON[e.kind][0], T.BOON[e.kind][1]); for (const a of this.actors.values()) if (a.mine) fx.pulse(a.x, a.z, 0.5, 2.6, 0.9, T.BOON_COLOR[e.kind]); } else { h.toast(`${this.nameOf(e.side)}: ${T.BOON[e.kind][0].toLowerCase()}`, this.friend(e.side) ? 'good' : 'bad'); if (!this.friend(e.side)) this.sfx.horn(); } break;
       case 'fallen': { const own = e.side === this.side, name = this.nameOf(e.side); this.sfx.found(); this.stage.shake(0.4); if (own) this.selected.clear(); h.big(own ? T.fell(this.realms[e.side].look.queen) : tr('{name}: koniec panowania', { name }), own ? tr('Możesz oglądać dalej albo wyjść z menu') : this.friend(e.side) ? tr('Sojusznik odpadł') : tr('Jeden rywal mniej')); h.ping(HOMES[e.side], '#ffd15c'); break; }
-      case 'vet': this.sfx.coin(); this.comment('news-vet', 0.25); fx.pulse(e.x, e.z, 0.5, 3, 0.9, '#ffd15c'); h.toast(tr('{role} zostaje weteranem', { role: T.ROLE[e.role] }), 'good'); break;
+      case 'cure': fx.burst(e.x, e.z, '#7be08a', 5, 3); fx.pulse(e.x, e.z, 0.4, 1.7, 0.7, '#7be08a'); break;
+      case 'vet': this.sfx.coin(); this.praise(); fx.pulse(e.x, e.z, 0.5, 3, 0.9, '#ffd15c'); h.toast(tr('{role} zostaje weteranem', { role: T.ROLE[e.role] }), 'good'); break;
       case 'weather': if (e.kind === 'rain' || e.kind === 'storm') fx.clear(); break;
       case 'slain': if (!BUILT.has(e.role) && e.role !== 'dog') this.stage.traces.fell(e, e.role === 'knight'); if (e.role === 'dog') { fx.burst(e.x, e.z, '#e8d8b0', 12, 5); this.sfx.fall(this.near(e) * 0.4); const a = this.dying.find((q) => q.fig.role === 'dog' && dist(q, e) < 3); if (a) this.yelp(a, 0.9); break; } if (e.role === 'house' || e.role === 'lair') { if (e.role === 'lair') h.toast(tr('Jaskinia zburzona'), 'good'); break; } if (e.role === 'barracks' || e.role === 'cottage' || e.role === 'catapult' || e.role === 'ram' || e.role === 'hut' || e.role === 'farm' || e.role === 'quarry' || e.role === 'mill' || e.role === 'bakery' || e.role === 'shaft' || e.role === 'smithy' || e.role === 'inn' || e.role === 'market' || e.role === 'brewery' || e.role === 'hopyard' || e.role === 'orchard' || e.role === 'playground') { fx.burst(e.x, e.z, '#a5815a', 34, 9); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); if (e.mine || (e.role !== 'ram' && e.role !== 'catapult')) h.toast(e.role === 'ram' ? tr('Taran stracony') : `${T.ROLE[e.role]}: ${e.mine ? tr('strata') : tr('zburzone')}`, this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } if (e.role === 'wall' || e.role === 'gate') { fx.burst(e.x, e.z, '#a5815a', 16, 6); this.sfx.crash(this.near(e) * 0.7); if (e.mine) h.ping(e, '#ff6a70'); break; } if (isBeast(e.role)) { fx.burst(e.x, e.z, '#c9b48a', e.role === 'troll' ? 34 : 10, e.role === 'troll' ? 10 : 5); this.sfx.fall(this.near(e) * (e.role === 'troll' ? 1 : 0.5)); if (e.role === 'troll') { this.sfx.voices.world('troll-die', 0.8 * Math.max(0.4, this.near(e)), 0); this.stage.shake(0.5 * this.near(e)); h.toast(tr('Troll pokonany!'), 'good'); } break; } if (e.role === 'tower') { fx.burst(e.x, e.z, '#cdb79a', 30, 7); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); h.toast(e.mine ? tr('Strażnica stracona') : tr('Strażnica zburzona'), this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } fx.soul(e.x, e.z, uiOf(e.side)); if (e.mine || !this.friend(e.side)) this.tally[e.mine ? 1 : 0]++; fx.burst(e.x, e.z, '#c9b48a', 8); this.sfx.fall(this.near(e)); this.sfx.voices.world('cry-die', (this.siege ? 0.16 : 0.095) * this.near(e), this.siege ? 0.55 : 1.55, 0.95 + Math.random() * 0.1); break;
       case 'found': this.sfx.found(); h.big(this.duel ? T.itIs(this.realms[this.rivals()[0]].look.queen) : tr('Tu jest wrogi władca!'), ''); h.ping(e, '#ffd15c'); break;
@@ -615,12 +616,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Dots and health bars that float above heads. Rivals show a hood until they are recognised. */
   labels(): Mark[] {
-    const out: Mark[] = [];
+    const out: Mark[] = [], one = this.siege && this.selected.size === 1 ? this.primary() : null, asked = this.hot?.mine ?? one, lord = asked?.role === 'templar' ? asked : null;
     for (const a of this.actors.values()) {
       const r = a.fig.role, u = a.mine ?? a.foe ?? a.mate; if (!u) continue;
       const p = this.stage.project(a.x, a.fig.root.position.y + (r === 'troll' ? 7.4 : r === 'ram' ? 5.6 : r === 'rider' ? 5.9 : r === 'wolf' ? 3.2 : a.fig.role === 'dog' ? 2.3 : 4.3), a.z); if (!p.ok) continue;
       const m = a.mine, sel = !!m && this.selected.has(m.id), hp = u.hp ?? 1, role = u.role ?? 'unknown';
-      out.push({ x: p.x, y: p.y, side: m ? this.side : isBeast(role as Role) ? -1 : (a.foe ?? a.mate)!.side, role, hp: hp < 1 || sel ? hp : null, faint: !a.foe, sel, warn: !!m && (m.outside > 0 || (m.role === 'king' && !m.masked && !this.siege)), shield: !!m?.shield, vet: !!u.vet });
+      out.push({ x: p.x, y: p.y, side: m ? this.side : isBeast(role as Role) ? -1 : (a.foe ?? a.mate)!.side, role, hp: hp < 1 || sel ? hp : null, faint: !a.foe, sel, warn: !!m && (m.outside > 0 || (m.role === 'king' && !m.masked && !this.siege)), shield: !!m?.shield, vet: !!u.vet, ward: !!m?.ward && (m === asked || (!!lord && dist(m, lord) < S.ward.radius)) });
     }
     for (const { t, v } of this.keeps.values()) if ((v.hp < 1 && v.built === 1) || (v.id !== null && v.id === this.tower)) { const p = this.stage.project(v.x, t.root.position.y + t.top + 4, v.z); if (p.ok) out.push({ x: p.x, y: p.y, side: v.side, role: 'tower', hp: v.hp, bare: true }); }
     this.stand.forEach((q, i) => { const hp = this.stage.stands?.hp(i) ?? 1; if (hp >= 1 || hp <= 0) return; const p = this.stage.project(q.x, 9, q.z); if (p.ok) out.push({ x: p.x, y: p.y, side: -1, role: 'tower', hp, bare: true }); });
@@ -702,7 +703,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (e.code === 'KeyZ') this.temper();
       else if (e.code === 'KeyR') this.retreat();
       else if (e.code === 'Delete') this.raze();
-      else if (e.code === 'KeyQ') this.pickRoles(FIGHTERS);
+      else if (e.code === 'KeyQ') this.pickRoles(this.siege ? [...FIGHTERS, 'medic'] : FIGHTERS);
       else if (e.code === 'Home') { e.preventDefault(); this.stage.north(); }
       else if (e.code === 'KeyF') this.idlers();
       else if (e.code === 'KeyH') this.castle();
@@ -771,6 +772,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.placing && this.siege && this.selected.size === 1) {
       const u = this.primary();
       if (u?.role === 'catapult') { this.reach.visible = true; this.ringAt(u, CFG.reach.catapult, '#ffe2a0'); return; }
+      if (u?.role === 'templar') { this.reach.visible = true; this.ringAt(u, S.ward.radius, '#fff1cf'); return; }
       if (u?.role === 'archer') {
         this.reach.visible = true;
         this.ringAt(u, CFG.reach.archer + (u.high ? S.highReach : 0), '#ffe2a0');
@@ -877,7 +879,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   cancel() { if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   /** Somebody from the selection answers. The king speaks only for himself. */
   /** Who of these answers. The witch keeps silent. */
-  private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }
+  private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' || r === 'medic' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }
   private answer(o: Order, ids: number[]) {
     const who = this.speaker(ids), cue = o.t === 'gather' ? (o.site < FIELDS.length ? 'food' : 'wood') : o.t === 'build' || o.t === 'wall' || o.t === 'help' ? 'build' : o.t === 'attack' ? 'attack' : o.t === 'guard' ? 'guard' : 'go'; if (!who || o.t === 'stop') return;
     // Only peasants have words for work, so the others answer as if they were sent somewhere.
@@ -889,6 +891,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const time = this.snap!.time;
     if (time >= this.nextComment && this.sfx.voices.reply(line, chance)) this.nextComment = time + 35;
   }
+  /** Veterans come in dozens during a long war. The advisor marvels at one now and then, and the others get only the sign on the screen. */
+  private nextPraise = 0;
+  private praise() { const time = this.snap!.time; if (time < this.nextPraise) return; this.nextPraise = time + 45; const before = this.nextComment; this.comment('news-vet', 0.3); if (this.nextComment !== before) this.nextPraise = time + 240; }
   /** The own ruler has a weakness for dachshunds: words in a bubble, spoken when they are recorded, and a gesture. `due` waits until the others have finished talking. */
   private saying: { text: string; until: number } | null = null; private due: { cue: keyof typeof T.RULERS.king; from: number; by: number } | null = null; private spoke = new Map<string, { n: number; at: number }>(); private fuss: { task: Task; at: P | null; until: number } | null = null; private fondness = 25;
   private get monarch() { for (const a of this.actors.values()) if (a.mine?.role === 'king') return a; return null; }
@@ -928,6 +933,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private audibleSide = (side: Side) => this.friend(side);
   private workshopTimer = 0;
   private gossip = 20;
+  /** In the stronghold a village grumbles once in about a minute and a half. In between one hears its animals. */
+  private nextHearsay = 0;
+  private hearsay() { if (!this.siege) return true; if (this.clock < this.nextHearsay) return false; this.nextHearsay = this.clock + 75 + Math.random() * 45; return true; }
   /** Now and then the world makes itself heard: village talk and animals close to the middle of the picture. */
   private murmur = 6;
   private overhear(dt: number) {
@@ -940,11 +948,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
     }
     if (this.siege && (this.gossip -= dt) < 0) {
-      this.gossip = 24 + Math.random() * 18; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30 + earshot(c.d)), a = near[Math.floor(Math.random() * near.length)];
-      if (a && !this.battle() && !this.sfx.voices.talking) { this.sfx.voices.world(this.mood(a), 0.33 * this.near(a), 20); this.murmur = Math.max(this.murmur, 9); }
+      this.gossip = 40 + Math.random() * 30; const c = this.stage.cam, near = [...this.actors.values()].filter((a) => this.worker(a) && dist(a, c) < 30 + earshot(c.d)), a = near[Math.floor(Math.random() * near.length)];
+      if (a && !this.battle() && !this.sfx.voices.talking) { const mood = this.mood(a); if (mood !== 'life-village' || this.hearsay()) { this.sfx.voices.world(mood, 0.33 * this.near(a), 45); this.murmur = Math.max(this.murmur, 9); } }
     }
     if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (this.battle() || (this.siege && v.talking)) return;
-    const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', this.siege ? 0.32 * this.near(HAMLETS[i]) : 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
+    const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible && this.hearsay()) { v.world('life-village', this.siege ? 0.32 * this.near(HAMLETS[i]) : 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
     const kind = this.stage.fauna.nearest(c, 26); if (kind) v.world(voiceOf(kind), 0.34 * Math.max(0.35, 1 - c.d / 170), 4, 0.95 + Math.random() * 0.1);
   }
   refresh() { this.greet(); if (this.snap) this.hud.update(this.snap, this); }
@@ -1078,9 +1086,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!this.mouse.in || this.hud.modal() || this.drag?.on || this.pan?.moved) return this.hud.tip(null);
     if (document.elementFromPoint(this.mouse.x, this.mouse.y) !== this.stage.renderer.domElement) return this.hud.tip(null);
     const a = this.actorAt(this.mouse.x, this.mouse.y), u = this.primary(), act = (t: string) => (u ? `<em>${tr('Prawy: {what}', { what: t })}</em>` : ''), m = this.mouse; this.hot = a;
-    if(a?.mine?.kit){
-      const kit=a.mine.kit;
-      return this.hud.tip(`<b>${T.ROLE[a.mine.role]} · ${T.GOODS[kit][0]}</b>${T.equipmentTip(kit)}`,m);
+    if (a?.mine && (a.mine.kit || a.mine.ward || a.mine.role === 'templar' || a.mine.role === 'medic')) {
+      const { kit, role, ward } = a.mine, less = Math.round(100 * (1 - S.ward.take)), n = role === 'templar' ? this.snap!.units.filter((q) => q.ward && dist(q, a.mine!) < S.ward.radius).length : 0, lines: string[] = [];
+      if (kit) lines.push(T.equipmentTip(kit)); if (ward) lines.push(tr('Osłania go templariusz: obrażenia mniejsze o {n}%', { n: less })); if (n) lines.push(tr('Osłania teraz: {n}. Ich obrażenia są mniejsze o {less}%', { n, less })); if (role === 'medic' || (role === 'templar' && !n && !kit)) lines.push(T.SKILL[role]);
+      return this.hud.tip(`<b>${T.ROLE[role]}${kit ? ` · ${T.GOODS[kit][0]}` : ''}</b>${lines.map((q) => `<p>${q}</p>`).join('')}`, m);
     }
     if (a?.mine) return this.hud.tip(u && a.mine.role === 'king' && u.role !== 'king' ? act(this.queen ? tr('strzeż królowej') : tr('strzeż króla')) : null, m);
     if (a?.foe) { const r = a.foe.role; return this.hud.tip(`<b>${isBeast(r) ? T.ROLE[r!] : r ? `${r === 'king' ? T.ruler(this.realms[a.foe.side]?.look.queen) : T.ROLE[r]}: ${this.label(a.foe.side)}` : tr('Kto to?')}</b>${isBeast(r) || r === 'dog' ? T.SKILL[r!] : ''}${act(tr('atakuj'))}`, m); }

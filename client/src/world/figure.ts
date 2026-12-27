@@ -54,7 +54,7 @@ const sack = () => new Geo(9).lump(0.56, '#d8b36a', 0, 0, 0, 0.1, 1, 0.95, 0.06,
 const oreLoad = () => { const g = new Geo(9); g.box(0.95, 0.4, 0.66, '#7a5846', 0, -0.1, 0); for (const k of [-1, 1]) { g.box(1.02, 0.08, 0.72, '#5a6072', 0, 0.04 + k * 0.1 - 0.08, 0); g.box(0.12, 0.09, 0.5, '#8a6448', k * 0.54, 0.02, 0); } for (const [x, y, z, r, c] of [[-0.26, 0.2, 0.05, 0.25, '#a4553a'], [0.24, 0.2, -0.05, 0.27, '#8a4632'], [0, 0.36, 0.04, 0.24, '#b8694a'], [0.05, 0.18, 0.22, 0.17, '#6f6a78']] as const) g.lump(r, c, x, y, z, 0.2, 0, 0.85); for (const [x, y, z] of [[-0.2, 0.42, 0.14], [0.26, 0.42, 0.05], [0.04, 0.55, 0.12]]) g.box(0.13, 0.06, 0.09, '#d9dce8', x, y, z, [0.3, 0.5, 0.2]); return g.build(); };
 const armsLoad = () => { const g = new Geo(9); const blade = (x: number, y: number, z: number, a: number) => g.at(x, y, z, a, () => { g.box(0.12, 0.035, 1.25, '#c9cfdd', 0, 0, 0.3); g.box(0.44, 0.08, 0.09, C.gold, 0, 0, -0.35); g.cyl(0.045, 0.045, 0.34, 6, '#5b3d2f', 0, 0, -0.54, [Math.PI / 2, 0, 0]); g.ball(0.075, C.gold, 0, 0, -0.75, 1); }); blade(-0.12, 0, 0.1, 0.05); blade(0.12, 0.05, 0, -0.06); blade(0, 0.13, 0.16, 0.02); for (const x of [-0.06, 0.08]) { g.cyl(0.035, 0.035, 2.5, 6, '#8a6343', x, 0.22, 0, [Math.PI / 2, 0, 0]); g.loft([[x, 0.22, 1.2, 0.05], [x, 0.22, 1.36, 0.1, 0.05], [x, 0.22, 1.75, 0.01]], 6, '#c9cfdd'); } for (const z of [-0.2, 0.7]) g.box(0.52, 0.36, 0.1, '#8a5a34', 0, 0.09, z); return g.build(); };
 const blocks = () => { const g = new Geo(9); g.box(0.85, 0.6, 0.6, '#b4b7c3', 0, 0, 0, undefined, 0.06).box(0.6, 0.5, 0.5, '#8f93a2', 0.08, 0.52, 0, [0, 0.3, 0], 0.06).box(1, 0.1, 0.1, '#8a6a42', 0, -0.36, 0.2); return g.build(); };
-type Who = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'archer' | 'bomber' | 'spear' | 'rider';
+type Who = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'archer' | 'bomber' | 'spear' | 'rider';
 const armoured = (role: Role | null) => role === 'knight' || role === 'templar';
 const LINEN = '#fff1cf', CROSS = '#ba2237';
 /** A small round bomb with a lit fuse. */
@@ -62,7 +62,7 @@ function bomb(g: Geo, r: number, x: number, y: number, z: number, lit = false) {
 /** Boot and trouser leg; under a cloak only the dark boot shows. The shin hangs from the knee, the thigh from the hip. */
 const HIP = 1.02, KNEE = 0.54;
 function leg(role: Who | null, thigh: boolean) {
-  const g = new Geo(3), [boot, cloth] = { king: ['#4a2f2a', '#d9cfbf'], knight: ['#7d8498', '#959cb0'], templar: ['#4c5467', '#697486'], thief: ['#2a2530', '#3a3541'], witch: ['#2a2036', '#3a2a4a'], peasant: ['#5a4030', '#7d6a50'], archer: ['#4a3426', '#6d6248'], bomber: ['#3a2c26', '#75593f'], spear: ['#5b4130', '#77705f'], rider: ['#c08a34', '#8a2f2f'], none: ['#2a2028', '#2a2028'] }[role ?? 'none'];
+  const g = new Geo(3), [boot, cloth] = { king: ['#4a2f2a', '#d9cfbf'], knight: ['#7d8498', '#959cb0'], templar: ['#4c5467', '#697486'], medic: ['#5a4030', '#c9bfa6'], thief: ['#2a2530', '#3a3541'], witch: ['#2a2036', '#3a2a4a'], peasant: ['#5a4030', '#7d6a50'], archer: ['#4a3426', '#6d6248'], bomber: ['#3a2c26', '#75593f'], spear: ['#5b4130', '#77705f'], rider: ['#c08a34', '#8a2f2f'], none: ['#2a2028', '#2a2028'] }[role ?? 'none'];
   if (thigh) { g.at(0, -HIP, 0, 0, () => { g.loft([[0, 0.46, 0.01, 0.1, 0.1], [0, 0.54, 0.02, 0.145, 0.155], [0, 0.8, 0.02, 0.17, 0.18], [0, 1.08, 0, 0.2, 0.2]], 8, cloth); if (armoured(role)) g.loft([[0, 0.62, 0.05, 0.155, 0.15], [0, 0.95, 0.05, 0.19, 0.18]], 8, '#8b92a6'); }); return g.build(); }
   g.at(0, -KNEE, 0, 0, () => {
     g.loft([[0, 0.1, -0.14, 0.1, 0.09], [0, 0.1, 0.06, 0.13, 0.11], [0, 0.075, 0.24, 0.125, 0.075], [0, 0.06, 0.35, 0.07, 0.04]], 7, boot); g.box(0.24, 0.04, 0.5, '#1d181c', 0, 0.02, 0.08);
@@ -71,7 +71,7 @@ function leg(role: Who | null, thigh: boolean) {
   }); return g.build();
 }
 
-const HAIR: Record<Who, string> = { king: '#80705f', knight: '#5a3d2b', templar: '#503020', thief: '#2e2730', witch: '#a9a5b8', peasant: '#96673a', archer: '#6b4a30', bomber: '#c0562a', spear: '#8a5a34', rider: '#4a3226' };
+const HAIR: Record<Who, string> = { king: '#80705f', knight: '#5a3d2b', templar: '#503020', medic: '#8d8a86', thief: '#2e2730', witch: '#a9a5b8', peasant: '#96673a', archer: '#6b4a30', bomber: '#c0562a', spear: '#8a5a34', rider: '#4a3226' };
 /** Head with a chin, a nose and real eyelids. The neck is the origin. */
 function face(g: Geo, role: Who, v = 0, dyed?: string, lady = false) {
   const hair = role === 'peasant' ? [HAIR.peasant, '#5a3a2a', '#7a7268', '#b5602e'][v]   : dyed ?? HAIR[role], pale = role === 'witch' ? '#cfae98' : role === 'peasant' ? [C.skin, '#e2b594', '#c98f6c', '#ecc3a2'][v] : C.skin, shade = '#b98768';
@@ -132,6 +132,14 @@ export function costume(role: Who, s: Skin, what: 'both' | 'body' | 'head' = 'bo
     g.cyl(0.385, 0.41, 0.17, 14, s.main, 0, 1.27, 0); g.loft([[0.16, 1.24, 0.36, 0.08, 0.04], [0.2, 0.9, 0.5, 0.09, 0.03], [0.22, 0.62, 0.64, 0.1, 0.02]], 5, s.main); for (const [x, c] of [[-0.3, '#5ac8a0'], [-0.18, '#d06a8a']] as const) { g.ball(0.075, c, x, 1.08, 0.4, 1); g.cyl(0.03, 0.03, 0.08, 5, '#d8cba8', x, 1.17, 0.39); }
     for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.35; g.at(Math.sin(a) * 0.8, 0.36, Math.cos(a) * 0.76, a, () => g.box(0.1, 0.1, 0.03, s.trim, 0, 0, 0, [-0.4, 0, 0.785])); }
     skin(g, ring(14, 1.68, 0.62, 0.52, 0.08), ring(14, 1.92, 0.5, 0.43, 0.05), s.main); skin(g, ring(14, 1.92, 0.5, 0.43, 0.05), ring(14, 2.18, 0.26, 0.25, 0.02), s.main, 1.08); g.ball(0.085, C.cyan, 0, 1.92, 0.46, 1); g.cyl(0.11, 0.11, 0.04, 8, C.gold, 0, 1.92, 0.43, [1.4, 0, 0]);
+  } else if (role === 'medic') {
+    // A long pale gown, an apron with a green cross, a mantle in team colours and a satchel full of herbs and bandages.
+    body(g, [[0.16, 0.8, 0.76, 0.1], [0.45, 0.7, 0.66, 0.08], [0.9, 0.52, 0.47, 0.05], [1.2, 0.38, 0.33, 0.02], [1.55, 0.45, 0.36, 0], [1.8, 0.45, 0.34, 0], [2.14, 0.19, 0.18, 0]], [s.main, '#e2d9c3', '#e9e1cd', '#efe8d6', '#efe8d6', '#efe8d6'], 14);
+    g.loft([[0, 1.78, 0.36, 0.2, 0.03], [0, 1.2, 0.36, 0.24, 0.03], [0, 0.85, 0.5, 0.3, 0.03], [0, 0.4, 0.7, 0.34, 0.03]], 7, '#fffaf0'); g.box(0.1, 0.34, 0.04, '#3f9a55', 0, 1.56, 0.4, [-0.04, 0, 0]); g.box(0.34, 0.1, 0.04, '#3f9a55', 0, 1.57, 0.402, [-0.04, 0, 0]);
+    g.cyl(0.4, 0.41, 0.09, 12, '#6b4d34', 0, 1.18, 0); g.box(0.08, 1.05, 0.035, '#6b4d34', 0, 1.6, 0.39, [-0.06, 0, 0.62]);
+    g.at(0.5, 0.98, 0.1, 1.35, () => { g.box(0.42, 0.34, 0.18, '#8a6645'); g.box(0.44, 0.13, 0.2, '#6b4d34', 0, 0.12, 0.01); g.cyl(0.07, 0.07, 0.2, 8, '#fffaf0', -0.1, 0.24, 0, [0, 0, 1.5]); for (const x of [0.06, 0.15]) g.ball(0.08, '#6fa04c', x, 0.25, 0, 0, 1.3); });
+    for (const [x, c] of [[-0.3, '#5ac8a0'], [-0.18, '#d06a8a']] as const) g.ball(0.07, c, x, 1.06, 0.36, 1);
+    skin(g, ring(12, 1.72, 0.58, 0.49, 0.06), ring(12, 1.94, 0.48, 0.41, 0.04), s.main); skin(g, ring(12, 1.94, 0.48, 0.41, 0.04), ring(12, 2.2, 0.26, 0.25, 0.02), s.main, 1.07);
   } else if (role === 'bomber') {
     // A stout fellow: a tunic in team colours under a scorched leather apron, a string of bombs across the chest and a basket of them on the back.
     body(g, [[0.6, 0.57, 0.52, 0.07], [0.9, 0.56, 0.53, 0.05], [1.2, 0.55, 0.53, 0.02], [1.5, 0.55, 0.47, 0], [1.8, 0.49, 0.38, 0], [2.14, 0.2, 0.19, 0]], [s.main, s.main, s.main, s.main, s.main], 14);
@@ -207,6 +215,10 @@ export function costume(role: Who, s: Skin, what: 'both' | 'body' | 'head' = 'bo
       // A bent hat with a wavy brim.
       const n = 16, brim = (r: number, y: number): Ring => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283; return [Math.sin(a) * r, y + Math.sin(a * 2 + 0.6) * r * 0.1, Math.cos(a) * r * 0.96 - 0.02]; }); skin(g, brim(0.36, 0.62), brim(0.82, 0.58), s.dark, 0.8); skin(g, brim(0.82, 0.58), brim(0.85, 0.62), s.trim); skin(g, brim(0.85, 0.62), brim(0.36, 0.7), s.dark, 1.1);
       g.loft([[0, 0.64, -0.02, 0.37, 0.36], [0, 0.9, -0.03, 0.27, 0.27], [0.03, 1.2, -0.09, 0.18, 0.18], [0.1, 1.44, -0.22, 0.115, 0.11], [0.2, 1.52, -0.42, 0.06, 0.06], [0.26, 1.44, -0.58, 0.012]], 10, s.main, undefined, 0.07); g.cyl(0.345, 0.375, 0.13, 12, s.trim, 0, 0.74, -0.02); g.box(0.16, 0.16, 0.05, C.gold, 0, 0.74, 0.35, [-0.1, 0, 0]); g.box(0.08, 0.08, 0.06, s.dark, 0, 0.74, 0.355, [-0.1, 0, 0]);
+    } else if (role === 'medic') {
+      // A white coif with a band in team colours, and a grey beard.
+      g.loft([[0, 0.17, 0.19, 0.17, 0.1], [0, 0.04, 0.2, 0.16, 0.1], [0, -0.1, 0.2, 0.06, 0.05]], 7, hair, undefined, 0.12);
+      g.loft([[0, -0.02, -0.1, 0.27, 0.22], [0, 0.3, -0.11, 0.36, 0.29], [0, 0.6, -0.05, 0.37, 0.34], [0, 0.8, -0.06, 0.26, 0.27], [0, 0.88, -0.08, 0.06, 0.07]], 11, '#fffaf0', undefined, 0.04); g.cyl(0.385, 0.38, 0.09, 12, s.main, 0, 0.62, -0.03);
     } else if (role === 'bomber') {
       // A cooking pot for a helmet, goggles, a singed moustache and soot all over the face.
       for (const k of [-1, 1]) { g.loft([[0, 0.21, 0.35, 0.05], [k * 0.14, 0.19, 0.34, 0.06], [k * 0.27, 0.27, 0.26, 0.05], [k * 0.36, 0.38, 0.2, 0.012]], 6, hair); g.cyl(0.115, 0.115, 0.07, 10, '#8a6a42', k * 0.135, 0.41, 0.34, [Math.PI / 2, 0, 0]); g.cyl(0.085, 0.085, 0.08, 10, '#9fe0e8', k * 0.135, 0.41, 0.345, [Math.PI / 2, 0, 0]); g.cone(0.08, 0.3, 4, hair, k * 0.36, 0.5, -0.06, [0, 0, k * -1.2]); g.ball(0.05, '#5a4a44', k * 0.2, 0.25, 0.27, 0, 0.7); }
@@ -252,7 +264,7 @@ export function costume(role: Who, s: Skin, what: 'both' | 'body' | 'head' = 'bo
 export type Part = 'both' | 'up' | 'low';
 const ELBOW = [0.09, -0.42, 0.01] as const;
 function limb(g: Geo, role: Who, s: Skin, k: number, part: Part = 'both') {
-  const [c, low] = { king: s.queen ? [s.main, C.skin] : [s.main, '#efe8da'], knight: ['#8b92a6', '#aab1c4'], templar: ['#788398', '#b6bfce'], thief: ['#4a4452', '#2f2a36'], witch: ['#54427f', '#4b3b74'], peasant: ['#e6dbc2', C.skin], archer: [s.main, '#6b4a30'], bomber: [s.main, '#5a4030'], spear: ['#cbba96', '#b9a884'], rider: [s.main, '#aeb6c8'] }[role], w = role === 'king' ? 0.165 : role === 'thief' ? 0.125 : 0.145;
+  const [c, low] = { king: s.queen ? [s.main, C.skin] : [s.main, '#efe8da'], knight: ['#8b92a6', '#aab1c4'], templar: ['#788398', '#b6bfce'], medic: ['#efe8d6', C.skin], thief: ['#4a4452', '#2f2a36'], witch: ['#54427f', '#4b3b74'], peasant: ['#e6dbc2', C.skin], archer: [s.main, '#6b4a30'], bomber: [s.main, '#5a4030'], spear: ['#cbba96', '#b9a884'], rider: [s.main, '#aeb6c8'] }[role], w = role === 'king' ? 0.165 : role === 'thief' ? 0.125 : 0.145;
   if (part !== 'low') { g.loft([[k * -0.03, 0.06, 0, w * 0.9, w], [k * 0.04, -0.18, 0, w * 1.05, w * 1.1], [k * 0.09, -0.44, 0.01, w * 0.85, w * 0.9]], 8, c); if (role === 'peasant') g.cyl(w * 1.08, w * 1.1, 0.1, 8, '#d3c6a8', k * 0.085, -0.4, 0.01); if (part === 'up') g.lump(w * 0.86, role === 'peasant' ? low : c, k * 0.09, -0.43, 0.01, 0, 1); } if (part === 'up') return;
   if (role === 'witch') g.loft([[k * 0.085, -0.4, 0, w * 0.9, w * 0.9], [k * 0.11, -0.6, 0.14, w * 1.3, w * 1.3], [k * 0.12, -0.72, 0.27, w * 1.8, w * 1.7]], 9, low); else g.loft([[k * 0.09, -0.4, 0, w * 0.88, w * 0.92], [k * 0.12, -0.62, 0.15, w * 0.82, w * 0.84], [k * 0.13, -0.77, 0.3, w * 0.66, w * 0.68]], 8, low);
   if (armoured(role)) { g.ball(0.13, '#c3c9d8', k * 0.1, -0.44, -0.02, 1); g.loft([[k * 0.125, -0.66, 0.2, 0.125, 0.125], [k * 0.13, -0.77, 0.31, 0.15, 0.15]], 8, '#c3c9d8'); } else if (role === 'king') g.loft([[k * 0.125, -0.68, 0.22, 0.155, 0.155], [k * 0.13, -0.77, 0.31, 0.16, 0.16]], 8, s.trim); else if (role === 'thief') for (const t of [0.35, 0.7]) g.cyl(0.115, 0.115, 0.03, 8, '#6b4d34', k * (0.09 + 0.04 * t), -0.42 - 0.34 * t, 0.02 + 0.28 * t, [-0.75, 0, 0]);
@@ -280,6 +292,10 @@ export function arm(role: Who, s: Skin, what: 'both' | 'limb' | 'tool' | 'up' | 
       // A curved sabre.
       const p = (t: number) => [0, 0.1 + t * 1.55, 0.02 - t * t * 0.42], w = (t: number) => 0.075 * (1 - t * 0.35) * (t > 0.88 ? Math.max(0, (1 - t) / 0.12) : 1); for (let i = 0; i < 8; i++) { const a = p(i / 8), b = p((i + 1) / 8), u = w(i / 8), v = w((i + 1) / 8); for (const d of [1, -1]) { const E0 = [0, a[1], a[2] + u], E1 = [0, b[1], b[2] + v], B0 = [d * 0.024, a[1], a[2] - u], B1 = [d * 0.024, b[1], b[2] - v]; if (d > 0) g.quad(E0, B0, B1, E1, '#dfe5ee', 1.05); else g.quad(B0, E0, E1, B1, '#c6cddc', 0.92); } }
       g.loft([[0, 0.12, -0.14, 0.03], [0, 0.09, 0, 0.045], [0, 0.12, 0.17, 0.03]], 6, C.gold); g.loft([[0, 0.1, 0.16, 0.022], [0, -0.06, 0.2, 0.022], [0, -0.2, 0.07, 0.022]], 5, C.gold); g.cyl(0.04, 0.045, 0.28, 7, '#3a2a26', 0, -0.07, 0); g.ball(0.06, C.gold, 0, -0.23, 0.02, 1);
+    }
+    else if (role === 'medic') {
+      // A walking staff with a bundle of herbs tied to it.
+      g.loft([[0, -0.86, 0, 0.035], [0, 0.4, 0.02, 0.045], [0, 1.45, 0, 0.05]], 7, '#8a6343', undefined, 0.12); g.cyl(0.075, 0.075, 0.12, 8, '#fffaf0', 0, 1.18, 0); for (let i = 0; i < 6; i++) { const a = i * 1.047; g.loft([[Math.sin(a) * 0.04, 1.2, Math.cos(a) * 0.04, 0.03], [Math.sin(a) * 0.17, 1.48, Math.cos(a) * 0.17, 0.065], [Math.sin(a) * 0.2, 1.7, Math.cos(a) * 0.2, 0.012]], 5, i % 2 ? '#5f9a45' : '#7fb85a'); } g.ball(0.07, '#ffd23f', 0, 1.62, 0, 1);
     }
     else if (role === 'bomber') bomb(g, 0.18, 0, 0.13, 0.05, true);
     else if (role === 'archer') { g.cyl(0.016, 0.016, 1.1, 5, '#d2b184', 0, 0, 0.35, [Math.PI / 2, 0, 0]); g.cone(0.04, 0.14, 4, '#c3c9d8', 0, 0, 0.96, [Math.PI / 2, 0, 0]); for (const a of [0, 1.57]) g.box(0.13, 0.015, 0.2, s.trim, 0, 0, -0.14, [0, 0, a]); }
@@ -423,9 +439,10 @@ const COUCHED = [0.5, 1.36, 0.1, 0.02, 0, 1], CHARGE: Move = { up: pole([0, 0, 0
 const STAND = [0.7, 1.22, 0.4, 1.57, 0, 1], MARCH = [0.58, 1.56, 0.46, 2.56, 0, 1], LEVEL = [0.3, 1.32, 0.02, 0.1, 1, 1], CARRY = [0.76, 1.34, 0.26, 1.46, 0, 1], POLE_AT = 14;
 /** Down from the saddle, on the right side of the horse. */
 const HEW: Move = { up: [-2.75, 0, 0.45, 1.5, 0, 0, 0, -0.35, -0.16, -0.06, -0.1], hit: [-0.75, 0, 0.25, 2.35, 0, 0, 0, 0.3, 0.4, -0.2, 0.2] }, CUT: Move = { up: [-0.3, 0.8, 1.45, 2.1, 0, 0, 0, -0.85, -0.04, -0.04], hit: [-0.35, -1.7, 1.3, 2.6, 0, 0, 0, 0.65, 0.3, -0.12, 0.15] };
-const MOVES: Record<Who, Move[]> = { spear: [JAB, HIGH, JAB, LOW], rider: [HEW, CUT],  king: [CHOP, SLASH, BACK], knight: [CHOP, SLASH, BACK, THRUST], templar: [THRUST, BACK, CHOP], thief: [THRUST, SLASH, BACK], witch: [CAST], peasant: [THRUST, CHOP, THRUST, SLASH], archer: [DRAW], bomber: [TOSS] };
+const MOVES: Record<Who, Move[]> = { spear: [JAB, HIGH, JAB, LOW], rider: [HEW, CUT],  king: [CHOP, SLASH, BACK], knight: [CHOP, SLASH, BACK, THRUST], templar: [THRUST, BACK, CHOP], medic: [THRUST], thief: [THRUST, SLASH, BACK], witch: [CAST], peasant: [THRUST, CHOP, THRUST, SLASH], archer: [DRAW], bomber: [TOSS] };
 /** How each one waits for an opening between two blows. */
 const READY: Record<Who, Pose> = {
+  medic: [-0.5, 0, 0.15, 0.4, -0.9, 0, -0.3, -0.15, 0, 0, 0, 0.02],
   templar: [-0.98, 0, 0.34, 1.35, -1.02, 0.38, 0.05, -0.3, 0.06, 0, 0, 0.12],
   king: [-0.75, 0, 0.2, 1.05, -0.35, 0, -0.3, -0.25, 0.04, 0, 0, 0.07], knight: [-0.85, 0, 0.25, 1.3, -0.85, 0.35, 0.05, -0.3, 0.06, 0, 0, 0.1], thief: [-0.9, 0, 0.3, 2.1, -0.9, 0, -0.35, -0.2, 0.14, 0, 0, 0.18],
   witch: [-0.5, 0, 0.15, 0.4, -0.9, 0, -0.5, -0.15, 0, 0, 0, 0.02], peasant: [-0.7, 0, 0.2, 1.9, -0.95, 0, 0.35, -0.35, 0.08, 0, 0, 0.1], archer: [-0.7, 0.2, 0.1, 1.4, -1.1, 0.1, 0.05, 0.5, 0, 0, 0, 0.05], bomber: [-1.1, 0, 0.25, 0.5, -0.6, 0.2, -0.2, -0.2, 0.05, 0, 0, 0.07],
@@ -513,9 +530,9 @@ const JOINTS = 20, at = (p: Pose, i: number) => p[i] ?? 0;
 const SHOULDERED: Pose = [-0.5, 0, 0.12, 1.45, 0, 0, 0, 0, 0, 0, 0, 0, -1.35, 0];
 
 /** How far a tool reaches from the hand, down and up. */
-const LONG: Partial<Record<Who, [number, number]>> = { king: [-0.8, 1.4], knight: [-0.25, 1.8], templar: [-0.25, 2], thief: [-0.12, 0.75], witch: [-0.84, 1.8], peasant: [-0.84, 1.85], rider: [-0.25, 1.6] };
+const LONG: Partial<Record<Who, [number, number]>> = { king: [-0.8, 1.4], knight: [-0.25, 1.8], templar: [-0.25, 2], thief: [-0.12, 0.75], witch: [-0.84, 1.8], medic: [-0.84, 1.5], peasant: [-0.84, 1.85], rider: [-0.25, 1.6] };
 /** How wide a body is at a height, so that nothing long goes through it. */
-function girth(role: Who, y: number) { const low = role === 'king' ? 1.02 : role === 'witch' ? 0.95 : 0.6; return y < 1.2 ? low + (0.55 - low) * Math.max(0, y / 1.2) : y < 2.1 ? 0.56 : y < 3.05 ? 0.45 : role === 'witch' && y < 3.7 ? 0.25 : 0; }
+function girth(role: Who, y: number) { const low = role === 'king' ? 1.02 : role === 'witch' ? 0.95 : role === 'medic' ? 0.85 : 0.6; return y < 1.2 ? low + (0.55 - low) * Math.max(0, y / 1.2) : y < 2.1 ? 0.56 : y < 3.05 ? 0.45 : role === 'witch' && y < 3.7 ? 0.25 : 0; }
 const Y = new THREE.Vector3(0, 1, 0), mirror = (v: readonly [number, number, number] | readonly number[], k: number) => new THREE.Vector3(v[0] * k, v[1], v[2]);
 const UPPER = [mirror(ELBOW, -1), mirror(ELBOW, 1)], LOWER = [-1, 1].map((k) => mirror([GRIP[0] - ELBOW[0], GRIP[1] - ELBOW[1], GRIP[2] - ELBOW[2]], k)), SHOULDER = [-1, 1].map((k) => new THREE.Vector3(0.56 * k, 1.86, 0));
 const V = Array.from({ length: 8 }, () => new THREE.Vector3()), Q = Array.from({ length: 5 }, () => new THREE.Quaternion()), EU = new THREE.Euler();

@@ -284,7 +284,7 @@ export class Sim {
     if (u.build) this.go(u, this.by(u, u.build)); else if (u.site !== null) { if (u.load) this.carry(u); else this.go(u, spot(SITES[u.site], u.id)); } else if (auto && post && !u.guard && dist(u, post) > 3) this.go(u, post);
   }
   protected buy(side: Side, role: Buyable) {
-    if (role === 'catapult' || role === 'bomber' || role === 'templar' || role === 'spear' || role === 'rider') return; const cost = CFG.cost[role], s = this.stock[side];
+    if (role === 'catapult' || role === 'bomber' || role === 'templar' || role === 'medic' || role === 'spear' || role === 'rider') return; const cost = CFG.cost[role], s = this.stock[side];
     if (cost === undefined) return;
     if (this.alive(side).length + this.queue[side].length >= this.limit(side)) return this.emit(side, { e: 'denied', why: 'limit' });
     for (const k of ['food', 'wood'] as const) if (s[k] < cost[k]) return this.emit(side, { e: 'denied', why: k });

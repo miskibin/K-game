@@ -12,6 +12,9 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-chest-2` | Mamy skrzynię, panie. Ubyło z niej mniej niż zwykle. |
 | `news-boon-1` | Kamienie dały nam moc. O cenę nikt nie pytał. |
 | `news-vet-1` | Mamy weterana, panie. Nauczył się najważniejszego: stać za innymi. |
+| `news-vet-2` | Kolejny weteran, panie. [dryly] Prosi o podwyżkę. Wytłumaczyłem mu, że żyje. |
+| `news-vet-3` | Ten żołnierz przeżył już trzy walki, panie. [dryly] Reszta oddziału prosi, żeby przestał o tym opowiadać. |
+| `news-vet-4` | Mamy bohatera, panie. [dryly] Pomnik wyjdzie taniej niż emerytura. |
 | `news-tower-1` | Strażnica gotowa. Klęskę zobaczymy z wyprzedzeniem. |
 | `news-tower-2` | Wieża stoi, panie. Budowniczowie w większości też. |
 | `news-village-1` | Wioska jest nasza. Entuzjazm ludności wymaga jeszcze pracy. |
@@ -111,6 +114,16 @@ Gbur, który wszystko rozumie; mówi też w wioskach. Głos `vqOgeIKbSrqoPlW9oJv
 | `life-village-4` | Nowy pan, stare batogi. |
 | `life-village-5` | Troll zjadł poborcę. Pierwszy pożytek z trolla. |
 | `life-village-6` | Wczoraj nas wyzwolili. Jutro znowu wyzwolą. |
+| `life-village-7` | Sąsiad mówi, że będzie wojna. Pożyczył taczkę i nie oddaje. |
+| `life-village-8` | Zmienił się pan, zmieniła się flaga. Gnój ten sam. |
+| `life-village-9` | Studnia wyschła. Karczma nie. Bóg jednak istnieje. |
+| `life-village-10` | Syn chce zostać rycerzem. Mówię mu: umiesz kopać, będziesz kopał. |
+| `life-village-11` | Przyszedł poborca. Zabrał kurę. Jajko kazał donieść. |
+| `life-village-12` | Ładną mamy pogodę. Pewnie też ją opodatkują. |
+| `life-village-13` | Teściowa przyjechała na tydzień. To było przed oblężeniem. |
+| `life-village-14` | Koza znowu zjadła obwieszczenie. Nikt nie wie, co jest zakazane. |
+
+Kwestie `life-village-7` do `-14` są po polsku; angielskie nagrania mają własne słowa.
 
 W Twierdzy chłopi mówią sami, gdy obraz jest blisko, i po kliknięciu. Te kwestie są tylko po polsku.
 

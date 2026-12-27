@@ -2,7 +2,7 @@ import type { Role } from '../../shared/types.ts';
 import { CORNER } from './world/geo.ts';
 
 /** A dot or a health bar above somebody's head. `side` is a kingdom, or -1 for beasts. */
-export interface Mark { x: number; y: number; side: number; role: Role | 'unknown'; hp: number | null; /** No dot, only the bar. */ bare?: boolean; faint?: boolean; sel?: boolean; warn?: boolean; shield?: boolean; vet?: boolean }
+export interface Mark { x: number; y: number; side: number; role: Role | 'unknown'; hp: number | null; /** No dot, only the bar. */ bare?: boolean; faint?: boolean; sel?: boolean; warn?: boolean; shield?: boolean; vet?: boolean; /** Sheltered by a templar, shown while the pointer asks for it. */ ward?: boolean }
 /** What a blow has cost. `k` runs from 0 to 1 while it fades. */
 export interface Loss { x: number; y: number; n: number; k: number; own: boolean; big: boolean }
 
@@ -37,9 +37,15 @@ export class Marks {
         c.fillStyle = 'rgb(15, 10, 28)'; c.globalAlpha = 0.72; c.fillRect(x - 1, y - 1, wide + 2, high + 2); c.globalAlpha = 1;
         c.fillStyle = hp < 0.35 && m.side >= 0 && m.faint ? '#ffb03a' : tone; c.fillRect(x, y, Math.max(1, wide * Math.min(1, hp)), high);
       }
+      if (m.ward) this.crest(m.x, m.y - (m.vet ? 38 : 22));
       if (m.vet) this.text('★', m.x, m.y - 20, 14, KING, 1);
     }
     for (const q of losses) this.text(String(q.n), q.x, q.y, q.big ? 17 : 13, q.own ? '#ff9a94' : q.big ? '#ffd98a' : '#f4ecdc', q.k < 0.6 ? 0.92 : (0.92 * (1 - q.k)) / 0.4);
+  }
+  /** A small white shield with a red cross. */
+  private crest(x: number, y: number) {
+    const c = this.x; c.globalAlpha = 1; c.beginPath(); c.moveTo(x - 9, y - 10); c.lineTo(x + 9, y - 10); c.lineTo(x + 9, y); c.quadraticCurveTo(x + 8, y + 8, x, y + 12); c.quadraticCurveTo(x - 8, y + 8, x - 9, y); c.closePath();
+    c.fillStyle = '#fff1cf'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#ba2237'; c.fillRect(x - 1.5, y - 7, 3, 14); c.fillRect(x - 5.5, y - 3.5, 11, 3);
   }
   private text(s: string, x: number, y: number, size: number, tone: string, a: number) {
     const c = this.x; c.globalAlpha = Math.max(0, a); c.font = `800 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(42, 16, 32, .8)'; c.strokeText(s, x, y); c.fillStyle = tone; c.fillText(s, x, y); c.globalAlpha = 1;

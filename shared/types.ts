@@ -7,9 +7,9 @@ export const ARSENAL = ['bowyer','shieldmaker','armorer','engineer'] as const;
 export type ArsenalShop = typeof ARSENAL[number];
 export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
 export type Equipment = typeof EQUIPMENT[number];
-export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground' | 'dog';
+export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
-export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
+export type Buyable = 'peasant' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
@@ -99,6 +99,8 @@ export interface MyUnit extends P {
   aim: { x: number; z: number; foe: boolean } | null;
   /** Stands on a wall. */
   high?: boolean;
+  /** A templar nearby takes the edge off every blow. */
+  ward?: boolean;
   /** Only his own player knows. */
   stance?: Stance;
   route?: P[];
@@ -119,6 +121,8 @@ export type GameEvent =
   | { e: 'wind'; x: number; z: number; fx: number; fz: number; kind: Blow; t: number; side: Side }
   /** Someone of `side` is hurt by `n`. */
   | { e: 'hit'; x: number; z: number; fx: number; fz: number; kind: Blow; n: number; side: Side; king: boolean }
+  /** A medic has closed some of the wounds of whoever stands here. */
+  | { e: 'cure'; x: number; z: number }
   | { e: 'slain'; x: number; z: number; mine: boolean; role: Role; side: Side }
   | { e: 'found'; x: number; z: number }
   | { e: 'alarm'; x: number; z: number; king: boolean }
