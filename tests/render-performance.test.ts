@@ -115,3 +115,12 @@ test('overlapping buildings clear adjacent patches and restore displaced props o
   woods.reset();
   assert.deepEqual(mesh.instanceMatrix.array, full);
 });
+
+test('packed shadows share vertices without changing a silhouette triangle', () => {
+  const mesh = new THREE.SphereGeometry(1, 24, 16).toNonIndexed();
+  const original = coarse(mesh, 0.2);
+  const indexed = coarse(mesh, 0.2, true);
+  assert.ok(indexed.index);
+  assert.ok(indexed.attributes.position.count < original.attributes.position.count);
+  assert.deepEqual(indexed.toNonIndexed().attributes.position.array, original.attributes.position.array);
+});

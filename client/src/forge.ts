@@ -45,7 +45,7 @@ export class Forge {
     }));
   }
   constructor() {
-    for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => this.open(k) }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
+    for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
     for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
     this.pages.set('arsenal', this.arsenal());
     this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.root.append(this.head, ...this.pages.values()); this.open('work');
@@ -68,6 +68,7 @@ export class Forge {
     return kit?[good(kit,T.GOODS[kit][0]),T.equipmentTip(kit),this.training]:[];
   }
   private reason(k: string) { const w = this.cards.get(k)!.why; return w ? el('em', { class: 'why' }, w) : null; }
+  get recruiting() { return !this.pages.get('army')!.hidden; }
   open(t: Tab) { for (const [k, b] of this.tabs) b.classList.toggle('on', k === t); for (const [k, p] of this.pages) p.hidden = k !== t; }
   /** The page that holds this building. */
   show(k: string) { this.open(this.pageOf(k)); }

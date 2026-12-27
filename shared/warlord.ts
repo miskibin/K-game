@@ -963,7 +963,7 @@ export class Warlord {
     };
     if (!hungry && (s.queue.length || (stock.bread ?? 0) >= civic.bot.bread) && expand('barracks')) return true;
     if (!hungry && (stock.arms ?? 0) && expand('smithy')) return true;
-    if (!crowded(this.side, s.out.length, own.filter((t) => t.kind === 'cottage')) && (s.people ?? 0) + plan.crowd >= s.limit && expand('cottage')) return true;
+    if (!crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage')) && (s.people ?? 0) + plan.crowd >= s.limit && expand('cottage')) return true;
     if (!hungry && (stock.bread ?? 0) < civic.bot.bread && expand((stock.flour ?? 0) ? 'bakery' : 'mill')) return true;
     for (const {h,i,d} of villages) {
       const works = h.works ?? [];
@@ -1056,7 +1056,7 @@ export class Warlord {
         need = priceOf('quarry', have).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: 'quarry' };
       }
       else {
-        if (p.kind === 'cottage' && crowded(this.side, s.out.length, own.filter((t) => t.kind === 'cottage'))) continue;
+        if (p.kind === 'cottage' && crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage'))) continue;
         const intended = snap(p.kind,this.to(p.x,p.z),things);
         const have = own.filter(t=>t.kind===p.kind).length;
         if (things.some(t=>t.kind===p.kind && dist(t,intended)<3)) continue;
@@ -1075,7 +1075,7 @@ export class Warlord {
       if (s.stock.wood < need + (!this.duo && s.time > 400 ? 46 : 0)) return; this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
     }
     // Soldiers need beds: another cottage whenever the castle is full.
-    if (s.people >= s.limit - 1 && !crowded(this.side, s.out.length, own.filter((t) => t.kind === 'cottage')) && s.stock.wood >= 15) { const p = this.plot(things); if (p) { out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; } }
+    if (s.people >= s.limit - 1 && !crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage')) && s.stock.wood >= 15) { const p = this.plot(things); if (p) { out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; } }
     if (!skill.stone) return; const up = own.find((t) => t.kind === 'tower' && t.level < (s.castle >= CFG.siege.civic.finalTower ? 3 : 2) && t.up === null), c = up && CFG.siege.towerUp[up.level]; if (up && c && up.id !== null && s.time > 300 && s.stock.wood > c.wood + 20 && (s.stock.stone ?? 0) >= c.stone) out.push({ t: 'upgrade', id: up.id });
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */

@@ -6,7 +6,7 @@ import { blocked, findPath } from '../shared/path.ts';
 import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
 import { lift } from '../shared/relief.ts';
-import { Siege, TOWN, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill, worth } from '../shared/siege.ts';
+import { Siege, TOWN, beds, crowded, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill, worth } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
 import type { Land } from '../shared/types.ts';
@@ -341,4 +341,37 @@ test('cottages house more people by their own keep and respect the population ca
     for (let i = 0; i * 6 < S.roomMax; i++) add(45 + i * 8).built = 1;
     assert.equal(s.limit(side), S.roomMax);
   }
+});
+
+test('three kingdoms can fill 100 beds while four retain the smaller limit', () => {
+  for (const n of [3, 4]) {
+    const teams = Array.from({ length: n }, (_, i) => i);
+    const s = new Siege(7, ['king'], teams.map(() => 'even'), teams, 'crown');
+    const { x, z } = CASTLES[0];
+    for (let i = 0; i < 9; i++) s.add(0, 'cottage', { x: x + i, z }).built = 1;
+    assert.equal(s.limit(0), n === 3 ? 100 : 88);
+  }
+});
+
+test('losing a kingdom unlocks new beds, including after loading a four-seat save', () => {
+  const match = () => new Siege(7, ['king'], ['even','even','even','even'], [0,0,1,1], 'crown');
+  const s = match(), { x, z } = CASTLES[0];
+  const full = (game: Siege) => {
+    const v = game.view(0);
+    return crowded(0, v.out, v.towers.filter(t => t.side === 0 && t.kind === 'cottage'));
+  };
+  for (let i = 0; i < 8; i++) s.add(0, 'cottage', { x: x + i, z }).built = 1;
+  assert.equal(s.limit(0), 88);
+  assert.ok(full(s));
+  s.defeat([1], 'king');
+  assert.equal(s.view(0).limit, 96);
+  assert.equal(s.limit(2), S.room);
+  assert.ok(!full(s));
+  const loaded = match();
+  loaded.restore(structuredClone(s.checkpoint()));
+  assert.equal(loaded.limit(0), 96);
+  assert.ok(!full(loaded));
+  loaded.add(0, 'cottage', { x: x + 12, z }).built = 1;
+  assert.equal(loaded.limit(0), 100);
+  assert.ok(full(loaded));
 });

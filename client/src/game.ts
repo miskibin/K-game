@@ -548,6 +548,14 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!us.some((u) => u.role === 'ram')) return { icon: 'ram', text: tr('Zbuduj taran'), at: null };
     return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: HOMES[this.rivals()[0]], pick: ids(us.filter((u) => u.role === 'ram' || (!u.high && FIGHTERS.includes(u.role) && !u.guard))) };
   }
+  /** Inspect the workplace. Only the player can pause it in its own panel. */
+  inspectWorkshop(t: TowerView) {
+    if (this.placing) this.setPlacing(null);
+    this.selected.clear();
+    this.tower = t.id;
+    this.stage.look(t.x, t.z, Math.min(this.stage.goal.d, 70));
+    this.refresh();
+  }
   follow(a: Advice) {
     // Advice to build puts the building in hand at once.
     if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
@@ -564,7 +572,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.placing === 'cottage' && this.shape?.visible) {
       const at = this.shape.position, n = beds(this.side, at);
       const pending = s.towers.reduce((total, t) => total + (t.side === this.side && t.kind === 'cottage' && t.built < 1 ? beds(this.side, t) : 0), 0);
-      const gain = Math.max(0, Math.min(n, populationCap(this.realms.length) - s.limit - pending));
+      const gain = Math.max(0, Math.min(n, populationCap(s.out) - s.limit - pending));
       const label = tr('Miejsca: {n}', { n });
       add('beds', at, at.y + 10, 'place seen', 'unknown', gain < n ? `${label} (+${gain})` : label);
     }
@@ -1057,7 +1065,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.send({ t: 'gather', ids: us.map((u) => u.id), site: i }); this.stage.fx.pulse(SITES[i].x, SITES[i].z, 2, SITES[i].r + 1, 0.6, '#ffd35c'); this.sfx.order();
   }
   /** The cottages, sites included, hold as many people as a kingdom may have. */
-  crowded() { return this.siege && crowded(this.side, this.realms.length, this.snap?.towers.filter((t) => t.side === this.side && t.kind === 'cottage') ?? []); }
+  crowded() { return this.siege && !!this.snap && crowded(this.side, this.snap.out, this.snap.towers.filter((t) => t.side === this.side && t.kind === 'cottage')); }
   /** Why nobody is free. Another cottage is the advice only while it helps. */
   handless() { return this.crowded() ? T.DENIED.spent : T.DENIED.hands; }
   /** Something cannot be done right now, and this is why. */
