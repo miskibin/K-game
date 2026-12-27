@@ -39,7 +39,7 @@ export interface Unit extends P {
 }
 export interface Hit { by: Unit | null; /** Whose archers, when nobody in particular strikes. */ side?: Side; from: P; to: Unit; dmg: number; kind: Blow }
 /** A blow on its way: it lands at `at`, on a person or, for fire, on a place. */
-interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number }
+interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number; origin?: P }
 interface Capture { side: Side; k: number; paused: boolean }
 interface Trace extends P { a: number; king: boolean; born: number; side: Side; /** One bit for each side that has read it. */ known: number }
 
@@ -590,23 +590,31 @@ export class Sim {
   protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
   protected begin(u: Unit, t: Unit) {
     u.swing = CFG.strike[u.role]; u.blows++; const kind = this.manner(u, t), wind = CFG.wind[u.role];
-    this.swings.push({ by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 });
+    const swing: Swing = { by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 };
+    // A passing soldier can leave the circle while the arrow is in flight.
+    // Lock the shot only inside actual range, excluding the melee retention margin.
+    if (!this.hoods && kind === 'arrow' && !BUILT.has(t.role) && dist(u, t) <= this.reach(u, t)) {
+      swing.origin = { x: u.x, z: u.z };
+    }
+    this.swings.push(swing);
     const e: GameEvent = { e: 'wind', x: round(t.x), z: round(t.z), fx: round(u.x), fz: round(u.z), kind, t: wind, side: u.side };
     if (kind === 'stone') {
       for (const s of this.sides) if (this.sees(s, u) && this.visibleTo(s, t)) this.emit(s, e);
     } else this.show(u, e);
     if (u.masked) { u.masked = false; u.unseen = 0; }
   }
-  /** Turns finished wind-ups into hits. Whoever was called away or fell strikes nobody. */
+  /** Resolve attacks after their delay. A released arrow keeps its launch position if the archer moves. */
   protected land() {
     const now = this.swings.filter((q) => q.at <= this.time); if (!now.length) return; this.swings = this.swings.filter((q) => q.at > this.time);
-    for (const { by, to, spot, kind } of now) {
+    for (const { by, to, spot, kind, origin } of now) {
       if (kind === 'stone' && (by.target !== to || this.friend(by.side, to.side) || !this.visibleTo(by.side, to) || dist(by,to) < CFG.siege.catapult.min)) continue;
-      if (!by.alive || by.mode !== 'fight') continue; const from = { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
+      if (!by.alive || (!origin && by.mode !== 'fight')) continue;
+      if (origin && (!to.alive || this.friend(by.side, to.side) || !this.visibleTo(by.side, to))) continue;
+      const from = origin ?? { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
       if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind });
       else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; const p = this.hoods ? CFG.sweepPush : CFG.siege.fray.sweep; q.push = { x: ((q.x - by.x) / d) * p, z: ((q.z - by.z) / d) * p }; } }
-      else if (to.alive && dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
+      else if (to.alive && (origin || dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to)))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
     }
   }
   /** How far apart these two stand. */
@@ -730,7 +738,10 @@ export class Sim {
       this.emit('both', { e: 'fallen', side: s }); this.queue[s] = []; this.owners = this.owners.map((o) => (o === s ? null : o)); this.captures = this.captures.map((c) => (c?.side === s ? null : c));
       for (const u of this.units) if (u.alive && u.side === s) this.kill(u);
     }
-    this.gone = this.sides.map((s) => !live.some((q) => this.friend(q, s))); for (const u of this.units) if (u.target && !u.target.alive) u.target = null; this.refence();
+    this.gone = this.sides.map((s) => !live.some((q) => this.friend(q, s)));
+    this.refence();
+    // Clearing just the target left survivors stuck in fight mode without an opponent.
+    for (const u of this.units) if (u.alive && u.target && !u.target.alive) this.calm(u);
   }
   /** The last beast of a den leaves something behind. */
   protected tamed(t: Unit, by: Unit | null) {

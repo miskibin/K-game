@@ -2,7 +2,7 @@ import { CFG } from '../../shared/config.ts';
 import { HAMLETS, dist } from '../../shared/map.ts';
 import { shortfall, VILLAGE_WORKS, type Snapshot, type VillageWork } from '../../shared/types.ts';
 import { el } from './dom.ts';
-import { price } from './forge.ts';
+import { deficitRow, price, showDeficit } from './forge.ts';
 import type { Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { tr, table } from './lang.ts';
@@ -43,7 +43,7 @@ export class VillagePanel {
     for (const work of VILLAGE_WORKS) {
       const row = el('button',{type:'button',onclick:()=>{ if (this.game && !this.game.short(V.costs[work])) this.game.send({t:'develop',hamlet:this.index,work}); }},
         el('i',{html:icons[work]}),el('span',{},el('strong',{},names[work]),el('small',{},benefits[work])),
-        price(V.costs[work]),el('b'));
+        el('div',{class:'plot-cost'},price(V.costs[work]), deficitRow()),el('b'));
       this.rows.set(work,row);
       list.append(row);
     }
@@ -97,7 +97,9 @@ export class VillagePanel {
     for (const [k,row] of this.rows) {
       const q = list.find(q=>q.kind===k), cost = V.costs[k];
       row.disabled = !!(q || h.flag || active || list.length>=V.slots);
-      row.classList.toggle('poor', !!shortfall(s.stock, cost));
+      const missing = row.disabled ? null : shortfall(s.stock, cost);
+      row.classList.toggle('poor', !!missing);
+      showDeficit(row.querySelector<HTMLElement>('.deficit')!, missing);
       row.classList.toggle('owned',!!q);
       row.lastElementChild!.textContent = q ? q.left ? q.left+' s' : '✓' : '';
     }

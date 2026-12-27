@@ -651,6 +651,7 @@ export class Siege extends Sim {
   private homeward(side: Side, p: P) { return dist(p, HOMES[side]) < S.march.home; }
   protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
   protected override drill(dt: number) {
+    this.crossings = null;
     if (this.n % 5 === 0) for (const s of this.sides) {
       if (!this.out[s] && this.sites[s].length && this.stock[s].wood >= S.cost.wall.wood) this.fund(s);
     }
@@ -943,10 +944,30 @@ export class Siege extends Sim {
   }
   private guardians: { n: number; all: Unit[] } = { n: -1, all: [] };
   protected override advance(u: Unit, dt: number) { this.stir(u, dt); if (u.role === 'medic' && u.alive) this.tend(u, dt); }
+  private crossings: Unit[] | null = null;
+  /** Between full tactical scans, a ready bow can intercept a brief crossing.
+   * Check only nearby, moving enemies. Never interrupt a move to take a shot. */
+  private passingTarget(u: Unit, high: boolean) {
+    const max = CFG.reach.archer + S.hill.reach + (high ? S.highReach : S.upReach);
+    let best: Unit | null = null, nearest = Infinity;
+    const moving = this.crossings ??= this.units.filter(f => f.mode === 'walk' && !BUILT.has(f.role) && !QUIET.has(f.role));
+    for (const f of moving) {
+      if (!f.alive || Math.abs(f.x - u.x) > max || Math.abs(f.z - u.z) > max || this.friend(u.side, f.side)) continue;
+      const d = dist(u, f);
+      if (d >= nearest || d > max || d > this.reach(u, f) || !this.visibleTo(u.side, f)) continue;
+      best = f; nearest = d;
+    }
+    return best;
+  }
   private stir(u: Unit, dt: number) {
     if (u.role === 'dog') return this.hound(u, dt);
     if (u.role === 'catapult' && u.target && (dist(u,u.target) < S.catapult.min || this.friend(u.side,u.target.side))) this.drop(u);
-    const c = this.climbs.get(u); if (!c) { super.advance(u, dt); this.followThrough(u, dt); if (this.shelter.size) this.yieldBack(u, dt); return; }
+    const c = this.climbs.get(u);
+    if (!c && u.role === 'archer' && !u.target && u.mode === 'idle' && !u.goal && !u.directMove && u.swing <= dt && this.n % 3 && !this.halted(u)) {
+      const t = this.passingTarget(u, false);
+      if (t) this.engage(u, t);
+    }
+    if (!c) { super.advance(u, dt); this.followThrough(u, dt); if (this.shelter.size) this.yieldBack(u, dt); return; }
     if (!c.on.alive || !c.goal.alive) { if (c.stage === 'to') { this.climbs.delete(u); return; } if (!c.on.alive) { this.fallOff(u); return; } c.goal = c.on; c.route = []; }
     if (c.stage === 'to') { if (u.target) { this.climbs.delete(u); return; } super.advance(u, dt); if (u.path.length) return; if (gap(this.thing(c.on), u) > 3) { this.climbs.delete(u); return; } c.stage = 'up'; c.t = 0; return; }
     u.swing = Math.max(0, u.swing - dt); u.push = { x: 0, z: 0 }; u.path = [];
@@ -976,6 +997,10 @@ export class Siege extends Sim {
       if (!t && raid) t = this.raidTarget(u, true);
       u.target = t;
       u.auto = !!t;
+    }
+    else if (!t && u.role === 'archer' && u.swing <= 0 && !this.halted(u)) {
+      t = this.passingTarget(u, true);
+      if (t) { u.target = t; u.auto = true; }
     }
     if (!t) { u.mode = 'idle'; return; } u.mode = 'fight'; if (u.swing <= 0) this.begin(u, t);
   }

@@ -5,7 +5,7 @@ import { el } from './dom.ts';
 import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
 import { GOODS } from './text.ts';
-import { price } from './forge.ts';
+import { deficitRow, price, showDeficit } from './forge.ts';
 
 const c = CFG.siege.civic;
 const names = [tr('Gród'), tr('Warownia'), tr('Cytadela')];
@@ -119,7 +119,7 @@ export class CouncilPanel {
           'button',
           { type: 'button', class: 'by-hand', 'aria-label': label, title: label, onclick: () => this.gameSend?.({ t: 'trade', good, buy }, buy ? { gold: bid } : { [good]: n }) },
           image('gold'),
-          String(amount)
+          String(amount), deficitRow()
         );
       };
       const buy = button(true),
@@ -235,14 +235,18 @@ export class CouncilPanel {
       this.upgrade.hidden = !cost;
       write(this.tier, tr('Poziom {n}', { n: ['I', 'II', 'III'][s.castle] }));
       if (cost) {
-        this.upgrade.replaceChildren(image('fort'), names[s.castle + 1], price(cost));
+        this.upgrade.replaceChildren(image('fort'), names[s.castle + 1], price(cost), deficitRow());
         this.upgrade.setAttribute('aria-label', tr('Rozbuduj do poziomu {name}', { name: names[s.castle + 1] }));
       }
       this.hint.hidden = !cost;
       write(this.hint, unlocks[s.castle] ?? '');
     }
     const cost = c.upgrades[s.castle];
-    if (cost) this.upgrade.classList.toggle('poor', !!shortfall(s.stock, cost));
+    if (cost) {
+      const missing = shortfall(s.stock, cost);
+      this.upgrade.classList.toggle('poor', !!missing);
+      showDeficit(this.upgrade.lastElementChild as HTMLElement, missing);
+    }
     (['apples', 'hops', 'ale'] as const).forEach((k, i) => write(this.stores.children[i].lastChild as HTMLElement, String(s.stock[k] ?? 0)));
     const ready = s.towers.some((t) => t.side === s.side && t.kind === 'market' && t.built === 1);
     write(
@@ -252,8 +256,12 @@ export class CouncilPanel {
     for (const [k, [buy, sell]] of this.lots) {
       const amount = s.stock[k] ?? 0;
       write(this.stock.get(k)!, String(amount));
-      buy.classList.toggle('poor', (s.stock.gold ?? 0) < c.prices[k][1]);
-      sell.classList.toggle('poor', amount < c.prices[k][0]);
+      const [lot, gold] = c.prices[k];
+      const pay = shortfall(s.stock, { gold }), deliver = shortfall(s.stock, { [k]: lot });
+      buy.classList.toggle('poor', !!pay);
+      sell.classList.toggle('poor', !!deliver);
+      showDeficit(buy.lastElementChild as HTMLElement, pay);
+      showDeficit(sell.lastElementChild as HTMLElement, deliver);
       const { buy: low, sell: high } = this.limit(k), [a, b] = this.limits.get(k)!; write(a, low ? String(low) : '–'); write(b, high === null ? '–' : String(high));
     }
     this.market.classList.toggle('idle', !ready);

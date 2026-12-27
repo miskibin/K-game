@@ -28,6 +28,22 @@ export function missingLabel(missing: Bag) {
   return el('span', { class: 'shortfall' }, tr('Brakuje'), ...(Object.keys(missing) as Goods[]).map(k =>
     el('bdi', {}, String(missing[k]), el('i', { role: 'img', 'aria-label': T.GOODS[k][0], title: T.GOODS[k][0], html: ICON[k] }))));
 }
+// Reserve a row even when the player can afford the item. Most snapshots
+// have identical deficits, so keep the icons already painted on the button.
+export const deficitRow = () => el('small', { class: 'deficit' });
+export function showDeficit(row: HTMLElement, missing: Bag | null) {
+  if (!missing) {
+    if (row.firstChild) { row.replaceChildren(); delete row.dataset.lack; row.removeAttribute('aria-label'); }
+    return;
+  }
+  const keys = Object.keys(missing) as Goods[];
+  const key = keys.map(k => k + missing[k]).join();
+  if (row.dataset.lack === key) return;
+  row.dataset.lack = key;
+  row.setAttribute('aria-label', tr('Brakuje') + ' ' + keys.map(k => missing[k] + ' ' + T.GOODS[k][0]).join(', '));
+  row.replaceChildren(el('strong', {}, tr('Brakuje')), ...keys.map(k =>
+    el('bdi', {}, el('i', { 'aria-label': T.GOODS[k][0], role: 'img', html: ICON[k] }), String(missing[k]))));
+}
 export const price = (c: Partial<Stock>) => el('em', {}, ...COINS.flatMap((k) => (c[k] ? [el('bdi', {}, el('u', { html: ICON[k] }), String(c[k]))] : [])));
 const wage = (r: Buyable, siege: boolean): Partial<Stock> => (r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'medic' || r === 'spear' || r === 'rider' || (siege && r !== 'peasant' && r !== 'witch' && r !== 'thief') ? S.hire[r] : CFG.cost[r]);
 /** Twelve wheat in, six flour out, in pictures. */
@@ -35,7 +51,7 @@ export function recipe(k: string, level = 0) { if (k==='inn') return el('div',{c
 type Tip = () => (Node | string | null)[];
 /** Hints with more than one line in them. */
 export const TIPS = new WeakMap<Element, Tip>();
-interface Card { kit?: Equipment; b: HTMLButtonElement; em: HTMLElement; n: HTMLElement; bar: HTMLElement; why: string | Bag | null }
+interface Card { deficit: HTMLElement; kit?: Equipment; b: HTMLButtonElement; em: HTMLElement; n: HTMLElement; bar: HTMLElement; why: string | Bag | null }
 
 /** The bar at the bottom: houses and walls to build, and people to hire. One page at a time, each thing with its name, key and price. */
 export class Forge {
@@ -69,7 +85,7 @@ export class Forge {
   }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], Object.values(S.cost[k]).some(Boolean) ? price(S.cost[k]) : el('em', {}, tr('za darmo')), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
-    const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (typeof c.why === 'string' && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
+    const n = el('b', { class: 'n' }), bar = el('s'), deficit = deficitRow(), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (typeof c.why === 'string' && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, deficit, bar);
     if (!key) {
       const cancel = (e:Event) => {
         const g=this.game;
@@ -81,7 +97,7 @@ export class Forge {
       n.addEventListener('click',cancel);
       b.addEventListener('contextmenu',cancel);
     }
-    this.cards.set(k, { b, em, n, bar, why: null }); if (!key) TIPS.set(b, () => this.about(k, T.ROLE[k as Buyable], '', (this.game?.siege && T.SIEGE_SKILL[k as Buyable]) || T.SKILL[k as Buyable], null, this.kitTip(k))); return b;
+    this.cards.set(k, { b, em, n, bar, deficit, why: null }); if (!key) TIPS.set(b, () => this.about(k, T.ROLE[k as Buyable], '', (this.game?.siege && T.SIEGE_SKILL[k as Buyable]) || T.SKILL[k as Buyable], null, this.kitTip(k))); return b;
   }
   /** A hint in a fixed order: name and key, what it is for, what it makes, and what stands in the way. */
   private about(k: string, name: string, key: string, text: string, makes: HTMLElement | null = null, more: (Node | string)[] = []) {
@@ -113,7 +129,12 @@ export class Forge {
   glow(k: string | null) { for (const [q, c] of this.cards) { const j = isShop(q) ? S.jobs[q] : null; c.b.classList.toggle('glow', !!k && (!!j && (j.makes === k || j.from === k || k in (j.also ?? {})) || (k === 'people' && q === 'cottage'))); } }
 
   update(s: Snapshot, g: Game) {
-    const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length, set = (c: Card, why: string | Bag | null) => { c.why = why; c.b.classList.toggle('off', !!why); };
+    const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length;
+    const set = (c: Card, why: string | Bag | null) => {
+      c.why = why;
+      c.b.classList.toggle('off', !!why);
+      showDeficit(c.deficit, g.siege && typeof why === 'object' ? why : null);
+    };
     const locked = (k:string) => {
       const need = S.civic.requires[k as Buyable] ?? 0;
       return g.siege && need>s.castle ? (need===1 ? T.DENIED.keep : T.DENIED.citadel) : null;
