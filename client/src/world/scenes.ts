@@ -188,11 +188,11 @@ type Lot = [() => Scene, Biome, number, number][];
 const ALL: Lot = [[arch, 'desert', 2, 5], [obelisk, 'desert', 4, 2], [tent, 'desert', 4, 3.4], [ribs, 'desert', 2, 4], [spires, 'snow', 8, 2], [frozen, 'snow', 2, 2], [snowfort, 'snow', 2, 3], [camp, 'snow', 3, 3], [wisps, 'swamp', 10, 1.2], [totem, 'swamp', 4, 1.2], [cauldron, 'swamp', 2, 2.2], [cairn, 'heath', 7, 1.2], [ruin, 'heath', 2, 3.6], [sheaves, 'autumn', 7, 1.4], [rolls, 'autumn', 3, 2.4], [plough, 'autumn', 2, 2], [lamps, 'blossom', 4, 2.9]];
 const SCENES: Partial<Record<MapId, Lot>> = {
   realm: ALL, crown: ALL,
-  pass: [[spires, 'snow', 15, 2], [frozen, 'snow', 3, 2], [snowfort, 'snow', 3, 3], [camp, 'snow', 5, 3], [thaw, 'meadow', 14, 1.5]],
+  pass: [[spires, 'snow', 15, 2], [frozen, 'snow', 3, 2], [snowfort, 'snow', 3, 3], [camp, 'snow', 5, 3], [thaw, 'meadow', 14, 1.5], [logs, 'autumn', 3, 2.8], [toadstools, 'autumn', 4, 1.9], [cairn, 'heath', 5, 1.2], [ruin, 'heath', 1, 3.6]],
   mire: [[stilts, 'swamp', 4, 3], [planks, 'swamp', 4, 2.6], [nets, 'swamp', 4, 2.4], [cauldron, 'swamp', 3, 2.2], [totem, 'swamp', 5, 1.2], [wisps, 'swamp', 14, 1.2], [nets, 'autumn', 3, 2.4], [wisps, 'autumn', 5, 1.2]],
-  market: [[theatre, 'blossom', 2, 2.9], [stall(0), 'blossom', 4, 2.8], [stall(1), 'blossom', 4, 2.8], [stall(2), 'blossom', 4, 2.8], [stall(3), 'blossom', 4, 2.8], [torii, 'blossom', 7, 3.2], [lamps, 'blossom', 14, 2.9], [crates, 'blossom', 9, 1.6], [sheaves, 'autumn', 6, 1.4], [rolls, 'autumn', 4, 2.4]],
-  wells: [[colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2]],
-  gorge: [[eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9]],
-  balk: [[nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4]],
+  market: [[theatre, 'blossom', 2, 2.9], [stall(0), 'blossom', 4, 2.8], [stall(1), 'blossom', 4, 2.8], [stall(2), 'blossom', 4, 2.8], [stall(3), 'blossom', 4, 2.8], [torii, 'blossom', 7, 3.2], [lamps, 'blossom', 14, 2.9], [crates, 'blossom', 9, 1.6], [sheaves, 'autumn', 6, 1.4], [rolls, 'autumn', 4, 2.4], [lamps, 'heath', 6, 2.9], [crates, 'heath', 3, 1.6]],
+  wells: [[colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2], [tent, 'autumn', 3, 3.4], [hoodoo, 'autumn', 3, 2.8], [burrow, 'autumn', 3, 2.2]],
+  gorge: [[eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9], [rolls, 'meadow', 3, 2.4], [cairn, 'meadow', 2, 1.2]],
+  balk: [[nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4], [cairn, 'heath', 3, 1.2], [crates, 'blossom', 3, 1.6]],
 };
 export const scenes = (of: MapId = MAP) => SCENES[of] ?? [];

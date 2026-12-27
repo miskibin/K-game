@@ -18,34 +18,155 @@ const sheaf = (g: Geo, x: number, y: number, z: number, k = 1) => { for (let i =
 /** A stone footing, a floor of planks, posts, and walls low enough to look over. `gates` are the long sides with a doorway. */
 function shell(g: Geo, r: () => number, w: number, wall: string[], post: string, gates: readonly number[], floor: [string, string]) {
   g.box(w * 2 + 0.5, 0.36, DEEP * 2 + 0.5, C.stoneDark, 0, 0.16, 0); const boards = Math.round(w * 2.4);
-  for (let i = 0; i < boards; i++) g.box((w * 2) / boards - 0.03, 0.08, DEEP * 2, floor[i % 2], -w + ((i + 0.5) * w * 2) / boards, FLOOR - 0.04, 0);
+  const width = 2 * w / boards;
+  for (let i = 0; i < boards; i++) {
+    const x = -w + (i + 0.5) * width, joint = (i % 3 - 1) * 1.42;
+    for (const [a, b] of [[-DEEP, joint], [joint, DEEP]]) {
+      const l = x - width / 2 + 0.014, r = x + width / 2 - 0.014;
+      // The stone base and sill hide the undersides of the planks.
+      g.quad([l,FLOOR,a+.015], [l,FLOOR,b-.015], [r,FLOOR,b-.015], [r,FLOOR,a+.015], floor[(i + +(a === joint)) % 2]);
+      for (const k of [-1, 1]) {
+        const u = x + k * width * 0.3;
+        g.tri([u - 0.018, FLOOR + 0.014, a + 0.21], [u, FLOOR + 0.014, b - 0.24], [u + 0.038, FLOOR + 0.014, a + 0.16], floor[0], k < 0 ? 0.62 : 1.25);
+      }
+    }
+  }
   for (let i = 0; i < w * 3; i++) for (const k of [-1, 1]) if (r() > 0.25) g.box(0.6, 0.26, 0.2, r() > 0.5 ? C.stone : C.stoneLight, -w + i * 0.68 + 0.2, 0.18, k * (DEEP + 0.26), undefined, 0.08);
   const planks = (x: number, z: number, long: number, high: number, turn: number) => g.at(x, FLOOR, z, turn, () => { const n = Math.max(1, Math.round(long / 0.62)); for (let i = 0; i < n; i++) g.box(long / n - 0.03, high + (r() - 0.5) * 0.08, 0.14, wall[i % wall.length], -long / 2 + ((i + 0.5) * long) / n, high / 2, 0, undefined, 0.07); g.box(long, 0.16, 0.24, post, 0, high, 0); });
   for (const k of [-1, 1]) { planks(k * w, 0, DEEP * 2, 1.9, Math.PI / 2); const open = gates.includes(k) ? 1.8 : 0, high = k > 0 ? 0.95 : 1.9; if (open) for (const o of [-1, 1]) planks(o * (w + open) / 2, k * DEEP, w - open, high, 0); else planks(0, k * DEEP, w * 2, high, 0); }
   const spots = w > 5 ? [-w, -4.6, -1.8, 1.8, 4.6, w] : [-w, -1.8, 1.8, w];
   for (const x of spots) for (const z of [-DEEP, DEEP]) { g.box(0.3, EAVE - FLOOR, 0.3, post, x, (EAVE + FLOOR) / 2, z); g.box(0.46, 0.2, 0.46, C.stoneLight, x, FLOOR + 0.1, z); }
-  for (const k of gates) for (let i = 0; i < 2; i++) g.box(3.3 - i * 0.2, 0.18, 0.4, i ? C.stone : C.stoneLight, 0, 0.3 - i * 0.17, k * (DEEP + 0.44 + i * 0.32));
+  for (const k of [-1, 1]) {
+    // Braced panels with a continuous sill, visible even with the roof removed.
+    g.at(k * w, FLOOR, 0, k * Math.PI / 2, () => {
+      g.box(6.6, 0.16, 0.22, post, 0, 0.14, 0);
+      for (let i = -1; i <= 1; i++) {
+        g.box(0.17, 2.64, 0.24, post, i * 1.65, 1.32, 0);
+        g.box(0.24, 0.27, 0.27, '#505263', i * 1.65, 1.78, 0);
+      }
+      for (let i = 0; i < 4; i++) g.box(0.15, 2.18, 0.19, post, (i - 1.5) * 1.65, 1, 0, [0, 0, i % 2 ? 0.74 : -0.74]);
+      g.box(6.7, 0.18, 0.26, post, 0, 2.59, 0);
+    });
+    if (!gates.includes(k)) continue;
+    for (let i = 0; i < 2; i++) for (let j = -1; j <= 1; j++)
+      g.box(1.05 - i * 0.06, 0.18, 0.4, i ? C.stone : C.stoneLight, j * (1.09 - i * 0.06), 0.3 - i * 0.17, k * (DEEP + 0.44 + i * 0.32));
+    for (const side of [-1, 1]) {
+      const x = side * 1.8;
+      g.box(0.44, 0.27, 0.44, post, x, 2.77, k * DEEP);
+      g.box(0.19, 1.12, 0.22, post, x + side * 0.38, 2.54, k * DEEP, [0, 0, -side * 0.76]);
+      for (const y of [0.94, 2.32]) {
+        g.box(0.35, 0.2, 0.36, '#484451', x, y, k * DEEP);
+        g.box(0.09, 0.09, 0.05, '#cd9f56', x, y, k * (DEEP + 0.19));
+      }
+    }
+  }
+  g.underLedge(0, EAVE, 1.5, 0.36);
 }
 export function storeGeo(side: Side, kind: Storehouse) {
   const g = new Geo(53), r = rng(16), s = WORN[side], w = WIDE[kind];
   if (kind === 'barn') { shell(g, r, w, ['#eadbb8', '#e0cfa8', '#f0e3c4'], C.timber, [1], ['#a07a52', '#8d6a46']); }
-  else if (kind === 'depot') { shell(g, r, w, ['#8a6446', '#7e5b40', '#94704f'], C.timberDark, [-1, 1], ['#87643f', '#775636']); for (const k of [-1, 1]) g.box(0.12, 0.7, DEEP * 1.5, C.timberDark, k * 1.75, FLOOR + 0.3, 0, undefined, 0.05); g.box(0.24, 3.1, 0.24, C.timber, w + 0.2, 1.6, DEEP + 0.5); g.box(0.2, 0.2, 2.1, C.timber, w + 0.2, 3.15, DEEP + 1.1); g.box(0.05, 1, 0.05, '#d8c49a', w + 0.2, 2.6, DEEP + 2); g.box(0.6, 0.46, 0.54, '#b9bcc8', w + 0.2, 1.95, DEEP + 2, [0, 0.4, 0]); }
+  else if (kind === 'depot') {
+    shell(g, r, w, ['#8a6446', '#7e5b40', '#94704f'], C.timberDark, [-1, 1], ['#87643f', '#775636']);
+    for (const k of [-1, 1]) {
+      g.box(0.12, 0.7, DEEP * 1.5, C.timberDark, k * 1.75, FLOOR + 0.3, 0);
+      for (const z of [-2.4, 0, 2.4]) g.box(0.24, 0.88, 0.21, C.timber, k * 1.75, FLOOR + 0.44, z);
+      for (const x of [3.2, 5.94]) g.box(2.84, 0.14, 0.15, C.timberDark, k * x, 0.91, DEEP + 0.09, [0, 0, k * (x < 4 ? 0.29 : -0.29)]);
+    }
+    // Braced loading jib. The sling is empty so it never promises stock.
+    g.at(w + 0.08, 0, DEEP + 0.35, 0, () => {
+      g.box(0.3, 3.05, 0.3, C.timber, 0, 1.52, 0);
+      g.box(0.23, 0.26, 1.95, C.timber, 0, 2.91, 0.65);
+      g.box(0.17, 1.58, 0.17, C.timberDark, 0, 2.29, 0.54, [0.79, 0, 0]);
+      for (const y of [0.32, 1.67, 2.7]) g.box(0.36, 0.16, 0.36, '#454751', 0, y, 0);
+      g.cyl(0.25, 0.25, 0.3, 10, '#b88747', 0, 2.78, 1.38, [0, 0, Math.PI / 2]);
+      for (const x of [-0.09, 0.09]) g.box(0.045, 1.08, 0.045, '#d8c49a', x, 2.2, 1.38);
+      g.add(new THREE.TorusGeometry(0.16, 0.047, 4, 10), '#777882', 0, 1.56, 1.38);
+    });
+  }
   else {
-    shell(g, r, w, [C.stone, C.stoneLight, '#8d90a0'], C.timberDark, [1], ['#8b8f9c', '#7d818f']); masonry(g, r, w * 2 + 0.3, DEEP * 2 + 0.3, 0.2, 1.7, 10);
+    shell(g, r, w, [C.stone, C.stoneLight, '#8d90a0'], C.timberDark, [1], ['#8b8f9c', '#7d818f']); masonry(g, r, w * 2 + 0.3, DEEP * 2 + 0.3, 0.2, 1.7, 0);
+    for (const k of [-1, 1]) g.at(k * 3.4, 0, 0, k * Math.PI / 2, () => {
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
+        const x = j - 2.5 + (i % 2 ? .18 : -.18), y = .68 + i * .45;
+        const tone = [C.stone, C.stoneLight, '#8e8c92'][(i+j)%3];
+        g.quad([x-.47,y-.21,.125],[x+.47,y-.21,.125],[x+.47,y+.19,.125],[x-.47,y+.19,.125],tone);
+        g.quad([x-.47,y+.19,.125],[x+.47,y+.19,.125],[x+.47,y+.21,.066],[x-.47,y+.21,.066],tone,1.14);
+      }
+    });
     // Racks along the back wall wait for swords and bows.
     for (const y of [0.5, 1.35]) g.box(w * 2 - 0.6, 0.1, 0.12, '#6b4d38', 0, FLOOR + y, -DEEP + 0.4);
   }
   for (const k of [-1, 1]) g.at(k * (w > 5 ? 4.6 : 2.6), 2.6, DEEP + 0.18, 0, () => cloth(g, s, 0.62, 1.4)); return g.ground(0.66, 2.4);
 }
+/** A small, open-backed loft. A full house roof here would bury the sign under its overhang. */
+function loft(g: Geo, barn: boolean, wall: string, tones: string[]) {
+  g.box(1.86, 1.32, 1.9, wall, 0, 0, -0.95);
+  g.tri([-0.94, 0.65, 0], [0.94, 0.65, 0], [0, 1.39, 0], wall);
+  g.box(1.6, 1.15, 0.08, '#39261f', 0, -0.02, 0.04);
+  g.box(2.07, 0.15, 0.3, '#906038', 0, -0.61, 0.08);
+  for (const k of [-1, 1]) {
+    g.box(0.14, 1.3, 0.19, C.timber, k * 0.84, 0, 0.06);
+    g.box(1.55, 0.16, 2.26, C.timberDark, k * 0.58, 0.99, -0.81, [0, 0, -k * 0.62]);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
+      // Top and drip edge only. The timber beneath closes the roof.
+      const tone = tones[(i + j) % tones.length], z = .36 - j * .46;
+      const x = .31 * i, y = 1.65 - .22 * i;
+      const a = [k*x, y, z], b = [k*(x+.34), y-.19, z], c = [b[0], b[1], z-.45], d = [a[0], y, z-.45];
+      const e = [b[0], b[1]-.12, z], f = [b[0], b[1]-.12, z-.45];
+      if (k > 0) { g.quad(a,b,c,d,tone); g.quad(b,e,f,c,tone,.65); }
+      else { g.quad(d,c,b,a,tone); g.quad(c,f,e,b,tone,.65); }
+    }
+    g.box(1.57, 0.14, 0.12, '#a76b3d', k * 0.6, 1.04, 0.36, [0, 0, -k * 0.62]);
+  }
+  if (barn) sheaf(g, 0, 0, 0.17, 0.79);
+  else for (let i = -2; i <= 2; i++) g.box(0.105, 1.13, 0.1, '#ac8256', i * 0.31, 0, 0.13);
+}
+function buckler(g: Geo, s: typeof WORN[number]) {
+  const face: [number, number, number] = [Math.PI / 2, 0, 0];
+  for (const k of [-1, 1]) {
+    const a = k * 0.79;
+    const blade = (y: number, w: number, h: number, c: string) =>
+      g.box(w, h, 0.1, c, -Math.sin(a) * y, Math.cos(a) * y * 0.84, -0.38 * y, [-0.57, 0, a]);
+    blade(0.42, 0.18, 2.16, '#dde6ee');
+    blade(-0.88, 0.13, 0.6, '#773923');
+    blade(-0.71, 0.66, 0.13, C.gold);
+    blade(-1.22, 0.23, 0.2, C.gold);
+  }
+  g.cyl(0.84, 0.84, 0.24, 16, C.timberDark, 0, 0, 0.11, face);
+  g.cyl(0.81, 0.81, 0.12, 16, s.trim, 0, 0, 0.25, face);
+  g.cyl(0.69, 0.69, 0.08, 16, s.main, 0, 0, 0.34, face);
+  for (const a of [0, Math.PI / 2]) g.box(0.13, 1.43, 0.05, s.trim, 0, 0, 0.39, [0, 0, a]);
+  g.cyl(0.23, 0.31, 0.13, 8, '#505262', 0, 0, 0.47, face);
+  g.ball(0.21, '#d6dbe6', 0, 0, 0.53);
+}
 export function storeRoof(side: Side, kind: Storehouse) {
-  const g = new Geo(57), r = rng(18), s = WORN[side], w = WIDE[kind], rise = kind === 'armory' ? 2.2 : 2.6, wall = kind === 'barn' ? '#eadbb8' : kind === 'depot' ? '#7e5b40' : C.stoneLight, d = DEEP - 0.1;
-  for (const z of [-DEEP, DEEP]) g.box(w * 2 + 0.3, 0.28, 0.32, C.timber, 0, EAVE - 0.06, z);
-  for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-d, EAVE, w], [d, EAVE, w], [0, EAVE + rise, w], wall); g.box(0.2, rise - 0.2, 0.14, C.timber, 0, EAVE + rise / 2 - 0.1, w + 0.05); g.box(d, 0.18, 0.14, C.timber, 0, EAVE + rise * 0.45, w + 0.05); });
-  // Long roofs are laid in bays, so that the tiles keep their size.
-  gable(g, r, w, d, EAVE, rise, kind === 'barn' ? ['#d9b866', '#cda957', '#e3c678'] : kind === 'depot' ? ['#667086', '#5b6478', '#707a90'] : ['#a8492f', '#97402a', '#b75a3c'], kind === 'barn');
-  if (kind === 'barn') for (const k of [-1, 1]) g.at(0, 0, 0, k > 0 ? 0 : Math.PI, () => g.at(0, EAVE + 0.7, 2.7, 0, () => { g.box(1.7, 1.3, 1.5, '#eadbb8', 0, 0, -0.4); g.box(1.2, 0.95, 0.08, '#6a4a36', 0, -0.05, 0.4); g.at(0, 0, 0, Math.PI / 2, () => gable(g, r, 0.7, 0.72, 0.62, 0.62, ['#d9b866', '#cda957'], true)); sheaf(g, 0, -0.05, 0.52, 0.95); }));
-  if (kind === 'depot') for (const k of [-1, 1]) for (const x of [-3.7, 3.7]) g.at(0, 0, 0, k > 0 ? 0 : Math.PI, () => g.at(x, EAVE + 0.7, 2.6, 0, () => { g.box(1.5, 1.2, 1.5, '#8a6446', 0, 0, -0.4); g.box(0.9, 0.8, 0.08, '#3d2c26', 0, -0.05, 0.38); g.at(0, 0, 0, Math.PI / 2, () => gable(g, r, 0.7, 0.66, 0.58, 0.55, ['#667086', '#5b6478'], false)); }));
-  if (kind === 'armory') { g.at(0, EAVE + rise, 0, 0, () => flag(g, 2.2, s.main, s.trim, 1.7)); g.at(0, EAVE + 0.85, d - 0.35, 0, () => { g.cyl(0.62, 0.62, 0.14, 14, s.trim, 0, 0, 0.5, [Math.PI / 2, 0, 0]); g.cyl(0.5, 0.5, 0.18, 14, s.main, 0, 0, 0.52, [Math.PI / 2, 0, 0]); for (const k of [-1, 1]) g.box(0.12, 2, 0.05, '#c9cfdd', 0, 0, 0.42, [0, 0, k * 0.8]); }); }
+  const g = new Geo(57), r = rng(18), s = WORN[side], w = WIDE[kind], d = DEEP - 0.1;
+  const barn = kind === 'barn', depot = kind === 'depot', rise = barn ? 3.1 : depot ? 2.6 : 2.2;
+  const wall = barn ? '#eadbb8' : depot ? '#7e5b40' : C.stoneLight;
+  const tones = barn ? ['#d3a04d', '#c18637', '#e3b764', '#c49243'] : depot
+    ? ['#616f88', '#4b596d', '#778298', '#526577'] : ['#a8492f', '#893120', '#b75a3c', '#ce6a41'];
+  for (const k of [-1, 1]) {
+    g.box(w * 2 + 0.3, 0.28, 0.32, C.timber, 0, EAVE - 0.06, k * DEEP);
+    g.at(0, 0, 0, (k * Math.PI) / 2, () => {
+      g.tri([-d, EAVE, w], [d, EAVE, w], [0, EAVE + rise, w], wall);
+      g.box(2 * d, 0.18, 0.18, C.timberDark, 0, EAVE, w + 0.05);
+      for (let i = -2; i <= 2; i++) {
+        const h = rise * (1 - Math.abs(i) / 3);
+        g.box(0.15, h, 0.18, C.timber, i * d / 3, EAVE + h / 2, w + 0.05);
+      }
+      g.box(d, 0.18, 0.16, C.timber, 0, EAVE + rise * 0.45, w + 0.1);
+      g.box(1.5, 0.78, 0.16, '#39261f', 0, EAVE + 0.68, w + 0.15);
+      for (let i = -1; i <= 1; i++) g.box(1.54, 0.12, 0.14, '#aa7950', 0, EAVE + 0.68 + i * 0.24, w + 0.26, [-0.38, 0, 0]);
+    });
+  }
+  gable(g, r, w, d, EAVE, rise, tones, barn, 0, depot ? 24 : 14);
+  if (barn || depot) {
+    for (const k of [-1, 1]) for (const x of barn ? [0] : [-3.92, 3.92])
+      g.at(x, EAVE + 0.64, k * 3.83, k > 0 ? 0 : Math.PI, () => loft(g, barn, wall, tones));
+  } else {
+    g.at(0, EAVE + rise, 0, 0, () => flag(g, 2.2, s.main, s.trim, 1.7));
+    g.at(0, EAVE + 0.64, 3.64, 0, () => buckler(g, s));
+  }
   return g.ground(0.8, 6);
 }
 

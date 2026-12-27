@@ -75,8 +75,8 @@ export class TownMix {
       const at = direction / people;
       const street = presence * Math.min(0.55, 0.12 + feet * 0.13);
       const voices = presence * Math.min(0.78, Math.max(0, people - 1) * 0.19) * (speaking ? 0.48 : 1);
-      if (street > 0.025) mix.set('town-street', { gain: street, pan: at });
-      if (voices > 0.025) mix.set('town-square', { gain: voices, pan: at });
+      if (street > 0.025) mix.set('town-street', { gain: street * 0.85, pan: at });
+      if (voices > 0.025) mix.set('town-square', { gain: voices * 0.85, pan: at });
     }
 
     let work = 0, towards = 0, nearest = 0;

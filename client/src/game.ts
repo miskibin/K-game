@@ -29,7 +29,7 @@ import { Seams } from './world/seams.ts';
 import { Rider } from './world/rider.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo, rampartGeo } from './world/strong.ts';
 import { gap, neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, diagonal, footprint, localOffset, sameSpan, wallScale, isWall, priceOf, snap, standing, border, half, inland, onPlot, roams, turnable, type Thing } from '../../shared/siege.ts';
-import { duty, toolOf, type Duty } from './world/trades.ts';
+import { assignDuty, approachStation, duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Loan } from './world/skits.ts';
 import { QUIET, type Stage } from './world/stage.ts';
@@ -69,7 +69,7 @@ export const CASTLE = -1;
 const INDOORS = new Set<string | null>(['serve','stir','pour', 'scoop', 'knead', 'bake', 'lay', 'stroke', 'blow', 'forge', 'quench']);
 /** What flies up when a building is touched. */
 const PUFF: Partial<Record<string, [string, number]>> = { bowyer:['#ce955c',6], shieldmaker:['#c89252',6], armorer:['#fdb645',9], engineer:['#d4a467',6], orchard:['#b8d648',6], hopyard:['#cfdd68',6], brewery:['#ffce65',6], inn:['#ffc26b',6], market:['#ffca50',5], mill: ['#f6f1e6', 14], bakery: ['#e8b06a', 10], hut: ['#a87c4a', 8], quarry: ['#b4b7c3', 10], shaft: ['#a4553a', 10], smithy: ['#ffb45a', 12], farm: ['#e6bd58', 10], barracks: ['#c3c9d8', 6], cottage: ['#d8c49a', 6] };
-interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; /** Where a small scene draws him, away from his place. */ skit: P | null; think: number; leap: number; key: string; /** Smoothed speed, so that a shove does not turn anybody. */ wx: number; wz: number; /** Whom the last blow in this fight was meant for. */ aim: { x: number; z: number; who: Actor | null; key: string } | null }
+interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: number; x: number; z: number }[]; gone: number; mine: MyUnit | null; foe: Foe | null; mate: Foe | null; step: number; chop: number; hold: number; wait: number; nap: number; ground: number; x: number; z: number; lift: number; shot: number; id: number; px: number; pz: number; ox: number; oz: number; duty: Duty | null; path?: P[]; /** Where a small scene draws him, away from his place. */ skit: P | null; think: number; leap: number; key: string; /** Smoothed speed, so that a shove does not turn anybody. */ wx: number; wz: number; /** Whom the last blow in this fight was meant for. */ aim: { x: number; z: number; who: Actor | null; key: string } | null }
 /** Numbers over a fight: blows on one person within `gather` ms add up, each number stays for `stay` ms, and there are at most `most` of them, or `few` once more than `fray` people fight, `apart` metres from each other. */
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
@@ -434,8 +434,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Finds everybody something to do, a few times a second. */
   private employ(a: Actor, f: Figure, dt: number) {
-    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { ...g.pet.at } : null; }); a.duty = d; if (d.crop) f.crop = d.crop; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
-    const d = a.duty; if (d && d.face !== null && f.moving < 0.4 && f.mode !== 'fight') f.heading = d.face;
+    if ((a.think -= dt) < 0) { a.think = 0.25; const d = duty(a as Actor & { fig: Figure }, this.hands(), this.keeps.values(), this.stage.woods, this.siege, this.clock, f.own && f.mode === 'idle' ? this.ruler() : null, (p) => { const g = this.stage.dogs.near(p, 1.9); return g ? { ...g.pet.at } : null; }); assignDuty(a, d); if (d.crop) f.crop = d.crop; if (d.task === 'stroke' && this.stage.cam.d < 90 && Math.random() < 0.12) this.pops.push({ x: a.x, z: a.z, t: performance.now(), el: '♥', kind: 'love' }); f.task = d.task; const t = toolOf(d.task); if (t) f.trade = t; else if (this.siege && f.mode === 'idle' && !d.task) f.trade = 'none'; if (d.task === 'saw') f.sawn = true; else if (d.task === 'chop') f.sawn = false; }
+    const d = a.duty;
+    if (d?.aisle && f.mode === 'work') f.trade = f.moving > 0.4 ? 'none' : toolOf(d.task) ?? 'none';
+    if (d && d.face !== null && f.moving < 0.4 && f.mode !== 'fight') f.heading = d.face;
   }
   /** Where the own ruler walks right now; nobody bows to one who has been standing around for an hour. */
   private ruler(): P | null { for (const a of this.actors.values()) if (a.mine?.role === 'king') return a.fig.moving > 0.4 ? { x: a.x, z: a.z } : null; return null; }
@@ -488,7 +490,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
     }
     // In the mill and the bakery the work leaves its mark on things.
-    if (t === 'pour' || t === 'scoop' || t === 'knead' || t === 'bake' || t === 'lay') { for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'mill' || v.kind === 'bakery') && p instanceof Piece && dist(v, a) < 6) { p.stroke(t); break; } if (t === 'bake') { if (close) fx.burst(x, z, '#ffb45a', 5, 3); this.sfx.pluck(n * 0.6); } else if (t !== 'lay') { if (close) fx.burst(x, z, t === 'pour' ? '#e6c878' : '#f6f1e6', t === 'knead' ? 2 : 5, 2); if (t === 'pour') this.sfx.grain(n); else if (t === 'scoop') this.sfx.scoop(n); else this.sfx.dough(n); } return; }
+    if (t === 'pour' || t === 'scoop' || t === 'knead' || t === 'bake' || t === 'lay') { for (const { t: p, v } of this.keeps.values()) if ((v.kind === 'mill' || v.kind === 'bakery') && p instanceof Piece && dist(v, a) < 6) { p.stroke(t, a.duty?.mark); break; } if (t === 'bake') { if (close) fx.burst(x, z, '#ffb45a', 5, 3); this.sfx.pluck(n * 0.6); } else if (t !== 'lay') { if (close) fx.burst(x, z, t === 'pour' ? '#e6c878' : '#f6f1e6', t === 'knead' ? 2 : 5, 2); if (t === 'pour') this.sfx.grain(n); else if (t === 'scoop') this.sfx.scoop(n); else this.sfx.dough(n); } return; }
     // The smith: a breath for the coals, sparks from the anvil, steam from the barrel.
     if (t === 'blow' || t === 'forge' || t === 'quench') { for (const { t: p, v } of this.keeps.values()) if (v.kind === 'smithy' && p instanceof Piece && dist(v, a) < 7) { p.stroke(t, t === 'blow' ? 1 : t === 'forge' ? 2 : 3); if (close && t === 'blow') { const q = onPlot(v, FLUE[0], FLUE[2] + 0.6); fx.burst(q.x, q.z, '#ff9a3c', 3, 2.5); } if (close && t === 'forge') { const q = onPlot(v, 1.75, 1.55); fx.burst(q.x, q.z, '#ffd27a', 6, 4.5); fx.burst(q.x, q.z, '#ff8a2c', 4, 3.5); } break; } if (t === 'blow') this.sfx.bellows(n); else if (t === 'forge') this.sfx.anvil(n); else this.sfx.quench(n); return; }
     // Every stroke of the scythe and every reach of the hand takes the very patch in front.
@@ -500,7 +502,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const q = b[i], p = b[Math.max(0, i - 1)], k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 1, f = a.fig; let x = p.x + (q.x - p.x) * k, z = p.z + (q.z - p.z) * k; a.px = x; a.pz = z;
     // People at work step up to the very tree or row, a few feet from where the rules have them.
     if (this.siege && f instanceof Figure && a.mine?.role === 'king') { const w = f.mode === 'idle' && f.moving < 0.4 ? this.fuss : null; f.task = w?.task ?? null; if (w?.at) f.heading = Math.atan2(w.at.x - a.x, w.at.z - a.z); }
-    if (f instanceof Figure && f.role === 'peasant') { this.employ(a, f, dt); const to = a.duty?.at, gx = to ? to.x - x : 0, gz = to ? to.z - z : 0, ex = gx - a.ox, ez = gz - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (to ? 3.2 : 4.5)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
+    if (f instanceof Figure && f.role === 'peasant') {
+      this.employ(a, f, dt);
+      if (f.mode === 'fight' || f.fall >= 0) a.path = undefined;
+      approachStation(a, dt);
+      x += a.ox; z += a.oz;
+    }
     // A knight in a small scene is only drawn elsewhere. Any order, and he is back in a moment.
     else if (a.skit || a.ox || a.oz) { const to = a.skit ?? { x: 0, z: 0 }, ex = to.x - a.ox, ez = to.z - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (a.skit ? 5 : 7)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
     const vx = x - a.x, vz = z - a.z, step = Math.max(dt, 0.001), raw = Math.hypot(vx, vz) / step, ease = Math.min(1, dt * 9); a.wx += (vx / step - a.wx) * ease; a.wz += (vz / step - a.wz) * ease;

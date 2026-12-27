@@ -384,7 +384,9 @@ function pass() {
   groves([[-136, -112, 13, 'pine', 'snow'], [-198, -122, 13, 'snow', 'pine'], [-44, -140, 11, 'snow', 'snow'], [-98, 134, 12, 'birch', 'birch'], [-196, 40, 12, 'pine', 'snow']]);
   ROCKS = [{ x: 0, z: 0 }]; ORES = both([{ x: -192, z: -16, rich: false }, { x: -12, z: 40, rich: true }]); PACKS = both([{ x: -160, z: 104 }, { x: -34, z: 74 }]);
   WONDERS = [{ x: -204, z: 142, kind: 'beacon' }, { x: 204, z: -142, kind: 'dragon' }];
-  mostly('snow', both([{ x: -92, z: 20, b: 'meadow' }, { x: -58, z: 38, b: 'meadow' }, { x: -34, z: 62, b: 'meadow' }, { x: -104, z: 50, b: 'meadow' }, { x: -66, z: 92, b: 'meadow' }, { x: 14, z: 62, b: 'snow' }, { x: -22, z: 24, b: 'snow' }, { x: -140, z: 64, b: 'snow' }, { x: -118, z: -10, b: 'snow' }, { x: -66, z: -10, b: 'snow' }]));
+  mostly('snow', both([{ x: -92, z: 20, b: 'meadow' }, { x: -58, z: 38, b: 'meadow' }, { x: -34, z: 62, b: 'meadow' }, { x: -104, z: 50, b: 'meadow' }, { x: -66, z: 92, b: 'meadow' },
+    // Larches turn gold where the valley climbs into the snow, and the wind keeps a bare moor by the western ore.
+    { x: -98, z: 136, b: 'autumn' }, { x: -132, z: 122, b: 'autumn' }, { x: -70, z: 134, b: 'autumn' }, { x: -198, z: 36, b: 'heath' }, { x: -194, z: -14, b: 'heath' }, { x: 14, z: 62, b: 'snow' }, { x: -22, z: 24, b: 'snow' }, { x: -140, z: 64, b: 'snow' }, { x: -118, z: -10, b: 'snow' }, { x: -66, z: -10, b: 'snow' }]));
   const roads = [
     [{ x: -118, z: -2 }, HAMLETS[0], { x: -56, z: 34 }, { x: -20, z: 50 }, { x: 24, z: 56 }, { x: 66, z: 52 }, { x: 100, z: 44 }], [{ x: -66, z: -52 }, { x: -76, z: -84 }, HAMLETS[1]], [{ x: -56, z: 34 }, { x: -62, z: 72 }, HAMLETS[2]],
   ].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))]; finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
@@ -394,10 +396,10 @@ function balk() {
   plain(336, 272, { x: -72, z: -20 }); HOME_HAMLET = [0, 2]; HOME_FIELD = [0, 2];
   HAMLETS = [...both([{ x: -18, z: -92 }, { x: -122, z: 66 }]), { x: 0, z: 0 }]; VILLAGE_R = HAMLETS.map(() => 15);
   FIELDS = both([field(-96, 92, 18, 12, 0.1, false), field(14, -30, 16, 11, 0, false)]);
-  groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'birch', 'oak'], [-30, 110, 12, 'autumn', 'birch']]);
+  groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'blossom', 'blossom'], [-30, 110, 12, 'autumn', 'birch']]);
   ROCKS = both([{ x: -76, z: 66 }]); ORES = both([{ x: -120, z: 12, rich: false }, { x: -20, z: 80, rich: true }]); PACKS = both([{ x: -146, z: 108 }]);
   WONDERS = [{ x: 26, z: -62, kind: 'mill' }, { x: -26, z: 62, kind: 'mill' }, { x: -152, z: -120, kind: 'oak' }, { x: 152, z: 120, kind: 'oak' }];
-  mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }]));
+  mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }, { x: 6, z: -128, b: 'heath' }, { x: -136, z: -92, b: 'blossom' }, { x: -150, z: -58, b: 'blossom' }]));
   const roads = [[{ x: -30, z: 34 }, { x: -20, z: 14 }, HAMLETS[4]], [HAMLETS[4], { x: -8, z: -40 }, HAMLETS[0]], [{ x: -58, z: 34 }, { x: -92, z: 44 }, HAMLETS[1]]].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))];
   finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
 }
@@ -412,7 +414,9 @@ function gorge() {
   FORESTS = [{ x: -162, z: -54, r: 11, grove: 'autumn' }, { x: 112, z: 70, r: 14, grove: 'pine' }, { x: 164, z: 40, r: 13, grove: 'birch' }, { x: -44, z: -128, r: 13, grove: 'pine' }, { x: -48, z: 116, r: 13, grove: 'autumn' }]; NEAR_WOOD = [0, 1];
   ROCKS = [{ x: -172, z: 6 }, { x: -76, z: -50 }, { x: -20, z: 66 }]; ORES = [{ x: -122, z: -64, rich: false }, { x: 130, z: -50, rich: false }, { x: -4, z: -84, rich: true }, { x: 16, z: 112, rich: true }];
   PACKS = [{ x: 12, z: -130 }, { x: -178, z: 118 }]; WONDERS = [{ x: -178, z: -140, kind: 'beacon' }];
-  mostly('heath', [[-120, -12], [-168, -20], [-76, -14], [-150, 24], [-160, -58], [-100, 26], [-44, 10], [-60, 104], [-90, -48]].map(([x, z]) => ({ x, z, b: 'autumn' })));
+  mostly('heath', [...[[-120, -12], [-168, -20], [-76, -14], [-150, 24], [-160, -58], [-100, 26], [-44, 10], [-60, 104], [-90, -48], [-24, 132]].map(([x, z]) => ({ x, z, b: 'autumn' as const })),
+    // The height has pasture on its far side, and a strip of it runs down the northern ramp.
+    ...[[160, 34], [166, -14], [136, 62], [138, -44], [104, -104]].map(([x, z]) => ({ x, z, b: 'meadow' as const }))]);
   finish([], [[{ x: -112, z: 20 }, { x: -84, z: 18 }, { x: -58, z: 4 }, { x: -44, z: 14 }, { x: -20, z: 14 }, { x: 4, z: 10 }, { x: 32, z: 8 }], [{ x: -20, z: 14 }, { x: -22, z: 44 }, { x: -36, z: 80 }], [{ x: -44, z: 14 }, { x: -46, z: -30 }, { x: -20, z: -58 }, { x: 40, z: -112 }, { x: 98, z: -128 }, { x: 104, z: -92 }], [{ x: -120, z: 24 }, { x: -134, z: 58 }, { x: -142, z: 104 }, { x: -124, z: 142 }, { x: -88, z: 150 }, { x: -20, z: 142 }, { x: 36, z: 126 }, { x: 58, z: 84 }]].map(curve), true); LAMPS = [];
 }
 
@@ -494,7 +498,8 @@ function market() {
   // No kingdom has everything. Two corners have the stone, the other two have more timber, so there is something to trade and to fight for.
   const rich = (p: P[]) => [p[0], p[2]], poor = (p: P[]) => [p[1], p[3]]; ROCKS = [...rich(seat(-52, 12)), ...rich(seat(-8, 88))]; FORESTS.push(...poor(seat(-54, 18)).map((p) => ({ ...p, r: 11, grove: 'autumn' as const })), ...poor(seat(-6, 88)).map((p) => ({ ...p, r: 10, grove: 'birch' as const })));
   ORES = [...seat(-34, -60).map((q) => ({ ...q, rich: false })), ...each([{ x: 20, z: -74, rich: true }])]; PACKS = each([{ x: -204, z: -84 }]); WONDERS = [{ x: 0, z: 0, kind: 'fountain' }];
-  mostly('blossom', [[0, 0], [40, 0], [0, 40], [-40, -10], [-10, -44], [-44, 40], [36, -36]].flatMap(([x, z]) => seat(x, z).map((q, k) => ({ ...q, b: k % 2 ? 'autumn' as const : 'meadow' as const }))));
+  // Lavender grows between the quarters.
+  mostly('blossom', [...each([{ x: -188, z: -22 }, { x: -22, z: -120 }]).map((q) => ({ ...q, b: 'heath' as const })), ...[[0, 0], [40, 0], [0, 40], [-40, -10], [-10, -44], [-44, 40], [36, -36]].flatMap(([x, z]) => seat(x, z).map((q, k) => ({ ...q, b: k % 2 ? 'autumn' as const : 'meadow' as const })))]);
   people([[{ x: -96, z: -84 }, { x: -62, z: -76 }, { x: -50, z: -52 }, { x: -28, z: -28 }, { x: -9, z: -9 }], [{ x: -86, z: -140 }, { x: -68, z: -156 }, { x: -58, z: -178 }, { x: -24, z: -180 }, { x: 0, z: -178 }], [{ x: -132, z: -84 }, { x: -158, z: -62 }, { x: -186, z: -40 }, { x: -188, z: -16 }, { x: -186, z: 0 }], [{ x: -28, z: -28 }, { x: -8, z: -50 }, { x: 0, z: -90 }, { x: 0, z: -178 }]]);
 }
 
@@ -508,7 +513,9 @@ function wells() {
   HAMLETS = each([rel(48, -96), rel(121, -70)]); VILLAGE_R = HAMLETS.map(() => 15); FIELDS = each([field(14, hub - 74, 18, 12, 0.1, false)]);
   woods(9, [[0, hub - 34, 11, 'palm'], [62, hub - 60, 11, 'palm'], [84, hub - 163, 9, 'palm']], ['palm']);
   ROCKS = [...seat(-52, 12), ...each([rel(-112, -92)])]; ORES = [...seat(32, -50).map((q) => ({ ...q, rich: false })), ...each([{ ...rel(-54, -38), rich: true }])]; PACKS = each([rel(-24, -98)]); WONDERS = [...each([rel(36, -36)]).map((q) => ({ ...q, kind: 'well' as const })), { x: -190, z: -170, kind: 'pyramid' }, { x: 190, z: -170, kind: 'pyramid' }];
-  mostly('desert', [{ x: 0, z: hub, b: 'meadow' }, ...each([{ ...rel(20, -26), b: 'meadow' as const }, { ...rel(66, -64), b: 'meadow' as const }, { ...rel(84, -78), b: 'meadow' as const }])]);
+  mostly('desert', [{ x: 0, z: hub, b: 'meadow' }, ...each([{ ...rel(20, -26), b: 'meadow' as const }, { ...rel(66, -64), b: 'meadow' as const }, { ...rel(84, -78), b: 'meadow' as const },
+    // Golden steppe under the table mountains, between the bare sand and the green.
+    { ...rel(-66, -84), b: 'autumn' as const }, { ...rel(-104, -88), b: 'autumn' as const }, { ...rel(-40, -58), b: 'autumn' as const }])]);
   people([[rel(12, -124), rel(30, -112), rel(48, -96), rel(84, -96), rel(121, -70)], [rel(121, -70), rel(92, -44), rel(58, -40), rel(24, -14)]]);
 }
 

@@ -116,11 +116,29 @@ test('overlapping buildings clear adjacent patches and restore displaced props o
   assert.deepEqual(mesh.instanceMatrix.array, full);
 });
 
-test('packed shadows share vertices without changing a silhouette triangle', () => {
+test('near and packed shadows share vertices without changing a silhouette triangle', () => {
   const mesh = new THREE.SphereGeometry(1, 24, 16).toNonIndexed();
   const original = coarse(mesh, 0.2);
   const indexed = coarse(mesh, 0.2, true);
+  const outline = new THREE.BufferGeometry();
+  const coloured = coarse(mesh, .2, false, outline);
+  assert.deepEqual(coloured.attributes.position.array, original.attributes.position.array);
+  assert.deepEqual(outline.index!.array, indexed.index!.array);
+  assert.deepEqual(outline.attributes.position.array, indexed.attributes.position.array);
   assert.ok(indexed.index);
   assert.ok(indexed.attributes.position.count < original.attributes.position.count);
   assert.deepEqual(indexed.toNonIndexed().attributes.position.array, original.attributes.position.array);
+});
+
+test('reused box corners match Three box positions, winding and seeded paint under transforms', async () => {
+  const { Geo } = await import('../client/src/world/geo.ts');
+  const actual = new Geo(18), expected = new Geo(18);
+  const rot: [number, number, number] = [.42, -.62, 1.2];
+  for (const g of [actual, expected]) g.at(.6, -1.3, .4, .9, () => {
+    if (g === actual) g.box(.113, 1.921, .07, '#9d6242', .2, 1, -3, rot);
+    else g.add(new THREE.BoxGeometry(.113, 1.921, .07), '#9d6242', .2, 1, -3, rot);
+    g.ball(.2, '#c38745');
+  }, .84);
+  assert.deepEqual(actual.pos, expected.pos);
+  assert.deepEqual(actual.col, expected.col);
 });

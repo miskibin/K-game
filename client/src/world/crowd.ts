@@ -7,8 +7,8 @@ import { coarse } from './coarse.ts';
 export const WILD = 4 as unknown as Side;
 /** Room for so many of one shape at first; it doubles when it runs out. And the room for all shapes together. */
 const CAP = 4, ROOM = 4096;
-/** Every shape in its four grades: as built, finer, coarser and the bare outline. */
-const GRADES = 4;
+/** Every shape in its grades: as built, finer, coarser, and two bare outlines that only soldiers need. */
+const GRADES = 5;
 /** How coarse shadows and silhouettes are, and people so far away that this is about one pixel. In metres. */
 const ROUGH = 0.13, FINE = 0.065;
 /** With more than `MANY` people in the picture, seen from farther than `NEAR` metres, outlines get rougher still (`STUB`), and whatever is smaller than `BIT` metres across has none. */
@@ -18,7 +18,7 @@ const fit = (dots: number, was: number, slack = 1) => { const px = (cell: number
 interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; /** Its place among all that move, and the room it has there. */ at: number; room: number; tints: Float32Array; batch: Batch; /** Too small to miss in a crowd. */ bit: boolean }
 interface Batch { shapes: (THREE.BufferGeometry | undefined)[]; parts: Part[] }
 /** Simpler shapes are worked out when they are first needed, or a few at a time in quiet moments: a new kind of house must not stop the picture. */
-const grade = (b: Batch, k: number) => (b.shapes[k] ??= k === 1 ? coarse(b.shapes[0]!, FINE) : k === 2 ? coarse(b.shapes[0]!, ROUGH) : coarse(b.shapes[0]!, STUB, true));
+const grade = (b: Batch, k: number) => (b.shapes[k] ??= k === 1 ? coarse(b.shapes[0]!, FINE) : k === 2 ? coarse(b.shapes[0]!, ROUGH) : coarse(b.shapes[0]!, k === 3 ? ROUGH : STUB, true));
 
 /** Keep the depth buffer and the post-process alpha channel intact as the recruits fade. */
 export const drillVisibility = (distance: number) => 1 - THREE.MathUtils.smoothstep(distance, 120, 195);
@@ -84,7 +84,7 @@ class Crowd {
     m.frustumCulled = m.matrixAutoUpdate = false;
     m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
-    const ghost = plain ? null : new THREE.InstancedMesh(grade(batch, this.packed ? 3 : 2), this.ghosts[side], 1);
+    const ghost = plain ? null : new THREE.InstancedMesh(grade(batch, this.packed ? 4 : 3), this.ghosts[side], 1);
     if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.boundingSphere = EVERYWHERE; }
     m.boundingSphere = EVERYWHERE; this.group.add(m); if (ghost) this.group.add(ghost);
     const q: Part = { m, ghost, n: 0, at: this.seat(CAP), room: CAP, tints: new Float32Array(CAP).fill(-1), batch, bit: geo.boundingSphere!.radius * 2 < BIT };
@@ -144,7 +144,7 @@ class Crowd {
         q.tints[i] = t; tone[k] = g.userData.structure ? t : this.c.r; tone[k + 1] = this.c.g; tone[k + 2] = this.c.b; this.toned = true;
       }
     }
-    for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
+    for (let i = 0; i < o.children.length; i++) this.visit(o.children[i], o.matrixWorld, poseChanged);
   }
   /** People in the last picture, and whether they are so many that details no longer count. */
   private seen = 0; packed = false;
@@ -152,9 +152,9 @@ class Crowd {
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
     visibility.value = drillVisibility(d);
-    const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = grade(q.batch, packed ? 3 : 2); } this.seen = 0;
+    const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = grade(q.batch, packed ? 4 : 3); } this.seen = 0;
     const tiny = (this.tiny = d > 210), level = fit(dots, this.level, packed ? 1.5 : 1); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = grade(q.batch, level); }
-    for (let k = 0, b = this.idle[0]; b && k < GRADES; k++) if (!b.shapes[k]) { grade(b, k); break; } else if (k === GRADES - 1) this.idle.shift();
+    const b = this.idle[0]; if (b) { const all = b.parts.some((q) => q?.ghost) ? GRADES : 3; let k = 1; while (k < all && b.shapes[k]) k++; if (k < all) grade(b, k); else this.idle.shift(); }
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const q of this.parts) q.n = 0; let rings = 0;
     for (const p of this.people) {
