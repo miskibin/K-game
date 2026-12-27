@@ -258,6 +258,7 @@ export class Siege extends Sim {
   }
   override add(side: Side, role: Role, p: P): Unit {
     const u = super.add(side, role, p);
+    if (isFighter(role) || role === 'medic') { u.tough = S.soldierTough; u.hp = maxHp(u); }
     if (role === 'orchard' && this.gardenSeeds) {
       const inherited = neighbouringCrop(p, side, this.units);
       u.crop = inherited ?? this.nextCrop(side);

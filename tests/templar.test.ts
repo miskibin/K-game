@@ -66,7 +66,7 @@ test('one templar costs four knights and trains only in a completed stronghold b
   for (let i = 0; i < (CFG.spawnTime + 1) * CFG.tick; i++) s.step();
   const t = s.view(0).units.find(u => u.role === 'templar');
   assert.ok(t);
-  assert.equal(s.units.find(u => u.id === t.id)?.hp, CFG.hp.templar);
+  assert.equal(s.units.find(u => u.id === t.id)?.hp, CFG.hp.templar * CFG.siege.soldierTough);
 });
 
 test('an unsupported templar beats a pair of knights and falls to three in the open', () => {

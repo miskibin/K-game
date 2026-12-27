@@ -14,7 +14,7 @@ export const CFG = {
   wind: { king: 0.4, knight: 0.4, templar: 0.4, medic: 0.4, thief: 0.25, witch: 0.9, peasant: 0.4, tower: 0.8, wall: 0, trap: 0, wolf: 0.3, troll: 0.8, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 1.8, ram: 0.7, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 0.55, bomber: 0.8, spear: 0.4, rider: 0.42, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 0.25 },
   sweepEvery: 4, sweepRadius: 4.4, sweepPush: 2.2, fireRadius: 3.4, stab: 2,
   hp: { king: 320, knight: 175, templar: 320, medic: 90, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350, bowyer: 310, shieldmaker: 310, armorer: 310, engineer: 310, barn: 460, depot: 420, armory: 420, playground: 260, dog: 60 },
-  dmg: { king: 17, knight: 20, templar: 36, medic: 0, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 6 },
+  dmg: { king: 17, knight: 20, templar: 37, medic: 0, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 6 },
   reach: { king: 3.3, knight: 3.3, templar: 3.3, medic: 3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 19, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 2.8 },
   /** Idle fighters attack rivals this close, and give up this far from their post. */
   aggro: 12,
@@ -228,6 +228,8 @@ export const CFG = {
     },
     /** The keep: so many archers, their damage and range. The king of a stronghold is this many times tougher. */
     archers: 4, arrow: 13, range: 34, kingTough: 3.2, kingToughCrowd: 1.6,
+    /** Soldiers and medics of a stronghold have this many times the health they have in the valley, or a fight in the field is over before anybody can react. */
+    soldierTough: 1.25,
     /**
      * The playground and its small dachshunds. Whoever strikes at the ruler calls all of them out, and until the last one is beaten a blow meant for him lands on a dog.
      * They bite rivals within `bite` metres of him and throw themselves in the way from `near`. One that is not beside him after `run` seconds digs a tunnel, `dig` seconds each way.

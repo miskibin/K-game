@@ -225,7 +225,7 @@ test('a den torn down stays empty and leaves goods', () => {
 test('a ram opens a wall many times faster than a knight, and never hurts people', () => {
   const left = (role: Role) => { const s = world(); s.order(0, { t: 'wall', ids: [], ax: -104, az: -92, bx: -104, bz: -84 }); finish(s); const w = s.works(0)[0], u = s.add(1, role, { x: -98, z: -90 }); s.king(0).x = -160; s.king(0).z = -60; run(s, 0.3); const key = s.view(1).towers.find((t) => dist(t, w) < 0.1)!.key; s.order(1, { t: 'attack', ids: [u.id], target: key }); u.hp = 1e6; run(s, 6); return maxHp(w) - w.hp; };
   const ram = left('ram'), knight = left('knight'); assert.ok(ram > knight * 6, `${ram} against ${knight}`);
-  const s = world(), r = s.add(1, 'ram', { x: 0, z: -40 }), p = s.add(0, 'knight', { x: 3, z: -40 }); run(s, 0.3); s.order(1, { t: 'attack', ids: [r.id], target: s.view(1).foes.find((f) => dist(f, p) < 0.5)!.id }); run(s, 5); assert.ok(p.hp > CFG.hp.knight * 0.99);
+  const s = world(), r = s.add(1, 'ram', { x: 0, z: -40 }), p = s.add(0, 'knight', { x: 3, z: -40 }); run(s, 0.3); s.order(1, { t: 'attack', ids: [r.id], target: s.view(1).foes.find((f) => dist(f, p) < 0.5)!.id }); run(s, 5); assert.ok(p.hp > CFG.hp.knight * CFG.siege.soldierTough * 0.99);
 });
 
 test('archers leap onto a wall, shoot from there out of reach, and come down again', () => {
@@ -263,7 +263,7 @@ test('the crown is fair for four and has room to build in every corner', () => {
   for (let k = 0; k < 4; k++) { assert.ok(dist(HAMLETS[k], CASTLES[k]) < 90); assert.ok(way(HOMES[k], HAMLETS[k]) < 100); for (const h of HAMLETS) assert.ok(findPath(HOMES[k], h).length); let free = 0, n = 0; for (let x = -40; x <= 40; x += 4) for (let z = -40; z <= 40; z += 4) { n++; if (fits({ x: CASTLES[k].x + x, z: CASTLES[k].z + z, kind: 'tower', rot: 0 })) free++; } assert.ok(free / n > 0.7, `corner ${k}: ${free} of ${n}`); }
 });
 test('allies pass each other\'s gates, see together and never fight; rivals do none of it', () => {
-  const s = four([0, 0, 1, 1]), c = CASTLES[0], k = s.add(0, 'knight', { x: c.x + 30, z: c.z + 10 }), m = s.add(1, 'knight', { x: c.x + 32, z: c.z + 10 }), foe = s.add(2, 'knight', { x: 60, z: 190 }); run(s, 8); assert.equal(k.hp, CFG.hp.knight); assert.equal(m.hp, CFG.hp.knight); assert.equal(s.view(0).foes.length, 0); assert.ok(s.view(0).mates.some((f) => f.side === 1 && f.role === 'king'));
+  const s = four([0, 0, 1, 1]), c = CASTLES[0], k = s.add(0, 'knight', { x: c.x + 30, z: c.z + 10 }), m = s.add(1, 'knight', { x: c.x + 32, z: c.z + 10 }), foe = s.add(2, 'knight', { x: 60, z: 190 }); run(s, 8); assert.equal(k.hp, CFG.hp.knight * CFG.siege.soldierTough); assert.equal(m.hp, CFG.hp.knight * CFG.siege.soldierTough); assert.equal(s.view(0).foes.length, 0); assert.ok(s.view(0).mates.some((f) => f.side === 1 && f.role === 'king'));
   assert.equal(s.view(1).foes.length, 0); m.x = 60; m.z = 170; run(s, 0.4); assert.ok(s.view(0).foes.some((f) => dist(f, foe) < 1), 'the ally sees him for us');
   s.stock[0].wood = 900; s.order(0, { t: 'wall', ids: [], ax: c.x + 36, az: c.z - 24, bx: c.x + 36, bz: c.z + 28 }); s.order(0, { t: 'build', ids: [], what: 'gate', x: c.x + 36, z: c.z + 6 }); finish(s); s.order(0, { t: 'stop', ids: [k.id] }); m.x = c.x + 30; m.z = c.z + 6; m.path = []; m.target = null; s.order(1, { t: 'move', ids: [m.id], x: c.x + 44, z: c.z + 6 }); run(s, 5); assert.ok(m.x > c.x + 40, `the ally stopped at ${m.x - c.x}`); assert.ok(s.works(0).every((w) => w.hp === maxHp(w)));
 });

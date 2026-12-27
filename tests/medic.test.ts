@@ -17,7 +17,7 @@ test('a medic is hired in the stronghold only', () => {
 test('he walks to the worst wounded friend near him, heals him and never fights', () => {
   const s = new Siege(5, ['king']), m = s.add(0, 'medic', F), a = s.add(0, 'knight', { x: F.x + 10, z: F.z }), b = s.add(0, 'knight', { x: F.x - 9, z: F.z }), far = s.add(0, 'knight', { x: F.x + 45, z: F.z }); a.hp = 40; b.hp = 150; far.hp = 40;
   run(s, 3); assert.ok(a.hp > 40, 'the worst one first'); assert.equal(b.hp, 150); assert.equal(m.mode, 'work');
-  run(s, 25); assert.equal(a.hp, CFG.hp.knight); assert.equal(b.hp, CFG.hp.knight); assert.equal(far.hp, 40, 'too far away');
+  run(s, 25); assert.equal(a.hp, CFG.hp.knight * CFG.siege.soldierTough); assert.equal(b.hp, CFG.hp.knight * CFG.siege.soldierTough); assert.equal(far.hp, 40, 'too far away');
 });
 
 test('sent against a rival he comes along, but strikes nobody', () => {
@@ -35,7 +35,7 @@ test('fresh wounds close slower, and engines are not for him', () => {
 });
 
 test('people beside a templar feel less of every blow, once and not himself', () => {
-  const blow = (near: number, templars = 1) => { const s = new Siege(5, ['king']), k = s.add(0, 'knight', F); for (let i = 0; i < templars; i++) s.add(0, 'templar', { x: F.x + near, z: F.z + i }); const foe = s.add(1, 'archer', { x: F.x - 10, z: F.z }); foe.target = k; k.guard = false; for (let i = 0; i < 40 && k.hp === CFG.hp.knight; i++) { k.target = null; s.step(); } return { lost: CFG.hp.knight - k.hp, s, k }; };
+  const blow = (near: number, templars = 1) => { const s = new Siege(5, ['king']), k = s.add(0, 'knight', F); for (let i = 0; i < templars; i++) s.add(0, 'templar', { x: F.x + near, z: F.z + i }); const foe = s.add(1, 'archer', { x: F.x - 10, z: F.z }); foe.target = k; k.guard = false; for (let i = 0; i < 40 && k.hp === CFG.hp.knight * CFG.siege.soldierTough; i++) { k.target = null; s.step(); } return { lost: CFG.hp.knight * CFG.siege.soldierTough - k.hp, s, k }; };
   const plain = blow(W.radius + 6).lost, one = blow(2), two = blow(2, 2).lost; assert.ok(plain > 0); assert.ok(Math.abs(one.lost / plain - W.take) < 0.02, `${one.lost} ${plain}`); assert.ok(Math.abs(two - one.lost) < 0.01);
   const v = one.s.view(0); assert.equal(v.units.find((u) => u.role === 'knight')?.ward, true); assert.equal(v.units.find((u) => u.role === 'templar')?.ward, undefined); assert.equal(v.units.find((u) => u.role === 'king')?.ward, undefined);
 });
