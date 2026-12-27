@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { shape } from '../client/src/world/tower.ts';
-import { course } from '../shared/siege.ts';
+import { course, diagonal } from '../shared/siege.ts';
 import { MODEL, Piece, scaffoldGeo } from '../client/src/world/fort.ts';
 import { Geo } from '../client/src/world/geo.ts';
 import { farmGeo, PATCHES } from '../client/src/world/strong.ts';
@@ -82,10 +82,13 @@ test('kingdom towers keep their firing heights and have distinct geometry at eve
   }
 });
 
-test('each planned gate lies on a wall course, with no overlapping wall runs', () => {
-  for (const side of [0, 1, 2, 3] as const) {
-    const plan = buildingPlan(side, 'baron', 4);
-    const walls = plan.flatMap(p => p.kind === 'wall' ? course({x: p.a[0], z: p.a[1]}, {x: p.b[0], z: p.b[1]}) : []);
+test('all castle plans use diagonals, with gates on the course and no overlapping runs', () => {
+  const plans = (['baron', 'hrabina', 'gromislaw'] as const).flatMap(lord => [
+    buildingPlan(0, lord, 2), ...([0, 1, 2, 3] as const).map(side => buildingPlan(side, lord, 4)),
+  ]);
+  for (const plan of plans) {
+    const walls = plan.flatMap(p => p.kind === 'wall' ? course({x: p.a[0], z: p.a[1]}, {x: p.b[0], z: p.b[1]}, true) : []);
+    assert.ok(walls.some(w => diagonal(w.rot)));
     assert.equal(new Set(walls.map(p => [p.x, p.z].join())).size, walls.length);
     for (const gate of plan) if (gate.kind === 'gate') {
       assert.ok(walls.some(p => p.x === gate.x && p.z === gate.z));

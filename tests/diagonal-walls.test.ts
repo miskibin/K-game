@@ -79,6 +79,7 @@ test('a diamond holds a knight inside until a diagonal gate opens a route only f
 test('archers and stone upgrades follow shared endpoints, skipping the parallel wall', () => {
   const s = new Yard();
   s.wall(-112, -80, -96, -68);
+  assert.equal(s.stock[0].wood, 1000 - 4 * 4, 'one straight span and three diagonals at four wood each');
   s.wall(-108, -76, -96, -64);
   s.finish();
   const walls = s.works(0);
