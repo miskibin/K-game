@@ -58,6 +58,9 @@ export const GLYPH = {
   bows: bow, shields: buckler, armor: plate, gears: cog,
   bowyer: shop(bow), shieldmaker: shop(buckler), armorer: shop(plate), engineer: shop(cog),
   // Buildings: what is done there comes before how the house looks.
+  barn: roof('M1 15L16 3l15 12z') + p('#fff0d0', 'M4 15h24v15H4z') + `<g transform="translate(4.500 9) scale(.72)">${wheat}</g>`,
+  depot: roof('M1 14L16 4l15 10z') + p(BARK, 'M4 14h24v16H4z') + dot('#f0c283', 10, 25.500, 3.800) + dot('#f0c283', 18, 25.500, 3.800) + dot('#f0c283', 14, 19, 3.800) + p(STONE, 'M22 30v-9h5v9z'),
+  armory: roof('M1 14L16 4l15 10z') + p(STONE, 'M4 14h24v16H4z') + `<g transform="translate(7 13) scale(.56)">${buckler}</g>`,
   hut: p(BARK, 'M4 22h24v7H4z') + dot('#f0c283', 5.500, 25.500, 3.500) + `<g transform="translate(1 -3) rotate(28 16 16)">${axe}</g>`,
   quarry: p(SHADE, 'M1.500 30l4-10 7-3 5 13z') + p(STONE, 'M11 30l4-13 9-1 6.500 14z') + `<g transform="translate(-1 -4) rotate(38 16 16)">${pick}</g>`,
   farm: p('#a8432f', 'M2 29V14l8-9 8 9v15z') + p('#fff0d0', 'M6 29v-9h8v9z') + mark(INK, 'M6 20l8 9M14 20l-8 9', 1.300) + `<g transform="translate(9 3) scale(.86)">${ear(16)}</g>` + `<g transform="translate(3 6) scale(.78)">${ear(22)}</g>`,
@@ -87,6 +90,7 @@ export const GLYPH = {
   templar: p('#f6ecd8', 'M4 14C4 1 24 1 24 14v11l-10 5-10-5z') + mark(INK, 'M7 13h5M16 13h5', 3) + mark(RED, 'M14 16v11M9 20.500h10', 3.200) + `<g transform="translate(16.500 4) scale(.8)">${sword}</g>`,
   rider: p('#a5673a', 'M9 30c0-7 3-9 3-13l-6 3c-3 1-5-3-3-5l8-9 1-5 4 3c9 1 13 10 12 26z') + p(BARK, 'M16 4c9 1 13 10 12 26h-4c1-10-2-18-8-22z') + mark(INK, 'M11 11v.5', 2.600) + mark(GOLD, 'M8 12l4 6M12 17c4 0 6-2 7-6', 1.900),
   bomber: dot('#3b4152', 14, 19, 11) + mark('#8f9bb8', 'M7 18c0-4 3-6 5-6', 2.400) + p('#3b4152', 'M18 7l5 4-3 4-6-4z') + line(WOOD, 'M21 8c1-4 4-4 5-3', 1.500) + p('#ff8a2b', 'M27 0l1 3 3 0-2 3 1 3-3-1-3 2 0-4-2-2 3-1z'),
+  medic: face + p('#fffaf0', 'M4 14C4 1 22 1 22 14c-5-4-13-4-18 0z') + p('#fffaf0', 'M17 17h14v14H17z') + mark('#3f9a55', 'M24 19.500v9M19.500 24h9', 3.600),
   ram: p(BARK, 'M2 19h22v5H2z') + p(OWN, 'M1 10L6 2h13l5 8z') + line(WOOD, 'M5 10v9M20 10v9', 1.600) + p(WOOD, 'M1 12h20v6H1z') + p(STEEL, 'M20 10h5l6 5-6 5h-5z') + dot(WOOD, 7, 26, 4) + dot(WOOD, 19, 26, 4),
   catapult: p(BARK, 'M3 20h26v4H3z') + line(WOOD, 'M11 20l5-10 5 10', 2) + line(WOOD, 'M26 21L9 7', 2.400) + p(WOOD, 'M3 7c0 7 9 7 10 1z') + dot(STONE, 7.500, 5, 4) + wheels(26),
   king: dot(SKIN, 16, 17, 7.500) + p('#a92f3d', 'M4 31c0-7 5-9 12-9s12 2 12 9z') + p('#f6ecd8', 'M8 24c4 4 12 4 16 0v4c-4 3-12 3-16 0z') + mark(INK, 'M13.500 18v.5M18.500 18v.5', 2) + `<g transform="translate(6.500 0) scale(.6)">${crown}</g>`,

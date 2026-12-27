@@ -4,9 +4,10 @@ import { Portrait } from './portrait.ts';
 import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
 import { VillagePanel, upgrades } from './development.ts';
-import { extensionCost, isShop, populationCap, wallScale } from '../../shared/siege.ts';
+import { extensionCost, isShop, populationCap, roomFor, wallScale } from '../../shared/siege.ts';
 import { CASTLES, FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
-import type { Goods, P, Role, Snapshot, Stock } from '../../shared/types.ts';
+import { EQUIPMENT } from '../../shared/types.ts';
+import type { Goods, P, Role, SitePlan, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
 import { CouncilPanel, income } from './council.ts';
 import { CASTLE, FIGHTERS, type Game } from './game.ts';
@@ -18,7 +19,7 @@ import { drawHut, drawKeep, drawValley } from './minimap.ts';
 import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
-const ROLES: Role[] = ['king', 'knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer', 'peasant', 'ram', 'catapult'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'iron', 'arms', 'wood', 'stone'];
+const ROLES: Role[] = ['king', 'knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer', 'medic', 'peasant', 'ram', 'catapult'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'iron', 'arms', 'wood', 'stone'];
 const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: atakuj wrogów i budynki'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
 
 /** The same orders in a word, under their pictures. */
@@ -41,7 +42,7 @@ function production(g: Game, id: number, paused: boolean, count: number, stopped
 
 export class Hud {
   private council = new CouncilPanel();
-  govern(market = false) { this.tipBox.classList.remove('on'); this.villages.close(); this.council.open(true, market); }
+  govern(market = false, grow = false) { this.tipBox.classList.remove('on'); this.villages.close(); this.council.open(true, market); if (grow) this.council.point(); }
   closeCouncil() { return this.council.close(); }
 
   root = el('div', { class: 'hud' });
@@ -71,12 +72,18 @@ export class Hud {
   private toasts = el('div', { class: 'toasts', 'aria-live': 'polite' }); private banner = el('div', { class: 'banner', 'aria-live': 'assertive' }); private bannerT = 0; readonly portrait = new Portrait();
   private tipBox = el('div', { class: 'tip', role: 'tooltip' }); private uiTip = false; private boxEl = el('div', { class: 'selbox' }); private labelBox = el('div', { class: 'labels' }); private marks = new Marks();
   private metal = el('div', { class: 'chain' }, ...WARES.slice(3, 5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])));
+  private kits = el('div', { class: 'chain kits' }, ...EQUIPMENT.map((k) => this.purse(k, ICON[k], ...T.GOODS[k])));
+  private fight!: HTMLElement; private corner!: HTMLElement;
   private map = el('canvas'); private mapBox = el('div', { class: 'panel map', 'data-tip': '' }, this.map); private mapBg = document.createElement('canvas'); private mapT; private pings: { p: P; c: string; t: number }[] = [];
   parley = new Parley();
   tutorial = el('div', { class: 'panel lesson' });
   modal: () => boolean = () => false;
   private game: Game | null = null;
 
+  private plan = btn('', () => this.game?.togglePlans(), 'icon plan', {
+    hidden: '', 'aria-label': tr('Planowanie'), 'aria-pressed': 'false',
+    'data-tip': tr('Planowanie (Shift+B) · Buduj automatycznie, gdy wystarczy drewna'), html: ICON.plan,
+  });
   readonly pauseButton: HTMLButtonElement; private top!: HTMLElement; private realmLine!: HTMLElement; private realm = el('div', { class: 'panel top realm' });
   constructor(parent: HTMLElement, openMenu: () => void) {
     this.pauseButton = btn('', openMenu, 'icon', { 'aria-label': tr('Pauza'), 'data-tip': tr('Pauza (Pause)'), html: ICON.pause });
@@ -108,12 +115,12 @@ export class Hud {
     this.flags.onclick = () => { if (this.game) { this.council.close(); this.villages.cycle(this.game); } };
     this.realmLine = el('div', { class: 'realm-line' }, this.treasury(), this.council.toggle, this.purse('people', ICON.unknown, tr('Twoi ludzie'), tr('Ilu masz i ilu się zmieści. Miejsca dają chaty.')), this.purse('free', ICON.peasant, tr('Wolni ludzie'), tr('Sami idą do pracy. W koszarach zostają żołnierzami.')), this.flags, this.boon, this.clock, this.sky, this.hams);
     this.root.append(this.villages.root,this.marks.el, this.labelBox, this.boxEl,
-      el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
-        el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
+      this.corner = el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
+        el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, this.kits, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
         this.realmLine)), this.goal, this.tutorial, this.parley.cards, this.toasts),
       this.council.root, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
-      el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
-      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root)), this.banner, this.tipBox);
+      this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
+      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);
     TIPS.set(this.purses.get('people')!.root, () => [el('b', {}, tr('Twoi ludzie')), this.game?.siege && this.game.snap ? tr('Zajęte i wszystkie miejsca. Osada pomieści najwyżej {n} ludzi.', { n: populationCap(this.game.snap.out) }) : null]);
     this.pick.append(el('div', { class: 'chips' }), this.orders); this.keep.hidden = true;
@@ -129,13 +136,20 @@ export class Hud {
     else this.root.after(this.portrait.root);
   }
   showArmy() { this.forge.show('barracks'); }
-  bind(g: Game | null) { this.villages.close(); this.game = g; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? o=>g.send(o) : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); (g.siege ? this.realm : this.top).append(this.realmLine); this.realm.hidden = !g.siege; this.purses.get('people')!.root.firstElementChild!.innerHTML = g.siege ? ICON.people : ICON.unknown; if (g.siege) { this.top.append(this.boon); this.clock.remove(); this.sky.remove(); } else this.realmLine.append(this.boon, this.clock, this.sky, this.hams); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free', 'gold']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = !g.siege; this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
+  /** Opens the page of the build menu that holds this building. */
+  showCard(k: Place) { this.forge.show(k); }
+  bind(g: Game | null) {
+    this.plan.hidden = !g?.siege;
+    this.plan.ariaPressed = String(!!g?.planning);
+    this.villages.close(); this.game = g; this.keepKey = ''; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? o=>g.send(o) : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); (g.siege ? this.realm : this.top).append(this.realmLine); this.realm.hidden = !g.siege; this.purses.get('people')!.root.firstElementChild!.innerHTML = g.siege ? ICON.people : ICON.unknown; if (g.siege) { this.top.append(this.boon); this.clock.remove(); this.sky.remove(); } else this.realmLine.append(this.boon, this.clock, this.sky, this.hams); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free', 'gold']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = this.kits.hidden = !g.siege; if (g.siege) this.goal.before(this.fight); else this.corner.after(this.fight); this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
 
   update(s: Snapshot, g: Game) {
+    if (g.siege && this.plan.ariaPressed !== String(g.planning)) this.plan.ariaPressed = String(g.planning);
     for (const k of WARES) if (g.siege || k === 'food' || k === 'wood') this.fill(k, String(s.stock[k] ?? 0), s.flow?.[k]); this.clock.textContent = T.time(s.time);
     if (g.siege) { this.clock.dataset.tip = tr('Czas oblężenia'); this.clock.classList.remove('late'); } else { this.clock.dataset.tip = s.zone !== null ? tr('Dolina się zamyka') : tr('Mgła za {time}', { time: T.time(Math.max(0, CFG.zoneStart - s.time)) }); this.clock.classList.toggle('late', s.time > CFG.zoneWarn); }
     if (this.sky.dataset.k !== s.weather) { this.sky.dataset.k = s.weather; this.sky.innerHTML = ICON[s.weather]; this.sky.dataset.tip = T.SKY[s.weather]; }
     this.fill('people', `${g.siege ? s.people : s.units.length}/${s.limit}`); if (g.siege) { this.fill('free', String(s.free)); this.fill('gold', String(s.stock.gold ?? 0)); this.purses.get('iron')!.root.hidden = !s.stock.iron && !s.towers.some((t) => t.side === s.side && (t.kind === 'shaft' || t.kind === 'smithy')); this.purses.get('flour')!.root.hidden = !s.stock.flour && !s.towers.some((t) => t.side === s.side && t.kind === 'mill'); this.purses.get('food')!.root.classList.toggle('low', s.time > 30 && s.stock.food < 15); this.purses.get('people')!.root.classList.toggle('low', s.people >= s.limit && !g.crowded()); this.flags.querySelector('b')!.textContent = `${s.hamlets.filter((h) => h.owner === s.side).length}/${s.hamlets.length}`; this.flags.firstElementChild!.className = `ham ${CORNER[s.side]}`; }
+    if (g.siege) { const big = !!g.storehouse('armory'); for (const k of EQUIPMENT) { const n = s.stock[k] ?? 0, all = roomFor(k, big), root = this.purses.get(k)!.root; this.fill(k, `${n}/${all}`); root.hidden = !n && !s.towers.some((t) => t.side === s.side && isShop(t.kind) && S.jobs[t.kind].makes === k); root.classList.toggle('brim', n >= all); } }
     this.boon.hidden = !s.boon; if (s.boon) { const k = s.boon.kind; if (this.boon.dataset.k !== k) { this.boon.dataset.k = k; this.boon.firstElementChild!.innerHTML = ICON[k]; this.boon.dataset.tip = `${T.BOON[k][0]}. ${T.BOON[k][1]}`; } this.boon.lastElementChild!.textContent = String(s.boon.left); }
     const a = g.advice();
     const shop = g.siege && this.forge.recruiting && !a.urgent ? idleWorkshop(s) : undefined;
@@ -144,7 +158,7 @@ export class Hud {
     const why = shop ? tr('{name} · {reason} · Możesz wstrzymać produkcję', {
       name: nameOf(shop.kind), reason: shop.full ? tr('Zapas broni pełny') :
         shop.kind === 'hut' ? tr('Brak drzew') : tr('Brakuje surowców'),
-    }) : g.siege && !(a.urgent && a.icon !== 'food') ? T.WHY[a.icon] ?? '' : '';
+    }) : g.siege && !(a.urgent && a.icon !== 'food') ? a.why ?? T.WHY[a.icon] ?? '' : '';
     if (this.goalText.dataset.t !== text || this.goalWhy.textContent !== why) {
       this.goalText.dataset.t = text;
       this.goalText.textContent = g.siege ? text.replace(/ \([^ ]\)/, '') : text;
@@ -159,11 +173,30 @@ export class Hud {
     this.parley.update(s, g); this.selection(s, g); this.battle(g); this.drawMap(s, g);
   }
 
+  private siteActions(site: SitePlan, sites: SitePlan[], g: Game) {
+    const ruins = site.ruin ? sites.filter(q => q.ruin) : [];
+    const total = ruins.reduce((sum, q) => sum + q.wood, 0);
+    const key = `site/${site.id}/${site.wood}/${ruins.length}/${total}`;
+    if (key === this.keepKey) return;
+    this.keepKey = key;
+    const action = (label: string, onclick: () => void, wood?: number) =>
+      el('button', { type: 'button', class: 'better', onclick }, el('span', { class: 'do' }, label), wood == null ? null : price({ wood }));
+    this.keep.replaceChildren(el('i', { class: 'big', html: ICON[site.kind] }), el('strong', {}, nameOf(site.kind)));
+    if (site.ruin) {
+      this.keep.append(action(tr('Odbuduj'), () => g.send({ t: 'rebuild', id: site.id }), site.wood));
+      if (ruins.length > 1) this.keep.append(action(tr('Odbuduj wszystko · {n} drewna', { n: total }), () => g.send({ t: 'rebuild' })));
+    } else this.keep.append(price({ wood: site.wood }));
+    this.keep.append(action(site.ruin ? tr('Usuń ślad zniszczenia') : tr('Anuluj plan'), () => g.send({ t: 'dismiss', id: site.id })));
+  }
+
   private selection(s: Snapshot, g: Game) {
-    const us = s.units.filter((q) => g.selected.has(q.id)), t = us.length ? undefined : s.towers.find((q) => q.id !== null && q.id === g.tower), home = !us.length && g.tower === CASTLE && !g.siege; this.pick.hidden = !us.length; this.keep.hidden = !t && !home;
+    const us = s.units.filter((q) => g.selected.has(q.id)), t = us.length ? undefined : s.towers.find((q) => q.id !== null && q.id === g.tower), home = !us.length && g.tower === CASTLE && !g.siege; this.pick.hidden = !us.length;
+    const site = g.siteId !== null && s.sites?.find(q => q.id === g.siteId);
+    this.keep.hidden = !t && !home && !site;
+    if (site) return this.siteActions(site, s.sites!, g);
     for (const role of ROLES) {
       const n = us.filter((v) => v.role === role); let c = this.chips.get(role);
-      if (!c) { c = el('button', { type: 'button', class: 'chip', 'aria-label': T.MANY[role], 'data-tip': tr('Tylko {who} (Shift: bez nich)', { who: T.MANY[role].toLowerCase() }), onclick: (e: MouseEvent) => g.sift(role, e.shiftKey) }, el('i', { html: ICON[role] }), el('b'), el('s', {}, el('b'))) as HTMLButtonElement; this.chips.set(role, c); this.pick.firstElementChild!.append(c); }
+      if (!c) { c = el('button', { type: 'button', class: 'chip', 'aria-label': T.MANY[role], 'data-tip': tr('Tylko {who} (Shift: bez nich)', { who: T.MANY[role].toLowerCase() }), onclick: (e: MouseEvent) => this.game?.sift(role, e.shiftKey) }, el('i', { html: ICON[role] }), el('b'), el('s', {}, el('b'))) as HTMLButtonElement; this.chips.set(role, c); this.pick.firstElementChild!.append(c); }
       c.hidden = !n.length; if (!n.length) continue; c.children[1].textContent = n.length > 1 ? String(n.length) : ''; const hp = n.reduce((k, v) => k + v.hp, 0) / n.length; (c.querySelector('s b') as HTMLElement).style.width = `${hp * 100}%`; c.classList.toggle('low', hp < 0.35);
     }
     if (us.length) {
@@ -175,9 +208,16 @@ export class Hud {
     const level = home ? s.castle : t!.level, stone = !home && (t!.kind === 'wall' || t!.kind === 'gate'), max = home ? 3 : t!.kind === 'tower' ? 3 : stone || extension ? 1 : 0, next: Partial<Stock> | undefined = g.siege ? (t!.kind === 'tower' ? S.towerUp[level] : stone && !level ? { stone: S.wallStone } : !level ? extension : undefined) : home ? CFG.fort.cost[level] : t!.kind === 'tower' ? CFG.tower.cost[level + 1] : stone && !level ? { wood: CFG.wall.stone } : undefined;
     const peers = t?.crew && t.built === 1 ? s.towers.filter(q => q.side === g.me && q.kind === t.kind && q.built === 1) : [];
     const stopped = peers.filter(q => q.paused).length;
-    const icon = home ? 'fort' : t!.kind, crew = t?.crew, state = !crew || t!.built < 1 ? '' : t!.paused ? 'paused' : t!.full ? 'full' : t!.lack ?? (!crew[0] ? 'people' : 'busy'), key = `${icon}${home ? 0 : t!.id}${level}${t?.kind === 'cottage' && g.crowded() ? 'full' : ''}${crew?.join() ?? ''}${state}/${s.castle}/${peers.length}/${stopped}${g.rally() ? 'r' : ''}`, why = extension ? (t!.kind === 'cottage' && !level && g.crowded() ? T.DENIED.full : s.castle ? upgrades[t!.kind] : T.DENIED.keep) : g.siege && t?.kind==='tower' && level===2 && s.castle<S.civic.finalTower ? T.DENIED.citadel : home ? tr('Rozbuduj zamek: więcej łuczników, ludzi i dochodu') : stone ? tr('Zmień cały mur w kamienny. Cena za jeden odcinek') : level === 2 ? tr('Ulepsz: ogniste kule') : tr('Ulepsz: dalszy zasięg i mocniejsze strzały');
-    if (key !== this.keepKey) { this.keepKey = key; this.keep.replaceChildren(el('i', { class: 'big', html: ICON[icon] }), el('div', { class: 'lvl' }, home ? null : el('strong', {}, g.siege ? nameOf(t!.kind as Place) : T.ROLE[t!.kind]), max ? el('div', { class: 'stars' }, '★'.repeat(level + 1), el('span', {}, '★'.repeat(max - level))) : null, el('s', {}, el('b')), state ? el('span', { class: `state ${state === 'busy' ? 'good' : state === 'paused' ? 'paused' : 'bad'}` }, state === 'paused' ? (crew?.[0] ? tr('Kończy partię') : tr('Wstrzymano')) : state === 'busy' ? tr('Pracuje') : state === 'people' ? tr('Brakuje ludzi') : state === 'full' ? tr('Zapas pełny') : t!.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[state as Goods][0].toLowerCase() })) : null), ...(!home && crew && isShop(t!.kind) ? [el('div', { class: 'shopfloor' }, recipe(t!.kind,level), el('div', { class: 'crew' }, ...Array.from({ length: crew[1] }, (_, i) => el('i', { class: i < crew[0] ? '' : 'none', html: ICON.peasant }))))] : []), ...(peers.length && t && t.id !== null ? [production(g,t.id,!!t.paused,peers.length,stopped)] : []), ...(next ? [el('button', { type: 'button', class: 'better up', 'aria-label': tr('Ulepsz'), 'data-tip': why, onclick: () => g.upgrade() }, el('i', { html: ICON.up }), el('span', { class: 'do' }, tr('Ulepsz')), price(next))] : []), ...(g.rally() ? [el('button', { type: 'button', class: 'better', 'aria-label': tr('Pokaż flagę zbiórki'), 'data-tip': tr('Pokaż flagę zbiórki'), onclick: () => { const p = g.rally(); if (p) g.lookAt(p.x, p.z); } }, el('i', { html: ICON.pennant }), el('span', { class: 'do' }, tr('Zbiórka'))), el('button', { type: 'button', class: 'better', 'aria-label': tr('Usuń zbiórkę (X)'), 'data-tip': tr('Usuń zbiórkę (X)'), onclick: () => g.dropRally() }, el('i', { class: 'cross' }, '×'), el('span', { class: 'do' }, tr('Bez zbiórki')))] : []), ...(g.siege ? [el('button', { type: 'button', class: 'better', 'aria-label': tr('Rozbierz'), 'data-tip': tr('Rozbierz (Delete): wraca połowa drewna'), onclick: () => g.raze() }, el('i', { html: ICON.raze }), el('span', { class: 'do' }, tr('Rozbierz')))] : [])); }
-    (this.keep.querySelector('s b') as HTMLElement).style.width = `${(home ? 1 : t!.hp) * 100}%`; const b = this.keep.querySelector<HTMLButtonElement>('.up'); if (b && next) b.disabled = (!!extension && !s.castle) || (g.siege && t?.kind==='tower' && level===2 && s.castle<S.civic.finalTower) || (!home && (t!.built < 1 || t!.up !== null)) || s.stock.food < (next.food ?? 0) || s.stock.wood < (next.wood ?? 0) || (s.stock.stone ?? 0) < (next.stone ?? 0);
+    const recruits = g.siege && t?.kind === 'barracks' ? s.queue.filter(q => q.id != null) : [];
+    const icon = home ? 'fort' : t!.kind, crew = t?.crew, state = !crew || t!.built < 1 ? '' : t!.paused ? 'paused' : t!.full ? 'full' : t!.lack ?? (!crew[0] ? 'people' : 'busy'), key = `${icon}${home ? 0 : t!.id}${level}${t?.kind === 'cottage' && g.crowded() ? 'full' : ''}${crew?.join() ?? ''}${state}/${s.castle}/${peers.length}/${stopped}${g.rally() ? 'r' : ''}/${recruits.map(q => q.id).join()}`, why = extension ? (t!.kind === 'cottage' && !level && g.crowded() ? T.DENIED.full : s.castle ? upgrades[t!.kind] : T.DENIED.keep) : g.siege && t?.kind==='tower' && level===2 && s.castle<S.civic.finalTower ? T.DENIED.citadel : home ? tr('Rozbuduj zamek: więcej łuczników, ludzi i dochodu') : stone ? tr('Zmień cały mur w kamienny. Cena za jeden odcinek') : level === 2 ? tr('Ulepsz: ogniste kule') : tr('Ulepsz: dalszy zasięg i mocniejsze strzały');
+    if (key !== this.keepKey) { this.keepKey = key; this.keep.replaceChildren(el('i', { class: 'big', html: ICON[icon] }), el('div', { class: 'lvl' }, home ? null : el('strong', {}, g.siege ? nameOf(t!.kind as Place) : T.ROLE[t!.kind]), max ? el('div', { class: 'stars' }, '★'.repeat(level + 1), el('span', {}, '★'.repeat(max - level))) : null, el('s', {}, el('b')), state ? el('span', { class: `state ${state === 'busy' ? 'good' : state === 'paused' ? 'paused' : 'bad'}` }, state === 'paused' ? (crew?.[0] ? tr('Kończy partię') : tr('Wstrzymano')) : state === 'busy' ? tr('Pracuje') : state === 'people' ? tr('Brakuje ludzi') : state === 'full' ? tr('Zapas pełny') : t!.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[state as Goods][0].toLowerCase() })) : null), ...(!home && crew && isShop(t!.kind) ? [el('div', { class: 'shopfloor' }, recipe(t!.kind,level), el('div', { class: 'crew' }, ...Array.from({ length: crew[1] }, (_, i) => el('i', { class: i < crew[0] ? '' : 'none', html: ICON.peasant }))))] : []), ...(peers.length && t && t.id !== null ? [production(g,t.id,!!t.paused,peers.length,stopped)] : []), ...(next ? [el('button', { type: 'button', class: 'better up', 'aria-label': tr('Ulepsz'), 'data-tip': why, onclick: (e: MouseEvent) => { const low = (e.currentTarget as HTMLElement).dataset.fort; if (low) g.toFort(low); else g.upgrade(); } }, el('i', { html: ICON.up }), el('span', { class: 'do' }, tr('Ulepsz')), price(next))] : []), ...(g.rally() ? [el('button', { type: 'button', class: 'better', 'aria-label': tr('Pokaż flagę zbiórki'), 'data-tip': tr('Pokaż flagę zbiórki'), onclick: () => { const p = g.rally(); if (p) g.lookAt(p.x, p.z); } }, el('i', { html: ICON.pennant }), el('span', { class: 'do' }, tr('Zbiórka'))), el('button', { type: 'button', class: 'better', 'aria-label': tr('Usuń zbiórkę (X)'), 'data-tip': tr('Usuń zbiórkę (X)'), onclick: () => g.dropRally() }, el('i', { class: 'cross' }, '×'), el('span', { class: 'do' }, tr('Bez zbiórki')))] : []), ...(g.siege ? [el('button', { type: 'button', class: 'better', 'aria-label': tr('Rozbierz'), 'data-tip': tr('Rozbierz (Delete): wraca połowa drewna'), onclick: () => g.raze() }, el('i', { html: ICON.raze }), el('span', { class: 'do' }, tr('Rozbierz')))] : []));
+      if (recruits.length) this.keep.append(el('div', { class: 'recruits' }, ...recruits.map(q => {
+        const label = tr('Anuluj szkolenie · {name}', { name: T.ROLE[q.role] });
+        return el('button', { type: 'button', class: 'better', 'aria-label': label, 'data-tip': label,
+          onclick: () => g.send({ t: 'unqueue', id: q.id! }) }, el('i', { html: ICON[q.role] }), el('span', {}, '×'));
+      })));
+    }
+    (this.keep.querySelector('s b') as HTMLElement).style.width = `${(home ? 1 : t!.hp) * 100}%`; const b = this.keep.querySelector<HTMLButtonElement>('.up'); if (b && next) { const low = !!extension && !s.castle ? T.DENIED.keep : g.siege && t?.kind === 'tower' && level === 2 && s.castle < S.civic.finalTower ? T.DENIED.citadel : ''; b.dataset.fort = low; b.disabled = !low && ((!home && (t!.built < 1 || t!.up !== null)) || s.stock.food < (next.food ?? 0) || s.stock.wood < (next.wood ?? 0) || (s.stock.stone ?? 0) < (next.stone ?? 0)); }
   }
 
   /** Lands differ in shape, so the canvas is cut anew for each of them. Otherwise it loses the south of a square land and clicks miss. */

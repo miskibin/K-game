@@ -191,6 +191,10 @@ export class Stage {
     let t = -o.y / d.y; for (let i = 0; i < 7; i++) t = (standY(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
     return { x: o.x + d.x * t, z: o.z + d.z * t };
   }
+  /** The line of sight through this place on the screen. */
+  sight(px: number, py: number) { this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera); const { origin, direction } = this.ray.ray; return { o: origin.clone(), d: direction.clone() }; }
+  /** How many metres this many pixels cover in the middle of the picture. */
+  metre(px: number) { return (px * 2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360)) / innerHeight; }
   project(x: number, y: number, z: number) { this.v.set(x, y, z).project(this.camera); return { x: ((this.v.x + 1) / 2) * innerWidth, y: ((1 - this.v.y) / 2) * innerHeight, ok: this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.15 }; }
   /** Moves the valley with the cursor, so that the grabbed spot stays under it. */
   dragBy(x0: number, y0: number, x1: number, y1: number) {

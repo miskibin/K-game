@@ -38,9 +38,9 @@ test('the smith turns iron and wood into arms, waits for what is missing and res
 
 test('knights and riders need arms, a spearman does not', () => {
   useMap('realm'); const s = world(['king', 'peasant', 'peasant', 'peasant']), c = CASTLES[0]; s.order(0, { t: 'build', what: 'barracks', ids: [], x: c.x + 30, z: c.z + 20 }); const b = s.works(0)[0]; assert.ok(b); b.built = 1; b.hp = maxHp(b); run(s, 1);
-  s.forts[0] = 1; s.stock[0].gold = 10;
+  s.forts[0] = 1; s.stock[0].gold = S.hire.rider.gold!;
   for (const role of ['knight', 'rider'] as const) { s.order(0, { t: 'buy', role }); assert.equal(s.queue[0].length, 0, role); assert.ok(s.view(0).events.some((e) => e.e === 'denied' && e.why === 'arms')); s.step(); }
-  s.order(0, { t: 'buy', role: 'spear' }); assert.equal(s.queue[0].length, 1); s.stock[0].arms = 1; const food = s.stock[0].food; s.order(0, { t: 'buy', role: 'rider' }); assert.equal(s.queue[0].length, 2); assert.equal(s.stock[0].arms, 0); assert.ok(s.stock[0].food <= food - S.hire.rider.food!);
+  s.order(0, { t: 'buy', role: 'spear' }); assert.equal(s.queue[0].length, 1); s.stock[0].arms = 1; s.order(0, { t: 'buy', role: 'rider' }); assert.equal(s.queue[0].length, 2); assert.equal(s.stock[0].arms, 0); assert.ok(s.stock[0].gold! < 1);
   assert.deepEqual(parse('{"m":"order","o":{"t":"buy","role":"rider"}}'), { m: 'order', o: { t: 'buy', role: 'rider' } });
 });
 

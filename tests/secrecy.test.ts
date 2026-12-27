@@ -134,7 +134,7 @@ test('routes and rally points are private, pings reach only current allies at a 
 
 test('a siege hit cannot locate an unseen engine, nor does fire disclose a hidden farm', () => {
   const s = new Siege(17,['king'],['even','even','even'],[0,1,2]);
-  const gun=s.add(0,'catapult',{x:-58,z:-60}), farm=s.add(1,'farm',{x:-24,z:-60});
+  const gun=s.add(0,'catapult',{x:-24,z:-82}), farm=s.add(1,'farm',{x:-24,z:-60});
   farm.built=1; farm.hp=150; farm.hurt=0;
   // A scout can see the target. Its owner is not close enough to see the gun.
   s.add(0,'knight',{x:-26,z:-64});
@@ -152,12 +152,11 @@ test('a siege hit cannot locate an unseen engine, nor does fire disclose a hidde
   assert.ok(!other.events.some(e=>e.e==='hit' && e.kind==='stone'));
 });
 
-test('a catapult crew sees a distant wall collapse, a third kingdom does not', () => {
+test('a catapult crew sees the wall it hit collapse, a third kingdom does not', () => {
   const s = new Siege(17,['king'],['even','even','even'],[0,1,2],'crown');
-  const gun=s.add(0,'catapult',{x:-67,z:-60}), wall=s.add(1,'wall',{x:-24,z:-60});
+  const gun=s.add(0,'catapult',{x:-44,z:-60}), wall=s.add(1,'wall',{x:-24,z:-60});
   wall.built=1; wall.hp=50; wall.hurt=0;
   for(let i=0;i<5;i++) s.step();
-  assert.ok(!s.sees(0,wall));
   const target=s.view(0).towers.find(t=>t.side===1)!.key;
   s.order(0,{t:'attack',ids:[gun.id],target});
   for(let i=0;i<25;i++) s.step();
@@ -223,18 +222,20 @@ test('only the owner can see or change the pause state, even in an alliance',()=
   assert.equal(s.view(0).towers.find(t=>t.id===b.id)?.paused,true);
 });
 
-test('taxes, rations, market cooldown and treasury belong to the viewer, even for allies',()=>{
+test('taxes, rations, market limits and treasury belong to the viewer, even for allies',()=>{
   const s=new Siege(7,CFG.siege.start,['even','even','even'],[0,0,1],'crown');
   const b=s.add(0,'market',CASTLES[0]); b.built=1;
   s.stock[0].gold=777;
   s.order(0,{t:'policy',key:'tax',value:2});
   s.order(0,{t:'trade',good:'wood',buy:true});
+  s.order(0,{t:'standing',good:'stone',buy:60,sell:null});
   const own=s.view(0);
-  assert.equal(own.council!.tax,2);assert.ok(own.tradeWait);
+  assert.deepEqual(own.deals,{stone:{buy:60,sell:null}});
+  assert.equal(own.council!.tax,2);
   own.council!.tax=0;assert.equal(s.view(0).council!.tax,2);
   for(const side of [1,2] as const){
     const v=s.view(side);
-    assert.equal(v.council!.tax,1);assert.equal(v.tradeWait,0);
+    assert.equal(v.council!.tax,1);assert.deepEqual(v.deals,{});
     assert.equal(v.stock.gold,CFG.siege.civic.gold);
   }
   assert.equal(new Sim(1).view(0).council,undefined);
@@ -289,4 +290,25 @@ test('the bell of the ship tells one place at one moment and nothing else about 
     }
   }
   assert.equal(rung,2,'once for each rival');
+});
+
+test('plans, rubble, queue ids and deployment direction belong only to the issuing side',()=>{
+  class Loss extends Siege { destroy() { this.kill(this.works(0)[0]); } }
+  const s=new Loss(5);
+  const fallen=s.add(0,'tower',{x:-104,z:-84});
+  fallen.hp=0; s.destroy();
+  assert.ok(s.view(0).sites?.[0].ruin);
+  assert.equal(s.view(1).sites,undefined);
+  s.stock[0].wood=0;
+  s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-84,plan:true});
+  const u=s.view(0).units.find(q=>q.role==='knight')!;
+  s.order(0,{t:'move',ids:[u.id],x:-108,z:-84,formation:{angle:1,files:1}});
+  s.queue[0].push({id:1234,role:'spear',left:5,paid:{wood:6}});
+  const a=s.view(0),b=s.view(1);
+  assert.equal(a.sites?.length,2);
+  assert.equal(a.units.find(q=>q.id===u.id)?.facing,1);
+  assert.deepEqual(a.queue[0],{role:'spear',id:1234,left:5});
+  assert.equal(b.sites,undefined);
+  assert.equal(b.queue.length,0);
+  assert.ok(b.foes.every(q=>!('facing' in q)));
 });

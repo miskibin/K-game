@@ -40,10 +40,10 @@ test('a stance is checked, and only fighters take it', () => {
 test('a bomb hurts a group and spares friends, and the last one goes off after its owner has fallen', () => {
   const s = new Siege(3), b = s.add(0, 'bomber', F), foes = Array.from({ length: 4 }, (_, i) => s.add(1, 'knight', { x: F.x + 8 + (i % 2), z: F.z + (i >> 1) })), own = s.add(0, 'peasant', { x: F.x + 8, z: F.z + 1.5 }), seen: GameEvent[] = []; for (const f of foes) f.swing = 99;
   s.step(); const mid = s.view(0).foes.reduce((p, q) => (q.x + q.z > p.x + p.z ? q : p)); s.order(0, { t: 'attack', ids: [b.id], target: mid.id }); for (let i = 0; i < 14; i++) { s.step(); seen.push(...s.view(0).events.filter((e) => e.e === 'blast')); }
-  assert.equal(seen.length, 1); assert.ok(seen[0].e === 'blast' && seen[0].small); assert.ok(foes.filter((f) => f.hp < CFG.hp.knight).length >= 3); assert.equal(own.hp, CFG.hp.peasant);
+  assert.equal(seen.length, 1); assert.ok(seen[0].e === 'blast' && seen[0].small); assert.ok(foes.filter((f) => f.hp < CFG.hp.knight * CFG.siege.soldierTough).length >= 3); assert.equal(own.hp, CFG.hp.peasant);
   // One rival cuts him down at last, and the bomb in his hand answers.
   const t = new Siege(3), c = t.add(0, 'bomber', F), k = t.add(1, 'knight', { x: F.x + 2, z: F.z }); c.hp = 1; c.swing = 99; let fell = 0, boom = 0; for (let i = 0; i < 4 * CFG.tick; i++) { t.step(); if (!c.alive) fell ||= t.time; if (t.view(1).events.some((e) => e.e === 'blast')) boom ||= t.time; }
-  assert.ok(fell > 0 && boom > fell + S.bomb.fuse - 0.2, `${fell} ${boom}`); assert.ok(k.hp < CFG.hp.knight);
+  assert.ok(fell > 0 && boom > fell + S.bomb.fuse - 0.2, `${fell} ${boom}`); assert.ok(k.hp < CFG.hp.knight * CFG.siege.soldierTough);
 });
 test('bombers belong to the stronghold and witches to the hoods', () => {
   const s = new Siege(3), h = new Sim(3); s.order(0, { t: 'buy', role: 'witch' }); h.order(0, { t: 'buy', role: 'bomber' }); assert.equal(s.queue[0].length + h.queue[0].length, 0); assert.ok(!s.units.some((u) => u.role === 'witch') && s.units.some((u) => u.role === 'bomber')); assert.ok(!h.units.some((u) => u.role === 'bomber'));

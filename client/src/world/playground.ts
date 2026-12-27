@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
 import { COATS, Pet } from './dachshund.ts';
 import { C, Geo, WORN, rng } from './geo.ts';
-import { door, gable, masonry } from './parts.ts';
+import { gable, masonry } from './parts.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
 
@@ -16,32 +16,67 @@ const bone = (g: Geo, x: number, y: number, z: number, a: number, k = 1) => g.at
 const sign = (g: Geo, c: string, k = 1) => { g.box(1.5 * k, 0.3 * k, 0.09, c, 0, 0, 0); g.box(0.34 * k, 0.3 * k, 0.09, c, 0.8 * k, 0.2 * k, 0); g.box(0.3 * k, 0.13 * k, 0.09, c, 1.05 * k, 0.14 * k, 0); g.box(0.13 * k, 0.3 * k, 0.11, '#4b352e', 0.68 * k, 0.14 * k, 0.01); for (const x of [-0.6, -0.42, 0.42, 0.6]) g.box(0.1 * k, 0.24 * k, 0.09, c, x * k, -0.24 * k, 0); g.box(0.42 * k, 0.07 * k, 0.09, c, -0.9 * k, 0.2 * k, 0, [0, 0, -0.6]); };
 export function playgroundGeo(side: Side) {
   const g = new Geo(77), r = rng(31), s = WORN[side];
-  g.box(7.7, 0.12, 7.7, '#a99a68', 0, 0.02, 0, undefined, 0.02); for (let i = 0; i < 34; i++) { const x = (r() - 0.5) * 7, z = (r() - 0.5) * 7; g.cyl(0.35 + r() * 0.4, 0.4 + r() * 0.4, 0.02, 7, ['#b7a878', '#8fa05c', '#9c8c5c'][i % 3], x, 0.085 + (i % 4) * 0.003, z); }
+  // Worn earth follows the actual lap, with cool grass left along the fence.
+  g.box(7.7, 0.12, 7.7, '#887142', 0, 0.014, 0);
+  const n = 21, dirt = new THREE.Color('#c39258'), grass = new THREE.Color('#799044');
+  const grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => {
+    const x = (i / n - 0.5) * 7.7, z = (j / n - 0.5) * 7.7;
+    const distance = Math.min(...LAP.map(([a, b]) => Math.hypot(x - a, z - b)), Math.hypot(x * 1.6, z - 3.5));
+    const wear = THREE.MathUtils.smoothstep(distance + r() * 0.42, 0.67, 1.63);
+    return { p: [x, 0.09, z], c: dirt.clone().lerp(grass, wear).multiplyScalar(0.73 + r() * 0.55) };
+  }));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = grid[i][j], b = grid[i][j + 1], c = grid[i + 1][j + 1], d = grid[i + 1][j];
+    g.soft(a.p, b.p, c.p, a.c, b.c, c.c);
+    g.soft(a.p, c.p, d.p, a.c, c.c, d.c);
+  }
+  for (let i = 0; i < 64; i++) {
+    const x = (r() - 0.5) * 7.1, z = (r() - 0.5) * 7.1;
+    g.tri([x, 0.108, z], [x + 0.035, 0.108, z + 0.1], [x + 0.11, 0.108, z], i % 2 ? '#f0ce84' : '#886133');
+  }
+  for (const k of [-1, 1]) for (let i = 0; i < 21; i++) {
+    const x = k * (3.53 + r() * 0.14), z = r() * 6.7 - 3.35;
+    for (const d of [-1, 0, 1]) g.tri([x - 0.065, 0.09, z], [x + 0.065, 0.09, z], [x + d * 0.2, 0.22 + r() * 0.26, z - 0.14], d ? '#9aaf43' : '#657733');
+  }
   // A low picket fence, with a gap in front under a painted sign.
-  const picket = (x: number, z: number, a: number, i: number) => g.at(x, 0, z, a, () => { g.box(0.24, 0.72 + (i % 2) * 0.1, 0.08, i % 5 ? '#d9b98a' : s.main, 0, 0.42, 0); g.cone(0.16, 0.16, 4, i % 5 ? '#e6cba0' : s.trim, 0, 0.86 + (i % 2) * 0.1, 0, [0, 0.785, 0]); });
+  const picket = (x: number, z: number, a: number, i: number) => g.at(x, 0, z, a, () => { g.box(0.24, 0.78 + (i % 2) * 0.1, 0.08, i % 5 ? '#d9b98a' : s.main, 0, 0.42, 0); g.cone(0.16, 0.16, 4, i % 5 ? '#e6cba0' : s.trim, 0, 0.85 + (i % 2) * 0.05, 0, [0, 0.785, 0]); });
   for (let i = 0; i < 19; i++) { const t = -3.8 + i * 0.4222; picket(t, -3.8, 0, i); if (Math.abs(t) > 1.35) picket(t, 3.8, 0, i); picket(-3.8, t, Math.PI / 2, i); picket(3.8, t, Math.PI / 2, i); }
   for (const y of [0.28, 0.62]) { for (const k of [-1, 1]) { g.box(0.07, 0.09, 7.6, '#b08a5c', k * 3.74, y, 0); g.box(2.45, 0.09, 0.07, '#b08a5c', k * 2.55, y, 3.74); } g.box(7.6, 0.09, 0.07, '#b08a5c', 0, y, -3.74); }
-  for (const k of [-1, 1]) { g.box(0.24, 2.35, 0.24, C.timber, k * 1.3, 1.15, 3.8); g.ball(0.17, C.gold, k * 1.3, 2.45, 3.8, 1); } g.box(3, 0.16, 0.2, C.timberDark, 0, 2.18, 3.8); g.at(-0.08, 2.62, 3.8, 0, () => sign(g, '#c0703a', 0.95));
+  for (const k of [-1, 1]) { g.box(0.24, 2.35, 0.24, C.timber, k * 1.3, 1.15, 3.8); g.ball(0.17, C.gold, k * 1.3, 2.45, 3.8, 1); } g.box(3, 0.16, 0.2, C.timberDark, 0, 2.18, 3.8); g.box(2.42, 0.98, 0.14, C.timberDark, 0, 2.65, 3.8);
+  g.box(2.3, 0.86, 0.07, s.cloak, 0, 2.65, 3.89);
+  g.at(-0.07, 2.65, 3.96, 0, () => sign(g, '#f4c270', 0.87));
+  for (const k of [-1, 1]) {
+    g.box(0.18, 0.71, 0.17, C.timber, k * 1.29, 2.78, 3.8);
+    g.box(1.59, 0.14, 0.44, '#a15032', k * 0.73, 3.28, 3.8, [0,0,-0.17*k]);
+    g.box(0.16, 0.16, 0.32, s.trim, k * 1.3, 1.98, 3.8);
+  }
   for (let i = 0; i < 8; i++) { const x = -1.05 + i * 0.3; g.tri([x - 0.13, 2.08, 3.92], [x, 1.76 + Math.abs(i - 3.5) * 0.03, 3.92], [x + 0.13, 2.08, 3.92], i % 2 ? s.trim : s.main); g.tri([x - 0.13, 2.08, 3.68], [x + 0.13, 2.08, 3.68], [x, 1.76 + Math.abs(i - 3.5) * 0.03, 3.68], i % 2 ? s.trim : s.main, 0.8); }
   // The kennel is one long dachshund of a house.
   g.at(-1.95, 0, -2.75, 0, () => {
     g.box(3.5, 0.34, 1.7, C.stoneDark, 0, 0.17, 0); masonry(g, r, 3.5, 1.7, 0.04, 0.36, 8); g.box(3.3, 1.05, 1.5, '#ecd9b4', 0, 0.8, 0, undefined, 0.02); for (const x of [-1.62, -0.55, 0.55, 1.62]) g.box(0.12, 1.1, 0.1, C.timber, x, 0.8, 0.76); g.box(3.4, 0.12, 0.12, C.timber, 0, 1.33, 0.76);
     for (const x of [-1.08, 0, 1.08]) { g.cyl(0.33, 0.33, 0.06, 12, '#2b1f1b', x, 0.72, 0.755, [Math.PI / 2, 0, 0]); g.box(0.66, 0.42, 0.06, '#2b1f1b', x, 0.5, 0.755); g.cyl(0.4, 0.4, 0.04, 12, s.trim, x, 0.72, 0.745, [Math.PI / 2, 0, 0]); } for (const k of [-1, 1]) g.tri([k * 1.65, 1.33, -k * 0.75], [k * 1.65, 1.33, k * 0.75], [k * 1.65, 2, 0], '#ecd9b4'); gable(g, r, 1.65, 0.75, 1.32, 0.72, [s.roof, '#a55a40', '#b5673f'], false);
     g.cyl(0.035, 0.035, 0.7, 5, '#3a3644', 1.1, 2.55, 0); g.at(1.02, 2.98, 0, 0.5, () => sign(g, '#d2a03c', 0.42));
-  }); void door;
+  });
   // Cushions for the hurt, under a strip of cloth with a sign of a bandaged paw.
-  g.box(3.5, 0.14, 1.75, '#c79f6c', 1.95, 0.11, -2.55); for (const [i, b] of BEDS.entries()) { g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z - 0.32, 0.03, 2, 0.34, 0.03); g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z + 0.28, 0.03, 2, 0.34, 0.03); g.box(0.6, 0.06, 0.1, '#f6f1e6', b.x, 0.36, b.z - 0.02); }
+  g.box(3.5, 0.14, 1.75, '#c79f6c', 1.95, 0.11, -2.55); for (const [i, b] of BEDS.entries()) { g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z - 0.32, 0.03, 1, 0.34, 0.03); g.lump(0.36, i % 2 ? s.main : s.trim, b.x, 0.24, b.z + 0.28, 0.03, 1, 0.34, 0.03); g.box(0.6, 0.06, 0.1, '#f6f1e6', b.x, 0.36, b.z - 0.02); }
   for (const x of [0.32, 3.55]) g.box(0.12, 1.9, 0.12, C.timberDark, x, 0.95, -3.5); for (let i = 0; i < 9; i++) g.box(0.37, 0.05, 0.95, i % 2 ? '#f3ead6' : s.main, 0.46 + i * 0.37, 1.86, -3.3, [0.42, 0, 0]);
-  g.at(1.95, 1.42, -2.98, 0, () => { g.cyl(0.33, 0.33, 0.06, 14, '#f8f2e4', 0, 0, 0, [Math.PI / 2, 0, 0]); g.ball(0.13, '#5f9a6a', 0, -0.06, 0.04, 1, 0.9); for (const [x, y] of [[-0.16, 0.06], [-0.05, 0.16], [0.07, 0.16], [0.17, 0.06]]) g.ball(0.055, '#5f9a6a', x, y, 0.04, 1); });
+  g.at(1.95, 1.42, -2.98, 0, () => { g.cyl(0.33, 0.33, 0.06, 14, '#f8f2e4', 0, 0, 0, [Math.PI / 2, 0, 0]); g.ball(0.13, '#5f9a6a', 0, -0.06, 0.04, 0, 0.9); for (const [x, y] of [[-0.16, 0.06], [-0.05, 0.16], [0.07, 0.16], [0.17, 0.06]]) g.ball(0.055, '#5f9a6a', x, y, 0.04, 1); });
+  for (const x of [0.32, 3.55]) g.box(0.12, 1.73, 0.12, C.timberDark, x, 0.87, -2.91);
+  g.box(3.55, 0.09, 0.09, C.timber, 1.95, 1.64, -2.91);
+  for (let i = 0; i < 9; i++) {
+    const x = 0.46 + i * 0.37;
+    g.box(0.364, 0.19, 0.06, i % 2 ? '#f3ead6' : s.main, x, 1.58, -2.86);
+  }
   // The barrel without ends.
   g.at(BARREL.x, 0, BARREL.z, 0, () => { const n = 12, R = BARREL.r; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if (Math.sin(a) < -0.8) continue; g.box(0.4, 0.09, BARREL.len, i % 2 ? '#a5744a' : '#94643e', Math.cos(a) * R, 0.55 + Math.sin(a) * R * 0.92, 0, [0, 0, a + Math.PI / 2]); } for (const z of [-0.85, 0.85]) for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; if (Math.sin(a) < -0.7) continue; g.box(0.38, 0.05, 0.14, '#5f6678', Math.cos(a) * (R + 0.06), 0.55 + Math.sin(a) * (R + 0.06) * 0.93, z, [0, 0, a + Math.PI / 2]); } });
   // Sand with treasures in it, a stump for the seesaw, bowls and a ball.
-  g.cyl(1.05, 1.12, 0.14, 14, '#e6cd92', PIT.x, 0.1, PIT.z, undefined, 0.02); for (let i = 0; i < 12; i++) g.lump(0.17, i % 2 ? '#a8abb8' : '#c6c9d4', PIT.x + Math.cos(i * 0.5236) * 1.1, 0.12, PIT.z + Math.sin(i * 0.5236) * 1.1, 0.15, 1, 0.75); g.lump(0.42, '#d9bd7e', PIT.x + 0.5, 0.18, PIT.z - 0.42, 0.12, 1, 0.55); bone(g, PIT.x + 0.62, 0.42, PIT.z - 0.35, 0.6); bone(g, PIT.x - 0.55, 0.22, PIT.z + 0.55, 1.9, 0.9);
+  g.cyl(1.05, 1.12, 0.14, 14, '#e6cd92', PIT.x, 0.1, PIT.z, undefined, 0.02); for (let i = 0; i < 12; i++) g.lump(0.17, i % 2 ? '#a8abb8' : '#c6c9d4', PIT.x + Math.cos(i * 0.5236) * 1.1, 0.12, PIT.z + Math.sin(i * 0.5236) * 1.1, 0.15, 0, 0.75); g.lump(0.42, '#d9bd7e', PIT.x + 0.5, 0.18, PIT.z - 0.42, 0.12, 1, 0.55); bone(g, PIT.x + 0.62, 0.42, PIT.z - 0.35, 0.6); bone(g, PIT.x - 0.55, 0.22, PIT.z + 0.55, 1.9, 0.9);
   g.cyl(0.24, 0.3, PLANK.y - 0.04, 9, '#8a6343', PLANK.x, PLANK.y / 2 - 0.02, PLANK.z); g.cyl(0.24, 0.24, 0.04, 9, '#d8b283', PLANK.x, PLANK.y - 0.03, PLANK.z);
   for (const [x, c] of [[-0.35, s.main], [0.12, s.trim]] as const) { g.cyl(0.2, 0.25, 0.14, 10, c, x - 0.15, 0.13, -1.3); g.cyl(0.16, 0.16, 0.02, 10, '#8a4a2c', x - 0.15, 0.205, -1.3); } g.box(0.07, 1.5, 0.07, C.timberDark, -3.55, 0.75, 3.3); bone(g, -3.2, 1.42, 3.3, 0, 1.3); return g.ground(0.72, 1.4);
 }
 /** The plank of the seesaw is a part of its own. */
-export const plankGeo = (side: Side) => { const g = new Geo(78), s = WORN[side]; g.box(PLANK.half * 2, 0.09, 0.62, '#c99f6c', 0, 0, 0); for (const k of [-1, 1]) { g.box(0.16, 0.1, 0.64, s.main, k * (PLANK.half - 0.1), 0.005, 0); g.box(0.1, 0.1, 0.64, s.trim, k * (PLANK.half - 0.4), 0.005, 0); } return g; };
+export const plankGeo = (side: Side) => { const g = new Geo(78), s = WORN[side]; for (const k of [-1, 0, 1]) g.box(PLANK.half * 2, 0.09, 0.205, k ? '#bf864d' : '#daa465', 0, 0, k * 0.22);
+  for (const x of [-1, 1]) for (const k of [-1, 1]) g.cyl(0.044, 0.044, 0.022, 6, '#51463c', x * 1.38, 0.05, k * 0.21); for (const k of [-1, 1]) { g.box(0.16, 0.1, 0.64, s.main, k * (PLANK.half - 0.1), 0.005, 0); g.box(0.1, 0.1, 0.64, s.trim, k * (PLANK.half - 0.4), 0.005, 0); } return g; };
 export const PLANK_AT: [number, number, number] = [PLANK.x, PLANK.y, PLANK.z];
 const ballGeo = () => new Geo(79).ball(0.15, '#e0a035', 0, 0, 0, 2, 1, 0.02).box(0.31, 0.05, 0.05, '#f6f1e6', 0, 0, 0);
 
@@ -52,19 +87,22 @@ const SIZE = 0.66;
 /** The small dachshunds of one yard. Those that are out defending their ruler are missing here. */
 export class Litter {
   private pups: Pet[]; private ball: { root: THREE.Object3D; side: typeof WILD; tint: number; ring: null; plain: true }; private t = Math.random() * 40; private run = 0; private v = 0; private ride = { x: 0, dir: 1, rest: 1, tilt: 0.2, fall: 0 }; private p = new THREE.Vector3(); private q = new THREE.Vector3(); private counts: [number, number] = [0, 0];
-  private at: THREE.Vector3; private plank: THREE.Object3D;
-  constructor(side: Side, at: THREE.Vector3, plank: THREE.Object3D) {
-    this.at = at; this.plank = plank; const flat = () => at.y + 0.09; void flat;
+  private at: THREE.Vector3; private turn: number; private plank: THREE.Object3D;
+  /** `turn` is the angle of the yard; everything below is in its own frame. */
+  constructor(side: Side, at: THREE.Vector3, plank: THREE.Object3D, turn = 0) {
+    this.at = at; this.turn = turn; this.plank = plank;
     this.pups = COATS.map((c, i) => { const q = new Pet(c, SIZE, WORN[side][i % 2 ? 'trim' : 'main'], { x: at.x, z: at.z }); q.root.visible = false; q.onEarth = null; q.show(); return q; });
     const root = new THREE.Object3D(); wildPart(wildGeo('pupball', ballGeo), root); this.ball = { root, side: WILD, tint: 0, ring: null, plain: true }; root.visible = false; crowd.people.add(this.ball);
   }
   set(pups: [number, number]) { this.counts = pups; }
   dispose() { for (const q of this.pups) q.hide(); crowd.people.delete(this.ball); }
-  private put(q: Pet, x: number, z: number, dt: number, y = 0.09, moving = 0) { q.at.x = this.at.x + x; q.at.z = this.at.z + z; q.moving = moving; q.root.position.set(q.at.x, this.at.y + y, q.at.z); q.update(dt); }
+  /** From the frame of the yard to the land. */
+  private spot(x: number, z: number) { const c = Math.cos(this.turn), s = Math.sin(this.turn); return { x: this.at.x + x * c + z * s, z: this.at.z + z * c - x * s }; }
+  private put(q: Pet, x: number, z: number, dt: number, y = 0.09, moving = 0) { const p = this.spot(x, z); q.at.x = p.x; q.at.z = p.z; q.moving = moving; q.root.position.set(p.x, this.at.y + y, p.z); q.heading += this.turn; q.update(dt); q.heading -= this.turn; }
   update(dt: number, on: boolean) {
     const [up, bed] = this.counts; this.t += dt; const t = this.t; this.pups.forEach((q, i) => { q.root.visible = on && i < up + bed; }); this.ball.root.visible = on; if (!on) return;
     const r = this.ride, rider = up > 2;
-    for (let i = up; i < up + bed && i < 4; i++) { const b = BEDS[i - up], q = this.pups[i]; q.nurse(true); q.trick = 'sleep'; q.face(0); this.put(q, b.x, b.z, dt, 0.42); }
+    for (let i = up; i < up + bed && i < 4; i++) { const b = BEDS[i - up], q = this.pups[i]; q.nurse(true); q.trick = 'sleep'; q.face(this.turn); q.heading = 0; this.put(q, b.x, b.z, dt, 0.42); }
     for (let i = 0; i < Math.min(up, 4); i++) this.pups[i].nurse(false);
     // The first two chase each other round and through the barrel. Now and then they stop, and the ball changes owners.
     if (up > 0) {
@@ -73,12 +111,12 @@ export class Litter {
       if (b) { const gap = 1.75, w = lap.at(this.run - gap, this.q); bx = w.x; bz = w.z; const n = lap.at(this.run - gap + 0.4, this.q); b.heading = quiet ? Math.atan2(ax - bx, az - bz) : Math.atan2(n.x - bx, n.z - bz); if (quiet) a.heading = Math.atan2(bx - ax, bz - az); }
       a.trick = quiet && !b ? (beat > 14 ? 'sit' : 'sniff') : beat > 14.6 ? 'tug' : 'bow'; this.put(a, ax, az, dt, 0.09, this.v); if (b) { b.trick = beat > 14.6 ? 'tug' : beat > 13.2 ? 'bark' : 'bow'; this.put(b, bx, bz, dt, 0.09, this.v); }
       a.mouth.updateWorldMatrix(true, false); this.ball.root.position.setFromMatrixPosition(a.mouth.matrixWorld); this.ball.root.scale.setScalar(SIZE * 1.3);
-    } else { this.ball.root.position.set(this.at.x - 1.2, this.at.y + 0.2, this.at.z + 1.6); this.ball.root.scale.setScalar(SIZE * 1.3); }
+    } else { const p = this.spot(-1.2, 1.6); this.ball.root.position.set(p.x, this.at.y + 0.2, p.z); this.ball.root.scale.setScalar(SIZE * 1.3); }
     // The third walks up the plank until it tips, slides a little, looks surprised, and turns round.
     if (rider) {
       const q = this.pups[2]; let speed = 0; if (r.rest > 0) { r.rest -= dt; if (r.rest <= 0) r.dir = -r.dir; } else { speed = 0.85; r.x += r.dir * speed * dt; if (Math.abs(r.x) > PLANK.half - 0.62) { r.x = Math.sign(r.x) * (PLANK.half - 0.62); r.rest = 1.7; } }
       const goal = Math.max(-0.235, Math.min(0.235, r.x * 1.4)), fast = Math.sign(goal) !== Math.sign(r.tilt); r.fall += (goal - r.tilt) * dt * (fast ? 26 : 60); r.fall *= Math.exp(-dt * 5); r.tilt += r.fall * dt; if (Math.abs(r.tilt) > 0.24) { r.tilt = Math.sign(r.tilt) * 0.24; r.fall *= -0.35; }
-      q.face(q.root.rotation.y + Math.atan2(Math.sin(r.dir * Math.PI / 2 - q.root.rotation.y), Math.cos(r.dir * Math.PI / 2 - q.root.rotation.y)) * Math.min(1, dt * 6)); q.trick = r.rest > 0.9 ? 'bow' : 'stand'; this.put(q, PLANK.x + r.x, PLANK.z, dt, PLANK.y + 0.05 - Math.sin(r.tilt) * r.x, speed); q.root.rotation.x = r.tilt * Math.sin(q.root.rotation.y);
+      const way = q.root.rotation.y - this.turn, left = r.dir * Math.PI / 2 - way; q.face(q.root.rotation.y + Math.atan2(Math.sin(left), Math.cos(left)) * Math.min(1, dt * 6)); q.heading -= this.turn; q.trick = r.rest > 0.9 ? 'bow' : 'stand'; this.put(q, PLANK.x + r.x, PLANK.z, dt, PLANK.y + 0.05 - Math.sin(r.tilt) * r.x, speed); q.root.rotation.x = r.tilt * Math.sin(q.root.rotation.y - this.turn);
     } else { r.tilt += (0.235 - r.tilt) * Math.min(1, dt * 3); this.pups[2].root.rotation.x = 0; } if (up <= 2) this.pups[2].root.rotation.x = 0;
     this.plank.rotation.z = -r.tilt;
     // The fourth looks for bones in the sand, finds one now and then, and cannot believe its luck.

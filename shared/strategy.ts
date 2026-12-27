@@ -10,7 +10,7 @@ const C = CFG.bots.strategy;
 type Report = P & { kind: 'loss'|'tower'|'force'|'supply'; side: Side; at: number; weight: number };
 export type Reports = Report[];
 export const supplyValue = (t:TowerView) => t.kind==='bakery' || t.kind==='mill' ? 3 :
-  t.kind==='smithy' || t.kind==='armorer' || t.kind==='bowyer' || t.kind==='engineer' || t.kind==='shieldmaker' || t.kind==='shaft' || t.kind==='farm' ? 2 : t.kind==='hut' || t.kind==='quarry' ? 1 : 0;
+  t.kind==='smithy' || t.kind==='armorer' || t.kind==='bowyer' || t.kind==='engineer' || t.kind==='shieldmaker' || t.kind==='shaft' || t.kind==='farm' || t.kind==='barn' || t.kind==='armory' ? 2 : t.kind==='depot' || t.kind==='hut' || t.kind==='quarry' ? 1 : 0;
 
 /** Only positions age in memory. An attack always needs a fresh target key. */
 export function observe(old: Reports, s: Snapshot, enemies: Side[]) {
@@ -33,7 +33,7 @@ export function observe(old: Reports, s: Snapshot, enemies: Side[]) {
     }
   }
   for(const t of s.towers) if(enemies.includes(t.side) && t.built===1){
-    if(t.kind==='tower') mark('tower',t,t.side,CFG.tower.range[t.level]);
+    if(t.kind==='tower') mark('tower',t,t.side,CFG.siege.towerReach[t.level]);
     else if(supplyValue(t)) mark('supply',t,t.side,supplyValue(t));
   }
   const troops=s.foes.filter(u=>u.role && isFighter(u.role) && enemies.includes(u.side));

@@ -30,8 +30,8 @@ test('the public leader attracts the next expedition but a lone new flag does no
 test('rams pick a weakened gate while artillery silences the tower and spears screen it from cavalry',()=>{
   const s=new Siege(17,['king']), bot=new Warlord(0,'normal',()=>0.5);
   const keep=CASTLES[1], at=(d:number)=>({x:keep.x-d,z:keep.z});
-  const gun=s.add(0,'catapult',at(63)), ram=s.add(0,'ram',at(45));
-  const escorts=Array.from({length:2},()=>s.add(0,'spear',at(62)).id);
+  const gun=s.add(0,'catapult',at(41)), ram=s.add(0,'ram',at(45));
+  const escorts=Array.from({length:2},()=>s.add(0,'spear',at(40)).id);
   for(let i=0;i<14;i++) s.add(0,'knight',at(53));
   const v=s.view(0);v.time=1000;
   const fort=(kind:TowerView['kind'],d:number,hp=1):TowerView=>({...at(d),kind,key:kind,id:null,level:0,up:null,side:1,rot:0,built:1,hp});
@@ -45,7 +45,7 @@ test('rams pick a weakened gate while artillery silences the tower and spears sc
   for(const id of escorts) assert.equal(target(id),'charge');
   const assault=orders.find(o=>o.target==='charge')!;
   assert.equal(assault.ids.length,CFG.bots.siegePlan.escort);
-  assert.ok(dist(at(22),at(63))<=CFG.reach.catapult);
+  assert.ok(dist(at(22),at(41))<=CFG.reach.catapult);
 });
 
 test('tower spam counts scaffolds and the four kingdoms have independent limits',()=>{
@@ -71,7 +71,7 @@ test('visible economic targets outrank an expendable hut and no order can name a
     bot.restore({...bot.checkpoint(),foe:1,war:{since:900,on:905,walls:0,force:12}});
     return bot.think({...v,towers}).filter(o=>o.t==='attack').find(o=>o.ids.includes(gun.id))?.target;
   };
-  assert.equal(attack([target('hut',19),target('bakery',40)]),'bakery');
+  assert.equal(attack([target('hut',19),target('bakery',28)]),'bakery');
   assert.equal(attack([target('hut',19)]),'hut');
   assert.equal(attack([]),undefined);
 });

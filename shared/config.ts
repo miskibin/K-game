@@ -10,12 +10,12 @@ export const CFG = {
    * Knight: each fourth blow sweeps everyone around the target. Witch: fire falls on a spot and burns all who stand there.
    * Spy: double damage to anyone who is busy with somebody else.
    */
-  strike: { king: 1.3, knight: 1.3, templar: 1.3, thief: 0.95, witch: 2.8, peasant: 1.4, tower: 1, wall: 1, trap: 1, wolf: 1.1, troll: 2.6, gate: 1, barracks: 1, cottage: 1, house: 1, lair: 1, catapult: 5.5, ram: 2.4, hut: 1, farm: 1, quarry: 1, mill: 1, bakery: 1, archer: 1.7, bomber: 2.2, spear: 1.35, rider: 1.35, shaft: 1, smithy: 1, orchard: 1, hopyard: 1, brewery: 1, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, playground: 1, dog: 0.9 },
-  wind: { king: 0.4, knight: 0.4, templar: 0.4, thief: 0.25, witch: 0.9, peasant: 0.4, tower: 0.8, wall: 0, trap: 0, wolf: 0.3, troll: 0.8, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 1.8, ram: 0.7, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 0.55, bomber: 0.8, spear: 0.4, rider: 0.42, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, playground: 0, dog: 0.25 },
+  strike: { king: 1.3, knight: 1.3, templar: 1.3, medic: 1.5, thief: 0.95, witch: 2.8, peasant: 1.4, tower: 1, wall: 1, trap: 1, wolf: 1.1, troll: 2.6, gate: 1, barracks: 1, cottage: 1, house: 1, lair: 1, catapult: 5.5, ram: 2.4, hut: 1, farm: 1, quarry: 1, mill: 1, bakery: 1, archer: 1.7, bomber: 2.2, spear: 1.35, rider: 1.35, shaft: 1, smithy: 1, orchard: 1, hopyard: 1, brewery: 1, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, barn: 1, depot: 1, armory: 1, playground: 1, dog: 0.9 },
+  wind: { king: 0.4, knight: 0.4, templar: 0.4, medic: 0.4, thief: 0.25, witch: 0.9, peasant: 0.4, tower: 0.8, wall: 0, trap: 0, wolf: 0.3, troll: 0.8, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 1.8, ram: 0.7, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 0.55, bomber: 0.8, spear: 0.4, rider: 0.42, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 0.25 },
   sweepEvery: 4, sweepRadius: 4.4, sweepPush: 2.2, fireRadius: 3.4, stab: 2,
-  hp: { king: 320, knight: 175, templar: 320, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350, bowyer: 310, shieldmaker: 310, armorer: 310, engineer: 310, playground: 260, dog: 60 },
-  dmg: { king: 17, knight: 20, templar: 36, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, playground: 0, dog: 6 },
-  reach: { king: 3.3, knight: 3.3, templar: 3.3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 42, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, playground: 0, dog: 2.8 },
+  hp: { king: 320, knight: 175, templar: 320, medic: 90, thief: 110, witch: 95, peasant: 55, tower: 0, wall: 0, trap: 1, wolf: 65, troll: 620, gate: 0, barracks: 700, cottage: 340, house: 320, lair: 480, catapult: 165, ram: 420, hut: 220, farm: 200, quarry: 380, mill: 300, bakery: 320, archer: 80, bomber: 90, spear: 125, rider: 185, shaft: 340, smithy: 340, orchard: 240, hopyard: 230, brewery: 380, inn: 420, market: 350, bowyer: 310, shieldmaker: 310, armorer: 310, engineer: 310, barn: 460, depot: 420, armory: 420, playground: 260, dog: 60 },
+  dmg: { king: 17, knight: 20, templar: 37, medic: 0, thief: 10, witch: 24, peasant: 5, tower: 0, wall: 0, trap: 0, wolf: 8, troll: 34, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 86, ram: 110, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 9, bomber: 20, spear: 13, rider: 17, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 6 },
+  reach: { king: 3.3, knight: 3.3, templar: 3.3, medic: 3, thief: 3.1, witch: 13, peasant: 3.3, tower: 0, wall: 0, trap: 0, wolf: 3, troll: 4.4, gate: 0, barracks: 0, cottage: 0, house: 0, lair: 0, catapult: 22, ram: 4, hut: 0, farm: 0, quarry: 0, mill: 0, bakery: 0, archer: 15, bomber: 9.5, spear: 4.4, rider: 3.8, shaft: 0, smithy: 0, orchard: 0, hopyard: 0, brewery: 0, inn: 0, market: 0, bowyer: 0, shieldmaker: 0, armorer: 0, engineer: 0, barn: 0, depot: 0, armory: 0, playground: 0, dog: 2.8 },
   /** Idle fighters attack rivals this close, and give up this far from their post. */
   aggro: 12,
   leash: 20,
@@ -111,37 +111,43 @@ export const CFG = {
     civic: {
       bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
         low: 55, high: 180, target: 110, bread: 15,
-        /** From `save` seconds on, timber for the first extension and the market comes before rams and spears. A market first when so much gold lies idle (`idle`). At the market: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
-        save: 420, idle: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
-      gold: 35, tax: [0, 0.65, 1.4], rations: [0.6, 1, 1.5], fruitShare: 0.4,
+        /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
+        save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
+      gold: 35, tax: [0, 0.5, 1], rations: [0.6, 1, 1.5], fruitShare: 0.4,
       base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
-      serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, cooldown: 5,
-      upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 80, gold: 95 }] as Bag[],
+      serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, /** A market trades one lot by itself this often, in seconds. */ pace: 1,
+      upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 120, gold: 120 }] as Bag[],
       finalTower: 2,
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
-      // Units in one lot, price to buy, proceeds when sold.
-      prices: { food:[30,12,5], wood:[40,13,4], stone:[20,15,6], flour:[16,14,6],
-        bread:[22,24,10], iron:[10,16,6], arms:[3,24,10], apples:[20,10,4],
-        hops:[9,10,4], ale:[12,18,7] } as Record<Commodity,[number,number,number]>,
+      /** The highest amount one may tell a market to keep. */ standing: 900,
+      // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
+      prices: { food:[30,26,5], wood:[40,30,4], stone:[20,32,6], flour:[16,30,6],
+        bread:[22,50,10], iron:[10,34,6], arms:[3,52,10], apples:[20,20,4],
+        hops:[9,20,4], ale:[12,38,7] } as Record<Commodity,[number,number,number]>,
     },
     start: ['king', 'knight', 'knight', 'bomber', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50, arms: 3 },
     /** Everything is built on a grid of this many metres. */
     cell: 4,
-    cost: { wall: { wood: 4 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, playground: { wood: 45 } },
-    /** Every further building of a kind costs this much more wood. */ dearer: { hut: 3 } as Partial<Record<string, number>>,
-    /** Soldiers march on bread; siege gear takes timber or timber and stone. Knights and riders also need arms from the smithy, and a horse eats grain. */
+    cost: { wall: { wood: 4 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 6 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, barn: { wood: 0 }, depot: { wood: 0 }, armory: { wood: 40 }, playground: { wood: 45 } },
+    /** Whoever has none of these gets one for nothing, so nobody runs out of wood for good. */ gift: ['hut'] as readonly string[],
+    /** Every further building of a kind costs this much more wood. */ dearer: { hut: 2 } as Partial<Record<string, number>>,
+    /** Soldiers march on bread; siege gear takes timber or timber and stone. Riders and templars are paid in gold, which gives a full treasury a purpose. Both, like knights, also need arms from the smithy. */
     arsenal: {
       training: .75, arrow: 1.2, protection: .84, block: .65, siege: 1.25,
       // Reserve supplies when the order is placed, including in the second training slot.
       classes: { archer: 'bows', spear: 'shields', knight: 'armor', templar: 'armor', rider: 'armor', ram: 'gears', catapult: 'gears' } as Partial<Record<Role,import('./types.ts').Equipment>>,
       storage: { bows: 6, shields: 6, armor: 4, gears: 2 },
+      /** With an armoury this many times more of each kind fits in store. */
+      armory: 2,
       partsSaving: 25,
       bot: { first: 155, review: 12, interval: 90, reserve: 16, iron: 4, siege: 340, preference: 1.35 },
     },
-    hire: { knight: { bread: 12, arms: 1, gold: 2 }, templar: { bread: 48, arms: 4, gold: 8 }, spear: { bread: 7, wood: 6 }, rider: { bread: 14, food: 15, arms: 1, gold: 4 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 40, gold: 12 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
+    /** Three kinds of goods at most, together with the equipment, so that a price fits on its card. */
+    hire: { knight: { bread: 14, arms: 1 }, templar: { gold: 45, arms: 4 }, medic: { bread: 12, gold: 5 }, spear: { bread: 7, wood: 6 }, rider: { gold: 12, arms: 1 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 70 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
     /** Peasants walk to a site and build it. Seconds of work for one of them. */
-    sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13, playground: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 10, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, playground: 1 },
+    sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13, barn: 5, depot: 4, armory: 9, playground: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 18, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, barn: 1, depot: 1, armory: 1, playground: 1 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */
+    /** A wall that ends this close to a rock or to water, where no further piece fits, is closed up to it. */ seam: 5.7,
     slope: { base: 0.5, size: 0.08, wall: 1.3 },
     /** High ground: from `least` metres up to `full` metres the higher one deals up to `deal` more and the lower one as much less, and archers and bombers above shoot up to `reach` metres farther. */
     hill: { least: 0.7, full: 3, deal: 0.25, reach: 4 },
@@ -161,7 +167,7 @@ export const CFG = {
       hopyard: { crew: 1, sec: 11, load: 3, makes: 'hops', from: null, take: 0 },
       brewery: { crew: 1, sec: 14, load: 4, makes: 'ale', from: 'hops', take: 3, also: { wood: 4 } },
       inn: { crew: 1, sec: 15, load: 0, makes: 'ale', from: 'ale', take: 3 },
-      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
+      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 4, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
     } as Record<import('./types.ts').ArsenalShop | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn', { crew: number; sec: number; load: number; makes: Goods; from: 'wood' | 'food' | 'flour' | 'iron' | 'hops' | 'ale' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
@@ -178,17 +184,24 @@ export const CFG = {
     /** Walls are this many times as strong as in the valley. */
     wallTough: 2, /** And so many times once they are of stone. */ stoneTough: 3.2,
     /** How much of a blow a building feels: from a ram, from a bomb, from everyone else. */
+    /** Its reach goes from the edge of a building, so on a tower it comes to just under the range of one of the third level. */
     catapult: { min: 12, limit: 2 },
+    /** How far a tower shoots here, by level. The hoods keep `tower.range`. A catapult still outranges the first two levels only. */
+    towerReach: [21, 24, 28, 31],
     fire: { threshold: 0.55, seconds: 6, damage: 4 },
     onWall: { ram: 1, bomb: 0.45, other: 0.35 }, onTower: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
     bomb: { radius: 2.7, last: 3.8, fuse: 0.9 },
+    /** A medic walks up to a wounded friend within `seek` metres and heals one at a time: `heal` health a second, or `rush` while the wounds are fresher than `fresh` seconds. He stays `behind` whomever the army attacks. */
+    medic: { reach: 3.2, seek: 16, heal: 11, rush: 6, fresh: 3, behind: 13, bot: { per: 9, most: 2, stray: 14 } },
+    /** People this close to a friendly templar feel only `take` of every blow. Several templars give no more than one, and rulers, templars and engines get nothing. */
+    ward: { radius: 6, take: 0.8 },
     /** A damaging hit briefly checks a soldier's stride. Further hits refresh the same penalty. */
     stagger: { pace: 0.8, seconds: 0.6 },
     /** Fraction of the estimated path during a fire pot's flight. A change of course can dodge it. */
     towerLead: 0.7,
     /** How fast each one walks, as a part of the usual pace. */
-    pace: { king: 0.96, knight: 0.92, templar: 0.92, thief: 1.2, bomber: 0.96, archer: 1.02, catapult: 0.52, ram: 0.62, spear: 1, rider: 1.55 } as Partial<Record<Role, number>>,
+    pace: { king: 0.96, knight: 0.92, templar: 0.92, medic: 1.05, thief: 1.2, bomber: 0.96, archer: 1.02, catapult: 0.52, ram: 0.62, spear: 1, rider: 1.55 } as Partial<Record<Role, number>>,
     /** Who is good against whom, as a part of the usual harm: spears stop horses, horses ride down everybody who shoots, arrows find those without a large shield. Riders also carry torches for the farms. */
     versus: { spear: { rider: 2.2 }, rider: { archer: 1.5, bomber: 1.5, peasant: 1.5, spear: 0.75, farm: 2 }, archer: { spear: 1.25 } } as Partial<Record<Role, Partial<Record<Role, number>>>>,
     /** A rider who has covered `run` metres strikes so much harder once and pushes his rival back. Spears do not give way. */
@@ -197,7 +210,8 @@ export const CFG = {
     arrowOnRam: 0.2,
     /** Up on a wall one shoots farther, and arrows from below do half the harm. Climbing takes a moment; a falling wall hurts. */
     highReach: 6, highShield: 0.65, /** Archers on the ground reach so much farther at people on a wall. */ upReach: 4, climb: 0.55, drop: 35, stand: 2,
-    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 100, /** The largest matches keep a separate ceiling. */ roomCrowd: 88, keepOut: 52, /** Everything but quarries and mines stands within this many metres of the own keep. */ land: 72,
+    room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 100, /** With two kingdoms left there is room for bigger armies. */ roomDuel: 150, /** The largest matches keep a separate ceiling. */ roomCrowd: 88, keepOut: 52, /** On his own land, so many metres around his keep, a king is not given away by the ship. */ land: 72,
+    /** The border is a square around the keep: so many metres to each side. It covers as much ground as the circle of 72 m it replaced. Its sides lie on the grid. */ border: 64,
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
     lairGift: 25,
@@ -221,6 +235,8 @@ export const CFG = {
     },
     /** The keep: so many archers, their damage and range. The king of a stronghold is this many times tougher. */
     archers: 4, arrow: 13, range: 34, kingTough: 3.2, kingToughCrowd: 1.6,
+    /** Soldiers and medics of a stronghold have this many times the health they have in the valley, or a fight in the field is over before anybody can react. */
+    soldierTough: 1.25,
     /**
      * The playground and its small dachshunds. Whoever strikes at the ruler calls all of them out, and until the last one is beaten a blow meant for him lands on a dog.
      * They bite rivals within `bite` metres of him and throw themselves in the way from `near`. One that is not beside him after `run` seconds digs a tunnel, `dig` seconds each way.
@@ -241,8 +257,8 @@ export const CFG = {
      * to the edge and `sight` metres to the ship, unless he is on his own land. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
      */
     ship: { start: 300, lap: 240, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
-    commands: { waypoints: 8, pingEvery: 3, minPatrol: 6 },
-    march: { men: 5, far: 30, files: 9, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
+    commands: { sites: 200, waypoints: 8, pingEvery: 3, minPatrol: 6 },
+    march: { men: 5, far: 30, files: 9, maxFiles: 36, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
     stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 28, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
     /**
@@ -312,7 +328,7 @@ export const CFG = {
     },
     negotiation: { first: 180, reserve: 65, force: 8, ratio: 2, recover: 0.6, nearby: 70, decide: 3 },
     fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
-    siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
+    siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, /** From the meeting point the guns roll this much farther to get a wall in range. */ roll: 18, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     // Detachments for flags, regrouping after a failed assault and avoiding decoys.
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36, recruits: 20, near: 110 },
     /** The answer to a village taken away: `step` more people after every loss, `odds` times those seen within `near` metres of it, never over `most` or this `share` of the army. The winners stay for `stay` seconds, and after `forget` seconds all is forgotten. */

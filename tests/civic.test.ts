@@ -57,32 +57,37 @@ test('castle tiers gate the brewery, cavalry, elites, catapults and last tower u
   assert.equal(s.view(0).castle, 2);
   assert.deepEqual(stock, end);
 });
-test('market requires a finished building and funds, shares cooldown across goods and persists it', () => {
+test('trading by hand needs no market, only funds, and never has to wait', () => {
   const s = new Siege(1),
     order: Order = { t: 'trade', good: 'wood', buy: false };
-  const b = site(s, 'market', -25, 0),
-    st = s.stock[0],
+  const st = s.stock[0],
     old = { ...st };
-  b.built = 0.99;
   s.order(0, order);
-  assert.deepEqual(st, old);
-  b.built = 1;
-  s.order(0, order);
-  const [lot, , value] = CFG.siege.civic.prices.wood;
+  const [lot, price, value] = CFG.siege.civic.prices.wood;
   assert.equal(st.wood, old.wood - lot);
   assert.equal(st.gold, old.gold! + value);
-  const copy = new Siege(1);
-  copy.restore(structuredClone(s.checkpoint()));
-  copy.order(0, { t: 'trade', good: 'food', buy: true });
-  assert.deepEqual(copy.stock[0], st);
-  run(copy, 6);
-  copy.stock[0].gold = 0;
-  const wood = copy.stock[0].wood;
-  copy.order(0, { ...order, buy: true });
-  assert.equal(copy.stock[0].wood, wood);
-  copy.stock[0].gold = 100;
-  copy.order(0, { ...order, buy: true });
-  assert.equal(copy.stock[0].wood, wood + lot);
+  st.gold = 0;
+  const wood = st.wood;
+  s.order(0, { ...order, buy: true });
+  assert.equal(st.wood, wood);
+  st.gold = 100;
+  s.order(0, { ...order, buy: true }); s.order(0, { ...order, buy: true });
+  assert.equal(st.wood, wood + 2 * lot); assert.equal(st.gold, 100 - 2 * price);
+});
+const read = (o: object) => parse(JSON.stringify({ m: 'order', o }));
+test('a market keeps stocks between the limits of its owner, and only while it stands', () => {
+  const s = new Siege(1, ['king']), { prices } = CFG.siege.civic, st = s.stock[0];
+  for (const o of [{ good: 'stone', buy: 40, sell: null }, { good: 'arms', buy: 0, sell: 6 }] as const) s.order(0, { t: 'standing', ...o });
+  Object.assign(st, { stone: 0, arms: 20, gold: 500 }); run(s, 30); assert.equal(st.stone, 0); assert.equal(st.arms, 20);
+  const b = site(s, 'market', -25, 0); b.built = 1;
+  run(s, 60); assert.equal(st.stone, Math.ceil(40 / prices.stone[0]) * prices.stone[0]); assert.ok(st.arms! >= 6 && st.arms! < 6 + prices.arms[0]);
+  // Without gold it sells first, and it leaves the rest alone.
+  Object.assign(st, { stone: 0, arms: 12, gold: 0, iron: 90 }); run(s, 60); assert.ok(st.arms! < 9); assert.equal(st.iron, 90);
+  s.order(0, { t: 'standing', good: 'stone', buy: 0, sell: null }); assert.equal(s.view(0).deals!.stone, undefined);
+  const copy = new Siege(1, ['king']); copy.restore(structuredClone(s.checkpoint())); assert.deepEqual(copy.view(0).deals, s.view(0).deals);
+  assert.ok(read({ t: 'standing', good: 'wood', buy: 40, sell: 80 })); assert.ok(read({ t: 'standing', good: 'wood', buy: 0, sell: null }));
+  for (const bad of [{ buy: 80, sell: 40 }, { buy: -1, sell: null }, { buy: 1.5, sell: null }, { buy: 1e6, sell: null }, { buy: 0 }]) assert.equal(read({ t: 'standing', good: 'wood', ...bad }), null);
+  assert.equal(read({ t: 'standing', good: 'gold', buy: 1, sell: null }), null);
 });
 test('meals, taxation and happiness affect actual stocks and arrival times', () => {
   const rich = new Siege(6, ['king']),
@@ -125,7 +130,7 @@ test('older saves get a treasury without adding any free buildings or unlocking 
     state = structuredClone(s.checkpoint());
   delete state.councils;
   delete state.servedUntil;
-  delete state.marketReady;
+  delete state.deals;
   for (const stock of state.stock as typeof s.stock) delete stock.gold;
   const copy = new Siege(7);
   copy.restore(state);

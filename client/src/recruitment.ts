@@ -1,4 +1,5 @@
-import type { Snapshot, TowerView } from '../../shared/types.ts';
+import { isFighter } from '../../shared/sim.ts';
+import type { MyUnit, Snapshot, TowerView } from '../../shared/types.ts';
 
 /** Only suggest a staffed workplace already at a standstill. A shortage at
  * one post in a larger crew does not mean the whole building is idle. */
@@ -14,4 +15,10 @@ export function idleWorkshop(s: Pick<Snapshot, 'side' | 'out' | 'people' | 'limi
     if ((t.kind === 'smithy' || t.kind === 'hut') && t.lack) waiting ??= t;
   }
   return barracks ? full ?? waiting : undefined;
+}
+
+/** Leave sentries and every soldier with a current assignment alone. */
+export function availableSoldier(u: MyUnit) {
+  return isFighter(u.role) && u.mode === 'idle' && !u.aim && !u.high &&
+    !u.guard && !u.patrol && !u.route?.length && u.stance !== 'hold';
 }

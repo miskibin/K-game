@@ -65,18 +65,22 @@ class Crowd {
   }
   private create(geo: THREE.BufferGeometry): Part {
     let batch = this.sets.get(geo);
+    const outline = !batch && !this.plain ? new THREE.BufferGeometry() : undefined;
     if (!batch) {
-      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH), coarse(geo, STUB, true)], parts: [] }; geo.computeBoundingSphere();
+      batch = { shapes: [geo, coarse(geo, FINE), coarse(geo, ROUGH, false, outline)], parts: [] }; geo.computeBoundingSphere();
       this.sets.set(geo, batch);
     }
     const { shapes } = batch, side = this.side, plain = this.plain;
+    // Buildings, indoor workers and trainees never request a silhouette.
+    // A worker can introduce a shape before a soldier first needs its outline.
+    if (!plain && !shapes[3]) shapes.push(outline ?? coarse(geo, ROUGH, true), coarse(geo, STUB, true));
     const m = new THREE.InstancedMesh(shapes[this.level], geo.userData.structure ? buildingMaterial() : this.recruit ? this.trainees[side] : this.mats[side], CAP);
     if (this.recruit) m.customDepthMaterial = this.depth;
     m.frustumCulled = m.matrixAutoUpdate = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
-    const ghost = plain ? null : new THREE.InstancedMesh(shapes[this.packed ? 3 : 2], this.ghosts[side], CAP);
+    const ghost = plain ? null : new THREE.InstancedMesh(shapes[this.packed ? 4 : 3], this.ghosts[side], CAP);
     if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.instanceMatrix = m.instanceMatrix; }
     m.setColorAt(0, this.c); this.group.add(m); if (ghost) this.group.add(ghost);
     const q = { m, ghost, n: 0, tints: new Float32Array(CAP).fill(-1), dirty: true, shapes, bit: geo.boundingSphere!.radius * 2 < BIT };
@@ -95,17 +99,18 @@ class Crowd {
       if (up) o.matrixWorld.multiplyMatrices(up, o.matrix); else o.matrixWorld.copy(o.matrix);
     }
     const g = o.userData.geo as THREE.BufferGeometry | undefined;
-    if (g) {
-      const q = this.sets.get(g)?.parts[this.slot] ?? this.create(g);
-      if (q.n === q.tints.length) this.grow(q);
-      const i = q.n++, t = this.tint;
-      o.matrixWorld.toArray(q.m.instanceMatrix.array, i * 16);
-      if (q.tints[i] !== t) {
-        const tone = q.m.instanceColor!.array;
-        q.tints[i] = t; tone[i * 3] = g.userData.structure ? t : this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
-      }
+    if (g) this.submit(g, o.matrixWorld);
+    for (let i = 0; i < o.children.length; i++) this.visit(o.children[i], o.matrixWorld, poseChanged);
+  }
+  private submit(g: THREE.BufferGeometry, world: THREE.Matrix4) {
+    const q = this.sets.get(g)?.parts[this.slot] ?? this.create(g);
+    if (q.n === q.tints.length) this.grow(q);
+    const i = q.n++, t = this.tint;
+    world.toArray(q.m.instanceMatrix.array, i * 16);
+    if (q.tints[i] !== t) {
+      const tone = q.m.instanceColor!.array;
+      q.tints[i] = t; tone[i * 3] = g.userData.structure ? t : this.c.r; tone[i * 3 + 1] = this.c.g; tone[i * 3 + 2] = this.c.b; q.dirty = true;
     }
-    for (const k of o.children) this.visit(k, o.matrixWorld, poseChanged);
   }
   /** People in the last picture, and whether they are so many that details no longer count. */
   private seen = 0; packed = false;
@@ -113,7 +118,7 @@ class Crowd {
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
     visibility.value = drillVisibility(d);
-    const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = q.shapes[packed ? 3 : 2]; } this.seen = 0;
+    const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = q.shapes[packed ? 4 : 3]; } this.seen = 0;
     const tiny = (this.tiny = d > 210), level = fit(dots, this.level, packed ? 1.5 : 1); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = q.shapes[level]; }
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const q of this.parts) { q.n = 0; q.dirty = false; } let rings = 0;

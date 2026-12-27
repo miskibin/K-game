@@ -5,15 +5,18 @@ export type Side = 0 | 1 | 2 | 3;
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
 export const ARSENAL = ['bowyer','shieldmaker','armorer','engineer'] as const;
 export type ArsenalShop = typeof ARSENAL[number];
+/** Where goods are kept. Each kingdom puts up its own, where it likes. */
+export const STORES = ['barn','depot','armory'] as const;
+export type Storehouse = typeof STORES[number];
 export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
 export type Equipment = typeof EQUIPMENT[number];
-export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground' | 'dog';
+export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
-export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
+export type Buyable = 'peasant' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -48,6 +51,8 @@ export interface P { x: number; z: number }
 /** Intentions a client may send. Everything is validated on the server. */
 export type Rate = 0 | 1 | 2;
 export type Commodity = Exclude<Goods,'gold' | Equipment>;
+/** What a market does on its own: it buys while there is less than `buy` and sells what lies above `sell`. */
+export type Standing = Partial<Record<Commodity, { buy: number; sell: number | null }>>;
 export interface Council { tax: Rate; ration: Rate; mood: number; target: number; served: boolean; varied: boolean }
 export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', 'post'] as const;
 export type VillageWork = typeof VILLAGE_WORKS[number];
@@ -55,7 +60,8 @@ export interface Improvement { kind: VillageWork; left: number }
 export type Order =
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }
-  | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean }
+  | { t: 'standing'; good: Commodity; buy: number; sell: number | null }
+  | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean; formation?: { angle: number; files: number } }
   | { t: 'patrol'; ids: number[]; x: number; z: number }
   | { t: 'rally'; point: P | null }
   | { t: 'ping'; x: number; z: number }
@@ -66,17 +72,21 @@ export type Order =
   | { t: 'stop'; ids: number[] }
   | { t: 'buy'; role: Buyable }
   | { t: 'crown'; id: number }
-  | { t: 'build'; ids: number[]; x: number; z: number; what: Build }
+  | { t: 'build'; ids: number[]; x: number; z: number; what: Build; plan?: true; /** Quarter turns to the left. Without it the front faces south. */ turn?: 1 | 2 | 3 }
   /** A line of wall from a to b. */
-  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean }
+  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean; plan?: true }
   /** Strengthen the castle. */
   | { t: 'fort' }
   | { t: 'develop'; hamlet: number; work: VillageWork }
   /** Finish or repair an own building. */
   | { t: 'help'; ids: number[]; id: number }
   | { t: 'upgrade'; id: number }
-  /** Take down an own building. */
   | { t: 'production'; id: number; paused: boolean; all: boolean }
+  | { t: 'undo' }
+  | { t: 'unqueue'; id: number }
+  | { t: 'rebuild'; id?: number }
+  | { t: 'dismiss'; id: number }
+  /** Take down an own building. */
   | { t: 'raze'; id: number }
   /** Climb an own wall, gate or tower. */
   | { t: 'man'; ids: number[]; id: number }
@@ -92,6 +102,7 @@ export type Order =
   | { t: 'betray' };
 
 export interface MyUnit extends P {
+  facing?: number;
   kit?: Equipment;
   id: number; role: Role; mode: Mode; hp: number; masked: boolean; guard: boolean; shield: boolean; vet: boolean;
   crown: number; hidden: boolean; outside: number; seen: boolean; site: number | null; load: Goods | null;
@@ -99,6 +110,8 @@ export interface MyUnit extends P {
   aim: { x: number; z: number; foe: boolean } | null;
   /** Stands on a wall. */
   high?: boolean;
+  /** A templar nearby takes the edge off every blow. */
+  ward?: boolean;
   /** Only his own player knows. */
   stance?: Stance;
   route?: P[];
@@ -119,6 +132,8 @@ export type GameEvent =
   | { e: 'wind'; x: number; z: number; fx: number; fz: number; kind: Blow; t: number; side: Side }
   /** Someone of `side` is hurt by `n`. */
   | { e: 'hit'; x: number; z: number; fx: number; fz: number; kind: Blow; n: number; side: Side; king: boolean }
+  /** A medic has closed some of the wounds of whoever stands here. */
+  | { e: 'cure'; x: number; z: number }
   | { e: 'slain'; x: number; z: number; mine: boolean; role: Role; side: Side }
   | { e: 'found'; x: number; z: number }
   | { e: 'alarm'; x: number; z: number; king: boolean }
@@ -154,18 +169,22 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
 export interface HamletView { works?: Improvement[]; owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
+export interface SitePlan extends P {
+  id: number; kind: Build | 'wall'; rot: number; wood: number; ruin?: true;
+}
 export interface Snapshot {
+  sites?: SitePlan[];
   /** The owner's next isolated garden, for the placement preview. */
   nextCrop?: GardenCrop;
   rally?: P;
   time: number; side: Side;
-  stock: Stock; queue: { role: Role; left: number; kit?: Equipment }[];
+  stock: Stock; queue: { id?: number; role: Role; left: number; kit?: Equipment }[];
   units: MyUnit[]; foes: Foe[]; /** People of allies. */ mates: Foe[]; towers: TowerView[]; weather: Weather;
   /** Chests in sight. */
   chests: P[];
@@ -190,7 +209,7 @@ export interface Snapshot {
   teams?: number[]; traitors?: Side[]; offers?: Offer[];
   accords?: Accord[]; proposalWait?: number;
   /** Siege only: how much of each kind of goods comes in or goes out in a minute, without purchases. */
-  council?: Council; tradeWait?: number;
+  council?: Council; /** What his own market was told. */ deals?: Standing;
   flow?: Record<Goods, number>;
   /** Siege only: own and allied dachshunds that are out defending their ruler. Those of rivals are among `foes`. */
   dogs?: Foe[];

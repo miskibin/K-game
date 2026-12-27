@@ -1,7 +1,7 @@
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
-import { enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, within, type Thing } from './siege.ts';
+import { enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
 import { approach, approachPoint, bottleneck, crossing, exposed, observe, route, supplyValue, village, type Reports } from './strategy.ts';
 import { Tactics } from './tactics.ts';
 import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
@@ -459,6 +459,7 @@ export class Warlord {
       .slice(0,CFG.bots.strategy.style[this.lord].bodyguards);
     const fresh=guards.filter(u=>!u.guard && u.mode!=='fight');
     if(fresh.length) out.push({t:'guard',ids:fresh.map(u=>u.id)});
+    this.physicians(s, men, out);
     this.garrison(s, garrison.filter(u=>!guards.includes(u)), own, foes, out);
     if (dist(king, home) > 9 && king.mode !== 'fight' && this.free(king, s, 6)) out.push({ t: 'move', ids: [king.id], ...home });
 
@@ -643,6 +644,12 @@ export class Warlord {
     this.send(s, men.filter((u) => u.mode !== 'fight' && dist(u, this.to(24, 36)) > 18), out, { t: 'move', ids: [], ...this.to(22, 36) }, 10); return out;
   }
   /** Enemy soldiers in sight around a village. */
+  /** Medics go where most of the army is and find their work there. */
+  private physicians(s: Snapshot, men: MyUnit[], out: Order[]) {
+    const idle = s.units.filter((u) => u.role === 'medic' && u.mode === 'idle'); if (!idle.length || !men.length) return;
+    const near = (p: MyUnit) => men.reduce((n, q) => n + (dist(p, q) < CFG.siege.medic.bot.stray ? 1 : 0), 0), best = men.map((u) => [u, near(u)] as const).sort((a, b) => b[1] - a[1])[0][0];
+    const far = idle.filter((u) => dist(u, best) > CFG.siege.medic.bot.stray); if (far.length) out.push({ t: 'move', ids: far.map((u) => u.id), x: best.x, z: best.z });
+  }
   private crowd(s: Snapshot, i: number) { return s.foes.filter(f => f.role && FALLS.has(f.role) && this.foes.includes(f.side) && dist(f, HAMLETS[i]) < CFG.bots.grudge.near).length; }
   /** How many go to win a village back: more after every loss, and always more than were seen there. */
   private answer(g: { times: number; seen: number }) { const c = CFG.bots.grudge; return Math.min(c.most, Math.max(CFG.bots.campaign.raid + c.step * (g.times - 1), Math.ceil(g.seen * c.odds))); }
@@ -674,7 +681,7 @@ export class Warlord {
         const score=(f:typeof targets[number])=>(f.hp??1)/(CFG.siege.versus[u.role]?.[f.role!]??1);
         const t=targets.filter(f=>dist(f,u)<=CFG.reach[u.role]).sort((a,b)=>score(a)-score(b))[0];
         if(!t || party.filter(v=>dist(v,u)<c.observe).length<targets.filter(v=>dist(v,u)<c.observe).length ||
-          s.towers.some(b=>b.kind==='tower' && this.foes.includes(b.side) && dist(b,u)<CFG.tower.range[b.level])) continue;
+          s.towers.some(b=>b.kind==='tower' && this.foes.includes(b.side) && dist(b,u)<CFG.siege.towerReach[b.level])) continue;
         orders.set(t.id,[...(orders.get(t.id)??[]),u.id]);
         this.busy.set(u.id,s.time+c.hold);
       }
@@ -726,7 +733,7 @@ export class Warlord {
   private guarded(s: Snapshot, p: P) {
     const c = CFG.bots.prospect;
     return s.foes.filter(u => u.role && FALLS.has(u.role) && dist(u,p) < c.guard).length >= c.force ||
-      s.towers.some(t => this.foes.includes(t.side) && t.kind === 'tower' && t.built === 1 && dist(t,p) < CFG.tower.range[t.level]);
+      s.towers.some(t => this.foes.includes(t.side) && t.kind === 'tower' && t.built === 1 && dist(t,p) < CFG.siege.towerReach[t.level]);
   }
 
   /** The walk to a rich deposit: where to, until when, and not before when the next one. */
@@ -803,7 +810,7 @@ export class Warlord {
         const point = nearestFree({x:keep.x + Math.cos(bearing)*plan.stand, z:keep.z + Math.sin(bearing)*plan.stand});
         this.send(s, [...army, ...rams].filter(u=>dist(u,point)>CFG.siege.catapult.min),out,{t:'move',ids:[],...point},5);
         for (const gun of guns) if (gun.mode!=='fight') {
-          const t=walls.filter(w=>dist(gun,w)>=CFG.siege.catapult.min && dist(gun,w)<=CFG.reach.catapult+plan.approach)
+          const t=walls.filter(w=>dist(gun,w)>=CFG.siege.catapult.min && dist(gun,w)<=CFG.reach.catapult+plan.roll)
             .sort((a,b)=>a.hp-b.hp+Number(b.kind==='tower')-Number(a.kind==='tower'))[0];
           if (t || dist(gun,point)>plan.approach) this.send(s,[gun],out,t?{t:'attack',ids:[],target:t.key}:{t:'move',ids:[],...point},5);
         }
@@ -878,7 +885,7 @@ export class Warlord {
         if (d >= distance) continue;
         const offset = this.to(x,z);
         const q = snap(kind,{x:plot.x+offset.x-origin.x,z:plot.z+offset.z-origin.z});
-        if (!within(q,this.side) || walls.some(w=>clash(q,w)) || barred(q,this.side,castles,enemies,known)) continue;
+        if (!inland(q,this.side) || walls.some(w=>clash(q,w)) || barred(q,this.side,castles,enemies,known)) continue;
         best = q;
         distance = d;
       }
@@ -896,12 +903,11 @@ export class Warlord {
     if ((st.arms ?? 0) < 2 && (st.iron ?? 0) < CFG.siege.jobs.smithy.take) return 'iron';
     return (st.bread ?? 0) < plan.loaves || (st.gold ?? 0) > plan.target * 2 && (st.bread ?? 0) < plan.loaves * 3 ? 'bread' : null;
   }
-  /** Timber put aside for the first extension of the castle and then for the market. Without them gold piles up and buys nothing. */
+  /** Timber put aside for the first extension of the castle. */
   private saving(s: Snapshot, own: Snapshot['towers']) {
     const c = CFG.siege.civic, plan = c.bot;
     if (this.level === 'easy' || !s.council || s.time < plan.save || this.war || this.siege.most >= CFG.bots.negotiation.force) return 0;
-    if (!s.castle) return (s.stock.gold ?? 0) >= c.upgrades[0].gold! && (s.stock.stone ?? 0) >= c.upgrades[0].stone! ? c.upgrades[0].wood! : 0;
-    return own.some(t => t.kind === 'market') || (s.stock.gold ?? 0) < plan.idle ? 0 : priceOf('market',0).wood!;
+    return !s.castle && (s.stock.gold ?? 0) >= c.upgrades[0].gold! && (s.stock.stone ?? 0) >= c.upgrades[0].stone! ? c.upgrades[0].wood! : 0;
   }
   private nextWorkshop = 0;
   private armyIndustry(s:Snapshot, own:Snapshot['towers'], out:Order[]) {
@@ -928,6 +934,10 @@ export class Warlord {
     if (defensive || this.lord==='hrabina') choices.push('bowyer');
     if (smith) choices.push('armorer');
     choices.push('shieldmaker','bowyer');
+    if (own.filter(t=>isArsenal(t.kind)).length>1 && !has('armory') && stock.wood>=rules.cost.armory.wood+plan.reserve) {
+      const at=this.replacement('armory',this.to(18,-19),s);
+      if(at) { out.push({t:'build',ids:[],what:'armory',x:at.x,z:at.z}); this.nextWorkshop=s.time+plan.interval; return true; }
+    }
     for (const kind of new Set(choices)) {
       if (has(kind) || s.castle<(rules.civic.requires[kind]??0)) continue;
       const j=rules.jobs[kind], timber=j.from==='wood'?j.take:j.also?.wood??0;
@@ -1014,7 +1024,7 @@ export class Warlord {
       return true;
     }
     const easy = this.level === 'easy';
-    if (!s.tradeWait && has('market')) {
+    {
       const need = easy ? st.food < plan.low ? 'food' : cost && (st.stone ?? 0) < cost.stone! ? 'stone' : (st.bread ?? 0) < plan.bread ? 'bread' : null : this.shortage(s, cost);
       const keep = need === 'food' || (!easy && (need === 'bread' || need === 'wood')) ? 0 : (cost?.gold ?? plan.reserve);
       if (need && gold >= c.prices[need][1] + keep) out.push({t:'trade',good:need,buy:true});
@@ -1024,11 +1034,10 @@ export class Warlord {
       else if (!easy && gold < plan.target && (st.arms ?? 0) > plan.spare) out.push({t:'trade',good:'arms',buy:false});
     }
     if (s.time < plan.start || !has('bakery') || own.some(t=>t.built<1 && !isWall(t.kind))) return false;
-    // Gold is worth nothing without a market.
-    const first = !easy && gold >= plan.idle && s.castle >= (c.requires.market ?? 0);
-    for (const kind of first ? ['market','orchard','hopyard','brewery','inn'] as const : ['orchard','market','hopyard','brewery','inn'] as const) {
+    // Bots trade by hand, so a market, which only spares the clicks, is of no use to them.
+    for (const kind of ['orchard','hopyard','brewery','inn'] as const) {
       if (has(kind)) continue;
-      if (s.castle < (c.requires[kind] ?? 0) || st.wood < priceOf(kind,0).wood! + (first && kind === 'market' ? 0 : plan.reserve)) break;
+      if (s.castle < (c.requires[kind] ?? 0) || st.wood < Math.max(priceOf(kind,0).wood!, kind === 'orchard' ? 0 : plan.brew) + plan.reserve) break;
       const at = this.replacement(kind,this.to(-16,-26),s);
       if (at) {
         out.push({t:'build',ids:[],what:kind,x:at.x,z:at.z});
@@ -1038,8 +1047,19 @@ export class Warlord {
     return false;
   }
 
+  /** The granary beside the keep, close to the mill and the bakery, and the storehouse on the side of the woods. Both are free, so they come before everything else. */
+  private stores(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    if (s.time < this.shelter) return;
+    for (const [kind, x, z] of [['barn', 16, -4], ['depot', 4, -16]] as const) {
+      if (own.some((t) => t.kind === kind)) continue; this.shelter = s.time + 12;
+      const want = snap(kind, this.to(x, z)), free = !own.some((t) => clash(want, t)) && fits(want), at = free ? want : this.replacement(kind, want, s);
+      if (at) out.push({ t: 'build', ids: [], x: at.x, z: at.z, what: kind });
+    }
+  }
+  private shelter = 0;
   private build(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
-    if (own.some((t) => t.built < 1 && !isWall(t.kind))) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
+    this.stores(s, own, out);
+    if (own.some((t) => t.built < 1 && !isWall(t.kind) && t.kind !== 'barn' && t.kind !== 'depot')) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
     const skill = CFG.bots.skill[this.level], towers = own.filter((t) => t.kind === 'tower').length;
     const urgent=this.level!=='easy' && bottleneck(s,own,this.lord);
     const indices=this.plan.map((_,i)=>i);
@@ -1080,7 +1100,7 @@ export class Warlord {
         const have = own.filter(t=>t.kind===p.kind).length;
         if (things.some(t=>t.kind===p.kind && dist(t,intended)<3)) continue;
         let q = intended;
-        if (things.some(t=>clash(intended,t)) || !fits(intended) || !within(intended,this.side)) {
+        if (things.some(t=>clash(intended,t)) || !fits(intended) || !inland(intended,this.side)) {
           // No displaced wall, speculative extra factory or fallback for a depleted deposit.
           if (have || !['barracks','hut','farm','mill','bakery','smithy','playground'].includes(p.kind)) continue;
           const alternative = this.replacement(p.kind,intended,s);
@@ -1099,7 +1119,7 @@ export class Warlord {
   }
   /** Level ground for one more cottage behind the castle. After a refusal the next look may pick another place. */
   private plot(things: Thing[]): P | null {
-    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (within(q, this.side) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
+    const free: P[] = []; for (let x = -28; x >= -60; x -= 8) for (let z = -32; z >= -72; z -= 8) { const p = this.to(x, z), q = snap('cottage', p); if (inland(q, this.side) && fits(q) && !things.some((t) => clash(q, t))) free.push(q); }
     const c = this.to(-44, -48); free.sort((a, b) => dist(a, c) - dist(b, c)); return free[Math.floor(this.rnd() * Math.min(3, free.length))] ?? null;
   }
   // Owning nearly the entire valley gives time to bring artillery to a dug-in rival.
@@ -1139,7 +1159,7 @@ export class Warlord {
       dist(r,CASTLES[this.foe])<CFG.bots.siegePlan.stand);
     const battery = this.prepareBattery(s);
     const artillery = s.units.filter(u=>u.role==='catapult').length + s.queue.filter(q=>q.role==='catapult').length;
-    if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= cost.gold! && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
+    if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= (cost.gold ?? 0) && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
         s.stock.wood + (s.flow?.wood ?? 0) >= cost.wood! &&
         !s.foes.some(f => dist(f,CASTLES[this.side]) < way.meet) &&
         (s.stock.stone ?? 0) >= cost.stone! && artillery < (battery ? CFG.siege.catapult.limit : 1)) {
@@ -1159,6 +1179,7 @@ export class Warlord {
     if (!easy && can('templar') && n('knight') >= (n('templar') + 1) * knightsPerTemplar && KINDS_OF_GOODS.every(k => (s.stock[k] ?? 0) >= (hire.templar[k] ?? 0) + (hire.knight[k] ?? 0))) {
       buy('templar'); return;
     }
+    const M = CFG.siege.medic.bot; if (!easy && !saved && can('medic') && n('medic') < Math.min(M.most, Math.floor(men / M.per))) { buy('medic'); return; }
     // A mixed troop that leans against what the rival has shown lately. Without arms from the smithy it does with spears and bombs.
     const all = Math.max(1, FIGHT.reduce((q, r) => q + (met.get(r) ?? 0), met.get('archer') ?? 0)), part = (...r: Role[]) => (easy || this.met.size < 4 ? 0 : r.reduce((q, v) => q + (met.get(v) ?? 0), 0) / all);
     const wish: Partial<Record<Role, number>> = { knight: 4 * (1 + part('spear')), spear: 2.6 * (1 + 3 * part('rider')), rider: 1.6 * (1 + 2.5 * part('archer', 'bomber') - part('spear')), bomber: 2 * (1 - 0.5 * part('rider')) };
@@ -1168,6 +1189,7 @@ export class Warlord {
     }
     const next=FIGHT.filter(r=>r!=='templar')
       .filter(r=>!hire[r as 'knight'].arms || (s.stock.arms??0)>=1)
+      .filter(r=>(s.stock.gold??0)>=(hire[r as 'rider'].gold??0))
       .filter(r=>!poor || (enlist(r as Buyable,s.stock).cost.wood??0)<10)
       .filter(r=>can(r as Buyable))
       .sort((a,b)=>(n(a)+1)/wish[a]!-(n(b)+1)/wish[b]!)[0];

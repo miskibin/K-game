@@ -1,3 +1,4 @@
+import { works } from './houses.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
@@ -19,48 +20,48 @@ test('both keeps can actually finish displaced barracks on Pass, without queuing
     const s=duel(), v=s.view(side), yard=CASTLES[side], sign=side===0?1:-1;
     const plot=snap('barracks',{x:yard.x+sign*hillside.x,z:yard.z+sign*hillside.z});
     assert.ok(steep(plot) && within(plot,side));
-    const o=builder(side).think(v).find(o=>o.t==='build');
+    const o=builder(side).think(v).find(works);
     assert.ok(o && o.what==='barracks');
     assert.ok(fits(snap(o.what,o)) && dist(o,plot)>0);
     s.order(side,o);
-    const works=s.works(side).filter(t=>t.role==='barracks');
-    assert.equal(works.length,1);
+    const sites=s.works(side).filter(t=>t.role==='barracks');
+    assert.equal(sites.length,1);
     assert.equal(s.view(side).stock.wood,v.stock.wood-CFG.siege.cost.barracks.wood);
-    for(let i=0;i<120*CFG.tick && works[0].built<1;i++) s.step();
-    assert.equal(works[0].built,1);
+    for(let i=0;i<120*CFG.tick && sites[0].built<1;i++) s.step();
+    assert.equal(sites[0].built,1);
     assert.ok(!builder(side).think(s.view(side)).some(o=>o.t==='build' && o.what==='barracks'));
   }
 });
 
 test('a visible soldier blocks an alternative but cannot move the planned site on good ground',()=>{
-  const s=duel(), v=s.view(0), alt=builder(0).think(v).find(o=>o.t==='build');
+  const s=duel(), v=s.view(0), alt=builder(0).think(v).find(works);
   assert.ok(alt);
   const foe={id:'foe',side:1,role:'knight',mode:'walk',masked:false,load:null,hp:1} as const;
   v.foes=[{...foe,x:alt.x,z:alt.z}];
-  const next=builder(0).think(v).find(o=>o.t==='build');
+  const next=builder(0).think(v).find(works);
   assert.ok(next && dist(next,alt)>=CFG.siege.foeGap);
   const site={kind:'barracks',x:18,z:20};
   const plot=snap('barracks',{x:CASTLES[0].x+site.x,z:CASTLES[0].z+site.z});
   assert.ok(fits(plot));
   v.foes=[{...foe,x:plot.x,z:plot.z}];
-  const regular=builder(0,site).think(v).find(o=>o.t==='build');
+  const regular=builder(0,site).think(v).find(works);
   assert.ok(regular && dist(regular,plot)===0);
 });
 
 test('the fallback leaves room for future walls and refuses a completely besieged yard',()=>{
   const s=duel(), v=s.view(0), yard=CASTLES[0];
-  const alt=builder(0).think(v).find(o=>o.t==='build');
+  const alt=builder(0).think(v).find(works);
   assert.ok(alt);
   const a={x:alt.x-8,z:alt.z}, b={x:alt.x+8,z:alt.z}, wall=course(a,b);
   assert.ok(wall.some(w=>clash(snap('barracks',alt),w)));
   const bot=builder(0);
   bot.restore({...bot.checkpoint(),plan:[hillside,{kind:'wall',a:[a.x-yard.x,a.z-yard.z],b:[b.x-yard.x,b.z-yard.z]}]});
-  const next=bot.think(v).find(o=>o.t==='build');
+  const next=bot.think(v).find(works);
   assert.ok(next && !wall.some(w=>clash(snap('barracks',next),w)));
   const {land,foeGap}=CFG.siege;
   for(let x=-land;x<=land;x+=foeGap) for(let z=-land;z<=land;z+=foeGap)
     v.foes.push({id:'f'+v.foes.length,side:1,x:yard.x+x,z:yard.z+z,role:'knight',mode:'walk',masked:false,load:null,hp:1});
-  assert.ok(!builder(0).think(v).some(o=>o.t==='build'));
+  assert.ok(!builder(0).think(v).some(works));
 });
 
 test('crossed games put each commander and skill on every plan in every seat for the same seed',()=>{
