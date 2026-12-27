@@ -1,0 +1,17 @@
+import type { Snapshot, TowerView } from '../../shared/types.ts';
+
+/** Only suggest a staffed workplace already at a standstill. A shortage at
+ * one post in a larger crew does not mean the whole building is idle. */
+export function idleWorkshop(s: Pick<Snapshot, 'side' | 'out' | 'people' | 'limit' | 'free' | 'towers'>) {
+  if (s.out[s.side] || s.free || s.people < s.limit) return;
+  let waiting: TowerView | undefined, full: TowerView | undefined, barracks = false;
+  for (const t of s.towers) {
+    if (t.side !== s.side || t.id === null || t.built < 1 || t.hp <= 0) continue;
+    if (t.kind === 'barracks') barracks = true;
+    if (t.paused || t.crew?.[0] !== 1 || t.crew[1] !== 1) continue;
+    // Keep food, morale and the auto-stopping equipment workshops out of this.
+    if (t.kind === 'smithy' && t.full) full ??= t;
+    if ((t.kind === 'smithy' || t.kind === 'hut') && t.lack) waiting ??= t;
+  }
+  return barracks ? full ?? waiting : undefined;
+}
