@@ -58,7 +58,7 @@ export interface Improvement { kind: VillageWork; left: number }
 export type Order =
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }
-  | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean }
+  | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean; formation?: { angle: number; files: number } }
   | { t: 'patrol'; ids: number[]; x: number; z: number }
   | { t: 'rally'; point: P | null }
   | { t: 'ping'; x: number; z: number }
@@ -69,17 +69,21 @@ export type Order =
   | { t: 'stop'; ids: number[] }
   | { t: 'buy'; role: Buyable }
   | { t: 'crown'; id: number }
-  | { t: 'build'; ids: number[]; x: number; z: number; what: Build }
+  | { t: 'build'; ids: number[]; x: number; z: number; what: Build; plan?: true }
   /** A line of wall from a to b. */
-  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean }
+  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean; plan?: true }
   /** Strengthen the castle. */
   | { t: 'fort' }
   | { t: 'develop'; hamlet: number; work: VillageWork }
   /** Finish or repair an own building. */
   | { t: 'help'; ids: number[]; id: number }
   | { t: 'upgrade'; id: number }
-  /** Take down an own building. */
   | { t: 'production'; id: number; paused: boolean; all: boolean }
+  | { t: 'undo' }
+  | { t: 'unqueue'; id: number }
+  | { t: 'rebuild'; id?: number }
+  | { t: 'dismiss'; id: number }
+  /** Take down an own building. */
   | { t: 'raze'; id: number }
   /** Climb an own wall, gate or tower. */
   | { t: 'man'; ids: number[]; id: number }
@@ -95,6 +99,7 @@ export type Order =
   | { t: 'betray' };
 
 export interface MyUnit extends P {
+  facing?: number;
   kit?: Equipment;
   id: number; role: Role; mode: Mode; hp: number; masked: boolean; guard: boolean; shield: boolean; vet: boolean;
   crown: number; hidden: boolean; outside: number; seen: boolean; site: number | null; load: Goods | null;
@@ -167,12 +172,16 @@ export type GameEvent =
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
 export interface HamletView { works?: Improvement[]; owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
+export interface SitePlan extends P {
+  id: number; kind: Build | 'wall'; rot: number; wood: number; ruin?: true;
+}
 export interface Snapshot {
+  sites?: SitePlan[];
   /** The owner's next isolated garden, for the placement preview. */
   nextCrop?: GardenCrop;
   rally?: P;
   time: number; side: Side;
-  stock: Stock; queue: { role: Role; left: number; kit?: Equipment }[];
+  stock: Stock; queue: { id?: number; role: Role; left: number; kit?: Equipment }[];
   units: MyUnit[]; foes: Foe[]; /** People of allies. */ mates: Foe[]; towers: TowerView[]; weather: Weather;
   /** Chests in sight. */
   chests: P[];

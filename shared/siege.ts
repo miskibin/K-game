@@ -6,7 +6,7 @@ import { Column, ranks } from './march.ts';
 import { shipAt, spotted } from './ship.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
-import type { ArsenalShop, Equipment, Storehouse, Council, Bag, Build, Buyable, Card, Fate, FateNews, Foe, Folk, Goods, Level, Offer, Order, P, Role, Side, Snapshot, Stock, Terms } from './types.ts';
+import type { ArsenalShop, Equipment, Storehouse, Council, Bag, Build, Buyable, Card, Fate, FateNews, Foe, Folk, Goods, Level, Offer, Order, P, Role, Side, SitePlan, Snapshot, Stock, Terms } from './types.ts';
 import { ARSENAL, EQUIPMENT, STORES, VILLAGE_WORKS, type VillageWork, type Improvement, GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
 
 /*
@@ -298,16 +298,133 @@ export class Siege extends Sim {
   private full(side: Side, kind: Work) { if (this.works(side).filter((u) => u.role === kind).length < S.max[kind]) return false; this.emit(side, { e: 'denied', why: 'many' }); return true; }
   /** Refuses more beds than the kingdom may fill. */
   private packed(side: Side) { if (!crowded(side, this.out, this.works(side).filter((u) => u.role === 'cottage'))) return false; this.emit(side, { e: 'denied', why: 'full' }); return true; }
+  // Batches group one gesture. Counters stay private to each player.
+  private serial = this.sides.map(()=>0);
+  private sites = this.sides.map(() => [] as (Omit<SitePlan,'wood'> & {batch: number; repair?: boolean})[]);
+
+  private markLoss(u: Unit) {
+    if (u.side === WILD || !BUILT.has(u.role) || u.role === 'trap') return;
+    const sites = this.sites[u.side];
+    if (sites.some(q => q.kind === u.role && sameSpan(q,this.thing(u)))) return;
+    if (sites.length >= S.commands.sites) {
+      const oldest = sites.findIndex(q => q.ruin);
+      if (oldest < 0) return;
+      sites.splice(oldest,1);
+    }
+    const kind = u.role as Work;
+    sites.push({id:++this.serial[u.side], batch:0, x:u.x, z:u.z, rot:u.rot, kind, ruin:true});
+  }
+  /** Reservations are private and non-blocking. Only real foundations affect the world. */
+  private reserve(side: Side, o: Extract<Order,{t:'build'|'wall'}>) {
+    const sites = this.sites[side], own = this.works(side), batch = ++this.serial[side];
+    const queued = sites.filter(p => !p.ruin);
+    const plots = o.t === 'wall' ? course({x:o.ax,z:o.az},{x:o.bx,z:o.bz},o.diagonal).slice(0,60)
+      : [snap(o.what,o,[...own.map(this.thing),...queued])];
+    if (o.t === 'build' && this.locked(side,S.civic.requires[o.what])) return;
+    const foes = this.menace(side);
+    let why: Bar | 'many' | null = null;
+    for (const plot of plots) {
+      const kind = plot.kind as Work;
+      const count = own.filter(q => q.role === kind).length + queued.filter(q => q.kind === kind).length;
+      if (count >= S.max[kind] || sites.length >= S.commands.sites) { why = 'many'; break; }
+      if (kind === 'cottage' && this.packed(side)) return;
+      const bar = this.bar(side,plot,foes);
+      if (bar || queued.some(q => clash(plot,q))) { why = bar ?? 'taken'; continue; }
+      const site = {id:++this.serial[side], batch, kind, x:plot.x, z:plot.z, rot:plot.rot};
+      sites.push(site); queued.push(site);
+    }
+    if (!sites.some(q => q.batch === batch) && why) this.emit(side,{e:'denied',why});
+    this.fund(side);
+  }
+  private rebuild(side: Side, id?: number) {
+    const batch = ++this.serial[side];
+    for (const q of this.sites[side]) if (q.ruin && (id === undefined || q.id === id)) {
+      delete q.ruin;
+      q.repair = true;
+      q.batch = batch;
+    }
+    this.fund(side);
+  }
+  /** Recheck cost, limits and visible obstructions at payment time, including after loading a save. */
+  private fund(side: Side) {
+    const sites = this.sites[side];
+    if (!sites.some(q => !q.ruin)) return;
+    let foes: Unit[] | undefined;
+    let changed = false;
+    for (const q of [...sites]) {
+      if (q.ruin || !sites.includes(q)) continue;
+      const own = this.works(side), count = own.filter(w => w.role === q.kind).length;
+      if (count >= S.max[q.kind] || (q.kind === 'cottage' && crowded(side,this.out,own.filter(w => w.role === 'cottage')))) continue;
+      if (q.kind !== 'wall' && (S.civic.requires[q.kind] ?? 0) > this.forts[side]) continue;
+      const wood = priceOf(q.kind,count).wood!;
+      if (this.stock[side].wood < wood) break;
+      if (this.bar(side,q,foes ??= this.menace(side))) continue;
+      if (!this.pay1(side,{wood})) break;
+      sites.splice(sites.indexOf(q),1);
+      const u = this.foundation(side,q,q.batch,wood);
+      changed = true;
+      if (q.repair) u.rebuilding = true;
+    }
+    if (changed) this.refence();
+  }
+  private foundation(side: Side, t: Thing, batch: number, wood: number) {
+    const replaced = t.kind === 'gate' && this.works(side).find(w => w.role === 'wall' && sameSpan(t,this.thing(w)));
+    if (replaced) this.kill(replaced);
+    const u = this.raised(side,t);
+    u.batch = batch;
+    u.paidWood = wood;
+    if (replaced) u.previousWall = {built:replaced.built, hp:replaced.hp, level:replaced.level, up:replaced.up, batch:replaced.batch};
+    // Building over rubble manually removes the old marker.
+    const sites = this.sites[side];
+    for (let i=sites.length-1;i>=0;i--) {
+      const q = sites[i];
+      // A paid wall may itself be waiting for a gate ordered on the same span.
+      if (t.kind === 'wall' && q.kind === 'gate' && !q.ruin && sameSpan(t,q)) continue;
+      if (clash(t,q) || (q.ruin && isWall(t.kind) && isWall(q.kind) && sameSpan(t,q))) sites.splice(i,1);
+    }
+    return u;
+  }
+  private undo(side: Side) {
+    const works = this.works(side).filter(w => w.built < 1 && w.batch);
+    const batch = Math.max(0,...works.map(w => w.batch!),...this.sites[side].map(q => q.batch));
+    if (!batch) return;
+    this.sites[side] = this.sites[side].filter(q => {
+      if (q.batch !== batch) return true;
+      if (!q.repair) return false;
+      q.ruin = true; q.batch = 0; return true;
+    });
+    for (const u of works) if (u.batch === batch) {
+      this.kill(u);
+      this.stock[side].wood += Math.floor(u.paidWood! * (u.built ? S.back : 1));
+      if (u.previousWall && this.works(side).filter(w=>w.role==='wall').length < S.max.wall) {
+        const w = this.raised(side,{...this.thing(u),kind:'wall'});
+        Object.assign(w,u.previousWall,{paidWood:S.cost.wall.wood});
+      }
+      if (u.rebuilding) this.markLoss(u);
+    }
+    this.refence();
+  }
+  private cancelRecruit(side: Side, id: number) {
+    const queue = this.queue[side], index = queue.findIndex(q=>q.id === id);
+    if (index < 0) return;
+    const [q] = queue.splice(index,1);
+    const paid = q.paid ?? enlist(q.role as Buyable,{food:0,wood:0,...(q.kit ? {[q.kit]:1} : {})}).cost;
+    const stock = this.stock[side];
+    for (const k of KINDS_OF_GOODS) if (paid[k]) stock[k] = (stock[k] ?? 0) + paid[k]!;
+    this.add(side,'peasant',fromCastle(side,{x:0,z:3})).folk = TOWN;
+  }
   protected override found(side: Side, p: P, what: Build): Unit | null {
     if (this.locked(side, S.civic.requires[what])) return null;
     const own = this.works(side), t = snap(what, p, own.map(this.thing)); if (this.full(side, what) || (what === 'cottage' && this.packed(side))) return null;
-    const bar = this.bar(side, t); if (bar) { this.emit(side, { e: 'denied', why: bar }); return null; } if (!this.pay1(side, priceOf(what, own.filter((u) => u.role === what).length))) return null;
-    if (what === 'gate') for (const w of own) if (w.role === 'wall' && dist(w, t) < 0.5) this.kill(w);
-    const u = this.raised(side, t); this.refence(); return u;
+    const bar = this.bar(side, t); if (bar) { this.emit(side, { e: 'denied', why: bar }); return null; } const wood = priceOf(what, own.filter((u) => u.role === what).length).wood!;
+    if (!this.pay1(side,{wood})) return null;
+    const u = this.foundation(side,t,++this.serial[side],wood);
+    this.refence(); return u;
   }
   protected override raise(side: Side, a: P, b: P, diagonal = false): Unit | null {
     let first: Unit | null = null, bad: Bar | null = null; const foes = this.menace(side), mine = this.works(side).filter((u) => isWall(u.role)).map(this.thing);
-    for (const t of course(a, b, diagonal).slice(0, 60)) { if (mine.some((q) => sameSpan(q, t))) continue; const bar = this.bar(side, t, foes); if (bar) { bad ??= bar; continue; } if (this.full(side, 'wall') || !this.pay1(side, S.cost.wall)) break; const u = this.raised(side, t); first ??= u; }
+    const batch = ++this.serial[side];
+    for (const t of course(a, b, diagonal).slice(0, 60)) { if (mine.some((q) => sameSpan(q, t))) continue; const bar = this.bar(side, t, foes); if (bar) { bad ??= bar; continue; } if (this.full(side, 'wall') || !this.pay1(side, S.cost.wall)) break; const u = this.foundation(side, t,batch,S.cost.wall.wood); first ??= u; }
     if (!first && bad) this.emit(side, { e: 'denied', why: bad }); this.refence(); return first;
   }
   private routes = new Map<Unit, { points: P[]; patrol: boolean }>();
@@ -355,6 +472,21 @@ export class Siege extends Sim {
   override order(side: Side, o: Order) {
     if (this.over || this.out[side]) return;
     useMap(this.map);
+    if (o.t === 'move' && o.formation) {
+      const {files,angle} = o.formation;
+      if (!this.inside(o) || !Number.isInteger(files) || files < 1 || files > S.march.maxFiles || !Number.isFinite(angle) || Math.abs(angle)>Math.PI || o.append) return;
+    }
+    if (o.t === 'unqueue') return this.cancelRecruit(side,o.id);
+    if (o.t === 'undo') return this.undo(side);
+    if (o.t === 'dismiss') {
+      const id = o.id, q = this.sites[side].find(p => p.id === id);
+      if (!q) return;
+      if (q.repair && !q.ruin) { q.ruin = true; q.batch = 0; }
+      else this.sites[side].splice(this.sites[side].indexOf(q),1);
+      return;
+    }
+    if (o.t === 'rebuild') return this.rebuild(side,o.id);
+    if ((o.t === 'wall' || o.t === 'build') && o.plan) return this.reserve(side,o);
     if (o.t === 'develop') return this.develop(side, o.hamlet, o.work);
     if (o.t === 'fort') return this.strengthen(side);
     if (o.t === 'policy') { this.councils[side][o.key] = o.value; return; }
@@ -396,6 +528,22 @@ export class Siege extends Sim {
       for (const u of this.mine(side, o.ids)) { this.routes.delete(u); this.care.delete(u); }
     }
     if (o.t === 'man') return this.man(side, o.ids, o.id);
+    // Keep an assigned slot for soldiers who must first climb down. A later
+    // individual move to the centre would erase the width of the formation.
+    if (o.t === 'move' && o.formation && this.climbs.size) {
+      const us = this.mine(side,o.ids);
+      if (us.some(u=>this.climbs.has(u))) {
+        const { angle, files } = o.formation, center = nearestFree(o), sin = Math.sin(angle), cos = Math.cos(angle);
+        const slots = ranks(us,angle,files);
+        for (const [i,u] of us.entries()) {
+          const [f,r] = slots[i];
+          const move = {...o, ids:[u.id], x:center.x+sin*f+cos*r, z:center.z+cos*f-sin*r};
+          if (this.climbs.has(u)) this.descend(u,move,0);
+          else super.order(side,move);
+        }
+        return;
+      }
+    }
     if (o.t === 'crown' || o.t === 'gather' || o.t === 'help') return;
     // Whoever stands on a wall comes down first, unless he can do it from where he is.
     if ('ids' in o) { const up = this.units.filter((u) => u.side === side && this.climbs.has(u) && (o as { ids: number[] }).ids.includes(u.id)); if (up.length) { const rest = (o as { ids: number[] }).ids.filter((id) => !up.some((u) => u.id === id)); up.forEach((u, i) => this.descend(u, o, i)); if (!rest.length) return; o = { ...o, ids: rest } as Order; } }
@@ -409,7 +557,7 @@ export class Siege extends Sim {
     }
     // A ram cannot chase people, so it keeps doing what it did.
     if (o.t === 'attack') { const t = this.aimed(side, o.target); if (t && !BUILT.has(t.role)) o = { ...o, ids: o.ids.filter((id) => this.units.find((u) => u.id === id)?.role !== 'ram') }; }
-    super.order(side, o); if (o.t === 'move') this.muster(side, o.ids, o);
+    super.order(side, o); if (o.t === 'move') this.muster(side, o.ids, o, !!o.formation);
   }
   // ---------- marching ----------
   private columns: Column[] = [];
@@ -419,22 +567,26 @@ export class Siege extends Sim {
     for (const column of this.columns) Object.setPrototypeOf(column, Column.prototype);
     // Matches saved while there were ladders and spies to hire.
     this.units = this.units.filter((u) => (u.role as string) !== 'ladder'); for (const s of this.sides) this.queue[s] = this.queue[s].filter((q) => (q.role as string) !== 'ladder' && q.role !== 'thief');
+    for (const s of this.sides) for (const q of this.queue[s]) q.id ??= ++this.serial[s];
     if (!state.councils) for (const s of this.sides) this.stock[s].gold ??= S.civic.gold;
     // Older orchards were all apple trees.
     for (const u of this.units) if (u.role === 'orchard') u.crop ??= 'apples';
     // Matches saved before there was iron.
     for (const s of this.sides) for (const k of KINDS_OF_GOODS) { this.flow[s][k] ??= 0; this.made[s][k] ??= 0; this.stock[s][k] ??= 0; }
   }
-  protected override places(us: Unit[], way: number) { return us.length < S.march.men ? super.places(us, way) : ranks(us, way); }
-  private muster(side: Side, ids: number[], to: P) {
+  protected override places(us: Unit[], way: number, files?: number) { return !files && us.length < S.march.men ? super.places(us, way) : ranks(us, way, files); }
+  private muster(side: Side, ids: number[], to: P, keepGoals = false) {
     const set = new Set(ids), us = this.units.filter((u) => u.alive && u.side === side && set.has(u.id) && u.goal && u.path.length && !this.climbs.has(u)); if (us.length < S.march.men) return;
     const c = { x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length }, head = us.reduce((a, b) => (dist(a, c) <= dist(b, c) ? a : b)), end = nearestFree(to), way = [{ x: head.x, z: head.z }, ...head.path.slice(0, -1), end].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.5);
-    if (way.length < 2 || !clear(way[way.length - 2], end, this.fence, this.bit(head))) return; const run = this.homeward(side, end), col = run ? null : new Column(us, way); if (!col || col.total < S.march.far) { for (const u of us) u.goal = u.path[u.path.length - 1]; return; } this.columns.push(col);
+    if (way.length < 2 || !clear(way[way.length - 2], end, this.fence, this.bit(head))) return; const run = this.homeward(side, end), col = run ? null : new Column(us, way, keepGoals); if (!col || col.total < S.march.far) { for (const u of us) u.goal = u.path[u.path.length - 1]; return; } this.columns.push(col);
   }
   /** Whoever goes home does not wait for the others. It may be a retreat. */
   private homeward(side: Side, p: P) { return dist(p, HOMES[side]) < S.march.home; }
   protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
   protected override drill(dt: number) {
+    if (this.n % 5 === 0) for (const s of this.sides) {
+      if (!this.out[s] && this.sites[s].length && this.stock[s].wood >= S.cost.wall.wood) this.fund(s);
+    }
     if (this.routes.size && this.n % 5 === 0) this.followRoutes();
     this.burn(); this.smother(); if (this.n % 5 === 0) this.line();
     if (!this.columns.length) return; const look = this.n % 3 === 0, bit = (u: unknown) => this.bit(u as Unit);
@@ -624,6 +776,7 @@ export class Siege extends Sim {
   /** Bombs of those who fell with one in their hands. */
   private fuses: { at: number; p: P; side: Side }[] = [];
   protected override kill(u: Unit) {
+    if (u.alive && u.built >= 1 && u.hp <= 0) this.markLoss(u);
     this.routes.delete(u); this.fires.delete(u); this.care.delete(u);
     if (u.role === 'barracks' && !this.works(u.side).some(q => q !== u && q.role === 'barracks' && q.built >= 1)) this.rallies.delete(u.side);
     if (u.role === 'bomber' && u.alive) this.fuses.push({ at: this.time + S.bomb.fuse, p: { x: u.x, z: u.z }, side: u.side }); super.kill(u); }
@@ -1230,7 +1383,7 @@ export class Siege extends Sim {
     const b = this.barracks(side)!, u = this.idle(side).sort((p, q) => dist(p, b) - dist(q, b))[0]; if (!u) return this.emit(side, { e: 'denied', why: 'hands' }); const {cost,kit,duration}=enlist(role,this.stock[side]);
     if (!this.pay1(side,cost)) return;
     this.leave(u);
-    this.queue[side].push({role,left:duration,...(kit?{kit}:{})});
+    this.queue[side].push({id:++this.serial[side],paid:{...cost},role,left:duration,...(kit?{kit}:{})});
   }
   /** One worker for every house that stands, on his own, for whoever holds the village. */
   private villages() {
@@ -1479,6 +1632,15 @@ export class Siege extends Sim {
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const v = super.view(side), rally = this.rallies.get(side);
+    if (this.sites[side].length) {
+      const counts = new Map<Work, number>();
+      for (const w of this.works(side)) counts.set(w.role as Work, (counts.get(w.role as Work) ?? 0)+1);
+      v.sites = this.sites[side].slice().sort((a,b)=>Number(!!a.ruin)-Number(!!b.ruin)).map(({id,kind,x,z,rot,ruin}) => {
+        const n = counts.get(kind) ?? 0;
+        counts.set(kind,n+1);
+        return {id,kind,x,z,rot,wood:priceOf(kind,n).wood!,...(ruin ? {ruin} : {})};
+      });
+    }
     v.hamlets.forEach((h,i) => {
       if (h.visible && this.improvements[i].length) h.works = this.improvements[i].map(q => ({kind:q.kind,left:Math.ceil(q.left)}));
     });

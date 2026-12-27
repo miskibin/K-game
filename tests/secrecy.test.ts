@@ -289,3 +289,24 @@ test('the bell of the ship tells one place at one moment and nothing else about 
   }
   assert.equal(rung,2,'once for each rival');
 });
+
+test('plans, rubble, queue ids and deployment direction belong only to the issuing side',()=>{
+  class Loss extends Siege { destroy() { this.kill(this.works(0)[0]); } }
+  const s=new Loss(5);
+  const fallen=s.add(0,'tower',{x:-104,z:-84});
+  fallen.hp=0; s.destroy();
+  assert.ok(s.view(0).sites?.[0].ruin);
+  assert.equal(s.view(1).sites,undefined);
+  s.stock[0].wood=0;
+  s.order(0,{t:'build',ids:[],what:'barracks',x:-122,z:-84,plan:true});
+  const u=s.view(0).units.find(q=>q.role==='knight')!;
+  s.order(0,{t:'move',ids:[u.id],x:-108,z:-84,formation:{angle:1,files:1}});
+  s.queue[0].push({id:1234,role:'spear',left:5,paid:{wood:6}});
+  const a=s.view(0),b=s.view(1);
+  assert.equal(a.sites?.length,2);
+  assert.equal(a.units.find(q=>q.id===u.id)?.facing,1);
+  assert.deepEqual(a.queue[0],{role:'spear',id:1234,left:5});
+  assert.equal(b.sites,undefined);
+  assert.equal(b.queue.length,0);
+  assert.ok(b.foes.every(q=>!('facing' in q)));
+});

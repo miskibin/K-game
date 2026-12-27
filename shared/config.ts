@@ -250,8 +250,8 @@ export const CFG = {
      * to the edge and `sight` metres to the ship, unless he is on his own land. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
      */
     ship: { start: 300, lap: 240, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
-    commands: { waypoints: 8, pingEvery: 3, minPatrol: 6 },
-    march: { men: 5, far: 30, files: 9, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
+    commands: { sites: 200, waypoints: 8, pingEvery: 3, minPatrol: 6 },
+    march: { men: 5, far: 30, files: 9, maxFiles: 36, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
     stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 28, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
     /**

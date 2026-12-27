@@ -2,7 +2,8 @@ import { glyph } from './glyphs.ts';
 import type { Goods, Role } from '../../shared/types.ts';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ic = (k: string) => `<b class="ic ${k}" aria-hidden="true"></b>`;
 /** Icons are drawn in `glyphs.ts`; the hoods, beasts and weather are still small renders of models, made by `world/portraits.ts`. */
-export const ICON: Record<Goods | Role | 'people' | 'village' | 'unknown' | 'food' | 'wood' | 'crown' | 'shield' | 'up' | 'fight' | 'eye' | 'flag' | 'sun' | 'rain' | 'fog' | 'storm' | 'pennant' | 'pause' | 'play' | 'menu' | 'chest' | 'fort' | 'might' | 'swift' | 'sight' | 'full' | 'flee' | 'raze' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'scroll', string> = {
+export const ICON: Record<Goods | Role | 'people' | 'village' | 'unknown' | 'food' | 'wood' | 'crown' | 'shield' | 'up' | 'fight' | 'eye' | 'flag' | 'sun' | 'rain' | 'fog' | 'storm' | 'pennant' | 'pause' | 'play' | 'menu' | 'chest' | 'fort' | 'might' | 'swift' | 'sight' | 'full' | 'flee' | 'raze' | 'stone' | 'flour' | 'bread' | 'iron' | 'arms' | 'plan' | 'scroll', string> = {
+  plan: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M12 1v2M10.5 9 4 22M13.5 9 20 22M3 13q9 10 18 0"/></g>'),
   orchard: glyph('orchard'),hopyard: glyph('hopyard'),brewery: glyph('brewery'),inn: glyph('inn'),market: glyph('market'),
   gold: glyph('gold'),
   apples: glyph('apples'),

@@ -58,6 +58,17 @@ export class Forge {
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], Object.values(S.cost[k]).some(Boolean) ? price(S.cost[k]) : el('em', {}, tr('za darmo')), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
     const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (c.why && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
+    if (!key) {
+      const cancel = (e:Event) => {
+        const g=this.game;
+        const q=g?.snap?.queue.findLast(q=>q.role===k);
+        if (!g?.siege || !q?.id) return;
+        e.preventDefault(); e.stopPropagation();
+        g.send({t:'unqueue',id:q.id});
+      };
+      n.addEventListener('click',cancel);
+      b.addEventListener('contextmenu',cancel);
+    }
     this.cards.set(k, { b, em, n, bar, why: null }); if (!key) TIPS.set(b, () => this.about(k, T.ROLE[k as Buyable], '', (this.game?.siege && T.SIEGE_SKILL[k as Buyable]) || T.SKILL[k as Buyable], null, this.kitTip(k))); return b;
   }
   /** A hint in a fixed order: name and key, what it is for, what it makes, and what stands in the way. */
@@ -94,7 +105,7 @@ export class Forge {
         c.b.classList.toggle('owned',n>0);
         if(n){ set(c,null); c.b.classList.remove('on'); continue; }
       }
-      set(c, locked(k) ?? (n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : k === 'cottage' && g.crowded() ? T.DENIED.full : lack(p))); c.b.classList.toggle('on', g.placing === k); c.b.classList.toggle('locked', !!locked(k));
+      set(c, locked(k) ?? (n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : k === 'cottage' && g.crowded() ? T.DENIED.full : g.planning ? null : lack(p))); c.b.classList.toggle('on', g.placing === k); c.b.classList.toggle('locked', !!locked(k));
     }
     if(g.siege)for(const [kit,label] of this.supply){
       const text=(s.stock[kit]??0)+' / '+roomFor(kit, own.some((t) => t.kind === 'armory' && t.built === 1));
@@ -111,7 +122,9 @@ export class Forge {
         if(c.kit)em.append(el('bdi',{},el('u',{html:ICON[c.kit]}),'1'));
         c.em.replaceWith(em);c.em=em;c.b.classList.toggle('fitted',!!c.kit);
       }
-      set(c, locked(r) ?? (r === 'catapult' && s.units.filter(u => u.role === r).length + q.length >= S.catapult.limit ? T.DENIED.many : !ready ? T.DENIED.barracks : lack(cost) ?? (full ? (g.siege ? g.handless() : T.DENIED.limit) : null))); c.b.classList.toggle('locked', !!locked(r)); const num = q.length ? `+${q.length}` : ''; if (c.n.textContent !== num) c.n.textContent = num; c.bar.style.width = q.length ? `${(1 - Math.max(0, q[0].left) / (q[0].kit?CFG.spawnTime*S.arsenal.training:CFG.spawnTime - (g.siege?0:s.castle))) * 100}%` : '0'; }
+      set(c, locked(r) ?? (r === 'catapult' && s.units.filter(u => u.role === r).length + q.length >= S.catapult.limit ? T.DENIED.many : !ready ? T.DENIED.barracks : lack(cost) ?? (full ? (g.siege ? g.handless() : T.DENIED.limit) : null))); c.b.classList.toggle('locked', !!locked(r)); const num = q.length ? '+'+q.length+(g.siege?' ×':'') : '';
+      c.n.classList.toggle('cancel-hire',g.siege && !!q.length);
+      c.n.title=g.siege && q.length ? tr('Anuluj ostatnie szkolenie tego typu') : ''; if (c.n.textContent !== num) c.n.textContent = num; c.bar.style.width = q.length ? `${(1 - Math.max(0, q[0].left) / (q[0].kit?CFG.spawnTime*S.arsenal.training:CFG.spawnTime - (g.siege?0:s.castle))) * 100}%` : '0'; }
     // The advisor's next step is marked here too, on its card and on the page that holds it.
     const next: string = g.siege ? g.advice().icon : ''; if (next !== this.hint) { this.cards.get(this.hint)?.b.classList.remove('next'); this.cards.get(next)?.b.classList.add('next'); this.hint = next; const at = next === 'barracks' || BUY.includes(next as Buyable) ? 'army' : next in S.cost ? this.pageOf(next) : ''; for (const [k, b] of this.tabs) b.classList.toggle('next', k === at); }
   }

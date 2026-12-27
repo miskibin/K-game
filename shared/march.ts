@@ -13,8 +13,8 @@ const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'catapult']);
 const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
 
 /** Places in ranks for people who go the way `a`, as metres forward and sideways from the middle, in the order of `us`. */
-export function ranks(us: readonly Walker[], a: number): [number, number][] {
-  const wide = Math.max(3, Math.min(M.files, Math.ceil(Math.sqrt(us.length * 1.6)))), out: [number, number][] = us.map(() => [0, 0]), side = (i: number) => us[i].x * Math.cos(a) - us[i].z * Math.sin(a);
+export function ranks(us: readonly Pick<Walker, 'x' | 'z' | 'id' | 'role'>[], a: number, files?: number): [number, number][] {
+  const wide = files ?? Math.max(3, Math.min(M.files, Math.ceil(Math.sqrt(us.length * 1.6)))), out: [number, number][] = us.map(() => [0, 0]), side = (i: number) => us[i].x * Math.cos(a) - us[i].z * Math.sin(a);
   const all = us.map((_, i) => i).sort((p, q) => (RANK[us[p].role] ?? 6) - (RANK[us[q].role] ?? 6) || p - q), men = all.filter((i) => !GEAR.has(us[i].role)), gear = all.filter((i) => GEAR.has(us[i].role)), rows: { row: number[]; gap: number; back: number }[] = []; let back = 0;
   for (let i = 0; i < men.length; i += wide) { rows.push({ row: men.slice(i, i + wide), gap: M.apart, back }); back += M.deep; }
   // Heavy things follow in rows of their own.
@@ -24,7 +24,7 @@ export function ranks(us: readonly Walker[], a: number): [number, number][] {
     // Nobody crosses the way of his neighbour, except for the king, who walks in the middle.
     row.sort((p, q) => side(p) - side(q)); const king = row.findIndex((i) => us[i].role === 'king'); if (king >= 0) row.splice(row.length >> 1, 0, row.splice(king, 1)[0]);
     // Not a parade: everybody is a little off his place.
-    row.forEach((i, c) => { const id = us[i].id; out[i] = [mid - back + Math.sin(id * 2.4) * 0.3, (c - (row.length - 1) / 2) * gap + Math.cos(id * 1.7) * 0.25]; });
+    row.forEach((i, c) => { const id = us[i].id; out[i] = [mid - back + (files ? 0 : Math.sin(id * 2.4) * 0.3), (c - (row.length - 1) / 2) * gap + (files ? 0 : Math.cos(id * 1.7) * 0.25)]; });
   }
   return out;
 }
@@ -35,10 +35,10 @@ export function ranks(us: readonly Walker[], a: number): [number, number][] {
  */
 export class Column {
   private way: P[]; private far: number[] = [0]; private at = 0; private k = 0.7; private men: { u: Walker; goal: P; f: number; r: number; in: boolean; pace: number }[] = []; private by = new Map<Walker, { pace: number; in: boolean }>();
-  constructor(us: readonly Walker[], way: P[]) {
+  constructor(us: readonly Walker[], way: P[], keepGoals = false) {
     this.way = way; for (let i = 1; i < way.length; i++) this.far.push(this.far[i - 1] + dist(way[i - 1], way[i]));
     const end = way[way.length - 1], [, d] = this.point(this.total), a = Math.atan2(d.x, d.z), at = ranks(us, a);
-    us.forEach((u, i) => { const [f, r] = at[i], goal = { x: end.x + d.x * f + d.z * r, z: end.z + d.z * f - d.x * r }, m = { u, goal, f, r, in: false, pace: 1 }; u.goal = goal; this.men.push(m); this.by.set(u, m); });
+    us.forEach((u, i) => { const [f, r] = at[i], goal = keepGoals && u.goal ? u.goal : { x: end.x + d.x * f + d.z * r, z: end.z + d.z * f - d.x * r }, m = { u, goal, f, r, in: false, pace: 1 }; u.goal = goal; this.men.push(m); this.by.set(u, m); });
   }
   get total() { return this.far[this.far.length - 1]; }
   get over() { return !this.men.length; }
