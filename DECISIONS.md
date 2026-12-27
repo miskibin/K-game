@@ -136,7 +136,7 @@ Even against even, 40 matches: blue 55%, red 45%, within the noise of this sampl
 - **Teams instead of a second player on the same castle.** Everybody has a castle and a ruler of his own; allies share their sight and pass each other's gates. A lost ruler takes the kingdom along, and its player watches the rest.
 - **Square lands for more than two.** Each corner is a reflection of the first, so every castle has the same villages, forests and stone. Allies always get neighbouring corners.
 - **Smaller kingdoms, weaker rulers.** With four kingdoms each holds fewer people, villages bring more and rulers are less tough, so that a siege ends (`roomCrowd`, `haulCrowd`, `kingToughCrowd`).
-- **A town holds 100 people, or 88 with four kingdoms** (`roomMax`, `roomCrowd`, before that 80 and 68). Nobody can build beds beyond that: cottages and extra storeys are refused, sites under way count, and the lack of free hands no longer asks for a cottage that would do nothing.
+- **A town holds 100 people, or 88 while four kingdoms survive** (`roomMax`, `roomCrowd`, before that 80 and 68). Nobody can build beds beyond that: cottages and extra storeys are refused, sites under way count, and the lack of free hands no longer asks for a cottage that would do nothing.
 - **A look is only a look.** Colours, hair, extras and the queen change no number. Under the hood everybody is alike, whatever was chosen.
 - **Rings on the ground only under the pointer and the selected.** A ring under everybody made people look like tokens.
 - **Rival buildings are seen from farther away than people** (`sightHouse`).
