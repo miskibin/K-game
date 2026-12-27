@@ -431,6 +431,10 @@ const READY: Record<Who, Pose> = {
   witch: [-0.5, 0, 0.15, 0.4, -0.9, 0, -0.5, -0.15, 0, 0, 0, 0.02], peasant: [-0.7, 0, 0.2, 1.9, -0.95, 0, 0.35, -0.35, 0.08, 0, 0, 0.1], archer: [-0.7, 0.2, 0.1, 1.4, -1.1, 0.1, 0.05, 0.5, 0, 0, 0, 0.05], bomber: [-1.1, 0, 0.25, 0.5, -0.6, 0.2, -0.2, -0.2, 0.05, 0, 0, 0.07],
   spear: pole([0, 0, 0, 0, 0, 0, 0, 0.72, 0.08, 0, 0, 0.13], 0.24, 1.36, 0.04, 0.16, 1, 1), rider: [-1.5, 0, 0.45, 1.25, 0, 0, 0, -0.2, 0.08, -0.04],
 };
+/** With a pickaxe at a wall: over the head and into the stones, at the height of the chest. Between two blows it rests in both hands. */
+const PRISE: Move = { up: [-2.75, 0, -0.1, 1.2, -2.55, 0, 0.25, -0.12, -0.2, 0.03, -0.14, 0.02, -0.4, -0.25], hit: [-1.45, 0, -0.2, 1.95, -1.4, 0, 0.35, 0.1, 0.3, 0, 0.3, 0.12, 0.1, 0] }, PRISING: Pose = [-1.05, 0, -0.2, 1.7, -1, 0, 0.35, 0.05, 0.1, 0, 0, 0.1, -0.25, -0.2];
+/** Who takes a pickaxe to a wall: people on foot who fight hand to hand. */
+const PRISERS = new Set<Role>(['king', 'knight', 'templar', 'thief', 'spear', 'peasant']);
 const SNAP = 0.09, HOLD = 0.07, BACK_TO = 0.34;
 
 const itemGeo = (s: Skin, drawn: boolean) => item('archer', s, drawn).build(), armGeo = (role: Who, s: Skin) => arm(role, s, 'tool');
@@ -543,8 +547,10 @@ export class Figure {
   crop: GardenCrop = 'apples';
   private sack: THREE.Object3D | null = null; private carries: string | null = null;
   private blow: { kind: Blow; move: Move; wind: number; t: number } | null = null; private hurt = 0; private block = 0; private back = new THREE.Vector2(); private topple: [number, number] | null = null; private floor = 0; tint = 0; ring: { size: number; color: THREE.Color; on?: boolean } | null = null;
-  /** Begins a blow that lands after `wind` seconds. Blows of one person alternate. */
-  strike(kind: Blow, wind: number) { const list = MOVES[(this.role as Who) ?? 'knight'] ?? MOVES.knight; this.blow = { kind, move: kind === 'sweep' ? SWEEP : kind === 'stab' ? TWIN : kind === 'magic' ? CAST : kind === 'charge' ? CHARGE : list[this.turn++ % list.length], wind: Math.max(0.12, wind), t: 0 }; }
+  /** Seconds for which the pickaxe stays in the hands after a blow at a wall. */ private prise = 0; private picked = false;
+  get digs() { return this.prise > 0; }
+  /** Begins a blow that lands after `wind` seconds. Blows of one person alternate. With `dig` it is a pickaxe that hits a wall. */
+  strike(kind: Blow, wind: number, dig = false) { if (dig && PRISERS.has(this.role as Role)) { this.prise = 2.2; this.blow = { kind, move: PRISE, wind: Math.max(0.12, wind), t: 0 }; return; } this.prise = 0; const list = MOVES[(this.role as Who) ?? 'knight'] ?? MOVES.knight; this.blow = { kind, move: kind === 'sweep' ? SWEEP : kind === 'stab' ? TWIN : kind === 'magic' ? CAST : kind === 'charge' ? CHARGE : list[this.turn++ % list.length], wind: Math.max(0.12, wind), t: 0 }; }
   /** Flashes and staggers away from (fx, fz). A knight who sees it coming takes it on the shield. */
   flinch(fx: number, fz: number, hard: number) {
     this.hurt = 1; const dx = this.root.position.x - fx, dz = this.root.position.z - fz, d = Math.hypot(dx, dz) || 1; this.back.set((dx / d) * hard, (dz / d) * hard);
@@ -567,7 +573,7 @@ export class Figure {
   }
   private part(g: THREE.BufferGeometry, to: THREE.Object3D) { const m = new THREE.Object3D(); m.userData.geo = g; to.add(m); return m; }
   private clothe(role: Who) {
-    this.shown = role; this.dress.clear(); const v = role === 'peasant' ? this.kind % LOOKS : 0, k = `${this.skin.name}${role}`, E = ELBOW; this.size = role === 'peasant' ? [1, 0.94, 1.03, 0.92][v] : role === 'templar' ? 1.1 : role === 'rider' ? 1 / 1.12 : 1; this.held = null;
+    this.shown = role; this.dress.clear(); const v = role === 'peasant' ? this.kind % LOOKS : 0, k = `${this.skin.name}${role}`, E = ELBOW; this.picked = false; this.size = role === 'peasant' ? [1, 0.94, 1.03, 0.92][v] : role === 'templar' ? 1.1 : role === 'rider' ? 1 / 1.12 : 1; this.held = null;
     this.part(geo(`d${k}${v}`, () => costume(role, this.skin, 'body', v)), this.dress); this.head = this.part(geo(`f${k}${v}`, () => costume(role, this.skin, 'head', v)), this.dress); this.head.position.y = 2.12;
     this.hand = this.part(geo(`a${k}`, () => arm(role, this.skin, 'up')), this.dress); this.hand.position.set(0.56, 1.86, 0); this.fore = this.part(geo(`b${k}`, () => arm(role, this.skin, 'low')), this.hand); this.fore.position.set(...E);
     this.tool = this.part(geo(`t${k}`, () => arm(role, this.skin, 'tool')), this.fore); this.tool.position.set(GRIP[0] - E[0], GRIP[1] - E[1], GRIP[2] - E[2]); this.tool.userData.small = true;
@@ -595,6 +601,7 @@ export class Figure {
   /** Keeps shields and bows upright, and long tools out of the body. */
   private grasp(role: Who, task: Task | null, busy: boolean, run: boolean) {
     const q = this.pose, arm = this.hand!, fore = this.fore!, tool = this.tool!, arm2 = this.other!, fore2 = this.fore2!, item = this.item, b = this.blow;
+    if (this.prise > 0) return;
     if (role === 'spear' || role === 'rider') { this.wield(role); if (role === 'spear' || this.lance) return; }
     if (item && armoured(role)) { const up = Math.min(1, Math.max(0, -q[4] / 1.4)); steady(item, arm2, fore2, Q[2].setFromEuler(EU.set(-0.08, -0.5 + up * 0.4 - q[7] * 0.5, 0.05))); }
     if (item && (role === 'archer' || this.bow)) {
@@ -662,10 +669,11 @@ export class Figure {
     this.poseDirty = true;
     const run = this.moving > 0.4, bare = this.own || !this.masked, role = this.role as Who | null, busy = this.mode === 'fight' && !run, face = this.own || this.open > 0.5;
     const robe = !(bare && (armoured(role) || role === 'thief' || role === 'peasant' || role === 'archer' || role === 'bomber' || role === 'spear' || role === 'rider')), wide = robe ? 0.6 : 1, v = this.moving / (1.12 * this.size), S = Math.min(0.66, 0.24 + v * 0.075) * wide, pace = Math.min(1, v / 5);
+    this.prise = run || this.fall >= 0 ? 0 : Math.max(0, this.prise - dt);
     this.lean += ((run ? 0.05 + pace * 0.11 : 0) - this.lean) * Math.min(1, dt * 8); this.stance += ((busy ? 1 : 0) - this.stance) * Math.min(1, dt * 7);
     // Steps follow the ground that is covered, so feet do not slide.
     this.phase += run ? ((this.astern ? -1 : 1) * Math.PI * v * dt) / (2 * S) : dt * (busy ? 3.4 : 1.7); this.clock += dt;
-    const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && READY[role], q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
+    const s = Math.sin(this.phase), c = Math.cos(this.phase), b = this.blow, ready = role && (this.prise > 0 ? PRISING : READY[role]), q0 = this.goal, load = this.task === 'saw' && !run ? null : this.load; let rate = 13, spin = 0, tool: Tool | null = null;
     if (this.had && !load) this.give = 0.55; this.had = load; this.give = Math.max(0, this.give - dt);
     const kit = load==='armor' || load==='shields' || load==='gears' || load==='bows' ? load : null;
     const hold = !load ? null : kit || load === 'apples' || load === 'ale' || load === 'hops' || load === 'stone' || load === 'iron' || load === 'bread' || (load === 'food' && this.trade === 'none') ? 'front' : load === 'wood' || load === 'arms' ? 'log' : 'sack', task = !bare || run || busy || b || this.fall >= 0 ? null : this.task; let sit = 0; if (!task) this.playing = null;
@@ -679,7 +687,7 @@ export class Figure {
       const shift = Math.sin(this.clock * 0.31 + this.kind * 2); q0.fill(0); q0[0] = s * 0.03; q0[2] = 0.05; q0[4] = -s * 0.03; q0[6] = -0.05; q0[9] = shift * 0.03; q0[7] = shift * 0.06; q0[12] = q0[13] = 0.12;
       const h = this.habit; if (bare && this.mode === 'idle' && !hold) { h.t -= dt; if (h.t < 0) { h.t = 7 + Math.random() * 16; h.i = Math.floor(Math.random() * HABITS.length); h.k = 2.2; } if (h.k > 0) { h.k -= dt; const p = HABITS[h.i]; for (let i = 0; i < JOINTS; i++) if (i !== 3) q0[i] += at(p, i); if (h.i === 0) q0[2] += Math.sin(this.clock * 16) * 0.05; rate = 7; } }
     }
-    if (role === 'spear' || role === 'rider') { const p = role === 'rider' ? (this.couch || (this.mode === 'fight' && this.ride > 1.5) ? COUCHED : busy ? null : CARRY) : run ? (this.mode === 'fight' ? LEVEL : MARCH) : busy ? null : STAND; if (p) { for (let i = 0; i < 6; i++) q0[POLE_AT + i] = p[i]; if (p === LEVEL) q0[7] = 0.6; if (p === MARCH) q0[POLE_AT + 3] += s * 0.03; if (p === COUCHED) { q0[7] = 0; q0[8] = 0.2; q0[9] = 0; } if (p === CARRY) { q0[8] += Math.min(0.12, this.ride * 0.015); q0[POLE_AT + 3] -= Math.min(0.16, this.ride * 0.02); } } }
+    if (role === 'spear' || role === 'rider') { const p = role === 'rider' ? (this.couch || (this.mode === 'fight' && this.ride > 1.5) ? COUCHED : busy ? null : CARRY) : run ? (this.mode === 'fight' ? LEVEL : MARCH) : busy || this.prise > 0 ? null : STAND; if (p) { for (let i = 0; i < 6; i++) q0[POLE_AT + i] = p[i]; if (p === LEVEL) q0[7] = 0.6; if (p === MARCH) q0[POLE_AT + 3] += s * 0.03; if (p === COUCHED) { q0[7] = 0; q0[8] = 0.2; q0[9] = 0; } if (p === CARRY) { q0[8] += Math.min(0.12, this.ride * 0.015); q0[POLE_AT + 3] -= Math.min(0.16, this.ride * 0.02); } } }
     if (hold && !busy && !b) { const p = HOLDS[hold], sway = run ? 1 : 0.4; for (const i of [0, 1, 2, 12]) q0[i] = at(p, i); if (hold === 'front') for (const i of [4, 5, 6, 13]) q0[i] = at(p, i); q0[7] *= 0.5; q0[8] += at(p, 8); q0[9] += at(p, 9) + s * 0.03 * sway; q0[11] += at(p, 11); }
     else if (run && this.trade && this.trade !== 'none' && this.trade !== 'fork' && this.trade !== 'hammer') { for (const i of [0, 1, 2, 3, 12]) q0[i] = at(SHOULDERED, i); q0[0] += c * 0.05; }
     if (this.give > 0 && !run) { const k = Math.sin((this.give / 0.55) * Math.PI); q0[0] = -1.1 * k; q0[4] = -1.1 * k; q0[8] = 0.6 * k; q0[11] = 0.2 * k; q0[12] = q0[13] = 0.3 * k; rate = 16; }
@@ -727,7 +735,9 @@ export class Figure {
       let want = z.yaw; if (this.look !== null && !run) want = Math.atan2(Math.sin(this.look - this.root.rotation.y), Math.cos(this.look - this.root.rotation.y)); if ((task && LOOPS[task].beat !== null) || run) want = 0; if (task === 'tut' || task === 'clap') want = Math.sin(this.clock * (task === 'tut' ? 4.4 : 1.8)) * (task === 'tut' ? 0.6 : 0.5); else if (task === 'nap') want = 0.35; want = Math.max(-1.05, Math.min(1.05, want));
       z.now += (want - z.now) * Math.min(1, dt * 5); const nod = task === 'talk' ? Math.sin(this.clock * 2.6) * 0.09 : task === 'sit' || task === 'fish' ? 0.12 : task === 'nap' ? 0.62 : task === 'tut' || task === 'clap' ? 0.24 : task === 'cheer' || task === 'yawn' ? -0.3 : run || busy ? 0 : z.nod; z.dip += (nod - z.dip) * Math.min(1, dt * 5); this.head.rotation.set(-(this.lean + bow) * 0.62 + z.dip, z.now - q[7] * 0.75, -q[9] * 0.8);
       // Common people swap the pitchfork for the tool they need.
-      if (role === 'peasant') { const t: Tool = busy || b ? 'fork' : hold ? 'none' : (tool ?? this.trade ?? 'fork'); if (t !== this.held) { this.held = t; this.tool.userData.geo = t === 'none' ? undefined : t === 'fork' ? geo(`t${this.skin.name}peasant`, () => arm('peasant', this.skin, 'tool')) : geo(`tool-${t}`, () => { const g = new Geo(6); tools[t](g); return g.build(); }); } }
+      if (role === 'peasant') { const t: Tool = this.prise > 0 ? 'pick' : busy || b ? 'fork' : hold ? 'none' : (tool ?? this.trade ?? 'fork'); if (t !== this.held) { this.held = t; this.tool.userData.geo = t === 'none' ? undefined : t === 'fork' ? geo(`t${this.skin.name}peasant`, () => arm('peasant', this.skin, 'tool')) : geo(`tool-${t}`, () => { const g = new Geo(6); tools[t](g); return g.build(); }); } }
+      // Soldiers put the weapon and the shield away for as long as they hack at a wall.
+      else if (this.picked !== this.prise > 0) { this.picked = this.prise > 0; this.tool.userData.geo = this.picked ? geo('tool-pick', () => { const g = new Geo(6); tools.pick(g); return g.build(); }) : geo(`t${this.skin.name}${role}`, () => arm(role as Who, this.skin, 'tool')); if (this.item) this.item.visible = !this.picked; if (this.flags[0]) this.flags[0].visible = !this.picked; }
       this.cant += ((b || role === 'rider' || role === 'witch' || role === 'peasant' ? 0 : 0.2) - this.cant) * Math.min(1, dt * 12); this.grasp(role as Who, task, busy, run);
     }
 

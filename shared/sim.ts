@@ -378,9 +378,10 @@ export class Sim {
     this.skyAt = this.time + this.weatherDuration(); this.emit('both', { e: 'weather', kind: this.weather });
   }
   protected towerAim(target: Unit): P { return { x: target.x, z: target.z }; }
+  protected grow(t: Unit) { t.level++; }
   /** A tower grows, and shoots at the nearest rival once it stands. */
   protected stand(t: Unit, dt: number) {
-    if (t.up > 0 && (t.up -= dt) <= 0) { const was = maxHp(t); t.up = 0; t.level++; t.hp += maxHp(t) - was; if (t.role === 'tower') this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: t.level, kind: 'tower' }); }
+    if (t.up > 0 && (t.up -= dt) <= 0) { const was = maxHp(t); t.up = 0; this.grow(t); t.hp += maxHp(t) - was; if (t.role === 'tower') this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: t.level, kind: 'tower' }); }
     if (t.built < 1 || (t.role !== 'tower' && t.role !== 'trap')) return;
     if (t.role === 'trap') { const f = this.units.find((q) => q.alive && !this.friend(q.side, t.side) && !BUILT.has(q.role) && dist(q, t) < CFG.trap.radius); if (f) { this.hits.push({ by: null, from: { x: t.x + 0.1, z: t.z }, to: f, dmg: CFG.trap.dmg, kind: 'stab' }); this.show(t, { e: 'trap', x: round(t.x), z: round(t.z) }); t.alive = false; t.lostAt = this.time; } return; }
     const pot = t.level === 3; t.mode = 'fight'; if ((this.n + t.id) % (CFG.tick * (pot ? 2 : 1))) return; let best: Unit | null = null, bd: number = T.range[t.level];

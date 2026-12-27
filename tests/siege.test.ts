@@ -105,7 +105,17 @@ test('every further hut costs more', () => {
 });
 
 test('stone comes from the quarry and pays for strong walls; buildings mend themselves', () => {
-  const s = world(); s.order(0, { t: 'wall', ids: [], ax: -104, az: -92, bx: -104, bz: -84 }); finish(s); const w = s.works(0)[0]; s.stock[0].stone = 0; s.order(0, { t: 'upgrade', id: w.id }); assert.equal(w.up, 0); s.stock[0].stone = 20; s.order(0, { t: 'upgrade', id: w.id }); assert.equal(s.stock[0].stone, 20 - 2 * S.wallStone); run(s, 5); assert.equal(w.level, 1); w.hp = maxHp(w) * 0.5; w.hurt = s.time; run(s, S.mendAfter - 2); assert.equal(w.hp, maxHp(w) * 0.5); run(s, 30); assert.ok(w.hp > maxHp(w) * 0.7);
+  const s = world(); s.order(0, { t: 'wall', ids: [], ax: -104, az: -92, bx: -104, bz: -84 }); finish(s); const w = s.works(0)[0]; s.stock[0].stone = 0; s.order(0, { t: 'upgrade', id: w.id }); assert.equal(w.up, 0); s.stock[0].stone = 30; const timber = maxHp(w); s.order(0, { t: 'upgrade', id: w.id }); assert.equal(s.stock[0].stone, 30 - 2 * S.wallStone); run(s, 5); assert.equal(w.level, 1); assert.ok(maxHp(w) > timber * 4); w.hp = maxHp(w) * 0.5; w.hurt = s.time; run(s, S.mendAfter - 2); assert.equal(w.hp, maxHp(w) * 0.5); run(s, 30); assert.ok(w.hp > maxHp(w) * 0.7);
+});
+
+test('soldiers hack at walls, and stone holds out longer than timber', () => {
+  const blow = (level: number, what: 'wall' | 'tower') => {
+    const s = world(), w = s.add(0, what, { x: -104, z: -92 }); w.built = 1; w.tough = what === 'wall' ? level ? S.stoneTough : S.wallTough : 1; w.level = level; w.hp = maxHp(w);
+    const u = s.add(1, 'knight', { x: -101, z: -92 }), full = w.hp; u.tough = 100; u.hp *= 100; s.step(); const t = s.view(1).towers.find((q) => q.kind === what)!; s.order(1, { t: 'attack', ids: [u.id], target: t.key });
+    // The page tells a blow at a wall from any other by its place, and shows a pickaxe.
+    let seen = false; for (let i = 0; i < 30 * CFG.tick; i++) { s.step(); for (const e of s.view(1).events) if (e.e === 'wind' && e.x === t.x && e.z === t.z) seen = true; } assert.ok(seen); return { lost: full - w.hp, full };
+  };
+  const wood = blow(0, 'wall'), stone = blow(1, 'wall'), tower = blow(0, 'tower'); assert.ok(wood.lost > 0); assert.ok(Math.abs(wood.lost - stone.lost) < 1); assert.ok(stone.full > wood.full * 4); assert.ok(tower.lost < wood.lost * 0.7);
 });
 
 test('walls and towers pay for their repair, houses do not, and an empty store stops the work', () => {

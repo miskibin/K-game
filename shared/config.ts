@@ -147,7 +147,7 @@ export const CFG = {
     hill: { least: 0.7, full: 3, deal: 0.25, reach: 4 },
     /** On a poor deposit a mine needs this many times longer for a load. */ lean: 2.2,
     /** Stone for one piece of wall, and the price of a better tower. */
-    wallStone: 4, towerUp: [{ wood: 10, stone: 15 }, { wood: 15, stone: 30 }, { wood: 30, stone: 55 }],
+    wallStone: 10, towerUp: [{ wood: 10, stone: 15 }, { wood: 15, stone: 30 }, { wood: 30, stone: 55 }],
     /**
      * Workplaces: how many work there, seconds of work for a load, what it is and how much. The hut also saws for a while.
      * The mill and the bakery take `take` of `from` out of the granary first: wheat becomes flour, flour becomes bread. The smith takes iron and, `also`, wood for hafts and coal.
@@ -176,11 +176,11 @@ export const CFG = {
     /** A share of the price comes back when an own building is taken down. */
     back: 0.5,
     /** Walls are this many times as strong as in the valley. */
-    wallTough: 2,
+    wallTough: 2, /** And so many times once they are of stone. */ stoneTough: 3.2,
     /** How much of a blow a building feels: from a ram, from a bomb, from everyone else. */
     catapult: { min: 12, limit: 2 },
     fire: { threshold: 0.55, seconds: 6, damage: 4 },
-    onWall: { ram: 1.6, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1.6, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
+    onWall: { ram: 1, bomb: 0.45, other: 0.35 }, onTower: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
     bomb: { radius: 2.7, last: 3.8, fuse: 0.9 },
     /** A damaging hit briefly checks a soldier's stride. Further hits refresh the same penalty. */

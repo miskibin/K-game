@@ -647,6 +647,7 @@ export class Siege extends Sim {
     // Swords do not reach from the ground to the top of a wall, nor back.
     return !BUILT.has(t.role) && up !== this.above(t) ? 0 : CFG.reach[u.role];
   }
+  protected override grow(t: Unit) { super.grow(t); if (isWall(t.role)) t.tough = S.stoneTough; }
   protected override upgrade(side: Side, id: number) {
     const t = this.works(side).find((q) => q.id === id); if (!t || t.built < 1 || t.up > 0) return;
     const cost = extensionCost(t.role);
@@ -743,7 +744,7 @@ export class Siege extends Sim {
   }
   private felt(h: Hit) {
     const by = h.by?.role, t = h.to.role; if (t === 'ram') return h.kind === 'arrow' ? S.arrowOnRam : 1; const high = this.above(h.to) && !(h.by && this.above(h.by)) && (h.kind === 'arrow' || h.kind === 'magic' || h.kind === 'bomb') ? S.highShield : 1; if (!BUILT.has(t)) return by === 'ram' ? 0 : high * (h.by ? 1 + S.hill.deal * uphill(h.from, h.to) : 1); if (by === 'archer') return 0.12;
-    const k = isWall(t) || t === 'tower' ? S.onWall : S.onHouse; return (h.to.built < 1 ? S.frail : 1) * (by === 'ram' ? k.ram : h.kind === 'bomb' ? k.bomb : k.other);
+    const k = isWall(t) ? S.onWall : t === 'tower' ? S.onTower : S.onHouse; return (h.to.built < 1 ? S.frail : 1) * (by === 'ram' ? k.ram : h.kind === 'bomb' ? k.bomb : k.other);
   }
   /** Several archers in the keep, each with a target of his own while there are enough. */
   protected override walls() {

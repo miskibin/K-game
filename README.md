@@ -20,6 +20,8 @@ Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest m
 
 **Naprawa w Twierdzy.** Mury, bramy i baszty zaczynają się naprawiać 15 sekund po ostatnim ciosie. Zużywają przy tym drewno, a wzmocnione także kamień: pełna naprawa kosztuje tyle co budowa z ulepszeniami. Bez zapasów naprawa stoi. Inne budynki naprawiają się za darmo. Odcięcie rywala od kamienia osłabia więc jego mury.
 
+**Mury w Twierdzy.** Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia za kawałek, ale wytrzymuje cztery razy więcej. Żołnierze bez taranów rozbijają mur kilofami, taran robi to jednak osiem razy szybciej.
+
 **Łucznicy pod murem.** Łucznik z ziemi trafia ludzi na murach z 19 m, a zwykłe cele z 15 m. Z muru strzela się na 21 m.
 
 **Statek w Twierdzy.** Od piątej minuty wokół mapy krąży statek kupiecki, jedno okrążenie zajmuje mu cztery minuty. Widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda.

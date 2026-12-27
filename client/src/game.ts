@@ -223,9 +223,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const pan = Math.max(-0.8, Math.min(0.8, this.stage.aside({ x, z }) / (18 + cam.d * 0.4)));
     this.sfx.tower(this.near({ x, z }), pan, fire);
   }
+  /** Is this a blow at a wall, a gate or a tower of a rival? People take pickaxes to those. */
+  private atWall(e: Extract<GameEvent, { e: 'wind' }>) { return this.siege && ['blade', 'sweep', 'stab', 'thrust'].includes(e.kind) && !!this.snap?.towers.some((t) => t.side !== e.side && (isWall(t.kind) || t.kind === 'tower') && Math.abs(t.x - e.x) < 0.2 && Math.abs(t.z - e.z) < 0.2); }
   /** Strike the near face, not the centre buried under a roof. Only match
    * structures in the current snapshot, never a remembered building in fog. */
-  private structureHit(t: TowerView, e: Extract<GameEvent, { e: 'hit' }>, pan: number, ram: boolean) {
+  private structureHit(t: TowerView, e: Extract<GameEvent, { e: 'hit' }>, pan: number, ram: boolean, pick = false) {
     const [w, d] = half(t), dx = e.fx - t.x, dz = e.fz - t.z;
     const k = 1 / Math.max(1, Math.abs(dx) / w, Math.abs(dz) / d);
     const x = t.x + dx * k, z = t.z + dz * k, fx = this.stage.fx;
@@ -235,7 +237,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const near = this.near({ x, z });
       if (near < 0.06) return;
       this.sfx.structure(near * (arrow ? 0.45 : ram ? 1.3 : 1), pan, stone);
-      if (ram) this.sfx.ram(near, pan);
+      if (ram) this.sfx.ram(near, pan); else if (pick) this.sfx.mine(near);
       fx.burst(x, z, stone ? '#bcb1a5' : '#cc9153', arrow ? 3 : ram ? 12 : 6, ram ? 7 : 4);
       if (!arrow) fx.puff(x, z, 0.6, 0.6, ram ? 5 : 2, 0.8, ram ? 0.9 : 0.5);
     };
@@ -244,7 +246,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       this.sfx.shot(this.near(e), false, pan);
     } else {
       if (e.kind === 'thrust' || e.kind === 'charge') fx.pierce(e.fx, e.fz, x, z, '#ffe4ba', e.kind === 'charge');
-      else if (e.kind !== 'bomb' && e.kind !== 'magic' && !ram) fx.slash(e.fx, e.fz, x, z, '#ffe4ba', e.kind === 'sweep');
+      else if (e.kind !== 'bomb' && e.kind !== 'magic' && !ram && !pick) fx.slash(e.fx, e.fz, x, z, '#ffe4ba', e.kind === 'sweep');
       impact();
     }
   }
@@ -252,7 +254,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const fx = this.stage.fx, h = this.hud;
     if ('x' in e) this.lastEvent = { x: e.x, z: e.z };
     switch (e.e) {
-      case 'wind': { const a = this.actorNear(e.fx, e.fz); if (a && isBeast(a.fig.role)) this.sfx.voices.world(a.fig.role === 'wolf' ? 'beast-wolf' : Math.random() < 0.45 ? 'troll-spot' : 'troll-roar', (a.fig.role === 'wolf' ? 0.3 : 0.75) * this.near(e), a.fig.role === 'wolf' ? 1 : 2.5); if (a?.fig.role === 'dog') this.sfx.voices.world(this.sfx.voices.has('pack-bark') ? 'pack-bark' : 'beast-dog', 0.4 * this.near(e), 0.25, 1.35 + Math.random() * 0.2); if (a) { a.fig.strike(e.kind, e.t); const who = this.actorNear(e.x, e.z), rival = who && who.fig.side !== a.fig.side ? who : null; a.aim = { x: e.x, z: e.z, who: rival, key: rival?.key ?? '' }; } if (e.kind === 'stone') { fx.stone(e.fx,e.fz,e.x,e.z,e.t); this.sfx.ram(this.near(a ?? e),0); } else if (e.kind === 'magic') { fx.target(e.x, e.z, CFG.fireRadius, e.t, uiOf(e.side)); fx.shot(e.fx, e.fz, e.x, e.z, true, this.siege, e.t); if (this.siege) this.towerShot(e.fx, e.fz, true); else this.sfx.shot(this.near(e), true); } else if (e.kind === 'bomb') { fx.target(e.x, e.z, S.bomb.radius, e.t, uiOf(e.side)); fx.bomb(e.fx, e.fz, e.x, e.z, e.t); } break; }
+      case 'wind': { const a = this.actorNear(e.fx, e.fz); if (a && isBeast(a.fig.role)) this.sfx.voices.world(a.fig.role === 'wolf' ? 'beast-wolf' : Math.random() < 0.45 ? 'troll-spot' : 'troll-roar', (a.fig.role === 'wolf' ? 0.3 : 0.75) * this.near(e), a.fig.role === 'wolf' ? 1 : 2.5); if (a?.fig.role === 'dog') this.sfx.voices.world(this.sfx.voices.has('pack-bark') ? 'pack-bark' : 'beast-dog', 0.4 * this.near(e), 0.25, 1.35 + Math.random() * 0.2); if (a) { if (a.fig instanceof Figure) a.fig.strike(e.kind, e.t, this.atWall(e)); else a.fig.strike(e.kind, e.t); const who = this.actorNear(e.x, e.z), rival = who && who.fig.side !== a.fig.side ? who : null; a.aim = { x: e.x, z: e.z, who: rival, key: rival?.key ?? '' }; } if (e.kind === 'stone') { fx.stone(e.fx,e.fz,e.x,e.z,e.t); this.sfx.ram(this.near(a ?? e),0); } else if (e.kind === 'magic') { fx.target(e.x, e.z, CFG.fireRadius, e.t, uiOf(e.side)); fx.shot(e.fx, e.fz, e.x, e.z, true, this.siege, e.t); if (this.siege) this.towerShot(e.fx, e.fz, true); else this.sfx.shot(this.near(e), true); } else if (e.kind === 'bomb') { fx.target(e.x, e.z, S.bomb.radius, e.t, uiOf(e.side)); fx.bomb(e.fx, e.fz, e.x, e.z, e.t); } break; }
       case 'blast': fx.blast(e.x, e.z, e.small ? S.bomb.radius : CFG.fireRadius); this.sfx.blast(this.near(e) * (e.small ? 0.6 : 1)); this.stage.shake((e.small ? 0.07 : 0.16) * this.near(e)); break;
       case 'hit': {
         if (e.kind === 'fire') break; this.stage.scenes.blow(e);
@@ -271,7 +273,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         // One number for everybody a sweep has caught.
         this.wound(e, e.kind === 'sweep' ? `s${key}` : building ? building.key : hit ?? `${e.x},${e.z}`, own, e.kind === 'stab' || e.kind === 'sweep' || e.kind === 'charge');
         if (building) {
-          this.structureHit(building, e, pan, by?.fig.role === 'ram');
+          this.structureHit(building, e, pan, by?.fig.role === 'ram', by?.fig instanceof Figure && by.fig.digs);
           break;
         }
         if (e.kind === 'arrow') {
