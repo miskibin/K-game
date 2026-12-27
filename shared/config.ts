@@ -111,25 +111,27 @@ export const CFG = {
     civic: {
       bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
         low: 55, high: 180, target: 110, bread: 15,
-        /** From `save` seconds on, timber for the first extension and the market comes before rams and spears. A market first when so much gold lies idle (`idle`). At the market: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
-        save: 420, idle: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
-      gold: 35, tax: [0, 0.65, 1.4], rations: [0.6, 1, 1.5], fruitShare: 0.4,
+        /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
+        save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
+      gold: 35, tax: [0, 0.5, 1], rations: [0.6, 1, 1.5], fruitShare: 0.4,
       base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
-      serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, cooldown: 5,
-      upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 80, gold: 95 }] as Bag[],
+      serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, /** A market trades one lot by itself this often, in seconds. */ pace: 1,
+      upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 120, gold: 120 }] as Bag[],
       finalTower: 2,
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
-      // Units in one lot, price to buy, proceeds when sold.
-      prices: { food:[30,12,5], wood:[40,13,4], stone:[20,15,6], flour:[16,14,6],
-        bread:[22,24,10], iron:[10,16,6], arms:[3,24,10], apples:[20,10,4],
-        hops:[9,10,4], ale:[12,18,7] } as Record<Commodity,[number,number,number]>,
+      /** The highest amount one may tell a market to keep. */ standing: 900,
+      // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
+      prices: { food:[30,26,5], wood:[40,30,4], stone:[20,32,6], flour:[16,30,6],
+        bread:[22,50,10], iron:[10,34,6], arms:[3,52,10], apples:[20,20,4],
+        hops:[9,20,4], ale:[12,38,7] } as Record<Commodity,[number,number,number]>,
     },
     start: ['king', 'knight', 'knight', 'bomber', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50, arms: 3 },
     /** Everything is built on a grid of this many metres. */
     cell: 4,
-    cost: { wall: { wood: 4 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, barn: { wood: 0 }, depot: { wood: 0 }, armory: { wood: 40 }, playground: { wood: 45 } },
-    /** Every further building of a kind costs this much more wood. */ dearer: { hut: 3 } as Partial<Record<string, number>>,
-    /** Soldiers march on bread; siege gear takes timber or timber and stone. Knights and riders also need arms from the smithy, and a horse eats grain. */
+    cost: { wall: { wood: 4 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 6 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, barn: { wood: 0 }, depot: { wood: 0 }, armory: { wood: 40 }, playground: { wood: 45 } },
+    /** Whoever has none of these gets one for nothing, so nobody runs out of wood for good. */ gift: ['hut'] as readonly string[],
+    /** Every further building of a kind costs this much more wood. */ dearer: { hut: 2 } as Partial<Record<string, number>>,
+    /** Soldiers march on bread; siege gear takes timber or timber and stone. Riders and templars are paid in gold, which gives a full treasury a purpose. Both, like knights, also need arms from the smithy. */
     arsenal: {
       training: .75, arrow: 1.2, protection: .84, block: .65, siege: 1.25,
       // Reserve supplies when the order is placed, including in the second training slot.
@@ -140,10 +142,12 @@ export const CFG = {
       partsSaving: 25,
       bot: { first: 155, review: 12, interval: 90, reserve: 16, iron: 4, siege: 340, preference: 1.35 },
     },
-    hire: { knight: { bread: 12, arms: 1, gold: 2 }, templar: { bread: 48, arms: 4, gold: 8 }, medic: { bread: 12, gold: 5 }, spear: { bread: 7, wood: 6 }, rider: { bread: 14, food: 15, arms: 1, gold: 4 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 40, gold: 12 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
+    /** Three kinds of goods at most, together with the equipment, so that a price fits on its card. */
+    hire: { knight: { bread: 14, arms: 1 }, templar: { gold: 45, arms: 4 }, medic: { bread: 12, gold: 5 }, spear: { bread: 7, wood: 6 }, rider: { gold: 12, arms: 1 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 70 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
     /** Peasants walk to a site and build it. Seconds of work for one of them. */
     sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13, barn: 5, depot: 4, armory: 9, playground: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 18, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, barn: 1, depot: 1, armory: 1, playground: 1 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */
+    /** A wall that ends this close to a rock or to water, where no further piece fits, is closed up to it. */ seam: 5.7,
     slope: { base: 0.5, size: 0.08, wall: 1.3 },
     /** High ground: from `least` metres up to `full` metres the higher one deals up to `deal` more and the lower one as much less, and archers and bombers above shoot up to `reach` metres farther. */
     hill: { least: 0.7, full: 3, deal: 0.25, reach: 4 },
@@ -163,7 +167,7 @@ export const CFG = {
       hopyard: { crew: 1, sec: 11, load: 3, makes: 'hops', from: null, take: 0 },
       brewery: { crew: 1, sec: 14, load: 4, makes: 'ale', from: 'hops', take: 3, also: { wood: 4 } },
       inn: { crew: 1, sec: 15, load: 0, makes: 'ale', from: 'ale', take: 3 },
-      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 9, makes: 'stone', from: null, take: 0 },
+      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 4, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
     } as Record<import('./types.ts').ArsenalShop | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn', { crew: number; sec: number; load: number; makes: Goods; from: 'wood' | 'food' | 'flour' | 'iron' | 'hops' | 'ale' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,

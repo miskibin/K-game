@@ -250,7 +250,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; 
           if (all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, textureSize(uCells, 0)))) {
             float state = texelFetch(uCells, at, 0).r;
             float line = smoothstep(0.09 - aa, 0.09 + aa, d) - smoothstep(0.30 - aa, 0.30 + aa, d);
-            vec3 tint = state > 0.75 ? vec3(1.,0.92,0.68) : vec3(1.,0.10,0.08);
+            vec3 tint = state > 0.9 ? vec3(1.,0.92,0.68) : state > 0.6 ? vec3(1.,0.66,0.05) : vec3(1.,0.10,0.08);
             diffuseColor.rgb = mix(diffuseColor.rgb, tint, step(0.1, state) * 0.50 * line);
           }
         }` : opt.rooted ? `#include <color_fragment>

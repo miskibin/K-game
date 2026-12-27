@@ -903,12 +903,11 @@ export class Warlord {
     if ((st.arms ?? 0) < 2 && (st.iron ?? 0) < CFG.siege.jobs.smithy.take) return 'iron';
     return (st.bread ?? 0) < plan.loaves || (st.gold ?? 0) > plan.target * 2 && (st.bread ?? 0) < plan.loaves * 3 ? 'bread' : null;
   }
-  /** Timber put aside for the first extension of the castle and then for the market. Without them gold piles up and buys nothing. */
+  /** Timber put aside for the first extension of the castle. */
   private saving(s: Snapshot, own: Snapshot['towers']) {
     const c = CFG.siege.civic, plan = c.bot;
     if (this.level === 'easy' || !s.council || s.time < plan.save || this.war || this.siege.most >= CFG.bots.negotiation.force) return 0;
-    if (!s.castle) return (s.stock.gold ?? 0) >= c.upgrades[0].gold! && (s.stock.stone ?? 0) >= c.upgrades[0].stone! ? c.upgrades[0].wood! : 0;
-    return own.some(t => t.kind === 'market') || (s.stock.gold ?? 0) < plan.idle ? 0 : priceOf('market',0).wood!;
+    return !s.castle && (s.stock.gold ?? 0) >= c.upgrades[0].gold! && (s.stock.stone ?? 0) >= c.upgrades[0].stone! ? c.upgrades[0].wood! : 0;
   }
   private nextWorkshop = 0;
   private armyIndustry(s:Snapshot, own:Snapshot['towers'], out:Order[]) {
@@ -1025,7 +1024,7 @@ export class Warlord {
       return true;
     }
     const easy = this.level === 'easy';
-    if (!s.tradeWait && has('market')) {
+    {
       const need = easy ? st.food < plan.low ? 'food' : cost && (st.stone ?? 0) < cost.stone! ? 'stone' : (st.bread ?? 0) < plan.bread ? 'bread' : null : this.shortage(s, cost);
       const keep = need === 'food' || (!easy && (need === 'bread' || need === 'wood')) ? 0 : (cost?.gold ?? plan.reserve);
       if (need && gold >= c.prices[need][1] + keep) out.push({t:'trade',good:need,buy:true});
@@ -1035,11 +1034,10 @@ export class Warlord {
       else if (!easy && gold < plan.target && (st.arms ?? 0) > plan.spare) out.push({t:'trade',good:'arms',buy:false});
     }
     if (s.time < plan.start || !has('bakery') || own.some(t=>t.built<1 && !isWall(t.kind))) return false;
-    // Gold is worth nothing without a market.
-    const first = !easy && gold >= plan.idle && s.castle >= (c.requires.market ?? 0);
-    for (const kind of first ? ['market','orchard','hopyard','brewery','inn'] as const : ['orchard','market','hopyard','brewery','inn'] as const) {
+    // Bots trade by hand, so a market, which only spares the clicks, is of no use to them.
+    for (const kind of ['orchard','hopyard','brewery','inn'] as const) {
       if (has(kind)) continue;
-      if (s.castle < (c.requires[kind] ?? 0) || st.wood < priceOf(kind,0).wood! + (first && kind === 'market' ? 0 : plan.reserve)) break;
+      if (s.castle < (c.requires[kind] ?? 0) || st.wood < Math.max(priceOf(kind,0).wood!, kind === 'orchard' ? 0 : plan.brew) + plan.reserve) break;
       const at = this.replacement(kind,this.to(-16,-26),s);
       if (at) {
         out.push({t:'build',ids:[],what:kind,x:at.x,z:at.z});
@@ -1161,7 +1159,7 @@ export class Warlord {
       dist(r,CASTLES[this.foe])<CFG.bots.siegePlan.stand);
     const battery = this.prepareBattery(s);
     const artillery = s.units.filter(u=>u.role==='catapult').length + s.queue.filter(q=>q.role==='catapult').length;
-    if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= cost.gold! && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
+    if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= (cost.gold ?? 0) && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
         s.stock.wood + (s.flow?.wood ?? 0) >= cost.wood! &&
         !s.foes.some(f => dist(f,CASTLES[this.side]) < way.meet) &&
         (s.stock.stone ?? 0) >= cost.stone! && artillery < (battery ? CFG.siege.catapult.limit : 1)) {
@@ -1191,6 +1189,7 @@ export class Warlord {
     }
     const next=FIGHT.filter(r=>r!=='templar')
       .filter(r=>!hire[r as 'knight'].arms || (s.stock.arms??0)>=1)
+      .filter(r=>(s.stock.gold??0)>=(hire[r as 'rider'].gold??0))
       .filter(r=>!poor || (enlist(r as Buyable,s.stock).cost.wood??0)<10)
       .filter(r=>can(r as Buyable))
       .sort((a,b)=>(n(a)+1)/wish[a]!-(n(b)+1)/wish[b]!)[0];

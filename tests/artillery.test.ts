@@ -28,7 +28,7 @@ test('buying checks the queue and live cap atomically, charges stone, and is for
   s.stock[0].wood=300; s.stock[0].stone=0;
   buy(); assert.equal(s.queue[0].length,0); assert.equal(s.stock[0].wood,300);
   s.stock[0].stone=150;buy();buy();buy();
-  assert.equal(s.queue[0].length,2);assert.equal(s.stock[0].stone,70);assert.equal(s.stock[0].wood,130);
+  assert.equal(s.queue[0].length,2);assert.equal(s.stock[0].stone,150-2*CFG.siege.hire.catapult.stone!);assert.equal(s.stock[0].wood,130);
   run(s,120); buy();assert.equal(s.queue[0].length,0);
   assert.equal(s.view(0).units.filter(u=>u.role==='catapult').length,2);
   assert.ok(parse(JSON.stringify({m:'order',o:{t:'buy',role:'catapult'}})));

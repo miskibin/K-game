@@ -102,7 +102,7 @@ test('the owner sees his income and what a workplace waits for', () => {
 });
 
 test('every further hut costs more', () => {
-  const s = world(), spent = () => 2000 - s.stock[0].wood; s.order(0, { t: 'build', what: 'hut', ids: [], x: -140, z: -136 }); const a = spent(); s.order(0, { t: 'build', what: 'hut', ids: [], x: -128, z: -136 }); assert.equal(a, S.cost.hut.wood); assert.equal(spent() - a, S.cost.hut.wood + S.dearer.hut!);
+  const s = world(), spent = () => 2000 - s.stock[0].wood; s.order(0, { t: 'build', what: 'hut', ids: [], x: -140, z: -136 }); const a = spent(); s.order(0, { t: 'build', what: 'hut', ids: [], x: -128, z: -136 }); assert.equal(a, 0); assert.equal(spent() - a, S.cost.hut.wood + S.dearer.hut!);
 });
 
 test('stone comes from the quarry and pays for strong walls; buildings mend themselves', () => {
@@ -377,4 +377,14 @@ test('losing a kingdom unlocks new beds, including after loading a four-seat sav
   loaded.add(0, 'cottage', { x: x + 12, z }).built = 1;
   assert.equal(loaded.limit(0), 100);
   assert.ok(full(loaded));
+});
+
+test('a kingdom without a hut always gets one for nothing, and it is worth nothing when taken down', () => {
+  const s = world(), hut = (x: number) => s.order(0, { t: 'build', what: 'hut', ids: [], x, z: -136 }), mine = () => s.units.filter((u) => u.alive && u.side === 0 && u.role === 'hut');
+  s.stock[0].wood = 0; hut(-140); assert.equal(mine().length, 1); hut(-128); assert.equal(mine().length, 1);
+  s.order(0, { t: 'raze', id: mine()[0].id }); assert.equal(mine().length, 0); assert.equal(s.stock[0].wood, 0);
+  hut(-140); s.order(0, { t: 'undo' }); assert.equal(mine().length, 0); assert.equal(s.stock[0].wood, 0);
+  hut(-140); mine()[0].built = 1; s.order(0, { t: 'raze', id: mine()[0].id }); assert.equal(s.stock[0].wood, 0);
+  hut(-140); s.stock[0].wood = 100; hut(-128); const paid = 100 - s.stock[0].wood; assert.ok(paid > 0);
+  s.order(0, { t: 'raze', id: mine()[1].id }); assert.ok(s.stock[0].wood <= 100);
 });

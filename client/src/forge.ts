@@ -109,7 +109,7 @@ export class Forge {
     const lack = (c: Partial<Stock>) => { for (const k of COINS) { const d = (c[k] ?? 0) - (s.stock[k] ?? 0); if (d > 0) return tr('Brakuje: {what} {n}', { what: T.GOODS[k][0].toLowerCase(), n: d }); } return null; };
     if (g.siege) this.found(g);
     if (g.siege) for (const k of Object.keys(KEY) as Place[]) {
-      const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood); if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;
+      const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood), gift = S.gift.includes(k) && !p.wood; if (gift !== !!c.em.dataset.gift && S.gift.includes(k)) { const em = gift ? el('em', { 'data-gift': '1' }, tr('za darmo')) : price(p); c.em.replaceWith(em); c.em = em; } if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;
       if(isArsenal(k) || isStore(k)) {
         c.b.classList.toggle('owned',n>0);
         if(n){ set(c,null); c.b.classList.remove('on'); continue; }

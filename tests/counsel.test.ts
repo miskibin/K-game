@@ -32,7 +32,7 @@ test('the advisor says what is missing and leaves out what is under way', () => 
   assert.equal(t.ask({ limit: 5 }).icon, 'cottage'); t.put('cottage', C.x + 30, C.z + 30).built = 0.4; assert.notEqual(t.ask({ limit: 5 }).icon, 'cottage');
   t.s.stock[0].bread = 100; const queue = Array.from({ length: 12 }, () => ({ role: 'spear' as const, left: 5 })); assert.notEqual(t.ask({ queue }).icon, 'knight');
   Object.assign(t.s.stock[0], S.civic.upgrades[0]); assert.equal(t.ask({ queue }).icon, 'fort');
-  const poor = town(); poor.s.stock[0].wood = 0; const v = poor.s.view(0); assert.match(plan({ ...v, towers: v.towers.filter((q) => q.kind === 'barn' || q.kind === 'depot') }, () => false, CASTLES[1]).why!, /^Brakuje: drewno/);
+  const poor = town(); poor.s.stock[0].wood = 0; const v = poor.s.view(0); assert.match(plan({ ...v, towers: v.towers.filter((q) => q.kind === 'barn' || q.kind === 'depot' || q === v.towers.find((h) => h.kind === 'hut')) }, () => false, CASTLES[1]).why!, /^Brakuje: drewno/);
 });
 
 test('villages of allies are left alone', () => {

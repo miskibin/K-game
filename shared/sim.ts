@@ -180,7 +180,7 @@ export class Sim {
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
-    if (o.t === 'develop' || o.t === 'policy' || o.t === 'trade' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (o.t === 'develop' || o.t === 'policy' || o.t === 'trade' || o.t === 'standing' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {
@@ -463,7 +463,7 @@ export class Sim {
       }
       if (ahead & ~HARD) {
         // A wall in the way: break it, then carry on.
-        const w = this.units.filter((q) => q.alive && (q.role === 'wall' || q.role === 'gate') && !this.friend(q.side, u.side) && dist(q, u) < 5).sort((a, b) => dist(a, u) - dist(b, u))[0];
+        const w = this.units.filter((q) => q.alive && (q.role === 'wall' || q.role === 'gate') && !this.friend(q.side, u.side) && dist(q, u) < 9).sort((a, b) => dist(a, u) - dist(b, u))[0];
         if (w && u.target !== w) { u.after = u.target; u.target = w; u.auto = false; u.path = []; u.repath = 0; return moved; }
       }
       if (d <= left) { u.x = p.x; u.z = p.z; u.path.shift(); left -= d; moved += d; }

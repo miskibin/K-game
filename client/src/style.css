@@ -281,6 +281,14 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .civic-lots .lot-head { color:#783c1b; font-size:11px; }
 .lot-head span:not(:first-child) { justify-content:center; }
 .civic-lots button { height:27px; font-size:12px; }
+.civic-lots.auto>div { grid-template-columns:minmax(0,1fr) 11% 25% 25%; }
+.civic-lots.auto .by-hand,.civic-lots:not(.auto) .by-itself { display:none; }
+.stepper { display:grid; grid-template-columns:22px 1fr 22px; align-items:center; }
+.stepper button { font-size:15px; line-height:1; }
+.civic-lots.idle .stepper { opacity:.62; }
+.trade-mode { display:flex; gap:4px; margin-bottom:6px; }
+.trade-mode button { flex:1; height:27px; border:1px solid #946233; border-radius:4px; background:linear-gradient(#ffebbb,#e0af69); font-size:12px; }
+.trade-mode button[aria-pressed=true] { background:var(--vine); border-color:#45311a; color:#fff5ce; }
 .civic-lots button i { width:16px; height:16px; }
 .civic-lots button:disabled { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
 .civic-lots button:disabled i { opacity:.58; }

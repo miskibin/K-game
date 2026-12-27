@@ -51,6 +51,8 @@ export interface P { x: number; z: number }
 /** Intentions a client may send. Everything is validated on the server. */
 export type Rate = 0 | 1 | 2;
 export type Commodity = Exclude<Goods,'gold' | Equipment>;
+/** What a market does on its own: it buys while there is less than `buy` and sells what lies above `sell`. */
+export type Standing = Partial<Record<Commodity, { buy: number; sell: number | null }>>;
 export interface Council { tax: Rate; ration: Rate; mood: number; target: number; served: boolean; varied: boolean }
 export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', 'post'] as const;
 export type VillageWork = typeof VILLAGE_WORKS[number];
@@ -58,6 +60,7 @@ export interface Improvement { kind: VillageWork; left: number }
 export type Order =
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }
+  | { t: 'standing'; good: Commodity; buy: number; sell: number | null }
   | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean; formation?: { angle: number; files: number } }
   | { t: 'patrol'; ids: number[]; x: number; z: number }
   | { t: 'rally'; point: P | null }
@@ -166,7 +169,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
@@ -206,7 +209,7 @@ export interface Snapshot {
   teams?: number[]; traitors?: Side[]; offers?: Offer[];
   accords?: Accord[]; proposalWait?: number;
   /** Siege only: how much of each kind of goods comes in or goes out in a minute, without purchases. */
-  council?: Council; tradeWait?: number;
+  council?: Council; /** What his own market was told. */ deals?: Standing;
   flow?: Record<Goods, number>;
   /** Siege only: own and allied dachshunds that are out defending their ruler. Those of rivals are among `foes`. */
   dogs?: Foe[];

@@ -158,7 +158,7 @@ test('a first battery needs evidence of fortification and an escort',()=>{
     if(escort) s.add(0,'ram',CASTLES[0]);
     s.add(0,'barracks',CASTLES[0]).built=1;
     const v=s.view(0);
-    v.castle=2;v.time=280;v.free=3;v.limit=45;v.stock.wood=140;v.stock.stone=60;
+    v.castle=2;v.time=280;v.free=3;v.limit=45;v.stock.wood=140;v.stock.stone=CFG.siege.hire.catapult.stone!;
     if(wall) v.towers.push(shop(at(CASTLES[1],-30),'tower'));
     return bot.think(v).find(o=>o.t==='buy')?.role;
   };
@@ -325,18 +325,18 @@ test('recruits do not run one by one after a storm already under way',()=>{
   assert.ok(home>2);
 });
 
-test('gold buys what the recruits lack, and a rich ruler saves timber for the market',()=>{
+test('gold buys what the recruits lack, with a market or without',()=>{
   const plan=CFG.siege.civic.bot;
-  const court=(level:'easy'|'normal',market:boolean)=>{
+  const court=(level:'easy'|'normal')=>{
     const {s}=setup('baron','realm',9), bot=new Warlord(0,level,()=>0.5,[0,1],'baron','realm');
-    for(const [kind,d] of [['barracks',14],['bakery',22],...(market?[['market',30]]:[])] as ['barracks',number][]) s.add(0,kind,at(CASTLES[0],d)).built=1;
+    for(const [kind,d] of [['barracks',14],['bakery',22]] as ['barracks',number][]) s.add(0,kind,at(CASTLES[0],d)).built=1;
     const v=s.view(0);
     v.time=900;v.castle=1;v.free=6;v.people=30;v.limit=45;v.foes=[];
     Object.assign(v.stock,{food:150,wood:20,stone:150,bread:60,gold:400,arms:0,iron:20});
     return {v,bot};
   };
   const lots=(level:'easy'|'normal',stock:object)=>{
-    const {v,bot}=court(level,true); Object.assign(v.stock,stock);
+    const {v,bot}=court(level); Object.assign(v.stock,stock);
     return bot.think(v).filter(o=>o.t==='trade').map(o=>(o.buy?'+':'-')+o.good);
   };
   assert.deepEqual(lots('normal',{}),['+wood']);
@@ -344,12 +344,6 @@ test('gold buys what the recruits lack, and a rich ruler saves timber for the ma
   assert.deepEqual(lots('normal',{gold:0,stone:plan.rubble+1,wood:plan.timber}),['-stone']);
   // The easy one does not know that.
   assert.deepEqual(lots('easy',{}),[]);
-  const hires=(gold:number)=>{
-    const {v,bot}=court('normal',false); Object.assign(v.stock,{gold,wood:60});
-    return bot.think(v).filter(o=>o.t==='buy').map(o=>o.role);
-  };
-  assert.ok(hires(0).length>0);
-  assert.deepEqual(hires(400),[]);
 });
 
 test('flour that nobody bakes asks for another bakery before anything else',()=>{
