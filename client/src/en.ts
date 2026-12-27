@@ -1,5 +1,6 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Podgląd postaci': 'Character preview', 'Obróć w lewo': 'Rotate left', 'Obróć w prawo': 'Rotate right', 'Kaptur': 'Hood',
   'Planowanie · budowa ruszy po dostawie drewna': 'Planning · work starts when timber arrives',
   'Planowanie wyłączone': 'Planning off',
   'Planowanie': 'Planning',

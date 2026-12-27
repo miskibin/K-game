@@ -1,9 +1,10 @@
+import { landscape } from './turf.ts';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const DEPTH = /* glsl */ `uniform sampler2D tDepth; uniform vec2 uClip; uniform vec2 uTan;
+const DEPTH = /* glsl */ `uniform sampler2D tDepth; uniform bool uLandscape; uniform vec2 uClip; uniform vec2 uTan;
   float eye(vec2 uv) { float d = texture2D(tDepth, uv).r; return uClip.x * uClip.y / (uClip.y - d * (uClip.y - uClip.x)); }
   bool inside(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }
   vec3 place(vec2 uv) { float z = eye(uv); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
@@ -15,6 +16,7 @@ const NOISE = /* glsl */ `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.
 const FOCUS = /* glsl */ `uniform float uFocus, uBlur; float blurOf(float z) {
     // Keep the entire playing field in focus; only very near/far scenery gets lens blur.
     float d = (z - uFocus) / max(uFocus, 1.0);
+    if (uLandscape && d > 0.0) return smoothstep(0.34, 1.08, d) * uBlur;
     return sign(d) * smoothstep(0.45, 1.15, abs(d)) * uBlur;
   }`;
 const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
@@ -41,7 +43,7 @@ export class Post {
     this.shade = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.mixed = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false });
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.48, 1.15);
     (this.bloom.highPassUniforms as Record<string, THREE.IUniform>).smoothWidth.value = 0.25;
-    const depth = { tDepth: { value: this.scene.depthTexture }, uClip: this.clip, uTan: this.tan }, light = { uCam: this.cam, uSunDir: this.sunDir, uTime: this.time, uDusk: this.dusk };
+    const depth = { uLandscape: landscape, tDepth: { value: this.scene.depthTexture }, uClip: this.clip, uTan: this.tan }, light = { uCam: this.cam, uSunDir: this.sunDir, uTime: this.time, uDusk: this.dusk };
     // Half size: red keeps contact shade, green short shadows, blue the light that hangs in the air.
     this.ao = quad(/* glsl */ `varying vec2 vUv; uniform vec2 uHalf, uPx; uniform mat4 uCam, uSunBox; uniform vec3 uSunDir; uniform float uTime, uHasSun, uThick, uGloom; ${DEPTH} ${NOISE}
       #ifdef ULTRA
@@ -147,13 +149,21 @@ export class Post {
             vec3 fine = normalize(vec3(g.x * 0.5, 1.0, g.y * 0.5));
             c += vec3(1.0, 0.80, 0.55) * pow(max(0.0, dot(h, fine)), 200.0) * wet * 1.2 * (1.0 - uGloom) * s.g;
           }
-          c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * 0.20;
+          // Deepen contact at feet and eaves using the existing occlusion and
+          // shadow samples. Leave reflections and dusk light alone.
+          float daylight = uLandscape ? (1.0 - wet) * (1.0 - uDusk) * (1.0 - uGloom) : 0.0;
+          c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * (0.20 + 0.11 * daylight);
+          s.r *= 1.0 - (1.0 - s.r) * 0.93 * daylight;
         #endif
         c *= mix(vec3(0.52, 0.50, 0.57), vec3(1.0), s.r);
         float low = exp(-max(0.0, q.y + 1.0) * 0.22), away = smoothstep(uFar * 0.95, uFar * 2.8, z);
         float haze = clamp(away * (0.1 + low * 0.14) + uThick * (0.12 + 0.4 * low) * smoothstep(uFar * 0.7, uFar * 1.5, z) + uThick * low * 0.1, 0.0, 0.9); if (z > uClip.y * 0.97) haze = uThick * 0.6;
         c = mix(c, uHaze, haze);
         #ifdef ULTRA
+          // Sunlit air lifts the distant tree line. Keep wet surfaces,
+          // buildings near the focus plane and the sky out of this blend.
+          float veil = smoothstep(1.04, 1.96, z / uFar) * daylight;
+          if (z < uClip.y * 0.97) c = mix(c, vec3(.69,.61,.54), .115 * veil);
           vec3 warm = mix(vec3(1.0, 0.86, 0.67), vec3(0.98, 0.66, 0.52), uDusk);
           if (z < uClip.y * 0.97) c = mix(c, warm * 0.65, s.b * 0.20);
         #endif
@@ -192,7 +202,7 @@ export class Post {
         vec3 past = clamp(old(uv), max(vec3(0.0), m1 - dev), m1 + dev);
         gl_FragColor = vec4(wild(clamp(mix(past, now, k), vec3(0.0), vec3(0.995))), depth);
       }`, { ...depth, tColor: { value: this.mixed.texture }, tPast: { value: this.past[0].texture }, uPx: this.px, uCam: this.cam, uBefore: this.before, uFresh: this.fresh });
-    // High and Ultra use the same lens and focus band; Ultra only increases sample quality.
+    // The downsample and composite passes use the same focus band.
     this.near = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor; uniform vec2 uPx; ${DEPTH} ${FOCUS}
       void main() {
         float z = eye(vUv), b = blurOf(z), w = 0.0; vec3 c = vec3(0.0);
@@ -247,6 +257,20 @@ export class Post {
         // Cold shade against warm light.
         vec3 shade = mix(vec3(0.94, 0.99, 1.07), vec3(0.95, 0.94, 1.12), uDusk), light = mix(vec3(1.06, 1.01, 0.94), vec3(1.08, 0.98, 0.94), uDusk); c *= mix(mix(shade, vec3(0.97, 1.0, 1.05), uGloom * 0.5), light, smoothstep(0.04, 0.55, l));
         c = clamp(c, 0.0, 1.0); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.15);
+        #ifdef ULTRA
+          if (uLandscape) {
+            float sun = (1.0 - uGloom) * (1.0 - uDusk);
+            // Keep the shadows plum, the highlights creamy and the heraldic
+            // blues deep. Compress vivid reds and yellows before the vignette.
+            float value = dot(c, L);
+            float blue = smoothstep(.08, .42, c.b - c.r);
+            float amber = smoothstep(.10, .54, c.r - c.b);
+            vec3 print = mix(c, vec3(value), .04 + .10 * amber);
+            print *= mix(vec3(1.025,1.005,.974), vec3(.88,.81,.89), blue);
+            print += vec3(.032,.016,.028) * (1.0 - smoothstep(.04,.44,value));
+            c = mix(c, print, sun);
+          }
+        #endif
         c *= 1.0 - smoothstep(0.12, 0.85, dot(mid, mid) * 1.7) * 0.10;
         // A still dither hides banding. Moving grain made the picture tingle.
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += grain / 255.0; gl_FragColor = vec4(c, 1.0);

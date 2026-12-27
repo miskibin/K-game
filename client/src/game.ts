@@ -37,6 +37,7 @@ import { BUILT, Sim } from '../../shared/sim.ts';
 import { Tower, shape as towerShape } from './world/tower.ts';
 import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
+import { Spacing } from './world/spacing.ts';
 import { height, standY } from './world/terrain.ts';
 import { isArsenal, isEquipment, isShop, kept, roomFor } from '../../shared/siege.ts';
 import { isStore } from './world/stores.ts';
@@ -102,6 +103,7 @@ export class Game {
   onHoverPrint: ((king: boolean) => void) | null = null;
   /** Placing a tower: follows the cursor until a click. */
   placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick = { id: 0, t: 0 };
+  private spacing = new Spacing();
   private actors = new Map<string, Actor>(); private dying: Actor[] = [];
   private clock = 0; private side: Side; private lastEvent: P | null = null; private keys = new Set<string>();
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false }; private drag: { x: number; y: number; on: boolean; turn: boolean } | null = null; private pan: { x: number; y: number; x0: number; y0: number; moved: boolean; order: boolean; turn: boolean; from?: P; button: number } | null = null; private leftAt = 0;
@@ -417,7 +419,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const s = this.snap; if (!s) return; this.settle();
     this.clock += dt; const want = s.time - DELAY; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
     this.steer(dt);
-    for (const a of this.actors.values()) this.animate(a, dt);
+    const camera = this.stage.cam, range = camera.d * 1.1 + 18;
+    for (const a of this.actors.values()) {
+      this.animate(a, dt);
+      const f = a.fig;
+      if (this.siege && f instanceof Figure && f.fall < 0 && a.lift < .5 &&
+          Math.abs(a.x-camera.x) < range && Math.abs(a.z-camera.z) < range) {
+        this.spacing.add(a, f.role === 'king', !!(a.duty?.at || a.path?.length || a.skit), f.mode === 'fight');
+      }
+    }
+    if (this.siege) this.spacing.resolve(standY);
     this.dying = this.dying.filter((a) => { a.gone += dt; a.fig.update(dt); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
     this.damage?.update(dt);
     this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.dote(dt); this.aimTower(); this.thread();
@@ -459,7 +470,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private yards(dt: number) {
     const cam = this.stage.cam, on = new Set<Piece>();
     for (const { t, v } of this.keeps.values()) if (v.kind === 'barracks' && v.built >= 1 && t instanceof Piece) {
-      on.add(t); let d = this.drills.get(t); if(d && d.extended!==!!v.level){d.dispose();d=undefined} if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { if (cam.d >= 135) return; const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) { const q = onPlot({ ...v, ...p }, -1.7, 0); this.stage.fx.burst(q.x, q.z, '#e0c27c', 2, 2.5); } } })));
+      on.add(t); let d = this.drills.get(t); if(d && d.extended!==!!v.level){d.dispose();d=undefined} if (!d) this.drills.set(t, (d = new Drill(t, v.side, v, (task, p) => { if (cam.d >= 135) return; const n = this.near(p); if (task === 'shoot') this.sfx.practise(n); else { this.sfx.clack(n); if (cam.d < 90) { this.stage.fx.burst(p.x, p.z, '#e0c27c', 2, 2.5); } } })));
       let danger = false; for (const a of this.actors.values()) if (dist(a, v) < 20 && (a.fig.mode === 'fight' || (!isBeast(a.fig.role as Role) && !this.friend(a.fig.side as Side) !== !this.friend(v.side)))) { danger = true; break; }
       d.update(dt, cam, danger, v.side === this.side && !!this.snap?.queue.length);
     }

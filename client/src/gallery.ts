@@ -1,3 +1,4 @@
+import { Drill } from './world/drill.ts';
 /** Every model on one stand, for whoever changes them: `npm run dev`, then /gallery.html. Not part of the build. */
 import { CFG } from '../../shared/config.ts';
 import { STORES } from '../../shared/types.ts';
@@ -20,7 +21,7 @@ import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
 import { height } from './world/terrain.ts';
-import { TREES } from './world/nature.ts';
+import { treeModels } from './world/nature.ts';
 import { shape } from './world/tower.ts';
 import { CURIOS } from './world/curios.ts';
 import { scenes } from './world/scenes.ts';
@@ -37,6 +38,12 @@ const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'wi
 /** A workshop with its people at work, just as a match shows it. */
 function shop(kind: Piece['kind'], crew: number, side: Side, level = 0): [number, number, number] {
   const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, level, rot: 0, built: 1, hp: 1 } as unknown as TowerView, hands: (Hand & { ox: number; oz: number })[] = []; let time = 0; p.set(level, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));
+  if (kind === 'barracks') {
+    const drill = new Drill(p, side, { x: 0, z: 0, kind, rot: 0, level }, () => {});
+    const view = { x: 0, z: 0, d: 32 };
+    live.push({ root: p.root, update: dt => drill.update(dt, view, false, true), hide: () => drill.dispose() });
+    return [level ? 3.8 : 2.4, level ? 37 : 32, 0.52];
+  }
   for (let i = 0; i < crew; i++) {
     const f = new Figure(side);
     f.role = 'peasant'; f.kind = i + 1; f.plain = true; f.own = true; f.masked = false; f.mode = 'work'; f.trade = 'none'; f.show();
@@ -89,9 +96,9 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
   rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },
   spears: () => { row([0.3, 1.2, 2.2, 3.4], 3.4, (a, x) => { const f = new Figure(Math.abs(Math.round(x)) % 4 as Side); f.role = 'spear'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = a; f.show(); live.push(f); }); return [2.2, 14, 0.12]; },
-  people: () => { people(); return [1.7, 14, 0.12]; }, red: () => { people(0.3, 1); return [1.7, 14, 0.12]; }, backs: () => { people(Math.PI + 0.4); return [1.7, 14, 0.12]; },
-  looks: () => { row([0, 1, 2, 3], 2.6, (v, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = v; f.trade = 'none'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.3; f.show(); live.push(f); }); return [1.7, 10, 0.12]; },
-  work: () => { row(['chop', 'saw', 'scythe', 'pickup', 'reach', 'mine', 'build', 'sweep', 'warm', 'sit', 'talk'] as const, 2.7, (t, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.mode = 'work'; f.task = t; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 22, 0.12]; },
+  people: () => { people(); return [1.7, 35, 0.12]; }, red: () => { people(0.3, 1); return [1.7, 35, 0.12]; }, backs: () => { people(Math.PI + 0.4); return [1.7, 35, 0.12]; },
+  looks: () => { row([0, 1, 2, 3], 2.6, (v, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = v; f.trade = 'none'; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.3; f.show(); live.push(f); }); return [1.7, 13, 0.12]; },
+  work: () => { row(['chop', 'saw', 'scythe', 'pickup', 'reach', 'mine', 'build', 'sweep', 'warm', 'sit', 'talk'] as const, 2.7, (t, x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.mode = 'work'; f.task = t; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 36, 0.12]; },
   queens: () => { row([0, 1, 2, 3, 4, 5], 2.6, (e, x) => { const s = dress({ skin: [7, 4, 2, 0, 5, 1][e], trim: e % 5, hair: e, extra: e, queen: true }); for (const [role, z] of [['king', 0], ['knight', -2.6], ['witch', -5.2], ['archer', -7.8]] as const) { const f = new Figure(0, s); f.role = role; f.own = true; f.root.position.set(x, 0, z); f.heading = f.root.rotation.y = 0.25; f.show(); live.push(f); } }); return [1.6, 20, 0.3]; },
   loads: () => { row([['iron', false], ['arms', false], ['wood', false], ['wood', true], ['food', false], ['food', true], ['stone', false], [null, false], [null, true]] as const, 2.7, ([l, b], x) => { const f = new Figure(0); f.role = 'peasant'; f.kind = Math.abs(Math.round(x)) % 4; f.load = l; f.sawn = b; f.trade = l === 'food' ? (b ? 'none' : 'scythe') : b ? 'pick' : 'axe'; f.moving = 4.4; f.own = true; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [1.6, 16, 0.12]; },
   beasts: () => { for (const [i, b] of ([[-96, -66], [40, -84], [100, 62]] as const).entries()) { const at = { x: b[0], z: b[1] }; for (const k of ['wolf', 'troll'] as const) { const f = new Beast(k, at); f.root.position.set((i - 1) * 7 + (k === 'wolf' ? 3 : 0), 0, k === 'wolf' ? 1.5 : 0); f.heading = f.root.rotation.y = 0.5; f.show(); live.push(f); } } return [2.8, 24, 0.12]; },
@@ -100,13 +107,13 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
   ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
-  siege: () => { row(['king', 'knight', 'templar', 'thief', 'spear', 'peasant'] as Role[], 2.8, (role, x) => { const f = new Figure(1); f.role = role; f.own = true; f.masked = false; f.mode = 'fight'; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 1.2; f.show(); let t = 0; live.push(f, { root: f.root, update: (dt) => { if ((t -= dt) < 0) { t = 1.3; f.strike('blade', 0.4, true); } } }); }); return [1.6, 17, 0.12]; },
+  siege: () => { row(['king', 'knight', 'templar', 'thief', 'spear', 'peasant'] as Role[], 2.8, (role, x) => { const f = new Figure(1); f.role = role; f.own = true; f.masked = false; f.mode = 'fight'; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 1.2; f.show(); let t = 0; live.push(f, { root: f.root, update: (dt) => { if ((t -= dt) < 0) { t = 1.3; f.strike('blade', 0.4, true); } } }); }); return [1.6, 23, 0.12]; },
   dogs: () => { row(['stand', 'sit', 'lie', 'sleep', 'belly', 'dig', 'bark', 'bow', 'sniff', 'sulk', 'shake', 'beg', 'scratch', 'stretch'] as Trick[], 2, (t, x) => { const i = Math.round(x / 2 + 6.5), q = new Dachshund(COATS[i % 4], 1.25, { side: WILD, plain: true, collar: '#4a9a8a' }); q.trick = t; q.root.position.set((i % 7 - 3) * 2.2, 0, i < 7 ? -1.6 : 1.4); q.face(0.8); q.show(); live.push(q); }); return [0.7, 15, 0.3]; },
   pack: () => { row([0, 1, 2, 3, 4, 5, 6], 2.3, (i, x) => { const q = defender(0, i); q.root.position.set(x, 0, 0); q.face(1.1); q.show(); if (i === 1) q.moving = 2; if (i === 2) q.moving = 7; if (i === 3) q.mode = 'fight'; if (i === 4) q.mode = 'work'; if (i === 5) q.surface(); if (i === 6) q.fall = 0; live.push(q); }); return [0.7, 15, 0.25]; },
   yard: () => { const p = new Piece(0, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([4, 0]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
   ward: () => { const p = new Piece(1, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([1, 3]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
   birds: () => { row([0, 1, 2, 0, 1, 2], 1.1, (k, x) => { const q = new Bird(k, 3), i = Math.round(x / 1.1 + 2.5); q.root.position.set(x, 1, 0); q.root.rotation.y = 0.7; q.show(); live.push({ root: q.root, update: (dt) => { if (i < 3) q.sit(dt, performance.now() / 1000); else q.fly(dt, i === 5 ? -2 : 2); }, hide: () => q.hide() }); }); return [0.5, 7, 1]; },
-  trees: () => { row(TREES, 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },
+  trees: () => { row(treeModels(true), 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),

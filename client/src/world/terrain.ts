@@ -1,3 +1,4 @@
+import { landscape, turf } from './turf.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
@@ -31,17 +32,37 @@ function mottled(mat: THREE.MeshLambertMaterial) {
   mat.onBeforeCompile = (s, r) => {
     base.call(mat, s, r);
     s.uniforms.uWear = wearMap;
-    s.fragmentShader = 'uniform sampler2D uWear;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+    s.uniforms.uLandscape = landscape;
+    s.uniforms.uTurf = turf;
+    s.fragmentShader = 'uniform sampler2D uWear, uTurf; uniform bool uLandscape;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
         float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
-        float mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
-        paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
+        float mot, fleck = 0.0;
+        if (uLandscape) {
+          // Keep the strokes anchored to the earth. Rotate the larger sampling
+          // grid so tufts and patches don't form a repeating checkerboard.
+          vec2 uv = vW.xz / 14.0;
+          vec2 field = texture2D(uTurf, uv).rg - 0.5;
+          float drift = texture2D(uTurf, mat2(0.8, 0.6, -0.6, 0.8) * uv / 3.7).r - 0.5;
+          fleck = field.g * close3;
+          mot = (patchNoise - 0.5) * 0.5 + (grain - 0.5) * 0.3 * close3 + fleck * 0.28;
+          float sun = (1.0 - 0.65 * uGloom) * (1.0 - 0.45 * uDusk);
+          float warmth = smoothstep(0.34, 0.94, gn(vW.xz * 0.052 + 2.8) + mot * 0.32);
+          float straw = (field.r * 1.32 + drift * 0.49) * close3;
+          vec3 grass = mix(vec3(0.49, 0.64, 0.41), vec3(1.25, 1.19, 0.51), warmth);
+          grass *= max(vec3(0.16), 1.0 + mot * 0.68 + straw * vec3(1.18, 0.90, 0.52));
+          paint *= mix(vec3(1.0), grass, green3 * sun);
+        } else {
+          mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
+          paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
+        }
         vec4 marks = texture2D(uWear, vW.xz / uLand + 0.5);
         float traffic = max(marks.r, marks.g);
         // Break up the edges with the existing grass grain. Keep stone and snow visible.
-        float dirt = smoothstep(0.06, 0.88, traffic + mot * 0.76 - 0.035);
+        float dirt = smoothstep(0.06, 0.88, traffic + mot * (uLandscape ? 0.55 : 0.76) - 0.035);
         float dust = marks.b * 2.0 - 1.004;
         vec3 soil = vec3(0.36, 0.211, 0.102) * (0.83 + mot * 0.54 + 0.18 * patchNoise);
+        if (uLandscape) soil *= vec3(1.19, 1.04, 0.65) * (1.0 + fleck * 0.20);
         soil *= 1.0 - 0.38 * uWet;
         soil *= 1.0 + min(dust, 0.0) * 0.85;
         soil += vec3(0.43, 0.345, 0.21) * max(dust, 0.0) * (grain + 0.37);

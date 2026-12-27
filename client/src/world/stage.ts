@@ -30,6 +30,7 @@ import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
 import { Butterflies, buildDetails } from './details.ts';
 import { Outposts } from './outposts.ts';
+import { landscape, setLandscape } from './turf.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
@@ -139,13 +140,13 @@ export class Stage {
     this.spot.addScaledVector(this.lx, Math.round(a / texel) * texel - a).addScaledVector(this.ly, Math.round(b / texel) * texel - b); this.sun.target.position.copy(this.spot); this.sun.position.copy(this.spot).add(SUN);
   }
   tune: Tune = { ...DEFAULTS }; get time() { return this.day; } readonly size2 = new THREE.Vector2();
-  applyTune() { const t = this.tune, a = (t.turn * Math.PI) / 180, h = (t.height * Math.PI) / 180; SUN.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(248); this.sun.shadow.intensity = t.shadow; U.uCloud.value = t.clouds; this.post.light.value = t.light; this.post.colour.value = t.colour; this.post.soften = t.blur; this.setTime(this.day); }
+  applyTune() { const t = this.tune, a = (t.turn * Math.PI) / 180, h = (t.height * Math.PI) / 180; SUN.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(248); U.uCloud.value = t.clouds; this.post.light.value = t.light; this.post.colour.value = t.colour; this.post.soften = t.blur; this.setTime(this.day); }
   /** Shows the whole land in full colour. */
   bare = false;
   /** Moves the sun: 0 is a golden afternoon, 1 is dusk. */
   setTime(k: number) {
     k = this.tune.day ?? k; this.day = k; const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899')); this.hemi.intensity = (1.62 - k * 0.32) * this.tune.sky;
+    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899'));
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
@@ -182,6 +183,7 @@ export class Stage {
   }
   resize() {
     const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.step);
+    setLandscape(OPEN, effective.tier);
     if (this.lush) this.lush.visible = effective.lush;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * effective.ratio);
     this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), effective.tier); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
@@ -249,7 +251,13 @@ export class Stage {
       // A gust stretches the cloth and makes it flutter fast instead of rolling.
       const g = gustAt(fl.cloth.position.x, fl.cloth.position.z), p = fl.cloth.geometry.attributes.position; fl.phase += dt * (4 + g * 11); for (let n = 0; n < p.count; n++) { const px = p.getX(n); p.setZ(n, Math.sin(px * (1.9 + g * 0.9) - fl.phase + i) * 0.13 * (1 - g * 0.62) * px); } p.needsUpdate = true; fl.cloth.rotation.y = -Math.atan2(U.uGust.value.y, U.uGust.value.x) * g * 0.7; fl.cloth.rotation.z = -0.05 + g * 0.08; fl.cloth.scale.x = 1 + g * 0.05;
     });
-    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value; this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun;
+    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value;
+    // Keep skylight in the shade, but favour the sun on clear afternoons.
+    const clear = landscape.value ? (1 - this.day) * (1 - gl) : 0;
+    this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.17);
+    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.17);
+    this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18));
+    this.sun.shadow.radius = 3 + 1.65 * clear;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
     const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);

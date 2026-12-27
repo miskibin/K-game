@@ -35,6 +35,40 @@ test('drill fades through the old threshold and returns on zoom-in, except durin
   assert.equal(crowd.people.size, 0);
 });
 
+test('academy recruits clear the door and strike both pads on a rotated plot', () => {
+  const pos = { x: 0, z: 0, kind: 'barracks' as const, rot: 1, level: 1 };
+  const root = new THREE.Group();
+  root.position.y = 10; // Keep terrain below the yard.
+  for (const hz of [30, 60, 120]) {
+    const swings = new Set<string>(), hits: number[] = [];
+    const home = { root, stroke(_: string, mark: number) { if (mark === 1 || mark === 2) hits.push(mark); } } as unknown as Piece;
+    const drill = new Drill(home, 0, pos, () => {});
+    try {
+      const men = [...crowd.people].filter((f): f is Figure => f instanceof Figure && !!f.recruit);
+      const tip = new THREE.Vector3();
+      for (let frame = 0; frame < hz * 19; frame++) {
+        const alarm = frame >= hz * 12 && frame < hz * 15;
+        drill.update(1 / hz, { ...pos, d: 40 }, alarm, true);
+        const visible = men.filter(f => f.root.visible);
+        if (frame === hz * 14) assert.equal(visible.length, 0);
+        if (frame === hz * 18) assert.equal(visible.length, 5);
+        for (const [i, a] of visible.entries()) for (const b of visible.slice(i + 1)) {
+          assert.ok(a.root.position.distanceTo(b.root.position) > 1, 'recruits overlap');
+        }
+        // Check the pose after update. The beat callback runs before the joints are applied.
+        for (const mark of hits) {
+          const pad = new THREE.Vector3(mark === 1 ? 1.7 : 5.5, root.position.y + 1.45, 3.63);
+          const fighter = visible.find(f => f.tip(1.3, tip, 0).distanceTo(pad) < .3);
+          assert.ok(fighter, 'dummy recoiled without a sword touching its pad');
+          swings.add(fighter.task!);
+        }
+        hits.length = 0;
+      }
+      assert.deepEqual(swings, new Set(['drill', 'slash']));
+    } finally { drill.dispose(); }
+  }
+});
+
 test('a cached pose follows movement and is invalidated even if the actor animated off screen', () => {
   const actor = new Figure(0); actor.role = 'knight'; actor.own = true; actor.show();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -94,6 +128,29 @@ test('simplification preserves winding and distinct cells beyond packed coordina
   const a = [0, 0, 0], b = [0, 0, 131072], c = [0, 1, 0];
   g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...c, ...a, ...b, ...a, ...c, ...b], 3));
   assert.deepEqual([...coarse(g, 1).attributes.position.array], [...a, ...b, ...c, ...a, ...c, ...b]);
+});
+
+test('a Siege tree keeps its own silhouette across distance and shadow passes', async () => {
+  const { treeModels, Woods } = await import('../client/src/world/nature.ts');
+  const sim = treeModels(false), near = treeModels(true), distant = treeModels(true, true);
+  // Switch back after loading both versions, as in the gallery.
+  assert.equal(treeModels(false), sim);
+  assert.notEqual(near[3], sim[3]);
+  const woods = new Woods();
+  const mesh = new THREE.InstancedMesh(near[3], new THREE.MeshBasicMaterial(), 1);
+  mesh.computeBoundingSphere();
+  woods.two(mesh, distant[3]);
+  for (const [distance, shape] of [[30,near[3]],[300,distant[3]],[30,near[3]]] as const) {
+    woods.thin(new THREE.Vector3(0, 20, distance));
+    assert.equal(mesh.geometry, shape);
+    woods.cast(true);
+    assert.ok(mesh.geometry.index);
+    assert.ok(mesh.geometry.attributes.position.count < shape.attributes.position.count);
+    woods.cast(false);
+    assert.equal(mesh.geometry, shape);
+  }
+  mesh.material.dispose();
+  mesh.dispose();
 });
 
 test('overlapping buildings clear adjacent patches and restore displaced props once on reset', async () => {
