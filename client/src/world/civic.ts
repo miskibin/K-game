@@ -35,7 +35,7 @@ function keg(g: Geo, x: number, y: number, z: number, size = 1) {
         undefined,
         0.18
       );
-      for (const h of [0.16, 0.65, 1.14]) g.cyl(h === 0.65 ? 0.57 : 0.51, h === 0.65 ? 0.57 : 0.51, 0.09, 10, hoop, 0, h, 0);
+      for (const h of [0.16, 0.65, 1.14]) g.band(h === 0.65 ? 0.57 : 0.51, 0.09, 10, hoop, 0, h, 0);
       g.cyl(0.42, 0.42, 0.04, 10, '#c38b50', 0, 1.3, 0);
       g.cyl(0.075, 0.075, 0.05, 6, dark, 0.24, 1.33, 0);
     },
@@ -44,7 +44,10 @@ function keg(g: Geo, x: number, y: number, z: number, size = 1) {
 }
 function fruit(g: Geo, x: number, y: number, z: number, tone: string) {
   g.lump(0.16, tone, x, y, z, 0.04, 0, 1.05);
-  g.lump(0.082, '#658136', x + 0.046, y + 0.155, z, 0.14, 0, 0.5);
+  // Two folds catch the light along the midrib of each leaf.
+  const a = [x, y+.14, z], b = [x+.17, y+.23, z-.045];
+  g.tri(a,b,[x+.06,y+.17,z-.091],'#548137');
+  g.tri(a,[x+.117,y+.18,z+.043],b,'#97b442');
 }
 export function crate(g: Geo, x: number, y: number, z: number, tone: string) {
   g.at(x, y, z, 0, () => {
@@ -97,9 +100,14 @@ export function garden(side: Side, hops: boolean, style: FieldStyle = 'single') 
             z + 0.19 * Math.sin(a),
             0.24,
             0,
-            0.95
+            0.95, 0.12, true
           );
-          if (i % 3 === 0) g.lump(0.135, '#ddda67', x + 0.16 * Math.cos(a), y - 0.09, z + 0.43, 0.15, 0, 1.65);
+          if (i % 3 === 0) {
+            const u = x + 0.16 * Math.cos(a);
+            g.lump(0.15, '#c6ce50', u, y-.09, z+.43, .14, 0, 1.46, .14, true);
+            for (const k of [-1, 1])
+              g.tri([u-.09, y+.1*k, z+.55], [u+.045, y-.13+.1*k, z+.58], [u+.135, y+.08+.1*k, z+.49], k < 0 ? '#e5e784' : '#9fb739');
+          }
         }
       }
     } else
@@ -126,11 +134,11 @@ export function garden(side: Side, hops: boolean, style: FieldStyle = 'single') 
             5,
             oak
           );
-          g.lump(0.86 + r() * 0.22, i % 2 ? '#7b9b36' : '#628432', x + dx * 0.87, h - 0.38, z + dz * 0.87, 0.14, 1, 0.95);
+          g.lump(0.86 + r() * 0.22, i % 2 ? '#7b9b36' : '#628432', x + dx * 0.87, h - 0.38, z + dz * 0.87, 0.14, 1, 0.95, 0.12, true);
           for (let j = 0; j < 2; j++)
             fruit(g, x + dx * 1.7 + dz * (j - 0.5) * 0.66, h - 0.8 + j * 0.56, z + dz * 1.7 - dx * (j - 0.5) * 0.66, j ? '#ee5028' : '#c02922');
         }
-        g.lump(1.23, '#96ae3e', x, h + 0.33, z, 0.18, 1, 0.9);
+        g.lump(1.23, '#96ae3e', x, h + 0.33, z, 0.18, 1, 0.9, 0.13, true);
         for (let i = 0; i < 5; i++) fruit(g, x + Math.sin(i * 1.31) * 1.03, h + 0.95, z + Math.cos(i * 1.31) * 1.03, '#f0371a');
         g.lump(0.69, '#547533', x, 0.15, z, 0.26, 0, 0.54);
         for (let i = 0; i < 3; i++) fruit(g, x + 0.86 * Math.cos(i * 2.2), 0.202, z + 0.9 * Math.sin(i * 2.2), '#e54a23');
@@ -141,7 +149,8 @@ export function garden(side: Side, hops: boolean, style: FieldStyle = 'single') 
     const x = (r() - 0.5) * 10,
       z = 3.7 + r() * 1.25;
     if (Math.abs(x) < 1.6) continue;
-    g.lump(0.17, '#638037', x, 0.173, z, 0.18, 0, 1.1);
+    for (let k = -1; k <= 1; k++)
+      g.tri([x-.09,.06,z+.035*k],[x+.09,.07,z-.05*k],[x+.22*k,.38-.04*k*k,z-.14*k], k ? '#638037' : '#95ae4a');
     g.ball(0.09, i % 2 ? milk : '#f2b642', x, 0.37, z);
   }
   for (const x of [2.67, 4.2]) crate(g, x, 0.045, 4.1, hops ? '#b4ce4b' : '#db3524');
@@ -219,10 +228,14 @@ function brewery(side: Side) {
       0.095
     );
     for (const y of [1.86, 4.43, 5.06]) g.cyl(1.535, 1.535, 0.15, 14, y === 4.43 ? brass : dark, 0, y, 0);
+    for (let i = 0; i < 14; i++) g.at(0, 0, 0, i * Math.PI / 7, () => {
+      g.box(0.043, 2.4, 0.046, '#924425', 0, 3.16, 1.49);
+      for (const y of [2.03,4.27]) g.box(0.086, 0.087, 0.077, brass, 0, y, 1.52);
+    });
+    for (const y of [2.99, 3.09]) g.cyl(1.52, 1.52, 0.065, 14, y < 3 ? dark : brass, 0, y, 0);
     g.cyl(0.58, 0.58, 0.14, 10, hoop, 0, 7.41, 0);
     g.cone(0.78, 0.74, 10, '#4e8d80', 0, 7.94, 0);
     g.ball(0.13, brass, 0, 8.35, 0);
-    for (let j = 0; j < 10; j++) g.ball(0.065, brass, Math.sin(j * 0.628) * 1.51, 2.13, Math.cos(j * 0.628) * 1.51);
     g.cyl(0.14, 0.14, 1.65, 7, brass, 0, 2.13, 1.98, [half, 0, 0]);
     g.cyl(0.16, 0.16, 0.46, 7, brass, 0, 1.96, 2.76);
     g.cyl(0.98, 1.06, 1.2, 12, oak, 0, 0.59, 3.21);
@@ -251,8 +264,8 @@ function inn(side: Side) {
   });
   g.box(0.91, 4.48, 0.93, '#9b5039', 1.64, 6.52, -2.35);
   for (const y of [8.44, 8.79]) g.box(1.16, 0.19, 1.18, dark, 1.64, y, -2.35);
-  g.box(0.19, 0.17, 2.34, dark, 2.66, 4.5, 1.6);
-  g.box(0.15, 1.6, 0.15, oak, 2.66, 4, 1.32, [0.87, 0, 0]);
+  g.box(0.19, 0.17, 2.34, dark, 3.12, 4.5, 1.6);
+  g.box(0.15, 1.6, 0.15, oak, 3.12, 4, 1.32, [0.87, 0, 0]);
   g.at(3.68, 0, -0.8, 0, () => {
     for (const x of [0, 1.18]) keg(g, x, 0.025, 0);
     keg(g, 0.59, 1.3, 0, 0.85);
@@ -265,8 +278,14 @@ function inn(side: Side) {
   });
   for (const x of [-2.26, 0.34]) lamp(g, x, 2.42, 0.8);
   g.at(-4.42, 5.94, -1.4, 0, () => flag(g, 3.8, WORN[side].main, milk, 2.1));
-  g.at(0.84, 1.18, 3.07, 0, () => {
+  g.at(1.73, 1.18, 3.07, 0, () => {
     g.box(2.38, 1.18, 0.76, oak, 0, -0.59, 0);
+    for (let i = -3; i <= 3; i++) g.box(0.317, 1.08, 0.065, i % 2 ? '#ba7d42' : '#9d592f', i * 0.333, -0.6, 0.39);
+    for (const y of [-0.19, -1.03]) g.box(2.44, 0.115, 0.11, dark, 0, y, 0.42);
+    for (const x of [-1.1, 1.1]) {
+      g.box(0.15, 1.15, 0.13, dark, x, -0.59, 0.44);
+      for (const y of [-0.19, -1.03]) g.ball(0.054, brass, x, y, 0.5);
+    }
     g.box(2.55, 0.15, 0.85, hay);
     for (const x of [-0.9, -0.35, 0.32]) tankard(g, x, 0.08, 0);
   });
@@ -281,10 +300,22 @@ function stall(g: Geo, col: string, fruitColor: string) {
     for (const k of [-1, 1]) {
       g.box(0.639, 0.1, 1.87, tone, x, 3.43, k * 0.79, [k * 0.53, 0, 0]);
       g.box(0.628, 0.28, 0.11, tone, x, 2.87, k * 1.58);
-      g.cyl(0.31, 0.31, 0.11, 10, tone, x, 2.76, k * 1.58, [half, 0, 0]);
+      // A scalloped cloth hem with a woven border.
+      for (let j = -2; j < 2; j++) {
+        const hem = (i: number, dy: number) => [x + k*i*.157, 2.49+.056*i*i+dy, k*1.643];
+        g.quad(hem(j,0),hem(j+1,0),hem(j+1,.065),hem(j,.065),tone,.65);
+        g.quad(hem(j,.065),hem(j+1,.065),[hem(j+1,0)[0],2.96,k*1.643],[hem(j,0)[0],2.96,k*1.643],tone);
+      }
     }
   }
   g.box(4.16, 1.04, 0.86, oak, 0, 0.52, 1.03);
+  for (let i = -5; i <= 5; i++) {
+    const x = i * .37;
+    g.quad([x-.174,.11,1.48],[x+.174,.11,1.48],[x+.174,.99,1.48],[x-.174,.99,1.48], i%2 ? '#ad6939' : '#c48245');
+    g.tri([x-.06,.24,1.49],[x+.028,.24,1.49],[x+.05,.9,1.49],oak);
+  }
+  for (const h of [.14,.98]) g.box(4.21,.135,.12,dark,0,h,1.52);
+  for (const x of [-1.94,1.94]) g.box(.15,1.08,.14,oak,x,.55,1.54);
   for (let j = -1; j <= 1; j++) crate(g, j * 1.35, 1.05, 1.03, j ? fruitColor : '#f6c441');
   for (const x of [-1.3, 1.3]) keg(g, x, 0.025, -0.56, 0.86);
   lamp(g, 1.7, 2.26, 0.6);
@@ -313,6 +344,9 @@ function market(side: Side) {
       y = 4.34 + Math.abs(x) * 0.13;
     g.tri([x - 0.31, y, 0.35], [x, y - 0.68, 0.35], [x + 0.31, y, 0.35], [milk, '#d94f38', brass, WORN[side].main][(i + 8) % 4]);
   }
+  // A cut stone pedestal, brass collars and a pointer on the merchant's scales.
+  g.cyl(.34,.52,.36,8,C.stone,3.66,.19,1.95);
+  for (const y of [.4,3.3,3.72]) g.cyl(.155,.155,.145,8,brass,3.66,y,1.95);
   g.box(0.15, 3.83, 0.15, dark, 3.66, 1.91, 1.95);
   g.ball(0.22, brass, 3.66, 3.91, 1.95);
   return g.ground();
@@ -322,7 +356,7 @@ export const civicModels = { orchard: (s: Side) => garden(s, false), hopyard: (s
 export const civicMotion: Partial<Record<string, Moving[]>> = {
   inn: [
     {
-      at: [2.66, 4.41, 2.31],
+      at: [3.12, 4.41, 2.31],
       turn: 0,
       geo: () => {
         const g = new Geo(44);
@@ -362,6 +396,8 @@ export const civicMotion: Partial<Record<string, Moving[]>> = {
       geo: () => {
         const g = new Geo(66);
         g.box(2.55, 0.09, 0.11, brass);
+        g.tri([-.123,0,.07],[0,-.52,.07],[.123,0,.07], brass);
+        g.cyl(.108,.108,.13,8,hoop,0,0,.08,[half,0,0]);
         for (const k of [-1, 1]) {
           g.cyl(0.54, 0.28, 0.22, 10, brass, 1.12 * k, -1, 0);
           for (const dx of [-1, 1]) g.box(0.034, 1.04, 0.034, hoop, k * 1.12 + 0.19 * dx, -0.46, 0, [0, 0, dx * 0.4]);

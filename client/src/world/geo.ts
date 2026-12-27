@@ -29,6 +29,9 @@ export function wear(skins: Skin[]) {
 
 export { rng };
 
+// Share the corner order across beams and tiles. Round their dimensions before
+// transforming, exactly as BoxGeometry does when writing its position buffer.
+const boxCorners = new THREE.BoxGeometry().toNonIndexed().attributes.position.array;
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
 export type Rot = [number, number, number];
 
@@ -92,7 +95,23 @@ export class Geo {
     }
     return this;
   }
-  box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary?: number) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rot, vary); }
+  box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary = 0.05) {
+    m4.compose(v.set(x, y, z), q.setFromEuler(rot ? e.set(...rot) : e.set(0, 0, 0)), s1).premultiply(this.stack[this.stack.length - 1]);
+    const c = this.paint(color, boxCorners.length), k = 1 + (this.r() - 0.5) * 2 * vary;
+    w = Math.fround(w); h = Math.fround(h); d = Math.fround(d);
+    for (let i = 0; i < boxCorners.length; i += 9) {
+      const f = k * (1 + (this.r() - 0.5) * vary);
+      for (let j = i; j < i + 9; j += 3) {
+        v.set(boxCorners[j] * w, boxCorners[j + 1] * h, boxCorners[j + 2] * d).applyMatrix4(m4);
+        this.pos.push(v.x, v.y, v.z); this.col.push(c.r * f, c.g * f, c.b * f);
+      }
+    }
+    return this;
+  }
+  /** An open sleeve over a solid axle, cask or post. */
+  band(r: number, h: number, n: number, color: string, x: number, y: number, z: number, rot?: Rot) {
+    return this.add(new THREE.CylinderGeometry(r, r, h, n, 1, true), color, x, y, z, rot);
+  }
   cone(r: number, h: number, n: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary?: number) { return this.add(new THREE.ConeGeometry(r, h, n), color, x, y, z, rot, vary); }
   cyl(a: number, b: number, h: number, n: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary?: number) { return this.add(new THREE.CylinderGeometry(a, b, h, n), color, x, y, z, rot, vary); }
   ball(r: number, color: string, x = 0, y = 0, z = 0, detail = 0, squash = 1, vary?: number) { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(1, squash, 1); return this.add(g, color, x, y, z, [0, this.r() * 6, 0], vary); }

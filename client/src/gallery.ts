@@ -1,20 +1,22 @@
 /** Every model on one stand, for whoever changes them: `npm run dev`, then /gallery.html. Not part of the build. */
+import { CFG } from '../../shared/config.ts';
 import { STORES } from '../../shared/types.ts';
 import { Stores } from './world/stores.ts';
 import * as THREE from 'three';
 import type { Blow, Role, Side } from '../../shared/types.ts';
 import { dress } from './skins.ts';
 import { Figure } from './world/figure.ts';
-import { duty, toolOf, type Hand } from './world/trades.ts';
+import { assignDuty, approachStation, duty, toolOf, type Hand } from './world/trades.ts';
 import type { TowerView } from '../../shared/types.ts';
 import { Rider } from './world/rider.ts';
 import { Beast, KIND, WILD, animal, caught } from './world/beasts.ts';
 import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
 import { Bird } from './world/birds.ts';
+import { Ram } from './world/strong.ts';
 import { Piece } from './world/fort.ts';
 import { crowd } from './world/crowd.ts';
 import { U, Geo, solidMat, wear } from './world/geo.ts';
-import { CASTLES, HAMLETS, HOUSES } from '../../shared/map.ts';
+import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
 import { height } from './world/terrain.ts';
@@ -33,10 +35,36 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
 const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear', 'medic'];
 /** A workshop with its people at work, just as a match shows it. */
-function shop(kind: Piece['kind'], crew: number, side: Side): [number, number, number] {
-  const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, built: 1, hp: 1 } as unknown as TowerView, hands: Hand[] = []; let time = 0; p.set(0, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));
-  for (let i = 0; i < crew; i++) { const f = new Figure(side); f.role = 'peasant'; f.kind = i + 1; f.own = true; f.masked = false; f.mode = 'work'; f.show(); hands.push({ fig: f, x: 0, z: 2, px: 0, pz: 0, id: i, duty: null }); f.onBeat = (t) => p.stroke(t, t === 'blow' ? 1 : t === 'forge' ? 2 : t === 'quench' ? 3 : 0); live.push(f); }
-  live.push({ update: (dt: number) => { time += dt; for (const h of hands) { if (h.duty?.t0 !== undefined && time - h.duty.t0 > 13) h.duty = null; h.duty = duty(h, hands, [{ v }], null as never, true, time); const d = h.duty; if (d.at) { h.x += (d.at.x - h.x) * Math.min(1, dt * 5); h.z += (d.at.z - h.z) * Math.min(1, dt * 5); } h.fig.root.position.set(h.x, 0, h.z); if (d.face !== null) h.fig.heading = d.face; h.fig.task = d.task; h.fig.trade = toolOf(d.task) ?? 'none'; } } } as never); return [2.4, 17, 0.5];
+function shop(kind: Piece['kind'], crew: number, side: Side, level = 0): [number, number, number] {
+  const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, level, rot: 0, built: 1, hp: 1 } as unknown as TowerView, hands: (Hand & { ox: number; oz: number })[] = []; let time = 0; p.set(level, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));
+  for (let i = 0; i < crew; i++) {
+    const f = new Figure(side);
+    f.role = 'peasant'; f.kind = i + 1; f.plain = true; f.own = true; f.masked = false; f.mode = 'work'; f.trade = 'none'; f.show();
+    hands.push({ fig: f, x: -0.15, z: 3.95, ox: 0, oz: 0, px: -0.15, pz: 3.95, id: i, duty: null });
+    f.onBeat = (t) => p.stroke(t, hands[i].duty?.mark ?? (t === 'blow' ? 1 : t === 'forge' ? 2 : t === 'quench' ? 3 : 0));
+    live.push(f);
+  }
+  const jobs: Partial<Record<Piece['kind'], { sec: number }>> = CFG.siege.jobs;
+  const duration = jobs[kind]?.sec ?? 13;
+  live.push({ root: p.root, update(dt) {
+    time += dt;
+    for (const h of hands) {
+      const f = h.fig;
+      f.mode = (time + (h.id ? duration : 0)) % (duration + 1.8) < duration ? 'work' : 'walk';
+      const d = duty(h, hands, [{ v }], null as never, true, time);
+      assignDuty(h, d);
+      approachStation(h, dt);
+      const x = h.px + h.ox - h.x, z = h.pz + h.oz - h.z, step = Math.hypot(x, z);
+      h.x += x; h.z += z;
+      if (dt) f.moving += (step / dt - f.moving) * Math.min(1, dt * 12);
+      f.root.position.set(h.x, 0, h.z);
+      if (step > 0.001) f.heading = Math.atan2(x, z);
+      else if (d.face !== null) f.heading = d.face;
+      f.task = d.task;
+      f.trade = f.moving > 0.4 ? 'none' : toolOf(d.task) ?? 'none';
+    }
+  } });
+  return [Math.max(2.4, p.top * 0.44), Math.max(21, p.top * 2.6, kind === 'depot' ? 30 : 0), 0.5];
 }
 const row = <T>(list: T[], gap: number, put: (q: T, x: number) => void) => list.forEach((q, i) => put(q, (i - (list.length - 1) / 2) * gap));
 const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
@@ -44,8 +72,19 @@ const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { c
 /** Part of the real valley, moved to the middle. */
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
 const VIEWS: Record<string, () => [number, number, number]> = {
+  ...Object.fromEntries((['barn','depot','armory','bakery','bowyer','armorer','shieldmaker','engineer','brewery','inn','hut','market','cottage','orchard','hopyard','farm'] as const)
+    .map(kind => [kind, () => shop(kind, ['barn','depot','armory','market','cottage'].includes(kind) ? 0 : 1, 0)])),
+  academy: () => shop('barracks', 0, 0, 1),
+  greatMill: () => shop('mill', 1, 0, 1),
+  greatSmithy: () => shop('smithy', 1, 0, 1),
+  ovens: () => shop('bakery', 2, 0, 1),
+  ...Object.fromEntries((['ram','catapult'] as const).map(kind => [kind, () => {
+    const engine = new Ram(0, kind);
+    engine.show(); live.push(engine);
+    return [1.65, 12, 0.35];
+  }])),
   // The three houses for goods, closed and with the roof off.
-  stores: () => { STORES.forEach((k, i) => { for (const bare of [false, true]) { const q = new Piece(bare ? 1 : 0, k, (i - 1) * 18, 0, bare ? 8 : -8, 0); q.set(0, 1, false); q.unroof(bare); live.push({ root: q.root, update: (dt) => { q.update(dt); }, hide: () => q.dispose() }); } }); const heaps = new Stores(), houses = STORES.map((k, i) => ({ kind: k, side: 1 as Side, built: 1, at: new THREE.Object3D(), open: () => {} })); houses.forEach((h, i) => h.at.position.set((i - 1) * 18, 0, 8)); heaps.set(1, { food: 250, flour: 80, bread: 150, apples: 60, hops: 30, ale: 40, wood: 300, stone: 170, iron: 60, arms: 16, bows: 12, shields: 12, armor: 8, gears: 4 }, houses); live.push({ root: heaps.group, update: (dt) => heaps.update(dt), hide: () => {} }); scene.add(heaps.group); return [1, 62, 0.75]; },
+  stores: () => { STORES.forEach((k, i) => { for (const bare of [false, true]) { const q = new Piece(bare ? 1 : 0, k, (i - 1) * 18, 0, bare ? 8 : -8, 0); q.set(0, 1, false); q.unroof(bare); live.push({ root: q.root, update: (dt) => { q.update(dt); }, hide: () => q.dispose() }); } }); const heaps = new Stores(), houses = STORES.map((k, i) => ({ kind: k, side: 1 as Side, built: 1, at: new THREE.Object3D(), open: () => {} })); houses.forEach((h, i) => h.at.position.set((i - 1) * 18, 0, 8)); heaps.set(1, { food: 250, flour: 80, bread: 150, apples: 60, hops: 30, ale: 40, wood: 300, stone: 170, iron: 60, arms: 16, bows: 12, shields: 12, armor: 8, gears: 4 }, houses); live.push({ root: heaps.group, update: (dt) => heaps.update(dt), hide: () => scene.remove(heaps.group) }); scene.add(heaps.group); return [1, 62, 0.75]; },
   riders: () => { row([0, 1, 2, 3], 5.2, (i, x) => { const f = new Rider(i as Side, i); f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [2.6, 20, 0.14]; },
   barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
   rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },
@@ -59,7 +98,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   fauna: () => { row(Object.keys(KIND), 2.05, (k, x) => { const { root } = animal(k), i = Math.round(x / 2.05 + 20) % 2; root.position.set(x, 0, i ? 1.4 : -1.6); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); return [1.3, 17, 0.16]; },
   // Animals doing what they are known for, and what lies about on every land.
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
-  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge'] as const).map((m) => [m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
+  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
   siege: () => { row(['king', 'knight', 'templar', 'thief', 'spear', 'peasant'] as Role[], 2.8, (role, x) => { const f = new Figure(1); f.role = role; f.own = true; f.masked = false; f.mode = 'fight'; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 1.2; f.show(); let t = 0; live.push(f, { root: f.root, update: (dt) => { if ((t -= dt) < 0) { t = 1.3; f.strike('blade', 0.4, true); } } }); }); return [1.6, 17, 0.12]; },
   dogs: () => { row(['stand', 'sit', 'lie', 'sleep', 'belly', 'dig', 'bark', 'bow', 'sniff', 'sulk', 'shake', 'beg', 'scratch', 'stretch'] as Trick[], 2, (t, x) => { const i = Math.round(x / 2 + 6.5), q = new Dachshund(COATS[i % 4], 1.25, { side: WILD, plain: true, collar: '#4a9a8a' }); q.trick = t; q.root.position.set((i % 7 - 3) * 2.2, 0, i < 7 ? -1.6 : 1.4); q.face(0.8); q.show(); live.push(q); }); return [0.7, 15, 0.3]; },
@@ -75,11 +114,13 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); mesh(l.build(), x); }); return [6, 88, 0.22]; },
 };
 let look: [number, number, number] = [2, 14, 0.12], yaw = 0;
-function show(name: string) { for (const q of live) q.hide?.(); live = []; stand.clear(); stand.rotation.y = 0; look = VIEWS[name](); resize(); }
+function show(name: string) { for (const q of live) q.hide?.(); live = []; stand.clear(); stand.rotation.y = 0;
+  useMap(['castle', 'village', 'snow', 'sand', 'swamp', 'house', 'forts', 'towers', 'trees', 'wonders', 'well'].includes(name) ? 'valley' : 'crown');
+  look = VIEWS[name](); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
-const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
+const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Ram) q.strike('blade', q.role === 'catapult' ? CFG.wind.catapult : CFG.wind.ram); else if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
 for (const k of Object.keys(VIEWS)) add(k, () => show(k));
 add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.moving = q.moving ? 0 : q instanceof Rider ? 9 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });
