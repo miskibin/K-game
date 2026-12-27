@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Built } from './buildings.ts';
+import type { WildLight } from './wildLights.ts';
 import { crowd } from './crowd.ts';
 import { Geo, litAt, U } from './geo.ts';
 
@@ -48,7 +49,9 @@ export class NightSources {
   paneCount = 0;
   lampCount = 0;
   readonly built: Built;
-  constructor(built: Built, houses: THREE.Group) {
+  readonly wild: WildLight[];
+  constructor(built: Built, houses: THREE.Group, wild: WildLight[] = []) {
+    this.wild = wild;
     this.built = built;
     const collect = (o: THREE.Object3D) => {
       const m = o as THREE.Mesh;
@@ -87,7 +90,7 @@ export class NightSources {
 const CAP = 1024;
 export class NightLights {
   private area = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  private rgb = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  private rgb = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);
   private mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private count = 0;
   private frustum = new THREE.Frustum();
@@ -106,12 +109,12 @@ export class NightLights {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       uniforms: { ...uniforms, uVis: U.uVis, uFull: U.uFull, uLand: U.uLand },
       vertexShader: /* glsl */ `
-        attribute vec4 aArea; attribute vec3 aPower;
+        attribute vec4 aArea; attribute vec4 aPower;
         uniform sampler2D uVis; uniform vec2 uLand; uniform float uFull;
-        varying vec4 vArea; varying vec3 vPower;
+        varying vec4 vArea; varying vec4 vPower;
         void main() {
           float vis = max(uFull, texture2D(uVis, aArea.xz / uLand + .5).r);
-          vPower = aPower * smoothstep(.12,.90,vis);
+          vPower = vec4(aPower.rgb * smoothstep(.12,.90,vis), aPower.w);
           vec3 p = (viewMatrix * vec4(aArea.xyz,1.)).xyz;
           vArea = vec4(p, aArea.w);
           vec2 lens = vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
@@ -123,7 +126,7 @@ export class NightLights {
       fragmentShader: /* glsl */ `
         ${depth}
         uniform vec2 uPx; uniform sampler2D tScene;
-        varying vec4 vArea; varying vec3 vPower;
+        varying vec4 vArea; varying vec4 vPower;
         void main() {
           vec2 uv = gl_FragCoord.xy * uPx;
           vec3 p = place(uv), toLight = vArea.xyz - p;
@@ -134,24 +137,26 @@ export class NightLights {
           // Estimate diffuse colour from the moonlit surface without amplifying black seams.
           vec3 base = texture2D(tScene,uv).rgb;
           vec3 paint = min(vec3(.94), sqrt(max(vec3(.0), base * vec3(5.8,4.0,2.7))));
-          float falloff = edge*edge / (1. + .32*d2);
-          gl_FragColor = vec4(paint * vPower * (.25 + .75*facing) * falloff, 0.);
+          // Let light reach the wall and floor without lighting the glass twice.
+          float diffuse = 1. - .94 * smoothstep(.18,.86,max(base.r,max(base.g,base.b)));
+          float falloff = diffuse * edge*edge / (1. + vPower.w*d2);
+          gl_FragColor = vec4(paint * vPower.rgb * (.25 + .75*facing) * falloff, 0.);
         }`,
     }));
     this.mesh.frustumCulled = false;
   }
 
-  private add(p: THREE.Vector3, lift: number, radius: number, k: number, red: number, green: number, blue: number) {
+  private add(p: THREE.Vector3, lift: number, radius: number, k: number, red: number, green: number, blue: number, decay = .32) {
     if (k <= 0 || this.count >= CAP) return;
     this.sphere.center.set(p.x, p.y + lift, p.z);
     this.sphere.radius = radius;
     if (!this.frustum.intersectsSphere(this.sphere)) return;
     this.area.setXYZW(this.count, p.x, p.y + lift, p.z, radius);
-    this.rgb.setXYZ(this.count++, k * red, k * green, k * blue);
+    this.rgb.setXYZW(this.count++, k * red, k * green, k * blue, decay);
   }
 
   private window(p: THREE.Vector3, spill: number) {
-    this.add(p, 0, 5.65, spill, .68, .354, .082);
+    this.add(p, 0, 7.65, spill, .73, .36, .106, .14);
   }
 
   render(renderer: THREE.WebGLRenderer, camera: THREE.Camera, sources: NightSources, night: number, time: number) {
@@ -175,6 +180,21 @@ export class NightLights {
         for (const point of m.geometry.userData.windows) this.window(this.point.copy(point).applyMatrix4(m.matrixWorld), spill);
       }
       for (let i = 0; i < sources.paneCount; i++) this.window(sources.panes[i], spill);
+    }
+    // Lowest priority at the light budget. The brighter parts of the scene
+    // retain their lights when the camera covers the whole valley.
+    for (const light of sources.wild) {
+      if (light.live && !light.live()) continue;
+      const p = light.at;
+      if (light.kind === 'lamp') {
+        const ember = 1 + .046 * Math.sin(time*2.7 + p.x) + .022 * Math.sin(time*5.7 + p.z);
+        this.add(p, 0, 9.6, night * ember, 2.47, 1.20, .34, .15);
+      } else {
+        const k = night * (.90 + .10 * Math.sin(time*.72 + p.x*1.3 + p.z));
+        if (light.kind === 'mint') this.add(p, 0, 4.5, k, .06, .38, .32);
+        else if (light.kind === 'lilac') this.add(p, 0, 4.5, k, .29, .125, .46);
+        else this.add(p, 0, 4.2, k, .065, .18, .34);
+      }
     }
     if (!this.count) return;
     this.mesh.geometry.instanceCount = this.count;

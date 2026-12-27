@@ -187,7 +187,7 @@ export class Effects {
     fires.forEach((p, i) => { for (let k = 0; k < 6; k++) { const a = (t * 0.13 + k / 6 + i * 0.17) % 1, s = Math.sin(Math.PI * Math.min(1, a * 1.15)) * (0.55 + a * 1.5); d.position.set(p.x + a * a * 2.4 + Math.sin(t * 0.6 + k * 2 + i) * 0.25 * a, p.y + a * 5.2, p.z + Math.cos(k * 3 + i) * 0.3 * a); d.rotation.set(k, t * 0.2 + k, 0); d.scale.setScalar(Math.max(0.001, s)); d.updateMatrix(); this.smoke.setMatrixAt(i * 6 + k, d.matrix); } });
     this.smoke.instanceMatrix.needsUpdate = true;
     const night = nightfall(U.uDusk.value);
-    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (g.fire || g.dusk ? 1 - .93 * night : 1) * (g.dusk ? litAt(g.x, g.z) * (g.lamp === undefined ? 1 : 1.25) : 1) * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
+    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (g.fire || g.dusk || g.fungus ? 1 - .93 * night : 1) * (g.dusk ? litAt(g.x, g.z) * (g.lamp === undefined ? 1 : 1.25) : 1) * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
     this.glow.instanceColor!.needsUpdate = true;
     for (const h of this.built.lampHeads) { const k = litAt(h.position.x, h.position.z); (h.material as THREE.MeshBasicMaterial).color.setRGB(0.22 + (1.48 + 1.9 * night) * k, 0.26 + 1.44 * k, 0.34 + (1.36 - night) * k); }
     this.built.wheels.forEach((w) => { if (w.userData.wind) w.rotation.z -= dt * 0.7; else w.rotation.x += dt * 0.5; });

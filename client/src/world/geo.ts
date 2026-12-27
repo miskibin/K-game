@@ -323,7 +323,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { architecture?: 
       .replace('#include <normal_fragment_maps>', opt.ground ? '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(g0 - gx + edge2.x, 0.0, g0 - gz + edge2.y, 0.0)).xyz * 3.2 * (1.0 - vRock));' : '#include <normal_fragment_maps>')
       .replace('#include <opaque_fragment>', `${opt.architecture ? ARCHITECTURE : ''}
         ${opt.alive ? 'vec3 pane = diffuseColor.rgb * 0.2; if (vLamp.x > 0.5) outgoingLight = mix(outgoingLight * 0.2 * vec3(0.5, 0.62, 0.8), pane * 1.7, vLamp.y);' : ''}
-        ${opt.architecture && opt.alive ? 'if (uLandscape && vLamp.x > 0.5) outgoingLight *= mix(vec3(1.0), vec3(1.75,1.51,1.09), vLamp.y); if (uLandscape && vLamp.x < -0.5) outgoingLight += vec3(2.4,1.14,.20) * smoothstep(.47,.80,uDusk) * vLamp.y;' : ''}
+        ${opt.architecture && opt.alive ? 'if (uLandscape && vLamp.x > 0.5) outgoingLight *= mix(vec3(1.0), mix(vec3(1.75,1.51,1.09),vec3(.89,.82,.71),smoothstep(.47,.94,uDusk)), vLamp.y); if (uLandscape && vLamp.x < -0.5) outgoingLight += vec3(1.35,.565,.11) * smoothstep(.47,.80,uDusk) * vLamp.y;' : ''}
         #include <opaque_fragment>
         ${opt.grass || opt.crop ? 'gl_FragColor.rgb *= 1.0 + vGust * 0.55;' : ''}${opt.ground ? 'gl_FragColor.rgb *= 1.0 + gust(vW.xz) * (0.16 + 0.1 * sin(dot(vW.xz, uGust.xy) * 0.9 - uTime * 5.0 + sin(dot(vW.xz, vec2(-uGust.y, uGust.x)) * 0.35))) * smoothstep(0.0, 0.08, paint.g - paint.b) * (1.0 - vRock);' : ''}
         ${opt.rim ? 'float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); gl_FragColor.rgb += uRim * rim * (uLandscape ? mix(.55,.23,smoothstep(.47,1.,uDusk)) : .55);' : ''}
@@ -353,7 +353,10 @@ function lampMat() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 reflection = diffuseColor.rgb * vec3(0.12, 0.15, 0.2) + vec3(0.05, 0.075, 0.11);
         vec3 glass = diffuseColor.rgb;
-        if (uLandscape) glass *= mix(vec3(1.09,1.0,.95), vec3(1.64,1.37,1.07), smoothstep(.22,.74,uDusk));
+        if (uLandscape) {
+          vec3 warm = mix(vec3(1.09,1.0,.95), vec3(1.64,1.37,1.07), smoothstep(.22,.74,uDusk));
+          glass *= mix(warm,vec3(.925,.78,.70),smoothstep(.47,.94,uDusk));
+        }
         diffuseColor.rgb = mix(reflection, glass, vLit);`);
   }; m.customProgramCacheKey = () => 'evening'; return m;
 }

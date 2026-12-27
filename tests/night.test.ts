@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { useMap } from '../shared/map.ts';
+import { CASTLES, dist, roadDist, useMap } from '../shared/map.ts';
 import { crowd } from '../client/src/world/crowd.ts';
 import '../client/src/world/figure.ts';
 import { NightSources } from '../client/src/world/night.ts';
+import { lanternSites } from '../client/src/world/wildLights.ts';
 import { Piece } from '../client/src/world/fort.ts';
 import { nightfall, setLandscape } from '../client/src/world/turf.ts';
 
@@ -53,4 +54,20 @@ test('barracks windows follow the rotated hull and disappear with it, even at lo
     assert.deepEqual(frame(), [0, 0]);
     assert.equal(lamps.visible, false);
   } finally { hall.dispose(); }
+});
+
+test('wayside lanterns keep clear of roads, castles, blocked sites and one another', () => {
+  for (const map of ['realm', 'crown', 'mire', 'pass', 'gorge'] as const) {
+    useMap(map);
+    const clear = (x: number) => x > 0;
+    const posts = lanternSites([], clear);
+    assert.deepEqual(posts, lanternSites([], clear));
+    assert.deepEqual(lanternSites([], () => false), []);
+    assert.ok(posts.length > 0 && posts.length <= 6);
+    for (const p of posts) {
+      assert.ok(clear(p.x) && roadDist(p) >= 3.5 && roadDist(p) <= 7);
+      assert.ok(CASTLES.every(c => dist(p, c) >= 60));
+      assert.ok(posts.every(q => p === q || dist(p, q) >= 56));
+    }
+  }
 });

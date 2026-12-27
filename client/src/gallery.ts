@@ -1,3 +1,4 @@
+import { waysideLamp } from './world/wildLights.ts';
 import { lanternModel } from './world/night.ts';
 import { Drill } from './world/drill.ts';
 /** Every model on one stand, for whoever changes them: `npm run dev`, then /gallery.html. Not part of the build. */
@@ -118,6 +119,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),
+  waysideLamp: () => { mesh(waysideLamp()); return [2.28, 12, .18]; },
   lantern: () => { mesh(lanternModel()); return [.42, 2.8, .25]; },
   well: () => { const g = new Geo(17), l = new Geo(1); DRAW.well(g, l); mesh(g.build(), 0); mesh(l.build(), 0); return [3, 21, 0.42]; },
   wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); mesh(l.build(), x); }); return [6, 88, 0.22]; },

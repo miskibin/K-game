@@ -1,4 +1,5 @@
 import type { P } from '../../../shared/types.ts';
+import { BULB, lanternSites, shadeCaps, waysideLamp, type WildLight } from './wildLights.ts';
 import { landscape, turf } from './turf.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
@@ -294,7 +295,7 @@ function pool() {
 export let GROVES: { x: number; z: number; r: number }[] = [];
 export let NESTS: { kind: string; x: number; z: number; y: number; live: () => boolean }[] = [];
 export let HIVES: { x: number; z: number; y: number; live: () => boolean }[] = [];
-export function buildNature(glows: Glow[], footprints: Footprint[] = []): { group: THREE.Group; woods: Woods; lush: THREE.Group } {
+export function buildNature(glows: Glow[], footprints: Footprint[] = []): { group: THREE.Group; woods: Woods; lush: THREE.Group; wild: WildLight[] } {
   // The realm is wider and much more open.
   const wide = OPEN, AREA = (W * H) / (384 * 288), few = wide ? 0.3 : 1;
   HIVES = []; NESTS = []; GROVES = []; const woods = new Woods(), stumps: { x: number; z: number; s: number }[] = [];
@@ -531,13 +532,21 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   place(new Geo(55).lump(0.16, '#ffffff', 0, 0.1, 0, 0.2, 0, 0.6).build(), stoneMat, scatter(1500, (x, z) => bank({ x, z }) > 0.2 && roadDist({ x, z }) > 1.8 && HAMLETS.every((h) => dist(h, { x, z }) > 10.5) && clearOf(footprints, { x, z }, 0.2), () => 0.5 + r() * 1.3, (x, z) => LAND[biomeAt({ x, z })].rock), false, false, lush, 200, null, 0.02);
 
   // Glowing mushrooms, mostly in forests.
+  const wild: WildLight[] = [], lustre: number[] = [];
   const caps = new Geo(60), stems = new Geo(61); let count = 0;
   for (let i = 0; i < 1200 && count < 60; i++) {
     const f = FORESTS[Math.floor(r() * FORESTS.length)], a = r() * 6.283, d = f.r * (0.55 + r() * 0.55), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d;
     if (!free(x, z, -0.8) || !clearOf(footprints, { x, z }, 0.6) || Math.abs(x) > W / 2 - 4 || Math.abs(z) > H / 2 - 4 || f.grove === 'autumn' || f.grove === 'palm' || f.grove === 'snow' || !far(x, z, 1.3) || (wide && !room(x, z, 1.3))) continue;
     count++; claim(x, z, 1.3); const cyan = r() > 0.42, col = cyan ? C.cyan : C.violet, y = height(x, z);
-    for (let k = 0; k < 3; k++) { const s = k ? 0.5 + r() * 0.35 : 1.35, ox = k ? (r() - 0.5) * 1.6 : 0, oz = k ? (r() - 0.5) * 1.3 : 0; stems.cyl(0.09 * s, 0.14 * s, 0.75 * s, 5, '#cfd8dc', x + ox, y + 0.35 * s, z + oz); caps.cone(0.52 * s, 0.42 * s, 7, col, x + ox, y + 0.85 * s, z + oz, [0, r(), 0], 0.14); caps.cyl(0.52 * s, 0.36 * s, 0.09, 7, col, x + ox, y + 0.62 * s, z + oz); }
-    glows.push({ x, y: 0, z, r: 3.6, color: col, k: 0.5 });
+    for (let k = 0; k < 3; k++) { const s = k ? 0.5 + r() * 0.35 : 1.35, ox = k ? (r() - 0.5) * 1.6 : 0, oz = k ? (r() - 0.5) * 1.3 : 0; stems.cyl(0.09 * s, 0.14 * s, 0.75 * s, 5, '#cfd8dc', x + ox, y + 0.35 * s, z + oz); const start = caps.pos.length;
+      caps.cone(0.52 * s, 0.42 * s, 7, col, x + ox, y + 0.85 * s, z + oz, [0, r(), 0], 0.14); caps.cyl(0.52 * s, 0.36 * s, 0.09, 7, col, x + ox, y + 0.62 * s, z + oz);
+      if (wide) for (let j = start; j < caps.pos.length; j += 3) {
+        const h = (caps.pos[j+1] - y) / s;
+        lustre.push(h > .9 ? .12 : h > .64 ? .33 : .65);
+      }
+    }
+    if (wide) wild.push({ at: new THREE.Vector3(x, y + 1.15, z), kind: cyan ? 'mint' : 'lilac' });
+    glows.push({ x, y: 0, z, r: 3.6, color: col, k: 0.5, fungus: true });
   }
   // One curiosity after another: giant mushrooms, ice crystals, bones, pumpkins.
   if (wide) {
@@ -545,7 +554,29 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     const ice = new Geo(63); for (let k = 0; k < 6; k++) { const a = k * 1.05, d = k ? 0.55 : 0, h = k ? 0.8 + (k % 3) * 0.45 : 2.2, w = k ? 0.2 : 0.34, l = k ? 0.35 : 0.08, c = k % 2 ? '#a9d8f0' : '#c4e8f8'; ice.loft([[Math.cos(a) * d, -0.2, Math.sin(a) * d, w * 0.8], [Math.cos(a) * (d + l * 0.6), h * 0.7, Math.sin(a) * (d + l * 0.6), w], [Math.cos(a) * (d + l), h, Math.sin(a) * (d + l), 0.02]], 5, c, undefined, 0.12); }
     const pumpkins = new Geo(64); for (const [x, z, q] of [[0, 0, 0.5], [0.85, 0.35, 0.36], [-0.3, 0.8, 0.3]]) { for (let k = 0; k < 7; k++) pumpkins.lump(q * 0.55, k % 2 ? '#e58a34' : '#d97828', x + Math.cos(k * 0.898) * q * 0.5, q * 0.62, z + Math.sin(k * 0.898) * q * 0.5, 0.03, 1, 1.15); pumpkins.cyl(0.04, 0.07, 0.2, 5, '#6a7a3c', x, q * 1.35, z, [0.2, 0, 0.2]); } pumpkins.loft([[0.1, 0.05, 0.3, 0.03], [0.5, 0.12, 0.9, 0.03], [1.2, 0.04, 1, 0.015]], 4, '#6f8a42');
     const finds: [THREE.BufferGeometry, Biome, number][] = [[giant('#c4505c'), 'swamp', 9], [giant('#8a9a58'), 'swamp', 6], [ice.build(), 'snow', 12], [pumpkins.build(), 'autumn', MAP === 'wells' || MAP === 'pass' ? 0 : 9]], seen: { x: number; z: number }[] = [];
-    for (const [g, b, n] of finds) { const { R, top } = reach(g), list: { x: number; z: number; s: number }[] = []; for (let i = 0; i < 3000 && list.length < n; i++) { const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14); const s = 0.65 + r() * 0.6; if (biomeAt({ x, z }) !== b || !free(x, z, 1) || seen.some((q) => dist(q, { x, z }) < 14) || !fit(x, z, R * s, top, 1)) continue; list.push({ x, z, s }); seen.push({ x, z }); claim(x, z, R * s); } if (list.length) place(g, mat, list); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.7 }))); }
+    for (const [g, b, n] of finds) { const { R, top } = reach(g), list: { x: number; z: number; s: number }[] = []; for (let i = 0; i < 3000 && list.length < n; i++) { const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14); const s = 0.65 + r() * 0.6; if (biomeAt({ x, z }) !== b || !free(x, z, 1) || seen.some((q) => dist(q, { x, z }) < 14) || !fit(x, z, R * s, top, 1)) continue; list.push({ x, z, s }); seen.push({ x, z }); claim(x, z, R * s); }
+      if (list.length) {
+        const seats = place(g, mat, list);
+        if (b === 'snow') for (const {x,z,m,i} of seats) {
+          wild.push({ at: new THREE.Vector3(x, height(x,z) + 1.1, z), kind: 'ice', live: () => woods.has(m,i) });
+        }
+      }
+      shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.7 })));
+    }
+    const sites = lanternSites(wild, (x,z) => level(x,z,.65) && fit(x,z,.85,4.7,1));
+    if (sites.length) {
+      const iron = duskify(new THREE.MeshLambertMaterial({vertexColors:true}), {alive:true});
+      const posts = new THREE.InstancedMesh(waysideLamp(), iron, sites.length);
+      sites.forEach(({x,z}, i) => {
+        const y = height(x,z);
+        dummy.position.set(x,y,z); dummy.rotation.set(0,i*2.39,0); dummy.scale.setScalar(1);
+        dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix);
+        woods.scatter({x,z,r:.9,m:posts,i});
+        wild.push({at:new THREE.Vector3(x,y+BULB,z), kind:'lamp', live:()=>woods.has(posts,i)});
+      });
+      posts.castShadow = posts.receiveShadow = true;
+      lush.add(posts);
+    }
     paintGround(shade);
   } else for (let i = 0; i < 2350 * AREA; i++) {
     const x = (r() - 0.5) * (W - 14), z = (r() - 0.5) * (H - 14), b = biomeAt({ x, z }); if (r() > (wide ? 0.05 : 0.16) || !free(x, z, 1) || !clearOf(footprints, { x, z }, 1.2) || !far(x, z, 4)) continue; const y = height(x, z);
@@ -555,5 +586,6 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     else if (b === 'autumn' && r() > 0.6) { for (let k = 0; k < 4; k++) { const a = x + (r() - 0.5) * 2.4, c = z + (r() - 0.5) * 2.4, s = 0.35 + r() * 0.3; stems.ball(s, '#e8842e', a, y + s * 0.7, c, 1, 0.8); stems.box(0.08, 0.2, 0.08, '#5f7a3c', a, y + s * 1.5, c); } spots.push({ x, z, kind: 0 }); }
   }
   const cm = new THREE.Mesh(caps.build(), glowMat()); (cm.material as THREE.MeshBasicMaterial).color.setScalar(0.92); group.add(cm, new THREE.Mesh(stems.build(), mat));
-  lush.visible = false; group.add(lush); return { group, woods, lush };
+  if (wide) shadeCaps(cm.material, cm.geometry, lustre);
+  lush.visible = false; group.add(lush); return { group, woods, lush, wild };
 }
