@@ -163,10 +163,11 @@ test('a gate planned on a future diagonal wall keeps the correct angle when wood
 
 test('formation orders support a full kingdom and keep their chosen front on a long march',()=>{
   const s=new Yard();
-  const ids=Array.from({length:CFG.siege.roomMax},(_,i)=>i+1);
+  const ids=Array.from({length:CFG.siege.roomDuel},(_,i)=>100000+i);
   const formation={angle:Math.PI,files:4};
   const move={t:'move' as const,ids,x:-86,z:-60,formation};
   assert.ok(parse(JSON.stringify({m:'order',o:move})));
+  assert.equal(parse(JSON.stringify({m:'order',o:{...move,ids:[...ids,1]}})),null);
   const us=Array.from({length:8},(_,i)=>s.add(0,'knight',{x:-146+i*2,z:-60}));
   s.order(0,{...move,ids:us.map(u=>u.id)});
   const slots=ranks(us,formation.angle,formation.files);
@@ -176,4 +177,96 @@ test('formation orders support a full kingdom and keep their chosen front on a l
     assert.ok(dist(u,{x:move.x-r,z:move.z-f})<1.2,JSON.stringify([i,u.x,u.z,f,r]));
     assert.equal(u.facing,formation.angle);
   }
+});
+
+test('a new destination takes the whole furious squad out of a fight, then fury resumes', () => {
+  const s = new Yard(), men = Array.from({length: 8}, (_, i) =>
+    s.add(0, i % 2 ? 'archer' : 'knight', { x: -60, z: -28 + i * 2 }));
+  const ids = men.map(u => u.id);
+  const foe = s.add(1, 'peasant', { x: -40, z: -21 });
+  s.order(0, { t: 'stance', ids, stance: 'fury' });
+  s.run(.6);
+  assert.ok(men.every(u => u.target === foe));
+  const dest = { x: -105, z: -21 };
+  s.order(0, { t: 'move', ids, ...dest });
+  for (let i = 0; i < CFG.tick * 16; i++) {
+    s.step();
+    assert.ok(men.every(u => !u.target));
+  }
+  assert.ok(men.every(u => dist(u, dest) < 10));
+  const next = s.add(1, 'peasant', { ...dest, x: -120 });
+  s.run(.6);
+  assert.ok(men.every(u => u.target === next));
+});
+
+test('stop holds through automatic targeting and retaliation, but never delays an explicit attack', () => {
+  for (const stance of [null, 'hold', 'fury'] as const) {
+    const s = new Yard(), u = s.add(0, 'knight', { x: -60, z: -20 }), ids = [u.id];
+    const foe = s.add(1, 'knight', { x: -58, z: -20 });
+    s.order(0, { t: 'stance', ids, stance });
+    s.run(.5);
+    assert.ok(u.target === foe);
+    const target = s.view(0).foes.find(f => f.role === 'knight')!.id;
+    s.order(0, { t: 'stop', ids });
+    s.run(1);
+    assert.equal(u.target?.id, undefined);
+    s.run(CFG.siege.commands.stopSeconds);
+    assert.equal(u.target?.id, foe.id);
+    s.order(0, { t: 'stop', ids });
+    s.order(0, { t: 'attack', ids, target });
+    assert.equal(u.target?.id, foe.id);
+    assert.equal(u.auto, false);
+  }
+});
+
+test('an invalid attack leaves the route intact and an explicit stop cancels it', () => {
+  for (const stop of [false, true]) {
+    const s = new Yard(), u = s.add(0, 'knight', { x: -100, z: -80 }), ids = [u.id];
+    s.order(0, { t: 'move', ids, x: -80, z: -80 });
+    s.order(0, { t: 'move', ids, x: -58, z: -80, append: true });
+    s.order(0, { t: 'attack', ids, target: 'unknown' });
+    if (stop) s.order(0, { t: 'stop', ids });
+    s.run(16);
+    assert.ok(Math.abs(u.x - (stop ? -100 : -58)) < 1);
+  }
+});
+
+test('changing out of fury drops a distant auto-target but keeps a player attack', () => {
+  const s = new Yard(), u = s.add(0, 'knight', { x: -60, z: -20 }), ids = [u.id];
+  const foe = s.add(1, 'peasant', { x: -40, z: -20 });
+  s.order(0, { t: 'stance', ids, stance: 'fury' });
+  s.run(.5);
+  assert.equal(u.target?.id, foe.id);
+  s.order(0, { t: 'stance', ids, stance: 'hold' });
+  assert.equal(u.target?.id, undefined);
+  const target = s.view(0).foes.find(f => f.role === 'peasant')!.id;
+  s.order(0, { t: 'stance', ids, stance: 'fury' });
+  s.order(0, { t: 'attack', ids, target });
+  s.order(0, { t: 'stance', ids, stance: null });
+  assert.equal(u.target?.id, foe.id);
+});
+
+test('a wall archer cancels descent on stop and can disengage from a raid', () => {
+  const s = new Yard();
+  s.order(0, { t:'wall', ids:[], ax:-144, az:-60, bx:-136, bz:-60 });
+  const w = s.works(0)[0];
+  s.complete(w);
+  const u = s.add(0, 'archer', { x: -140, z: -70 }), ids = [u.id];
+  s.order(0, { t:'man', ids, id:w.id });
+  s.run(8);
+  const farm = s.add(1, 'farm', { x: u.x, z: u.z + 14 });
+  s.order(0, { t:'stance', ids, stance:'fury' });
+  s.run(.6);
+  assert.equal(u.target?.id, farm.id);
+  const move = { t:'move', ids, x:-90, z:-60 } as const;
+  s.order(0, move);
+  s.order(0, { t:'stop', ids });
+  s.run(1);
+  assert.ok(s.view(0).units.find(q => q.id === u.id)?.high);
+  assert.equal(u.target?.id, undefined);
+  s.run(1);
+  assert.equal(u.target?.id, farm.id);
+  s.order(0, move);
+  s.run(16);
+  assert.ok(dist(u, move) < 2);
 });

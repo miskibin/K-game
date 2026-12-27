@@ -36,7 +36,7 @@ export class Parley {
       let e = this.known.get(o.id);
       if (!e) { e = this.card(o, g); this.known.set(o.id, e); this.cards.append(e); }
       const pay = e.querySelector<HTMLButtonElement>('.tribute');
-      if (pay) pay.disabled = s.stock.wood < D.tribute;
+      if (pay) pay.classList.toggle('poor', s.stock.wood < D.tribute);
       (e.lastElementChild as HTMLElement).style.width = `${(o.left / (o.terms ? D.answer : CFG.siege.offer)) * 100}%`;
     }
     const lines = (s.accords ?? []).map(a => {
@@ -59,10 +59,10 @@ export class Parley {
   private question(c: Card, g: Game) {
     const [text, ...ways] = T.FATE[c.kind], notes = T.FATE_NOTE[c.kind], sum = (b: Bag, sign: string) => GOODS.filter(([k]) => b[k]).map(([k]) => el('span', { class: `good ${sign === '+' ? 'plus' : 'minus'}` }, el('i', { html: ICON[k] }), el('b', {}, `${sign}${b[k]}`)));
     return [el('header', {}, el('strong', {}, tr('Doradca')), c.kind === 'merchant' || c.kind === 'loggers' || c.kind === 'cake' ? null : el('small', { class: CORNER[c.who] }, tr('Dotyczy: {name}', { name: g.nameOf(c.who) }))), el('p', {}, text),
-      el('div', { class: 'ways' }, ...ways.map((w, i) => { const { cost, gain } = CFG.siege.fate.cards[c.kind][i], b = el('button', { type: 'button', class: 'way', onclick: () => g.send({ t: 'choose', id: c.id, pick: i as 0 | 1 }) }, el('b', {}, w), el('u', {}, ...sum(cost, '−'), ...sum(gain, '+')), notes?.[i] ? el('small', {}, notes[i]) : null); return b; })), el('s')];
+      el('div', { class: 'ways' }, ...ways.map((w, i) => { const { cost, gain } = CFG.siege.fate.cards[c.kind][i], b = el('button', { type: 'button', class: 'way', onclick: () => { if (!g.short(cost)) g.send({ t: 'choose', id: c.id, pick: i as 0 | 1 }); } }, el('b', {}, w), el('u', {}, ...sum(cost, '−'), ...sum(gain, '+')), notes?.[i] ? el('small', {}, notes[i]) : null); return b; })), el('s')];
   }
   private card(o: Offer, g: Game) {
-    const own = o.from === g.me, pact = o.kind === 'pact', answer = (yes: boolean) => g.send({ t: 'answer', id: o.id, yes });
+    const own = o.from === g.me, pact = o.kind === 'pact', answer = (yes: boolean) => { if (!yes || !g.short(o.want)) g.send({ t: 'answer', id: o.id, yes }); };
     if (o.terms) {
       const t = o.terms, joint = t.kind === 'joint';
       const title = joint ? tr('Wspólny atak na {name}', {name:g.nameOf(t.target)}) : tr('Żądanie wsi · {name}', {name:T.hamlet(t.hamlet)});
@@ -71,7 +71,7 @@ export class Parley {
         el('small', {}, this.explain(joint,own)),
         own ? el('small', {}, tr('czekamy')) : el('div', {},
           btn(joint ? tr('Zgoda') : tr('Oddaj wieś'), () => answer(true), joint ? 'yes' : ''),
-          joint ? null : btn(tr('Zapłać {n} drewna', {n:D.tribute}), () => g.send({t:'answer',id:o.id,yes:true,tribute:true}), 'tribute'),
+          joint ? null : btn(tr('Zapłać {n} drewna', {n:D.tribute}), () => { if (!g.short({wood:D.tribute})) g.send({t:'answer',id:o.id,yes:true,tribute:true}); }, 'tribute'),
           btn(tr('Odmów'), () => answer(false), 'no')), el('s'));
     }
     // Goods are shown from the reader's side: first what he gets.
@@ -129,6 +129,6 @@ export class Parley {
     const side = (b: Bag, title: string, top: (k: Goods) => number) => el('div', { class: 'pan' }, el('span', {}, title), ...GOODS.map(([k, name]) => { const add = (n: number) => { const v = Math.max(0, Math.min(top(k), (b[k] ?? 0) + n)); if (v) b[k] = v; else delete b[k]; redo(); }; return el('div', { class: b[k] ? 'some' : '' }, el('i', { html: ICON[k], 'data-tip': name }), btn('−', () => add(-STEP), 'step', { 'aria-label': tr('Mniej: {what}', { what: name }) }), el('b', {}, String(b[k] ?? 0)), btn('+', () => add(STEP), 'step', { 'aria-label': tr('Więcej: {what}', { what: name }) })); }));
     const gives = Object.keys(this.give).length > 0, wants = Object.keys(this.want).length > 0;
     return el('div', { class: 'scales' }, side(this.give, tr('Dajesz'), (k) => Math.floor((s.stock[k] ?? 0) / STEP) * STEP), side(this.want, tr('Chcesz'), () => 990),
-      btn(wants || !gives ? tr('Zaproponuj') : tr('Podaruj'), () => { g.send({ t: 'offer', to, give: { ...this.give }, want: { ...this.want } }); this.with = null; redo(); }, 'main', gives || wants ? {} : { disabled: '' }));
+      btn(wants || !gives ? tr('Zaproponuj') : tr('Podaruj'), () => { if (g.short(this.give)) return; g.send({ t: 'offer', to, give: { ...this.give }, want: { ...this.want } }); this.with = null; redo(); }, 'main', gives || wants ? {} : { disabled: '' }));
   }
 }

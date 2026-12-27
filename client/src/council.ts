@@ -1,6 +1,6 @@
 import { arrivalRate } from '../../shared/siege.ts';
 import { CFG } from '../../shared/config.ts';
-import type { Commodity, Order, Rate, Snapshot } from '../../shared/types.ts';
+import { shortfall, type Bag, type Commodity, type Order, type Rate, type Snapshot } from '../../shared/types.ts';
 import { el } from './dom.ts';
 import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
@@ -37,7 +37,7 @@ const smile = (cheer: string) => {
 
 /** A single panel for the keep and market. Never rebuild a button while the pointer is down. */
 export class CouncilPanel {
-  private gameSend: ((o: Order) => void) | null = null;
+  private gameSend: ((o: Order, cost?: Bag) => void) | null = null;
   private status = el('b');
   private face = el('i');
   private cheer = '';
@@ -61,7 +61,7 @@ export class CouncilPanel {
   private orders = el('div', { class: 'decrees' });
   private ledger = el('div', { class: 'ledger' });
   private stores = el('div', { class: 'civic-stock' });
-  private upgrade = el('button', { class: 'fort-up', type: 'button', onclick: () => this.gameSend?.({ t: 'fort' }) });
+  private upgrade = el('button', { class: 'fort-up', type: 'button', onclick: () => this.latest && this.gameSend?.({ t: 'fort' }, c.upgrades[this.latest.castle]) });
   private hint = el('small');
   private buttons: [HTMLButtonElement, 'tax' | 'ration', Rate][] = [];
   private stock = new Map<Commodity, HTMLElement>();
@@ -117,7 +117,7 @@ export class CouncilPanel {
         const label = (buy ? tr('Kup') : tr('Sprzedaj')) + ' · ' + name + ' · ' + amount + ' ' + GOODS.gold[0];
         return el(
           'button',
-          { type: 'button', class: 'by-hand', 'aria-label': label, title: label, onclick: () => this.gameSend?.({ t: 'trade', good, buy }) },
+          { type: 'button', class: 'by-hand', 'aria-label': label, title: label, onclick: () => this.gameSend?.({ t: 'trade', good, buy }, buy ? { gold: bid } : { [good]: n }) },
           image('gold'),
           String(amount)
         );
@@ -190,7 +190,7 @@ export class CouncilPanel {
     this.open(false);
     return true;
   }
-  bind(send: ((o: Order) => void) | null) {
+  bind(send: ((o: Order, cost?: Bag) => void) | null) {
     this.latest = undefined; this.wish.clear();
     this.gameSend = send;
     this.toggle.hidden = !send;
@@ -242,7 +242,7 @@ export class CouncilPanel {
       write(this.hint, unlocks[s.castle] ?? '');
     }
     const cost = c.upgrades[s.castle];
-    if (cost) this.upgrade.disabled = Object.entries(cost).some(([k, n]) => (s.stock[k as keyof typeof s.stock] ?? 0) < n);
+    if (cost) this.upgrade.classList.toggle('poor', !!shortfall(s.stock, cost));
     (['apples', 'hops', 'ale'] as const).forEach((k, i) => write(this.stores.children[i].lastChild as HTMLElement, String(s.stock[k] ?? 0)));
     const ready = s.towers.some((t) => t.side === s.side && t.kind === 'market' && t.built === 1);
     write(
@@ -252,8 +252,8 @@ export class CouncilPanel {
     for (const [k, [buy, sell]] of this.lots) {
       const amount = s.stock[k] ?? 0;
       write(this.stock.get(k)!, String(amount));
-      buy.disabled = (s.stock.gold ?? 0) < c.prices[k][1];
-      sell.disabled = amount < c.prices[k][0];
+      buy.classList.toggle('poor', (s.stock.gold ?? 0) < c.prices[k][1]);
+      sell.classList.toggle('poor', amount < c.prices[k][0]);
       const { buy: low, sell: high } = this.limit(k), [a, b] = this.limits.get(k)!; write(a, low ? String(low) : '–'); write(b, high === null ? '–' : String(high));
     }
     this.market.classList.toggle('idle', !ready);

@@ -1,5 +1,5 @@
 import { CFG } from '../../shared/config.ts';
-import { ARSENAL, type Equipment } from '../../shared/types.ts';
+import { ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
 import { enlist, isArsenal, isShop, priceOf, roomFor } from '../../shared/siege.ts';
 import type { Build, Buyable, Goods, Snapshot, Stock } from '../../shared/types.ts';
 import { isStore } from './world/stores.ts';
@@ -14,16 +14,20 @@ const KEY: Record<Place, string> = { barn:'', depot:'', armory:'', bowyer:'', sh
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
 const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
-  work: [['food', tr('Magazyny'), ['barn', 'depot']], ['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['arms', T.GOODS.arms[0], ['shaft', 'iron', 'smithy']], ['people', tr('Ludzie'), ['cottage']]],
-  town: [['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
+  work: [['food', tr('Magazyny'), ['barn', 'depot']], ['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['iron', T.GOODS.iron[0], ['shaft']]],
+  town: [['people', tr('Ludzie'), ['cottage']], ['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
   guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground']]],
 };
-const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Zbrojownia')], ['army', tr('Wojsko')]];
-const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.inn, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
+const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Broń')], ['army', tr('Wojsko')]];
+const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.cottage, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
 export const nameOf = (k: Place) => (k === 'tower' ? tr('Baszta') : T.ROLE[k]);
 /** Everything that something may cost, in the order of the price. */
 const COINS = ['gold','bread', 'arms', 'food', 'wood', 'stone'] as const;
 export const good = (k: Goods, n: number | string) => el('span', { class: 'good' }, el('i', { html: ICON[k] }), el('b', {}, String(n)));
+export function missingLabel(missing: Bag) {
+  return el('span', { class: 'shortfall' }, tr('Brakuje'), ...(Object.keys(missing) as Goods[]).map(k =>
+    el('bdi', {}, String(missing[k]), el('i', { role: 'img', 'aria-label': T.GOODS[k][0], title: T.GOODS[k][0], html: ICON[k] }))));
+}
 export const price = (c: Partial<Stock>) => el('em', {}, ...COINS.flatMap((k) => (c[k] ? [el('bdi', {}, el('u', { html: ICON[k] }), String(c[k]))] : [])));
 const wage = (r: Buyable, siege: boolean): Partial<Stock> => (r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'medic' || r === 'spear' || r === 'rider' || (siege && r !== 'peasant' && r !== 'witch' && r !== 'thief') ? S.hire[r] : CFG.cost[r]);
 /** Twelve wheat in, six flour out, in pictures. */
@@ -31,7 +35,7 @@ export function recipe(k: string, level = 0) { if (k==='inn') return el('div',{c
 type Tip = () => (Node | string | null)[];
 /** Hints with more than one line in them. */
 export const TIPS = new WeakMap<Element, Tip>();
-interface Card { kit?: Equipment; b: HTMLButtonElement; em: HTMLElement; n: HTMLElement; bar: HTMLElement; why: string | null }
+interface Card { kit?: Equipment; b: HTMLButtonElement; em: HTMLElement; n: HTMLElement; bar: HTMLElement; why: string | Bag | null }
 
 /** The bar at the bottom: houses and walls to build, and people to hire. One page at a time, each thing with its name, key and price. */
 export class Forge {
@@ -41,7 +45,7 @@ export class Forge {
   private training = tr('Sprzęt pobierany przy rekrutacji. Szkolenie krótsze o {n}%.',{n:Math.round(100*(1-S.arsenal.training))});
   /** One workshop for each kind of equipment, under its name and how much of it is in store. */
   private arsenal() {
-    return el('div', { class: 'page' }, this.chain(['arms', tr('Magazyn broni'), ['armory']]), ...ARSENAL.map((shop) => {
+    return el('div', { class: 'page' }, this.chain(['arms', T.GOODS.arms[0], ['smithy']]), this.chain(['arms', tr('Magazyn broni'), ['armory']]), ...ARSENAL.map((shop) => {
       const kit = S.jobs[shop].makes as Equipment, line = this.chain([kit, T.GOODS[kit][0], [shop]]), count = el('b'); this.supply.set(kit, count); line.firstElementChild!.append(count); return line;
     }));
   }
@@ -65,7 +69,7 @@ export class Forge {
   }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], Object.values(S.cost[k]).some(Boolean) ? price(S.cost[k]) : el('em', {}, tr('za darmo')), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
-    const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (c.why && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
+    const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (typeof c.why === 'string' && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
     if (!key) {
       const cancel = (e:Event) => {
         const g=this.game;
@@ -87,12 +91,20 @@ export class Forge {
     const kit=this.cards.get(k)?.kit;
     return kit?[good(kit,T.GOODS[kit][0]),T.equipmentTip(kit),this.training]:[];
   }
-  private reason(k: string) { const w = this.cards.get(k)!.why; return w ? el('em', { class: 'why' }, w) : null; }
+  private reason(k: string) {
+    const w = this.cards.get(k)!.why;
+    if (!w) return null;
+    return el('em', { class: 'why' }, typeof w === 'string' ? w : missingLabel(w));
+  }
   get recruiting() { return !this.pages.get('army')!.hidden; }
   open(t: Tab) { for (const [k, b] of this.tabs) b.classList.toggle('on', k === t); for (const [k, p] of this.pages) p.hidden = k !== t; }
   /** The page that holds this building. */
   show(k: string) { this.open(this.pageOf(k)); }
-  private pageOf(k: string): Tab { const on = (p: 'town' | 'guard') => PAGES[p].some(([, , way]) => (way as string[]).includes(k)); return isArsenal(k) || k === 'armory' ? 'arsenal' : on('town') ? 'town' : k === 'barracks' ? 'army' : on('guard') ? 'guard' : 'work'; }
+  private pageOf(k: string): Tab {
+    const card = this.cards.get(k);
+    if (card) for (const [tab, page] of this.pages) if (page.contains(card.b)) return tab;
+    return 'work';
+  }
   bind(g: Game | null) {
     this.game = g; if (!g) return; this.head.hidden = !g.siege; this.open(g.siege ? 'work' : 'army'); this.hint = ''; const army = this.pages.get('army')!; (army.children[0] as HTMLElement).hidden = (army.children[1] as HTMLElement).hidden = !g.siege;
     for (const r of BUY) { const c = this.cards.get(r)!, em = price(wage(r, g.siege)); c.kit=undefined; c.b.classList.remove("fitted"); c.em.replaceWith(em); c.em = em; c.b.hidden = g.siege ? r === 'peasant' || r === 'witch' || r === 'thief' : r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'medic' || r === 'spear' || r === 'rider' || r === 'archer' || r === 'ram'; }
@@ -101,12 +113,12 @@ export class Forge {
   glow(k: string | null) { for (const [q, c] of this.cards) { const j = isShop(q) ? S.jobs[q] : null; c.b.classList.toggle('glow', !!k && (!!j && (j.makes === k || j.from === k || k in (j.also ?? {})) || (k === 'people' && q === 'cottage'))); } }
 
   update(s: Snapshot, g: Game) {
-    const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length, set = (c: Card, why: string | null) => { c.why = why; c.b.classList.toggle('off', !!why); };
+    const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length, set = (c: Card, why: string | Bag | null) => { c.why = why; c.b.classList.toggle('off', !!why); };
     const locked = (k:string) => {
       const need = S.civic.requires[k as Buyable] ?? 0;
       return g.siege && need>s.castle ? (need===1 ? T.DENIED.keep : T.DENIED.citadel) : null;
     };
-    const lack = (c: Partial<Stock>) => { for (const k of COINS) { const d = (c[k] ?? 0) - (s.stock[k] ?? 0); if (d > 0) return tr('Brakuje: {what} {n}', { what: T.GOODS[k][0].toLowerCase(), n: d }); } return null; };
+    const lack = (c: Bag) => shortfall(s.stock, c);
     if (g.siege) this.found(g);
     if (g.siege) for (const k of Object.keys(KEY) as Place[]) {
       const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood), gift = S.gift.includes(k) && !p.wood; if (gift !== !!c.em.dataset.gift && S.gift.includes(k)) { const em = gift ? el('em', { 'data-gift': '1' }, tr('za darmo')) : price(p); c.em.replaceWith(em); c.em = em; } if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;

@@ -5,7 +5,7 @@ import type { Say } from './engine.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
 
 const num = (v: unknown, m = 480): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= m;
-const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= CFG.siege.roomMax && v.every((n) => Number.isInteger(n) && n > 0);
+const ids = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= CFG.siege.roomDuel && v.every((n) => Number.isInteger(n) && n > 0);
 const some = (v: unknown): v is number[] => Array.isArray(v) && (v.length === 0 || ids(v));
 const name = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) : '');
 
@@ -81,7 +81,7 @@ const version = (v: unknown) => (typeof v === 'string' && v.length < 40 ? { v } 
 
 /** Turns untrusted text into a known message, or null. */
 export function parse(text: string): ClientMsg | null {
-  if (text.length > 1000) return null;
+  if (text.length > 2048) return null;
   let v: any;
   try { v = JSON.parse(text); } catch { return null; }
   switch (v?.m) {

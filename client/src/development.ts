@@ -1,6 +1,6 @@
 import { CFG } from '../../shared/config.ts';
 import { HAMLETS, dist } from '../../shared/map.ts';
-import { VILLAGE_WORKS, type Snapshot, type VillageWork } from '../../shared/types.ts';
+import { shortfall, VILLAGE_WORKS, type Snapshot, type VillageWork } from '../../shared/types.ts';
 import { el } from './dom.ts';
 import { price } from './forge.ts';
 import type { Game } from './game.ts';
@@ -41,7 +41,7 @@ export class VillagePanel {
       el('button',{'aria-label':tr('Zamknij'),onclick:()=>this.close()},'×')));
     const list = el('div',{class:'plots'});
     for (const work of VILLAGE_WORKS) {
-      const row = el('button',{type:'button',onclick:()=>this.game?.send({t:'develop',hamlet:this.index,work})},
+      const row = el('button',{type:'button',onclick:()=>{ if (this.game && !this.game.short(V.costs[work])) this.game.send({t:'develop',hamlet:this.index,work}); }},
         el('i',{html:icons[work]}),el('span',{},el('strong',{},names[work]),el('small',{},benefits[work])),
         price(V.costs[work]),el('b'));
       this.rows.set(work,row);
@@ -96,7 +96,8 @@ export class VillagePanel {
     this.count.textContent = list.length+' / '+V.slots;
     for (const [k,row] of this.rows) {
       const q = list.find(q=>q.kind===k), cost = V.costs[k];
-      row.disabled = !!(q || h.flag || active || list.length>=V.slots || s.stock.wood<cost.wood! || (s.stock.stone??0)<cost.stone!);
+      row.disabled = !!(q || h.flag || active || list.length>=V.slots);
+      row.classList.toggle('poor', !!shortfall(s.stock, cost));
       row.classList.toggle('owned',!!q);
       row.lastElementChild!.textContent = q ? q.left ? q.left+' s' : '✓' : '';
     }
