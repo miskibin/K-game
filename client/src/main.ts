@@ -84,6 +84,7 @@ function connect(code: string | null) {
 }
 function leave() { note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
 function home(note = '') { leave(); setUrl(null); stage.orbit = 0; stage.look(0, 2, 215); stage.setTime(0.3); stage.setVision(null); play('menu'); screens.menu(null, note); }
+let offeredHigh = false;
 function menu() {
   if (!game || !link || room?.phase !== 'play') return;
   if (screens.open) return resume();
@@ -93,6 +94,12 @@ function menu() {
     sound.dialogue(false);
     sound.quietTown();
     if (game.rival) game.rival.paused = true;
+  }
+  // Never interrupt a live online match. Offer the change when the player opens the menu.
+  if (!offeredHigh && stage.suggestHigh && game.siege && !veil.classList.contains('on')) {
+    offeredHigh = true;
+    screens.suggestHigh(link.solo ? resume : () => { screens.close(); menu(); });
+    return;
   }
   screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo', link.hosting);
 }
@@ -198,5 +205,9 @@ stage.look(0, 2, 215, true); stage.setTime(0.3); stage.orbit = 0; stage.setVisio
 const debug = new Debug(ui, stage, () => link);
 let last = performance.now(), heard = 0;
 stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; if (link?.solo && link.paused) return; if (screens.open === 'skins') { screens.drawPreview(); return; }
-  game?.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
+  game?.update(dt);
+  const playing = !!game?.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
+  stage.update(dt, playing);
+  if (playing && link?.solo && !offeredHigh && stage.suggestHigh && !document.querySelector(':active')) menu();
+  if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
 if (import.meta.env.DEV) Object.assign(window, { dbg: { stage, hud, screens, sound, sfx, get game() { return game; }, get link() { return link; } } });

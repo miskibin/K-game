@@ -31,6 +31,8 @@ kbd { font: 700 12px/1 'Plus Jakarta Sans Variable', sans-serif; background: rgb
 input:not([type]), select { background: rgba(10, 7, 22, .6); border: 1px solid var(--line); border-radius: 9px; padding: 10px 13px; user-select: text; } input::placeholder { color: #9086b5; } select option { background: #1d1736; }
 .warnline { background: rgba(255, 95, 103, .16); border: 1px solid rgba(255, 95, 103, .45); border-radius: 9px; padding: 10px 13px; margin: 0 0 16px; }
 .sheet { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 28px 30px; background: rgba(24, 19, 44, .95); } .sheet.small { width: min(400px, 100%); } .sheet.wide { width: min(980px, 100%); }
+dialog.sheet { color: inherit; max-height: calc(100% - 32px); }
+dialog.sheet::backdrop { background: transparent; }
 .sheet h2 { font-size: 30px; margin-bottom: 14px; } .sheet h3 { font-size: 17px; margin: 0 0 8px; } .sheet p { margin: 0 0 16px; color: #d8cff0; }
 .row { display: flex; gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 22px; } .hint { flex-basis: 100%; text-align: right; font-size: 13px; color: var(--soft); }
 .copy { display: flex; gap: 8px; margin-bottom: 20px; } .copy input { flex: 1; min-width: 0; }

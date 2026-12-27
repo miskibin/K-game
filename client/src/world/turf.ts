@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Tier } from './post.ts';
 import { rng } from '../../../shared/relief.ts';
 
-// Shared by the ground, contact shadows and lens. A lower adaptive tier must
+// Shared by the ground, contact shadows and lens. Switching off Ultra must
 // immediately go back to the same picture as High, even without a map change.
 export const landscape = { value: false };
 export const nightfall = (dusk: number) => landscape.value ? THREE.MathUtils.smoothstep(dusk, .47, 1) : 0;
