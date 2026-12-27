@@ -6,6 +6,7 @@ import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
 import type { Line } from './voices.ts';
 import * as THREE from 'three';
+import { plan } from './counsel.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
@@ -58,7 +59,7 @@ interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: numbe
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
-export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy'; text: string; at: P | null; pick?: number[]; urgent?: boolean }
+export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone'; text: string; /** What stands in the way right now, in place of the usual reason. */ why?: string; at: P | null; pick?: number[]; urgent?: boolean }
 export const FIGHTERS: Role[] = ['knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer'];
 
 const surface = (p: P): Surface => (onBridge(p) ? 'wood' : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
@@ -357,7 +358,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': this.sfx.no(); h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
+      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
     }
   }
 
@@ -521,32 +522,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** The same for the stronghold mode. */
   private counsel(): Advice {
-    const s = this.snap!, us = s.units, king = us.find((u) => u.role === 'king'), men = us.filter((u) => FIGHTERS.includes(u.role)), ids = (q: MyUnit[]) => q.map((u) => u.id), own = s.towers.filter((t) => t.side === s.side), has = (k: string) => own.filter((t) => t.kind === k).length, home = HOMES[s.side], rich = (k: Place) => s.stock.wood >= priceOf(k, has(k)).wood!;
+    const s = this.snap!, us = s.units, king = us.find((u) => u.role === 'king'), men = us.filter((u) => FIGHTERS.includes(u.role)), ids = (q: MyUnit[]) => q.map((u) => u.id), home = HOMES[s.side];
     if (king && s.time - this.kingHurt < 6) return { icon: 'king', text: (this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), at: king, pick: ids(men), urgent: true };
     const fight = this.battle(); if (fight && fight.share < 0.35 && dist(fight.at, home) > 50) return { icon: 'shield', text: tr('Przegrywasz. Odwrót (R)'), at: fight.at, urgent: true };
     const raid = s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62); if (raid.length > 1) return { icon: 'fight', text: tr('Wróg pod zamkiem!'), at: raid[0], pick: ids(men), urgent: true };
-    const near = HAMLETS.map((h, i) => ({ h, i, d: dist(h, home) })).filter((q) => s.hamlets[q.i].owner !== s.side).sort((a, b) => a.d - b.d)[0], mine = s.hamlets.filter((h) => h.owner === s.side).length;
-    if (has('hut') < 2) return { icon: 'hut', text: tr('Postaw chatę drwala przy lesie (L)'), at: SITES[NEAR_WOOD[s.side]] };
-    if (!has('farm')) return { icon: 'farm', text: tr('Postaw farmę (O)'), at: home };
-    if (!has('barracks')) return { icon: 'barracks', text: tr('Postaw koszary (U)'), at: home };
-    if (mine < 1 && near && men.length) return { icon: 'flag', text: tr('Zajmij wioskę'), at: near.h, pick: ids(men.filter((u) => !u.guard)) };
-    if (s.stock.food < 15 && s.time > 60) return { icon: 'food', text: tr('Brakuje zboża. Postaw farmę (O)'), at: home, urgent: true };
-    if (s.people >= s.limit - 1 && !this.crowded()) return { icon: 'cottage', text: tr('Postaw chatę dla ludzi (I)'), at: home };
-    if (has('farm') < 2) return { icon: 'farm', text: tr('Postaw drugą farmę (O)'), at: home };
-    if (!has('mill')) return { icon: 'mill', text: tr('Postaw młyn (T)'), at: home };
-    if (!has('bakery')) return { icon: 'bakery', text: tr('Postaw piekarnię (C)'), at: home };
-    if (!has('quarry')) return { icon: 'quarry', text: tr('Postaw kamieniołom na skałach (P)'), at: ROCKS.slice().sort((a, b) => dist(a, home) - dist(b, home))[0] };
-    if (mine < 2 && near && men.length) return { icon: 'flag', text: tr('Zajmij drugą wioskę'), at: near.h, pick: ids(men.filter((u) => !u.guard)) };
-    if (!has('shaft') && ORES.length) return { icon: 'shaft', text: tr('Postaw kopalnię na rudzie (,)'), at: ORES.slice().sort((a, b) => dist(a, home) - dist(b, home))[0] };
-    if (!has('smithy') && ORES.length) return { icon: 'smithy', text: tr('Postaw kuźnię (.)'), at: home };
-    if (has('wall') < 8 && rich('gate')) return { icon: 'wall', text: tr('Otocz się murem (N)'), at: home };
-    if (has('wall') >= 8 && !has('gate')) return { icon: 'gate', text: tr('Wstaw bramę (J)'), at: home };
-    if (has('tower') < 2 && rich('tower')) return { icon: 'tower', text: tr('Postaw basztę (B)'), at: home };
-    if (!has('playground') && rich('playground')) return { icon: 'playground', text: tr('Postaw plac zabaw (/)'), at: home };
-    if (men.length < 12) return { icon: 'knight', text: s.free ? tr('Najmij żołnierzy') : tr('Zbieraj wojsko'), at: null };
-    if (!us.some((u) => u.role === 'archer') && has('wall') > 6) return { icon: 'archer', text: tr('Najmij łuczników na mury'), at: null };
-    if (!us.some((u) => u.role === 'ram')) return { icon: 'ram', text: tr('Zbuduj taran'), at: null };
-    return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: HOMES[this.rivals()[0]], pick: ids(us.filter((u) => u.role === 'ram' || (!u.high && FIGHTERS.includes(u.role) && !u.guard))) };
+    return plan(s, (o) => this.friend(o), HOMES[this.rivals()[0]]);
   }
   /** Inspect the workplace. Only the player can pause it in its own panel. */
   inspectWorkshop(t: TowerView) {
@@ -559,6 +539,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   follow(a: Advice) {
     // Advice to build puts the building in hand at once.
     if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
+    if (this.siege && a.icon === 'fort') return this.toFort(); if (this.siege && ['knight', 'archer', 'ram'].includes(a.icon)) this.hud.showArmy();
     if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); }
   }
   /** Named places and passing numbers, drawn over the valley. */
@@ -1054,6 +1035,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
+    const level = this.siege ? S.civic.requires[what as Role] ?? 0 : 0; if (level > this.snap!.castle) return this.toFort(level === 1 ? T.DENIED.keep : T.DENIED.citadel);
     if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
     if (this.siege && what in S.cost) { const k = what as Place; if (this.snap!.stock.wood < priceOf(k, this.snap!.towers.filter((t) => t.kind === k && t.side === this.side).length).wood!) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
@@ -1068,6 +1050,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   crowded() { return this.siege && !!this.snap && crowded(this.side, this.snap.out, this.snap.towers.filter((t) => t.side === this.side && t.kind === 'cottage')); }
   /** Why nobody is free. Another cottage is the advice only while it helps. */
   handless() { return this.crowded() ? T.DENIED.spent : T.DENIED.hands; }
+  /** The council with the button that enlarges the castle, and why it is needed now. */
+  toFort(why?: string) { if (this.placing) this.setPlacing(null); if (why) this.refuse(why); this.hud.govern(false, true); }
   /** Something cannot be done right now, and this is why. */
   refuse(why: string) { this.hud.toast(why, 'bad'); this.sfx.no(); }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }

@@ -178,6 +178,8 @@ export class CouncilPanel {
     this.toggle.setAttribute('aria-expanded', String(on));
     if (on && this.latest) this.update(this.latest);
   }
+  /** Draws the eye to the button that enlarges the castle. */
+  point() { const b = this.upgrade; b.classList.remove('look'); void b.offsetWidth; b.classList.add('look'); b.scrollIntoView({ block: 'nearest' }); }
   update(s: Snapshot) {
     const m = s.council;
     if (!m) return;

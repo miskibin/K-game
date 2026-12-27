@@ -71,6 +71,7 @@ export const WHY: Partial<Record<string, string>> = table({
   hut: 'Drewno jest potrzebne do każdej budowy.', playground: 'Jamniki obronią władcę, gdy ktoś go zaatakuje.', farm: 'Zboże jedzą wszyscy, a młyn robi z niego mąkę.', barracks: 'Tu wolni ludzie zostają żołnierzami.', flag: 'Zajęta wioska sama przysyła zapasy.', food: 'Głodni ludzie odchodzą.',
   cottage: 'Nowi ludzie nie mają gdzie mieszkać.', mill: 'Mąka to pierwszy krok do chleba.', bakery: 'Chlebem płacisz żołnierzom.', quarry: 'Kamień wzmacnia mury i baszty.', shaft: 'Z żelaza kuźnia robi broń.', smithy: 'Broni potrzebują rycerze i husarze.',
   wall: 'Mur zatrzyma pierwszy atak.', gate: 'Bez niej Twoi ludzie nie przejdą przez mur.', tower: 'Łucznicy z baszty bronią zamku sami.', knight: 'Do obrony zamku potrzeba co najmniej dwunastu.', archer: 'Z muru strzelają dalej.', ram: 'Tylko on szybko kruszy mury.',
+  fort: 'Odblokowuje nowe budynki i ulepszenia.', stone: 'Bez niego uszkodzone mury się nie naprawią.', wood: 'Bez niego uszkodzone mury się nie naprawią.', fight: 'Masz wojsko i taran. Zaznaczę wolnych żołnierzy.',
 });
 /** Each kind of goods: its name, where it comes from and what it is for. */
 export const GOODS: Record<import('../../shared/types.ts').Goods, [string, string]> = table({

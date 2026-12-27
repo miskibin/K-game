@@ -269,6 +269,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .civic-stock { padding-top:10px; border-top:var(--rule); }
 .civic-stock b { font-size:13px; }
 .council .fort-up { width:100%; margin-top:12px; border-radius:5px; gap:7px; min-height:42px; font:600 15px var(--head); }
+.fort-up.look { animation:look .7s ease-in-out 4; } @keyframes look { 50% { box-shadow:0 0 0 4px #ffd15c; } }
 .fort-up:disabled { filter:saturate(.38); color:#f7e9c3; }
 .fort-up em { gap:2px; font:750 12px 'Plus Jakarta Sans Variable',sans-serif; border-left:1px solid #f3d37d66; margin-left:4px; padding-left:8px; }
 .fort-up u { width:18px; height:18px; }

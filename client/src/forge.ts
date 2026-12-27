@@ -56,7 +56,7 @@ export class Forge {
   }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], price(S.cost[k]), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
-    const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
+    const n = el('b', { class: 'n' }), bar = el('s'), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (c.why && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, bar);
     this.cards.set(k, { b, em, n, bar, why: null }); if (!key) TIPS.set(b, () => this.about(k, T.ROLE[k as Buyable], '', (this.game?.siege && T.SIEGE_SKILL[k as Buyable]) || T.SKILL[k as Buyable], null, this.kitTip(k))); return b;
   }
   /** A hint in a fixed order: name and key, what it is for, what it makes, and what stands in the way. */
