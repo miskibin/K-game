@@ -546,6 +546,14 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (!us.some((u) => u.role === 'ram')) return { icon: 'ram', text: tr('Zbuduj taran'), at: null };
     return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: HOMES[this.rivals()[0]], pick: ids(us.filter((u) => u.role === 'ram' || (!u.high && FIGHTERS.includes(u.role) && !u.guard))) };
   }
+  /** Inspect the workplace. Only the player can pause it in its own panel. */
+  inspectWorkshop(t: TowerView) {
+    if (this.placing) this.setPlacing(null);
+    this.selected.clear();
+    this.tower = t.id;
+    this.stage.look(t.x, t.z, Math.min(this.stage.goal.d, 70));
+    this.refresh();
+  }
   follow(a: Advice) {
     // Advice to build puts the building in hand at once.
     if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);

@@ -1,3 +1,4 @@
+import { idleWorkshop } from './recruitment.ts';
 import { Marks } from './marks.ts';
 import { Portrait } from './portrait.ts';
 import { tr } from './lang.ts';
@@ -61,6 +62,7 @@ export class Hud {
   private flags = el('div', { class: 'purse flags', 'data-tip': tr('Twoje wioski') }, el('i', { html: ICON.village }), el('div', {}, el('b')));
   villages = new VillagePanel();
   private hamlets: HTMLElement[] = []; private hams = el('div', { class: 'hams' }); private forge = new Forge();
+  private suggestedShop: number | null = null;
   private goalText = el('span'); private goalWhy = el('small'); private goalIcon = el('i'); private goal!: HTMLButtonElement;
   private quick: HTMLButtonElement[] = [];
   /** Only the people selected right now, one chip for each kind. */
@@ -81,7 +83,11 @@ export class Hud {
     this.mapT = this.survey();
     for (const [k, icon, name, key] of QUICK) this.quick.push(el('button', { type: 'button', class: 'trick', 'aria-label': name, 'data-tip': `${name} (${key})`, onclick: () => this.game?.quick(k) }, el('i', { html: ICON[icon] }), k in ORDER ? el('span', { class: 'do' }, ORDER[k]!) : null, ...(k === 'tower' ? [price({ wood: CFG.tower.cost[0].wood })] : k === 'wall' ? [price({ wood: CFG.wall.cost })] : k === 'trap' ? [price({ wood: CFG.trap.cost })] : k === 'crown' ? [price({ wood: CFG.crownCost })] : [])));
     this.orders.append(...this.quick);
-    this.goal = el('button', { type: 'button', class: 'panel goal', onclick: () => { if (this.game) this.game.follow(this.game.advice()); } }, this.goalIcon, el('div', {}, this.goalText, this.goalWhy));
+    this.goal = el('button', { type: 'button', class: 'panel goal', onclick: () => { const g = this.game;
+      if (!g?.snap) return;
+      if (this.suggestedShop === null) return g.follow(g.advice());
+      const shop = this.forge.recruiting && idleWorkshop(g.snap);
+      if (shop && shop.id === this.suggestedShop) g.inspectWorkshop(shop); } }, this.goalIcon, el('div', {}, this.goalText, this.goalWhy));
     TIPS.set(this.mapBox, () => {
       if (!this.game?.siege) return [tr('Kliknij, aby przenieść widok.')];
       const row = (paint: (x: CanvasRenderingContext2D) => void, text: string) => { const c = el('canvas', { width: 36, height: 36 }); paint(c.getContext('2d')!); return el('span', {}, c, text); }, mine = uiOf(this.game.me), rival = [0, 1, 2, 3].find((k) => k !== this.game!.me && this.game!.snap?.out[k] === false) ?? -1;
@@ -131,7 +137,22 @@ export class Hud {
     if (this.sky.dataset.k !== s.weather) { this.sky.dataset.k = s.weather; this.sky.innerHTML = ICON[s.weather]; this.sky.dataset.tip = T.SKY[s.weather]; }
     this.fill('people', `${g.siege ? s.people : s.units.length}/${s.limit}`); if (g.siege) { this.fill('free', String(s.free)); this.fill('gold', String(s.stock.gold ?? 0)); this.purses.get('iron')!.root.hidden = !s.stock.iron && !s.towers.some((t) => t.side === s.side && (t.kind === 'shaft' || t.kind === 'smithy')); this.purses.get('flour')!.root.hidden = !s.stock.flour && !s.towers.some((t) => t.side === s.side && t.kind === 'mill'); this.purses.get('food')!.root.classList.toggle('low', s.time > 30 && s.stock.food < 15); this.purses.get('people')!.root.classList.toggle('low', s.people >= s.limit && !g.crowded()); this.flags.querySelector('b')!.textContent = `${s.hamlets.filter((h) => h.owner === s.side).length}/${s.hamlets.length}`; this.flags.firstElementChild!.className = `ham ${CORNER[s.side]}`; }
     this.boon.hidden = !s.boon; if (s.boon) { const k = s.boon.kind; if (this.boon.dataset.k !== k) { this.boon.dataset.k = k; this.boon.firstElementChild!.innerHTML = ICON[k]; this.boon.dataset.tip = `${T.BOON[k][0]}. ${T.BOON[k][1]}`; } this.boon.lastElementChild!.textContent = String(s.boon.left); }
-    const a = g.advice(); if (this.goalText.dataset.t !== a.text) { this.goalText.dataset.t = a.text; this.goalText.textContent = g.siege ? a.text.replace(/ \([^ ]\)/, '') : a.text; this.goalWhy.textContent = g.siege && !(a.urgent && a.icon !== 'food') ? T.WHY[a.icon] ?? '' : ''; this.goalIcon.innerHTML = ICON[a.icon]; this.goal.classList.remove('new'); void this.goal.offsetWidth; this.goal.classList.add('new'); } this.goal.classList.toggle('urgent', !!a.urgent); this.goal.hidden = !this.tutorial.hidden;
+    const a = g.advice();
+    const shop = g.siege && this.forge.recruiting && !a.urgent ? idleWorkshop(s) : undefined;
+    this.suggestedShop = shop?.id ?? null;
+    const text = shop ? tr('Brak wolnych ludzi · Pokaż zakład') : a.text;
+    const why = shop ? tr('{name} · {reason} · Możesz wstrzymać produkcję', {
+      name: nameOf(shop.kind), reason: shop.full ? tr('Zapas broni pełny') :
+        shop.kind === 'hut' ? tr('Brak drzew') : tr('Brakuje surowców'),
+    }) : g.siege && !(a.urgent && a.icon !== 'food') ? T.WHY[a.icon] ?? '' : '';
+    if (this.goalText.dataset.t !== text || this.goalWhy.textContent !== why) {
+      this.goalText.dataset.t = text;
+      this.goalText.textContent = g.siege ? text.replace(/ \([^ ]\)/, '') : text;
+      this.goalWhy.textContent = why;
+      this.goalIcon.innerHTML = ICON[shop?.kind ?? a.icon];
+      this.goal.classList.remove('new'); void this.goal.offsetWidth; this.goal.classList.add('new');
+    }
+    this.goal.classList.toggle('urgent', !!a.urgent); this.goal.hidden = !this.tutorial.hidden;
     s.hamlets.forEach((h, i) => { const e = this.hamlets[i]; e.className = `ham ${h.owner === null ? '' : CORNER[h.owner]} ${h.flag ? 'busy' : ''}`; e.dataset.tip = `${T.hamlet(i)}: ${h.owner === null ? tr('niczyja') : h.owner === s.side ? tr('Twoja') : g.nameOf(h.owner)}`; });
     this.villages.update(s); this.council.update(s); this.forge.update(s, g);
     const free = s.zone === null ? s.units.filter((v) => v.role === 'peasant' && v.site === null && v.mode === 'idle').length : 0; this.idle.hidden = !free; if (free) this.idle.lastElementChild!.textContent = String(free);
