@@ -173,7 +173,8 @@ export class Hud {
     const dot = (p: P, c: string, r: number, line = '#17142a') => { x.fillStyle = c; x.strokeStyle = line; x.lineWidth = 2; x.beginPath(); x.arc(X(p.x), Z(p.z), r, 0, 7); x.fill(); x.stroke(); };
     if (!g.siege) {
     for (const w of s.folk) { x.fillStyle = '#fff'; x.beginPath(); x.arc(X(w.x), Z(w.z), 3, 0, 7); x.fill(); }
-    for (const f of s.foes) if (f.role === 'wolf' || f.role === 'troll') dot(f, '#d9c8a4', f.role === 'troll' ? 7 : 4); else dot(f, uiOf(f.side), 6, '#fff');
+    for (const f of s.foes) if (f.role === 'wolf' || f.role === 'troll') dot(f, '#d9c8a4', f.role === 'troll' ? 7 : 4); else if (f.role === 'dog') dot(f, uiOf(f.side), 3, '#fff'); else dot(f, uiOf(f.side), 6, '#fff');
+    for (const f of s.dogs ?? []) dot(f, uiOf(f.side), 3);
     for (const f of s.mates) dot(f, f.role === 'king' ? '#ffd15c' : uiOf(f.side), f.role === 'king' ? 6.5 : 5);
     for (const u of s.units) dot(u, u.role === 'king' ? '#ffd15c' : uiOf(s.side), u.role === 'king' ? 7 : 5.5, g.selected.has(u.id) ? '#fff' : '#17142a');
     }

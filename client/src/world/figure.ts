@@ -337,7 +337,7 @@ export function off(role: Who, s: Skin, part: Part = 'both') {
 }
 
 /** What working people hold. The grip is the origin and the shaft runs along y, as with the pitchfork. */
-export type Tool = 'paddle' | 'mug' | 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'peel' | 'shovel' | 'sledge' | 'tongs' | 'sword' | 'arrow' | 'none';
+export type Tool = 'paddle' | 'mug' | 'fork' | 'axe' | 'saw' | 'scythe' | 'pick' | 'hammer' | 'broom' | 'rod' | 'peel' | 'shovel' | 'sledge' | 'tongs' | 'sword' | 'arrow' | 'none';
 const tools: Record<Tool, (g: Geo) => void> = {
   paddle: g => {
     g.cyl(.044,.045,1.22,7,'#ad733e',0,-.26,0);
@@ -355,6 +355,7 @@ const tools: Record<Tool, (g: Geo) => void> = {
   scythe: (g) => { g.loft([[0, -0.95, 0.05, 0.04], [0, 0, 0, 0.042], [0, 1.25, 0.12, 0.04]], 7, '#8a6343'); g.box(0.07, 0.07, 0.26, '#6a4c3e', 0, 0.35, 0.12); const p = [[0, 1.25, 0.1], [-0.42, 1.31, 0.16], [-0.82, 1.24, 0.2], [-1.12, 1.06, 0.22]]; for (let i = 0; i < 3; i++) { const w = [0.17, 0.15, 0.1][i], w2 = [0.15, 0.1, 0.01][i], a = p[i], b = p[i + 1]; for (const q of [1, -1]) { const A = [a[0], a[1], a[2]], B = [b[0], b[1], b[2]], D = [a[0], a[1] - w, a[2]], E = [b[0], b[1] - w2, b[2]]; if (q > 0) g.quad(D, E, B, A, '#d2d8e4', 1.05); else g.quad(A, B, E, D, '#aeb5c5', 1); } } },
   pick: (g) => { g.loft([[0, -0.5, 0, 0.045], [0, 0.95, 0, 0.045]], 7, '#8a6343'); g.box(0.12, 0.15, 0.16, '#5f6678', 0, 0.93, 0); g.loft([[0, 0.94, 0.05, 0.05], [0, 0.92, 0.34, 0.045], [0, 0.78, 0.62, 0.008]], 6, '#a9b0c0'); g.loft([[0, 0.94, -0.05, 0.05], [0, 0.92, -0.34, 0.045], [0, 0.78, -0.6, 0.008]], 6, '#a9b0c0'); },
   hammer: (g) => { g.cyl(0.035, 0.04, 0.7, 7, '#8a6343', 0, 0.2, 0); g.box(0.15, 0.15, 0.34, '#7d8498', 0, 0.56, 0.02, undefined, 0.04); },
+  rod: (g) => { g.loft([[0, -0.4, 0, 0.045], [0, 0.6, 0, 0.034], [0, 2, 0.05, 0.022], [0, 3.1, 0.2, 0.01]], 6, '#a8814e'); g.cyl(0.06, 0.06, 0.1, 7, '#5a4030', 0, 0.12, 0.05, [0, 0, Math.PI / 2]); },
   // The flat shovel of a baker with two loaves on it, and a wooden scoop for flour.
   peel: (g) => { g.cyl(0.035, 0.04, 2.6, 6, '#a07a50', 0, 0.35, 0); g.box(0.62, 0.72, 0.05, '#c9a274', 0, 1.95, 0); for (const [x, y] of [[-0.15, 1.8], [0.14, 2.08]]) g.ball(0.17, '#d99448', x, y, -0.13, 1, 1); },
   shovel: (g) => { g.cyl(0.035, 0.035, 1.5, 6, '#a07a50', 0, 0.2, 0); g.box(0.4, 0.5, 0.05, '#b98f5c', 0, 1.1, 0); for (const k of [-1, 1]) g.box(0.05, 0.5, 0.14, '#a87c4a', k * 0.2, 1.1, 0.05); g.ball(0.17, '#f6f1e6', 0, 1.12, 0.1, 1, 0.8); },
@@ -435,7 +436,7 @@ const SNAP = 0.09, HOLD = 0.07, BACK_TO = 0.34;
 const itemGeo = (s: Skin, drawn: boolean) => item('archer', s, drawn).build(), armGeo = (role: Who, s: Skin) => arm(role, s, 'tool');
 
 /** Everyday work. Each is a loop of poses; the tool meets its target at `beat`. */
-export type Task = 'serve' | 'stir' | 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'blow' | 'forge' | 'quench' | 'bow' | 'stroke' | 'drill' | 'slash' | 'shoot';
+export type Task = 'serve' | 'stir' | 'chop' | 'saw' | 'scythe' | 'pickup' | 'reach' | 'mine' | 'build' | 'sweep' | 'warm' | 'sit' | 'talk' | 'cheer' | 'clap' | 'point' | 'shrug' | 'tut' | 'nap' | 'yawn' | 'fish' | 'reel' | 'shake' | 'pour' | 'scoop' | 'knead' | 'bake' | 'lay' | 'blow' | 'forge' | 'quench' | 'bow' | 'stroke' | 'drill' | 'slash' | 'shoot';
 interface Loop { sec: number; beat: number | null; tool: Tool | null; keys: [at: number, pose: Pose, snap?: boolean][] }
 const LOOPS: Record<Task, Loop> = {
   chop: { sec: 1.25, beat: 0.5, tool: 'axe', keys: [[0.06, [-1.25, 0.1, -0.3, 2.5, -1.2, 0, 0.35, 0.45, 0.2, -0.04, 0.2, 0.13, 0.35, 0.3]], [0.4, [-1.55, 0.25, 0.85, 1.05, -1.55, -0.6, 0.35, -0.95, -0.08, 0.07, -0.14, 0.05, -0.55, -0.35]], [0.5, [-1.25, 0.1, -0.35, 2.55, -1.2, 0, 0.35, 0.55, 0.24, -0.05, 0.24, 0.15, 0.4, 0.3], true], [0.62, [-1.2, 0.1, -0.3, 2.45, -1.15, 0, 0.35, 0.5, 0.22, -0.05, 0.22, 0.14, 0.35, 0.3]]] },
@@ -483,6 +484,20 @@ const LOOPS: Record<Task, Loop> = {
   sweep: { sec: 1.3, beat: null, tool: 'broom', keys: [[0, [-0.7, 0, 0.15, 2.42, -1, 0, 0.1, 0.4, 0.2, 0, 0, 0.05, 0.1, 0]], [0.45, [-0.75, 0, -0.1, 2.42, -0.95, 0, -0.1, -0.4, 0.24, 0, 0.05, 0.07, 0.2, 0.1]]] },
   warm: { sec: 3.4, beat: null, tool: null, keys: [[0, [-1.2, 0, -0.18, 0, -1.2, 0, 0.18, 0, 0.13, 0, 0, 0.03, 0.1, 0.1]], [0.5, [-1.3, 0, -0.26, 0, -1.12, 0, 0.26, 0.05, 0.15, 0.02, 0, 0.04, 0.02, 0.15]]] },
   sit: { sec: 5, beat: null, tool: null, keys: [[0, [-0.85, 0, -0.12, 0, -0.85, 0, 0.12, 0, 0.22, 0, -0.1, 0.56, -0.1, -0.1]], [0.5, [-0.88, 0, -0.12, 0, -0.82, 0, 0.12, 0.03, 0.27, 0.01, -0.1, 0.57, -0.1, -0.15]]] },
+  // Both arms up, a hop, and a wave to the other side.
+  cheer: { sec: 0.95, beat: null, tool: 'none', keys: [[0, [-2.5, 0, 0.35, 0, -2.5, 0, -0.35, 0.12, 0.06, 0.06, 0, 0.14, -0.7, -0.7]], [0.25, [-3, 0, 0.5, 0, -3, 0, -0.5, 0, -0.1, 0, 0, -0.13, -0.05, -0.05]], [0.5, [-2.5, 0, 0.35, 0, -2.5, 0, -0.35, -0.12, 0.06, -0.06, 0, 0.14, -0.7, -0.7]], [0.75, [-3, 0, 0.2, 0, -3, 0, -0.7, 0, -0.1, 0, 0, -0.13, -0.05, -0.05]]] },
+  // Slow and without joy: hands meet, sink, and take their time to meet again.
+  clap: { sec: 1.7, beat: null, tool: 'none', keys: [[0, [-0.75, 0, 0.3, 0, -0.75, 0, -0.3, 0, 0.13, 0.05, 0, 0.05, -0.8, -0.8]], [0.38, [-0.85, 0, 0.34, 0, -0.85, 0, -0.34, 0, 0.12, 0.05, 0, 0.04, -0.75, -0.75]], [0.5, [-0.95, 0, -0.42, 0, -0.95, 0, 0.42, 0, 0.16, 0.05, 0, 0.05, -0.75, -0.75], true], [0.66, [-0.9, 0, -0.38, 0, -0.9, 0, 0.38, 0, 0.18, 0.05, 0, 0.06, -0.7, -0.7]]] },
+  point: { sec: 1.1, beat: null, tool: 'none', keys: [[0, [-1.5, 0, 0.1, 0, 0.35, 0, -0.55, 0.2, 0.08, 0, 0.12, 0.05, 0, -1.5]], [0.45, [-1.62, 0, 0.14, 0, 0.35, 0, -0.55, 0.28, 0.16, 0, 0.26, 0.08, 0, -1.5], true]] },
+  shrug: { sec: 1.9, beat: null, tool: 'none', keys: [[0, [-0.35, 0, 0.45, 0, -0.35, 0, -0.45, 0, 0, 0.03, 0, 0.02, -1, -1]], [0.35, [-0.5, 0, 0.95, 0, -0.5, 0, -0.95, 0, -0.08, 0.1, 0, -0.03, -1.35, -1.35]], [0.7, [-0.5, 0, 0.95, 0, -0.5, 0, -0.95, 0, -0.08, 0.08, 0, -0.03, -1.3, -1.3]]] },
+  // Leaning on the broom and shaking the head.
+  tut: { sec: 3.2, beat: null, tool: 'broom', keys: [[0, [-0.95, 0, -0.1, 2.9, -0.95, 0, 0.3, 0, 0.1, 0.03, 0, 0.04, -0.4, -0.55]], [0.5, [-0.95, 0, -0.1, 2.9, -0.95, 0, 0.3, 0, 0.14, 0.05, 0, 0.06, -0.4, -0.55]]] },
+  nap: { sec: 4.4, beat: null, tool: 'none', keys: [[0, [-0.55, 0, -0.42, 0, -0.55, 0, 0.42, 0, -0.16, 0.05, -0.16, 0.74, -0.75, -0.75]], [0.5, [-0.6, 0, -0.42, 0, -0.6, 0, 0.42, 0, -0.09, 0.06, -0.16, 0.725, -0.75, -0.75]]] },
+  yawn: { sec: 2.6, beat: null, tool: 'none', keys: [[0, [-0.2, 0, 0.1, 0, -0.2, 0, -0.1, 0, 0.05, 0, 0, 0.03, -0.3, -0.3]], [0.4, [-2.85, 0, 0.55, 0, -2.6, 0, -0.75, 0.1, -0.2, 0.05, 0, -0.04, -0.7, -0.5]], [0.65, [-2.9, 0, 0.6, 0, -2.7, 0, -0.75, -0.05, -0.22, -0.03, 0, -0.04, -0.5, -0.4]]] },
+  fish: { sec: 6, beat: null, tool: 'rod', keys: [[0, [-0.95, 0, -0.1, 2.05, -0.85, 0, 0.3, 0, 0.14, 0, -0.1, 0.56, -0.25, -0.45]], [0.5, [-1, 0, -0.1, 2, -0.85, 0, 0.3, 0.04, 0.18, 0.02, -0.1, 0.57, -0.25, -0.45]]] },
+  reel: { sec: 0.7, beat: null, tool: 'rod', keys: [[0, [-1.5, 0, -0.1, 1.05, -1.35, 0, 0.3, 0.1, -0.12, 0.05, -0.12, 0.16, -0.3, -0.5]], [0.5, [-1.7, 0, -0.1, 0.8, -1.5, 0, 0.3, -0.1, -0.24, -0.05, -0.2, 0.2, -0.45, -0.6]]] },
+  // A fist after somebody who is long gone.
+  shake: { sec: 0.6, beat: null, tool: 'none', keys: [[0, [-2.5, 0, 0.15, 0, 0.3, 0, -0.5, 0.15, 0.12, 0, 0.1, 0.05, -0.95, -1.5]], [0.5, [-2.85, 0, 0.15, 0, 0.3, 0, -0.5, 0.05, 0.02, 0, 0.12, 0.02, -0.55, -1.5]]] },
   talk: { sec: 4.3, beat: null, tool: null, keys: [[0, [-0.1, 0, 0.05, 0, -0.1, 0, -0.05, 0, 0.02, 0, 0, 0, -0.1, -0.1]], [0.16, [-1, 0.2, 0.15, 0, -0.15, 0, -0.05, 0.12, 0.05, 0.02, 0, 0, -0.5, -0.2]], [0.26, [-0.8, -0.2, -0.05, 0, -0.2, 0, -0.05, 0.08, 0.06, 0, 0, 0, -0.75, -0.3]], [0.36, [-1.1, 0.25, 0.2, 0, -0.9, -0.2, -0.2, 0.1, 0.03, 0.02, 0, 0, -0.4, -0.5]], [0.5, [-0.1, 0, 0.05, 0, -0.1, 0, -0.05, -0.06, 0, -0.02, 0, 0, -0.1, -0.1]]] },
 };
 /** Little things people do while they wait: scratch the head, look into the distance, stretch, put hands on the hips. */
@@ -535,6 +550,11 @@ export class Figure {
     this.hurt = 1; const dx = this.root.position.x - fx, dz = this.root.position.z - fz, d = Math.hypot(dx, dz) || 1; this.back.set((dx / d) * hard, (dz / d) * hard);
     if (armoured(this.role) && !this.blow && Math.sin(this.heading) * dx + Math.cos(this.heading) * dz < 0) { this.block = 0.45; this.back.multiplyScalar(0.5); }
   }
+  /** Where the end of a tool `h` long is now, in the world. */
+  tip(h: number, out: THREE.Vector3) { out.set(0, h, 0.2); if (!this.tool) return out.copy(this.root.position); this.tool.updateWorldMatrix(true, false); return out.applyMatrix4(this.tool.matrixWorld); }
+  /** Hangs a thing in the right hand. */
+  hold(o: THREE.Object3D | null) { if (this.held2) this.held2.removeFromParent(); this.held2 = o; if (o && this.fore) { this.fore.add(o); o.position.set(GRIP[0] - ELBOW[0], GRIP[1] - ELBOW[1], GRIP[2] - ELBOW[2]); } }
+  private held2: THREE.Object3D | null = null;
   show() { crowd.people.add(this); }
   hide() { crowd.people.delete(this); }
   readonly side: Side; private skin: Skin;
@@ -553,7 +573,7 @@ export class Figure {
     this.tool = this.part(geo(`t${k}`, () => arm(role, this.skin, 'tool')), this.fore); this.tool.position.set(GRIP[0] - E[0], GRIP[1] - E[1], GRIP[2] - E[2]); this.tool.userData.small = true;
     // Pennons in two pieces, so that they wave.
     this.flags = []; this.lance = role === 'rider'; if (role === 'spear' || role === 'rider') { const long = role === 'rider', a = this.part(geo(`n${k}`, () => pennonGeo(this.skin, long, false)), this.tool), b = this.part(geo(`m${k}`, () => pennonGeo(this.skin, long, true)), a); a.position.y = long ? 3 : 2.2; b.position.z = long ? -0.62 : -0.4; this.flags = [a, b]; if (long) this.tool.userData.geo = geo(`l${k}`, () => lanceGeo(this.skin)); }
-    this.other = this.part(geo(`o${k}`, () => off(role, this.skin, 'up')), this.dress); this.other.position.set(-0.56, 1.86, 0); this.fore2 = this.part(geo(`p${k}`, () => off(role, this.skin, 'low')), this.other); this.fore2.position.set(-E[0], E[1], E[2]);
+    this.other = this.part(geo(`o${k}`, () => off(role, this.skin, 'up')), this.dress); this.other.position.set(-0.56, 1.86, 0); this.fore2 = this.part(geo(`p${k}`, () => off(role, this.skin, 'low')), this.other); this.fore2.position.set(-E[0], E[1], E[2]); if (this.held2) this.hold(this.held2);
     this.item = LEFT.has(role) || this.bow ? this.part(geo(`i${k}${this.bow}`, () => item(this.bow ? 'archer' : role, this.skin).build()), this.fore2) : null; this.item?.position.set(E[0] - GRIP[0], GRIP[1] - E[1], GRIP[2] - E[2]);
   }
   /** Spears and lances: both hands go where the shaft is. The reins stay in the left hand of a rider. */
@@ -652,7 +672,7 @@ export class Figure {
     // Between blows: arms swing with the steps, or the guard is up and the weight shifts from foot to foot.
     if (run) { const a = (0.3 + pace * 0.42) * (robe ? 0.7 : 1); q0.fill(0); q0[0] = c * a - 0.1; q0[2] = 0.1; q0[3] = role === 'peasant' ? 0.3 : 0.45; q0[4] = -c * a - 0.1; q0[6] = -0.1; q0[7] = c * 0.09 * (0.4 + pace); q0[9] = -s * 0.03; q0[12] = -pace * 0.35 - 0.1; q0[13] = -pace * 0.5 - 0.1; rate = 20; }
     else if (busy && ready) { this.blend(ready, ready, 0); q0[0] += s * 0.05; q0[4] -= s * 0.05; q0[8] += c * 0.02; q0[9] += s * 0.025; }
-    else if (task) { rate = this.play(task); tool = LOOPS[task].tool; if (task === 'sit') sit = 1; }
+    else if (task) { rate = this.play(task); tool = LOOPS[task].tool; if (task === 'sit' || task === 'fish') sit = 1; else if (task === 'nap') sit = 1.35; }
     else if (this.mode === 'work') { const w = Math.sin(this.phase * 2.8), u = w > 0 ? w : w * 0.6; q0.fill(0); q0[0] = -1.15 + u * 0.75; q0[3] = 1.5 + u * 0.4; q0[4] = -1.05 + u * 0.7; q0[6] = 0.35; q0[7] = 0.12 - u * 0.1; q0[8] = 0.14 + Math.max(0, w) * 0.24; q0[11] = 0.05; rate = 22; }
     else {
       // Waiting: breath, weight on one leg and then on the other, and now and then a habit.
@@ -704,8 +724,8 @@ export class Figure {
       this.hand.rotation.set(q[0], q[1], q[2]); this.fore.rotation.x = q[12]; this.tool.rotation.set(q[3], 0, 0); this.other.rotation.set(q[4], q[5], q[6]); this.fore2.rotation.x = q[13];
       // The head keeps level, watches what matters, and otherwise looks around.
       const z = this.gaze; if ((z.t -= dt) < 0) { z.t = 1.4 + Math.random() * 4; z.yaw = run || busy ? 0 : (Math.random() - 0.5) * 1.5; z.nod = (Math.random() - 0.4) * 0.25; }
-      let want = z.yaw; if (this.look !== null && !run) want = Math.atan2(Math.sin(this.look - this.root.rotation.y), Math.cos(this.look - this.root.rotation.y)); if ((task && LOOPS[task].beat !== null) || run) want = 0; want = Math.max(-1.05, Math.min(1.05, want));
-      z.now += (want - z.now) * Math.min(1, dt * 5); const nod = task === 'talk' ? Math.sin(this.clock * 2.6) * 0.09 : task === 'sit' ? 0.12 : run || busy ? 0 : z.nod; z.dip += (nod - z.dip) * Math.min(1, dt * 5); this.head.rotation.set(-(this.lean + bow) * 0.62 + z.dip, z.now - q[7] * 0.75, -q[9] * 0.8);
+      let want = z.yaw; if (this.look !== null && !run) want = Math.atan2(Math.sin(this.look - this.root.rotation.y), Math.cos(this.look - this.root.rotation.y)); if ((task && LOOPS[task].beat !== null) || run) want = 0; if (task === 'tut' || task === 'clap') want = Math.sin(this.clock * (task === 'tut' ? 4.4 : 1.8)) * (task === 'tut' ? 0.6 : 0.5); else if (task === 'nap') want = 0.35; want = Math.max(-1.05, Math.min(1.05, want));
+      z.now += (want - z.now) * Math.min(1, dt * 5); const nod = task === 'talk' ? Math.sin(this.clock * 2.6) * 0.09 : task === 'sit' || task === 'fish' ? 0.12 : task === 'nap' ? 0.62 : task === 'tut' || task === 'clap' ? 0.24 : task === 'cheer' || task === 'yawn' ? -0.3 : run || busy ? 0 : z.nod; z.dip += (nod - z.dip) * Math.min(1, dt * 5); this.head.rotation.set(-(this.lean + bow) * 0.62 + z.dip, z.now - q[7] * 0.75, -q[9] * 0.8);
       // Common people swap the pitchfork for the tool they need.
       if (role === 'peasant') { const t: Tool = busy || b ? 'fork' : hold ? 'none' : (tool ?? this.trade ?? 'fork'); if (t !== this.held) { this.held = t; this.tool.userData.geo = t === 'none' ? undefined : t === 'fork' ? geo(`t${this.skin.name}peasant`, () => arm('peasant', this.skin, 'tool')) : geo(`tool-${t}`, () => { const g = new Geo(6); tools[t](g); return g.build(); }); } }
       this.cant += ((b || role === 'rider' || role === 'witch' || role === 'peasant' ? 0 : 0.2) - this.cant) * Math.min(1, dt * 12); this.grasp(role as Who, task, busy, run);

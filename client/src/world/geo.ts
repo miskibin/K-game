@@ -96,6 +96,8 @@ export class Geo {
   cone(r: number, h: number, n: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary?: number) { return this.add(new THREE.ConeGeometry(r, h, n), color, x, y, z, rot, vary); }
   cyl(a: number, b: number, h: number, n: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary?: number) { return this.add(new THREE.CylinderGeometry(a, b, h, n), color, x, y, z, rot, vary); }
   ball(r: number, color: string, x = 0, y = 0, z = 0, detail = 0, squash = 1, vary?: number) { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(1, squash, 1); return this.add(g, color, x, y, z, [0, this.r() * 6, 0], vary); }
+  /** What is added inside `fn` shines in the evening. Such a colour is five times too bright, and by that the shader knows it. */
+  shine(fn: () => void) { const from = this.col.length; fn(); for (let i = from; i < this.col.length; i++) this.col[i] *= 5; return this; }
   /** A lumpy ball: bushes, rocks, tree crowns. */
   lump(r: number, color: string, x: number, y: number, z: number, rough = 0.22, detail = 1, squash = 0.9, vary = 0.1, shade = false) {
     const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position, seen = new Map<string, number>();
@@ -168,6 +170,8 @@ export const buildCells = new THREE.DataTexture(new Uint8Array(GRID_WIDTH ** 2),
 export const U = {
   uCells: { value: buildCells }, uGrid: { value: new THREE.Vector3() },
   uVis: { value: null as THREE.Texture | null }, uZone: { value: 999 }, uTime: { value: 0 }, uFull: { value: 0 }, uDusk: { value: 0 }, uWet: { value: 0 }, uGloom: { value: 0 }, uPlain: { value: 0 }, uCloud: { value: 1 },
+  /** The gust that crosses the picture: direction x and z, place of its front along that direction, strength. See `breeze.ts`. */
+  uGust: { value: new THREE.Vector4(1, 0, 0, 0) },
   /** Size of the land, and of its painted ground: width, depth, and the metres west and north of the middle. */
   uLand: { value: new THREE.Vector2() }, uPaint: { value: new THREE.Vector4() },
 };
@@ -194,13 +198,15 @@ vec3 dusk(vec3 c, vec3 w) {
   return mix(c, mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.76) * 0.92, uPlain);
 }`;
 
+const GUST_GLSL = 'float gust(vec2 p) { float s = dot(p, uGust.xy) - uGust.z; return uGust.w * (1.0 - smoothstep(-5.0, 5.0, s)) * smoothstep(-38.0, -9.0, s); }';
+const LIT_GLSL = 'float lit(vec2 p, float k) { float th = 0.14 + fract(sin(dot(floor(p * 0.5), vec2(12.9898, 78.233))) * 43758.5453) * 0.42; return smoothstep(th, th + 0.025, k); }';
 /** Adds dusk fog of war (and optional sway or rim light) to a built-in material. */
-export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; grass?: boolean; alive?: boolean; rooted?: { ground: { value: THREE.Texture | null }; top: number; keep: number }; rim?: THREE.Color; ground?: { value: THREE.Texture | null } } = {}): T {
+export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; crop?: boolean; grass?: boolean; alive?: boolean; rooted?: { ground: { value: THREE.Texture | null }; top: number; keep: number }; rim?: THREE.Color; ground?: { value: THREE.Texture | null } } = {}): T {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     if (opt.rim) s.uniforms.uRim = { value: opt.rim };
     if (opt.ground) s.uniforms.uGround = opt.ground; if (opt.rooted) s.uniforms.uGround = opt.rooted.ground;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime; ${opt.rooted ? 'varying vec2 vRoot; varying float vUp;' : ''} ${opt.ground ? 'attribute float aRock; varying float vRock;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime; ${opt.sway ? `uniform vec4 uGust; ${GUST_GLSL}` : ''} ${opt.grass || opt.crop ? 'varying float vGust;' : ''} ${opt.alive ? `uniform float uDusk; varying vec2 vLamp; ${LIT_GLSL}` : ''} ${opt.rooted ? 'varying vec2 vRoot; varying float vUp;' : ''} ${opt.ground ? 'attribute float aRock; varying float vRock;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 root = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -209,7 +215,18 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; 
         #endif
         ${opt.ground ? 'vRock = aRock;' : ''}${opt.rooted ? 'vRoot = root.xz; vUp = position.y;' : ''}
         ${opt.grass ? 'float away = distance(cameraPosition, root); transformed.y *= 1.0 - smoothstep(95.0, 170.0, away);' : ''}
-        ${opt.sway ? `float sw = max(0.0, position.y - 0.6) * ${opt.sway.toFixed(3)}; transformed.x += sin(uTime * 1.1 + root.x * 0.35 + root.z * 0.21) * sw; transformed.z += cos(uTime * 0.9 + root.z * 0.3) * sw * 0.6;` : ''}
+        ${opt.sway ? `float sw = max(0.0, position.y - 0.6) * ${opt.sway.toFixed(3)}; transformed.x += sin(uTime * 1.1 + root.x * 0.35 + root.z * 0.21) * sw; transformed.z += cos(uTime * 0.9 + root.z * 0.3) * sw * 0.6;
+          // The gust bows everything one way, whatever way a plant is turned.
+          float gu = gust(root.xz); if (gu > 0.0) {
+            #ifdef USE_INSTANCING
+              vec3 to = transpose(mat3(instanceMatrix)) * vec3(uGust.x, 0.0, uGust.y); to /= max(0.001, dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz));
+            #else
+              vec3 to = vec3(uGust.x, 0.0, uGust.y);
+            #endif
+            float shiver = 1.0 + 0.3 * sin(uTime * 11.0 + root.x * 1.7 + root.z * 1.1), bow = gu * shiver * ${opt.grass || opt.crop ? 'min(position.y, 1.5) * 0.62' : '(max(0.0, position.y - 0.8) * 0.11)'}; transformed += to * bow; transformed.y -= bow * bow * 0.35;
+          }
+          ${opt.grass || opt.crop ? 'vGust = gu * clamp(position.y * 1.6, 0.0, 1.0);' : ''}` : ''}
+        ${opt.alive ? 'vLamp = vec2(step(1.7, max(color.r, color.g)), lit(root.xz + vec2(3.7, 1.3), uDusk));' : ''}
         #ifdef USE_INSTANCING
           vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
         #else
@@ -217,7 +234,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; 
         #endif`);
     // Blades take the light of the ground they grow from. Lit one by one they are thin dark lines that flicker when the view moves.
     if (opt.grass) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${VIS_GLSL}\n${opt.rooted ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying vec2 vRoot; varying float vUp;' : ''}${opt.rim ? 'uniform vec3 uRim;' : ''}${opt.ground ? 'uniform sampler2D uGround, uCells; uniform vec4 uPaint; uniform vec3 uGrid; varying float vRock; uniform float uWet; const vec3 LUM = vec3(0.3, 0.6, 0.1); float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${VIS_GLSL}\n${opt.grass || opt.crop ? 'varying float vGust;' : ''}${opt.alive ? 'varying vec2 vLamp;' : ''}${opt.ground ? `uniform vec4 uGust; ${GUST_GLSL}` : ''}${opt.rooted ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying vec2 vRoot; varying float vUp;' : ''}${opt.rim ? 'uniform vec3 uRim;' : ''}${opt.ground ? 'uniform sampler2D uGround, uCells; uniform vec4 uPaint; uniform vec3 uGrid; varying float vRock; uniform float uWet; const vec3 LUM = vec3(0.3, 0.6, 0.1); float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }' : ''}`)
       .replace('#include <color_fragment>', opt.ground ? `vec2 gs = uPaint.xy, gu = (vW.xz + uPaint.zw) / gs; vec3 paint = texture2D(uGround, gu).rgb;
         // Painted light and dark become real bumps, with a finer grain of soil on top.
         // Only clear edges of the painting count: tiny steps between its 256 shades would show as stripes.
@@ -240,16 +257,34 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { sway?: number; 
         // At the foot it is the colour of the ground, and only towards the top its own.
         vec3 soil = texture2D(uGround, (mix(vRoot, vW.xz, 0.6) + uPaint.zw) / uPaint.xy).rgb; diffuseColor.rgb = mix(soil, mix(soil * 1.22, diffuseColor.rgb, ${opt.rooted.keep.toFixed(2)}), smoothstep(0.02, ${opt.rooted.top.toFixed(2)}, vUp));` : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', opt.ground ? '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(g0 - gx + edge2.x, 0.0, g0 - gz + edge2.y, 0.0)).xyz * 3.2 * (1.0 - vRock));' : '#include <normal_fragment_maps>')
-      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      .replace('#include <opaque_fragment>', `${opt.alive ? 'vec3 pane = diffuseColor.rgb * 0.2; if (vLamp.x > 0.5) outgoingLight = mix(outgoingLight * 0.2 * vec3(0.5, 0.62, 0.8), pane * 1.7, vLamp.y);' : ''}
+        #include <opaque_fragment>
+        ${opt.grass || opt.crop ? 'gl_FragColor.rgb *= 1.0 + vGust * 0.55;' : ''}${opt.ground ? 'gl_FragColor.rgb *= 1.0 + gust(vW.xz) * (0.16 + 0.1 * sin(dot(vW.xz, uGust.xy) * 0.9 - uTime * 5.0 + sin(dot(vW.xz, vec2(-uGust.y, uGust.x)) * 0.35))) * smoothstep(0.0, 0.08, paint.g - paint.b) * (1.0 - vRock);' : ''}
         ${opt.rim ? 'float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); gl_FragColor.rgb += uRim * rim * 0.55;' : ''}
         ${opt.alive ? '// Tells the last pass that this moves on its own.\n gl_FragColor.a = 2.0;' : ''}
         gl_FragColor.rgb = dusk(gl_FragColor.rgb, vW);`);
   };
-  mat.customProgramCacheKey = () => `dusk${opt.sway ?? 0}${opt.grass ? 'b' : ''}${opt.alive ? 'a' : ''}${opt.rooted ? `s${opt.rooted.top}` : ''}${opt.rim ? 'r' : ''}${opt.ground ? 'g' : ''}`;
+  mat.customProgramCacheKey = () => `dusk${opt.sway ?? 0}${opt.crop ? 'c' : ''}${opt.grass ? 'b' : ''}${opt.alive ? 'a' : ''}${opt.rooted ? `s${opt.rooted.top}` : ''}${opt.rim ? 'r' : ''}${opt.ground ? 'g' : ''}`;
   return mat;
 }
 export const solidMat = () => duskify(new THREE.MeshLambertMaterial({ vertexColors: true }));
-/** Self-lit parts: windows, embers, mushrooms. */
+/** When a lamp or a window is lit in the evening: each has its own moment. The shaders use the same rule. */
+export const litAt = (x: number, z: number) => { const h = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(z * 2) * 78.233) * 43758.5453, th = 0.14 + (h - Math.floor(h)) * 0.42, k = Math.max(0, Math.min(1, (U.uDusk.value - th) / 0.025)); return k * k * (3 - 2 * k); };
+/** Windows and lanterns, dark by day. Parts that touch each other light up together. */
+export function lights(l: Geo): THREE.Mesh {
+  const g = l.build(), p = g.attributes.position, w = new Float32Array(p.count); let x = 1e9, y = 0, z = 0, seed = 0;
+  for (let i = 0; i < p.count; i += 3) { const a = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, b = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, c = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (Math.hypot(a - x, b - y, c - z) > 1.15) { x = a; y = b; z = c; const h = Math.sin(a * 12.9898 + b * 37.719 + c * 78.233) * 43758.5453; seed = h - Math.floor(h); } w[i] = w[i + 1] = w[i + 2] = seed; }
+  g.setAttribute('aLit', new THREE.BufferAttribute(w, 1)); return new THREE.Mesh(g, evening ??= lampMat());
+}
+let evening: THREE.Material | null = null;
+function lampMat() {
+  const m = glowMat(); m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; uniform float uDusk; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n float th = 0.14 + aLit * 0.42; vLit = smoothstep(th, th + 0.025, uDusk);');
+    // By day the glass only mirrors the sky.
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.12, 0.15, 0.2) + vec3(0.05, 0.075, 0.11), diffuseColor.rgb, vLit);');
+  }; m.customProgramCacheKey = () => 'evening'; return m;
+}
+/** Self-lit parts that never go out: embers, mushrooms, magic. */
 export const glowMat = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }); m.color.setScalar(1.7); return m; };
 
 let radial: THREE.Texture | null = null;

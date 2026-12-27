@@ -49,7 +49,7 @@ const BOLD: Plan[] = [
 /** The castle of a hostess: the front is ready early, and pits wait on the lawn before both gates. */
 const TEA: Plan[] = [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), wall(-24, 32, 36, 32), at('tower', 36, 32), at('trap', 10, 40), at('gate', 36, 6), wall(36, 32, 36, -24), at('trap', 44, 6), at('cottage', -12, 8), at('trap', 42, 38), at('tower', 4, 32), at('trap', 4, 42), at('tower', 36, 0), at('trap', 46, 0), at('trap', 16, 42), at('cottage', 4, 20), at('trap', 46, 12), at('tower', 20, 32), at('trap', 26, 40), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), { kind: 'stone' }, at('cottage', 28, -16), at('tower', 36, 16), at('trap', 44, 24), at('tower', 36, -24), at('tower', -24, 32), at('cottage', -12, -12)];
 /** What feeds each castle, and after how many steps of the plan above it comes. */
-const FEED: [number, Plan][] = [[0, at('hut', 0, -40)], [0, at('hut', 12, -40)], [0, at('farm', -34, -10)], [1, at('cottage', -36, 28)], [1, at('hut', -12, -40)], [2, at('farm', -34, 6)], [2, { kind: 'rock' }], [3, at('mill', 20, -16)], [3, at('bakery', 20, 8)], [4, { kind: 'ore', rich: false }], [4, at('smithy', 0, -20)], [4, at('hut', 24, -40)], [5, { kind: 'ore', rich: true }], [5, at('farm', -50, -10)], [7, at('farm', -34, -26)], [9, at('hut', -12, -52)], [9, at('mill', -44, -36)], [9, at('bakery', -28, -36)], [11, at('farm', -50, -26)], [12, at('smithy', -12, -20)], [12, { kind: 'rock' }]];
+const FEED: [number, Plan][] = [[0, at('hut', 0, -40)], [0, at('hut', 12, -40)], [0, at('farm', -34, -10)], [1, at('cottage', -36, 28)], [1, at('hut', -12, -40)], [2, at('farm', -34, 6)], [2, { kind: 'rock' }], [3, at('mill', 20, -16)], [3, at('bakery', 20, 8)], [4, { kind: 'ore', rich: false }], [4, at('smithy', 0, -20)], [4, at('hut', 24, -40)], [5, { kind: 'ore', rich: true }], [5, at('farm', -50, -10)], [6, at('playground', 12, -20)], [7, at('farm', -34, -26)], [9, at('hut', -12, -52)], [9, at('mill', -44, -36)], [9, at('bakery', -28, -36)], [11, at('farm', -50, -26)], [12, at('smithy', -12, -20)], [12, { kind: 'rock' }]];
 /** Rotate the four plans together so no seat always gets the same defences. */
 export function castleStyle(side: Side, kingdoms: number, seed: number): Side {
   return kingdoms === 4 ? ((side + (seed >>> 0)) % 4) as Side : side;
@@ -410,7 +410,7 @@ export class Warlord {
     if (!this.chooseFront(s)) return [];
     const easy = this.level === 'easy', { think, clever } = CFG.bots.skill[this.level], out: Order[] = []; this.next = s.time + think + this.rnd() * (clever ? 0.2 : 0.5);
     const king = s.units.find((u) => u.role === 'king'); if (!king) return out;
-    const usual = CFG.siege.lords[this.lord], K = CFG.siege.close, way = tight() ? { ...usual, first: usual.first * K.first, base: Math.min(usual.base, K.base), bare: Math.max(usual.bare, K.bare) } : usual, home = HOMES[this.side], yard = CASTLES[this.side], bows = s.units.filter((u) => u.role === 'archer'); let spare = bows.slice(6), men = [...s.units.filter((u) => FIGHT.includes(u.role)), ...(this.war ? spare : bows.slice(way.bows))]; const rams = s.units.filter((u) => u.role === 'ram'), foes = s.foes.filter((f) => f.role !== 'wolf' && f.role !== 'troll'), own = s.towers.filter((t) => t.side === this.side);
+    const usual = CFG.siege.lords[this.lord], K = CFG.siege.close, way = tight() ? { ...usual, first: usual.first * K.first, base: Math.min(usual.base, K.base), bare: Math.max(usual.bare, K.bare) } : usual, home = HOMES[this.side], yard = CASTLES[this.side], bows = s.units.filter((u) => u.role === 'archer'); let spare = bows.slice(6), men = [...s.units.filter((u) => FIGHT.includes(u.role)), ...(this.war ? spare : bows.slice(way.bows))]; const rams = s.units.filter((u) => u.role === 'ram'), foes = s.foes.filter((f) => f.role !== 'wolf' && f.role !== 'troll' && f.role !== 'dog'), own = s.towers.filter((t) => t.side === this.side);
     // Allied buildings also occupy land, but are never targets.
     this.workforce(s,own,out);
     if (!this.govern(s, own, out) && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
@@ -831,7 +831,7 @@ export class Warlord {
     const step = CFG.siege.cell;
     const known: Thing[] = [...s.towers, ...standing().filter((_,i)=>!s.standing?.some(([k,hp])=>i===k && hp===0))];
     const walls = this.plan.flatMap(p => p.kind === 'wall' ? course(this.to(...p.a),this.to(...p.b)) : []);
-    const enemies = s.foes.filter(u => u.role !== 'wolf' && u.role !== 'troll' && u.role !== 'peasant');
+    const enemies = s.foes.filter(u => u.role !== 'wolf' && u.role !== 'troll' && u.role !== 'dog' && u.role !== 'peasant');
     const castles = this.foes.map(q=>HOMES[q]);
     // Search in the local orientation of the keep. Identical mirrored sites get the same tie-break.
     let best: Thing | null = null, distance = Infinity;
@@ -1020,7 +1020,7 @@ export class Warlord {
         const q = deposits.filter(v => dist(v,yard) <= CFG.bots.prospect.range &&
           (s.units.some(u => dist(u,v)<24) || own.some(t => dist(t,v)<20)) &&
           !s.towers.some(t => t.kind === 'shaft' && dist(t,v)<3) && !this.guarded(s,v) &&
-          !s.foes.some(u => u.role !== 'peasant' && u.role !== 'troll' && u.role !== 'wolf' && dist(u,v)<CFG.siege.foeGap))
+          !s.foes.some(u => u.role !== 'peasant' && u.role !== 'troll' && u.role !== 'wolf' && u.role !== 'dog' && dist(u,v)<CFG.siege.foeGap))
           .sort((a,b) => dist(a,this.mine ?? yard)-dist(b,this.mine ?? yard))[0];
         if (!q) continue;
         const have = own.filter((t) => t.kind === 'shaft').length; if (p.rich && have && !own.some((t) => t.kind === 'smithy')) continue; need = priceOf('shaft', have).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: 'shaft' };
@@ -1039,7 +1039,7 @@ export class Warlord {
         let q = intended;
         if (things.some(t=>clash(intended,t)) || !fits(intended) || !within(intended,this.side)) {
           // No displaced wall, speculative extra factory or fallback for a depleted deposit.
-          if (have || !['barracks','hut','farm','mill','bakery','smithy'].includes(p.kind)) continue;
+          if (have || !['barracks','hut','farm','mill','bakery','smithy','playground'].includes(p.kind)) continue;
           const alternative = this.replacement(p.kind,intended,s);
           if (!alternative) { this.tries.set(i,4); continue; }
           q = alternative;

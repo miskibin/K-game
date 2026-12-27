@@ -9,13 +9,13 @@ import { tr } from './lang.ts';
 import * as T from './text.ts';
 
 const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
-const KEY: Record<Place, string> = { bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U' };
+const KEY: Record<Place, string> = { bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
 const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
   work: [['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['arms', T.GOODS.arms[0], ['shaft', 'iron', 'smithy']], ['people', tr('Ludzie'), ['cottage']]],
   town: [['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
-  guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']]],
+  guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground']]],
 };
 const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Zbrojownia')], ['army', tr('Wojsko')]];
 const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.inn, work: ICON.farm, guard: ICON.wall, army: ICON.fight };

@@ -22,6 +22,10 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-raid-1` | Atakują naszą wioskę, panie. Można pomóc albo wysłać kondolencje. |
 | `news-danger-1` | [urgently] Król krwawi, panie! Następcy już pytają o szczegóły. |
 | `news-danger-2` | [urgently] Biją króla! [dryly] Straż obiecała się tym zainteresować. |
+| `news-pack-1` | [urgently] Biją króla! [proudly] Jamniki już biegną. Biegną, jak umieją. |
+| `news-pack-2` | [urgently] Zamach, panie! [dryly] Straż śpi, ale jamniki nie. |
+| `news-packdown-1` | [gravely] Jamniki pokonane, panie. Teraz już naprawdę proszę uważać. |
+| `news-packdown-2` | Psy się wycofały. [dryly] Z godnością, na krótkich nóżkach. |
 | `news-fog-1` | Mgła się zbliża, panie. Z nią nie da się negocjować. |
 | `news-hungry-1` | Spichlerz pusty, panie. Szczury wyprowadziły się pierwsze. |
 | `news-hungry-2` | Lud głoduje. Proszą o chleb albo o nowego króla. |
@@ -195,6 +199,14 @@ Wyniosły i podejrzliwy; gotowy głos „George”. Głos `JBFqnCBsd6RMkjVDRZzb`
 | `king-go-1` | Pójdę. Zapamiętam, kto mnie o to prosił. |
 | `king-go-2` | Król nie ucieka. Król przenosi stolicę. |
 | `king-go-3` | Idę. Straż niech ginie w odpowiedniej kolejności. |
+| `king-dogs-1` | [softly] Dobry piesek. [coldly] Straż niech patrzy i się uczy. |
+| `king-dogs-2` | [amused] Długi, uparty i wiecznie głodny. [coldly] Urodzony następca tronu. |
+| `king-dogs-3` | [whispers] Nikomu ani słowa, że go głaskałem. |
+| `king-pet-1` | [coldly] Ostrożnie. Za tego psa oddałem prowincję. |
+| `king-pack-1` | [shouting] Bierzcie ich! Po kostkach! |
+| `king-pack-2` | [shouting, proudly] Jamniki, do mnie! Wreszcie ktoś mnie broni! |
+| `king-thanks-1` | [relieved] Uratowały mnie jamniki. [coldly] Straż przyszła popatrzeć. |
+| `king-thanks-2` | [proudly] Od dziś jamniki jedzą przy moim stole. [coldly] Straż pod stołem. |
 
 ## Królowa
 
@@ -209,6 +221,16 @@ Zastępuje króla, gdy gracz wybierze królową. Aksamitna, wyniosła, rozbawion
 | `queen-go-1` | [haughty] Pójdę. Zapamiętałam, kto mnie o to prosił. |
 | `queen-go-2` | [proudly] Królowa nie ucieka. Królowa przenosi stolicę. |
 | `queen-go-3` | [sighs] Idę. Niech ktoś poniesie suknię, a ktoś inny konsekwencje. |
+| `queen-dogs-1` | [tenderly] Kto jest moim skarbem? [coldly] Nie ty, skarbniku. |
+| `queen-dogs-2` | [amused] Krótkie nóżki, długi rodowód. Jak połowa dworu. |
+| `queen-dogs-3` | [softly] Kładź się na sukni, kochanie. [amused] Szyli ją tylko rok. |
+| `queen-pet-1` | [sweetly] Możesz pogłaskać. [coldly] Raz. |
+| `queen-pack-1` | [shouting] Do kostek, moje kochane! Do kostek! |
+| `queen-pack-2` | [shouting, amused] Brać ich! Tylko się nie pobrudźcie, słoneczka! |
+| `queen-thanks-1` | [tenderly] Moi mali rycerze. [coldly] Duzi niech się wstydzą. |
+| `queen-thanks-2` | [relieved] Po kiełbasie dla każdego jamnika. [coldly] Straży wystarczy zapach. |
+
+Kwestie `-dogs`, `-pet`, `-pack` i `-thanks` dotyczą jamników; ich tekst widać też w dymku nad władcą (`RULERS` w `client/src/text.ts`). Po angielsku nie są jeszcze nagrane, więc widać sam dymek.
 
 Po angielsku: `queen-pick-1` „Speak. I tax patience as well.”, `queen-pick-2` „I am listening. So is the executioner.”, `queen-go-1` „A queen does not flee. A queen moves the capital.”, `queen-go-2` „Very well. Someone carry the gown, someone else the consequences.”
 
@@ -288,6 +310,15 @@ Drugi władca bota w Twierdzy. Huczy, sapie i nigdy nie przyznał się do poraż
 | `gromislaw-refused-2` | Nie! I to jest moje ostatnie może! |
 | `gromislaw-win-1` | [roaring] Zwycięstwo! [relieved, quieter] Nareszcie prawdziwe! |
 | `gromislaw-lose-1` | [flustered] Remis! [insistently] Zapisać: remis! |
+
+## Małe jamniki z placu zabaw
+
+To nie są kwestie, tylko krótkie efekty (ElevenLabs, Sound Effects). Nagranie jest potrzebne tylko raz, dla obu języków. Dopóki plików nie ma, gra używa zwykłego szczekania psa.
+
+| Plik | Opis dla generatora |
+| --- | --- |
+| `pack-bark-1`, `pack-bark-2`, `pack-bark-3` | Small dachshund puppy, one or two furious high-pitched barks, close, dry, no reverb, under 1 second |
+| `pack-yelp-1`, `pack-yelp-2` | Small dachshund puppy, one short surprised yelp, not in pain, cartoonish, close, dry, under 1 second |
 
 ## Workshop sounds (placeholders)
 

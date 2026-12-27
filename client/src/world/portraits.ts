@@ -46,6 +46,7 @@ function shoot(r: THREE.WebGLRenderer, q: Shot): string {
     const scene = new THREE.Scene(), key = new THREE.DirectionalLight('#fff2dc', 3), fill = new THREE.DirectionalLight('#a9c4ff', 1.1); key.position.set(3, 5, 6); fill.position.set(-5, 1, 3); scene.add(new THREE.HemisphereLight('#ffffff', '#8a80a8', 2), key, fill);
     kit = { scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80), rt: new THREE.WebGLRenderTarget(PX, PX, { samples: 4 }), mat: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) };
   }
+  for (const { g } of q.parts) { const c = g.attributes.color?.array; if (c) for (let i = 0; i < c.length; i += 3) if (Math.max(c[i], c[i + 1]) > 1.7) { c[i] /= 5; c[i + 1] /= 5; c[i + 2] /= 5; } } // windows, see `Geo.shine`
   const { scene, cam, rt, mat } = kit, ms = q.parts.map(({ g, at }) => { const m = new THREE.Mesh(g, mat); if (at) m.position.set(...at); scene.add(m); return m; }), yaw = q.yaw ?? 0.45, pitch = q.pitch ?? 0.1;
   cam.left = cam.bottom = -q.r; cam.right = cam.top = q.r; cam.position.set(Math.sin(yaw) * Math.cos(pitch) * 30, q.y + Math.sin(pitch) * 30, Math.cos(yaw) * Math.cos(pitch) * 30); cam.lookAt(0, q.y, 0); cam.updateProjectionMatrix();
   const was = r.getRenderTarget(), old = new THREE.Color(), alpha = r.getClearAlpha(); r.getClearColor(old); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(scene, cam);

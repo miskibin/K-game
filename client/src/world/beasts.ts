@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { beside } from './drifts.ts';
-import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, HOMES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
-import { blocked } from '../../../shared/path.ts';
+import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
 export { WILD };
@@ -103,17 +102,6 @@ const four = (x: number, y: number, z: number, z2 = -z): [number, number, number
 const eyes = (g: Geo, x: number, y: number, z: number, r = 0.045) => { for (const k of [-1, 1]) { g.ball(r, '#17141c', k * x, y, z, 1); g.ball(r * 0.36, '#ffffff', k * (x + r * 0.55), y + r * 0.5, z + r * 0.5); } };
 /** A thin leg with a knee and a hoof. */
 const shank = (h: number, w: number, c: string, low: string, hoof: string, n = 6) => new Geo(3).loft([[0, w * 0.8, 0, w * 1.15, w * 1.5], [0, -h * 0.28, -0.01, w * 0.8, w * 0.95], [0, -h * 0.48, 0.015, w * 0.58, w * 0.62]], n, c).loft([[0, -h * 0.46, 0.015, w * 0.56, w * 0.6], [0, -h * 0.9, 0, w * 0.48, w * 0.52]], n, low).loft([[0, -h * 0.88, 0, w * 0.55, w * 0.6], [0, -h, w * 0.25, w * 0.66, w * 0.85]], n, hoof);
-/** Dachshunds: long, low and very pleased with themselves. A ginger one and a black and tan one. */
-const dachshund = (c: string, tan: string, collar: string): Kind => ({
-  body: () => {
-    const g = new Geo(12); g.loft([[0, 0.5, -0.82, 0.1, 0.12], [0, 0.5, -0.66, 0.2, 0.22], [0, 0.46, -0.3, 0.19, 0.2], [0, 0.45, 0.15, 0.2, 0.22], [0, 0.48, 0.5, 0.22, 0.26], [0, 0.6, 0.72, 0.15, 0.19]], 10, c, tan); g.loft([[0, 0.72, 0.62, 0.185, 0.17], [0, 0.78, 0.68, 0.18, 0.165]], 9, collar); g.ball(0.05, '#ffd15c', 0, 0.62, 0.86, 1); return g;
-  },
-  head: () => {
-    const g = new Geo(13); g.loft([[0, -0.1, -0.14, 0.13, 0.15], [0, 0.08, 0.02, 0.185, 0.18], [0, 0.07, 0.17, 0.155, 0.15], [0, 0, 0.36, 0.09, 0.085], [0, -0.02, 0.55, 0.06, 0.055]], 9, c, tan); g.ball(0.05, '#1d1a20', 0, 0.02, 0.6, 1); g.box(0.05, 0.02, 0.09, '#e88a94', 0, -0.075, 0.54, [0.3, 0, 0]); eyes(g, 0.115, 0.13, 0.19, 0.04); for (const k of [-1, 1]) g.ball(0.025, tan, k * 0.075, 0.2, 0.2, 1);
-    for (const k of [-1, 1]) g.loft([[k * 0.15, 0.17, 0, 0.04, 0.08], [k * 0.235, 0.06, 0.02, 0.035, 0.12], [k * 0.25, -0.12, 0.05, 0.035, 0.125], [k * 0.23, -0.24, 0.07, 0.02, 0.06]], 7, c === '#2c2428' ? '#231c20' : '#8a4522'); return g;
-  },
-  leg: () => new Geo(3).loft([[0, 0.05, 0, 0.075, 0.1], [0, -0.14, 0.01, 0.055, 0.06]], 7, c).loft([[0, -0.12, 0.01, 0.056, 0.062], [0, -0.24, 0.03, 0.065, 0.09]], 7, tan), neck: [0, 0.86, 0.72], hips: four(0.15, 0.25, 0.46, -0.56), s: 1.25, gait: 'walk', pace: 1.9, flee: 5.4, stride: 0.6, graze: 0.55,
-});
 /** Tall birds on thin legs: storks and herons. */
 const wader = (c: string, dark: string, beak: string, legs: string, crest: boolean, seed: number): Kind => ({
   body: () => { const g = new Geo(seed); g.loft([[0, 1.05, -0.56, 0.05, 0.04], [0, 1.02, -0.36, 0.15, 0.13], [0, 1.04, 0, 0.21, 0.21], [0, 1.14, 0.24, 0.15, 0.17], [0, 1.24, 0.34, 0.08, 0.09]], 8, c, '#fbf9f2'); for (const k of [-1, 0, 1]) g.loft([[k * 0.05, 1.07, -0.42, 0.06, 0.03], [k * 0.08, 0.99, -0.72, 0.03, 0.012]], 4, dark); return g; },
@@ -168,7 +156,6 @@ export const KIND: Record<string, Kind> = {
     head: () => { const g = new Geo(57), c = '#8f8a90'; g.loft([[0, -0.14, -0.14, 0.17, 0.25], [0, 0.18, 0.1, 0.13, 0.18], [0, 0.42, 0.2, 0.11, 0.14]], 8, c, '#c9c3bf'); g.loft([[0, 0.45, 0.1, 0.11, 0.12], [0, 0.5, 0.26, 0.14, 0.15], [0, 0.4, 0.5, 0.1, 0.11]], 8, c, '#c9c3bf'); g.loft([[0, 0.41, 0.48, 0.105, 0.115], [0, 0.34, 0.66, 0.1, 0.1], [0, 0.32, 0.73, 0.05, 0.06]], 8, '#ece6de'); for (const k of [-1, 1]) { g.box(0.025, 0.03, 0.02, '#4c464e', k * 0.05, 0.36, 0.74); g.ball(0.05, '#ece6de', k * 0.108, 0.545, 0.32, 1); g.loft([[k * 0.09, 0.58, 0.14, 0.04, 0.05], [k * 0.15, 0.84, 0.06, 0.07, 0.045], [k * 0.2, 1.08, 0.02, 0.01]], 6, c); g.loft([[k * 0.1, 0.64, 0.165, 0.02, 0.02], [k * 0.152, 0.84, 0.095, 0.04, 0.02], [k * 0.19, 1, 0.045, 0.006]], 5, '#e0b8b0'); } eyes(g, 0.125, 0.55, 0.345, 0.034); for (let i = 0; i < 7; i++) g.cone(0.05, 0.2, 4, '#4c464e', 0, 0.62 - i * 0.12, 0.08 - i * 0.055, [-0.5, 0, 0]); g.loft([[0, 0.42, 0.42, 0.125, 0.135], [0, 0.4, 0.46, 0.12, 0.13]], 8, '#8a3a34', '#8a3a34', 0.02); return g; },
     leg: () => shank(0.9, 0.095, '#868188', '#c9c3bf', '#2c282e'), neck: [0, 1.22, 0.58], hips: four(0.19, 0.9, 0.44, -0.5), s: 1.12, gait: 'walk', pace: 0.9, flee: 3, stride: 1.4, graze: 1.35,
   },
-  jamnik: dachshund('#b5622e', '#dc9a5c', '#3f74c8'), jamniczka: dachshund('#2c2428', '#c98546', '#d8566a'),
   sheep: {
     body: () => { const g = new Geo(1), w = '#efe6d6'; g.lump(0.56, w, 0, 0.98, -0.02, 0.08, 2, 0.88); for (const [x, y, z, r] of [[-0.24, 1.12, 0.32, 0.34], [0.24, 1.1, 0.34, 0.33], [-0.27, 1.12, -0.34, 0.36], [0.26, 1.14, -0.32, 0.35], [0, 1.3, 0.05, 0.36], [0, 1.2, -0.5, 0.3], [-0.38, 0.88, 0, 0.32], [0.38, 0.88, 0, 0.32], [0, 0.95, 0.5, 0.33]]) g.lump(r, y > 1.1 ? '#f8f1e4' : w, x, y, z, 0.1, 1, 0.92, 0.06); g.lump(0.15, w, 0, 1.0, -0.76, 0.1, 1, 1.2); return g; },
     head: () => { const g = new Geo(2), k = '#3c3438'; g.loft([[0, -0.02, -0.1, 0.13, 0.15], [0, 0.04, 0.12, 0.17, 0.19], [0, -0.04, 0.34, 0.12, 0.13], [0, -0.1, 0.46, 0.08, 0.08]], 8, k); g.lump(0.2, '#f8f1e4', 0, 0.2, 0.02, 0.12, 1, 0.8); for (const s of [-1, 1]) g.loft([[s * 0.12, 0.07, 0.06, 0.04, 0.07], [s * 0.28, 0.03, 0.05, 0.03, 0.08], [s * 0.38, -0.03, 0.05, 0.01, 0.03]], 5, k); g.box(0.1, 0.03, 0.03, '#8a6468', 0, -0.1, 0.53); eyes(g, 0.13, 0.06, 0.25, 0.035); return g; },
@@ -422,40 +409,6 @@ export class Fauna {
       }
     }
   }
-}
-/** Two dachshunds for every castle. They trot after their king, sit by the fire, wag their tails and enjoy being petted. */
-export class Dogs {
-  private all: (Omit<Creature, 'tail'> & { side: number; tail: THREE.Object3D; joy: number; yap: number })[] = []; master: (side: number) => P | null = () => null;
-  constructor() {
-    for (const side of HOMES.keys()) ['jamnik', 'jamniczka'].forEach((kind, i) => { const a = animal(kind), h = HOMES[side], p = { x: h.x + (i ? 2.6 : -2.6), z: h.z + 1.5 }, c = i ? '#2c2428' : '#b5622e', tail = part(geo(`tail${kind}`, () => new Geo(14).loft([[0, 0, 0, 0.055], [0, 0.12, -0.22, 0.04], [0, 0.34, -0.4, 0.012]], 6, c)), a.body, 0, 0.55, -0.84); a.root.position.set(p.x, height(p.x, p.z), p.z); a.root.scale.setScalar(a.k.s); crowd.people.add({ root: a.root, side: WILD, tint: 0, ring: null, plain: true }); this.all.push({ ...a, tail, side, joy: 0, yap: 0, kind, home: { ...h }, to: { ...p }, wait: 1 + i * 2, v: 0, scare: 0, phase: 0, air: -1, calm: 0, down: 0, seed: i * 7 + side * 3 }); });
-  }
-  dispose() { for (const a of this.all) for (const q of crowd.people) if (q.root === a.root) crowd.people.delete(q); }
-  near(p: P, r = 1.7) { return this.all.find((a) => a.root.visible && Math.hypot(a.root.position.x - p.x, a.root.position.z - p.z) < r) ?? null; }
-  /** A happy spin and a hop. */
-  pet(p: P): P | null { const a = this.near(p); if (!a) return null; a.joy = 1.6; return { x: a.root.position.x, z: a.root.position.z }; }
-  /** Called now and then when one of them, close to the middle of the picture, feels like saying something. */
-  onBark: ((at: P) => void) | null = null; private hush = 6;
-  update(dt: number, view: { x: number; z: number; d: number }, time: number) {
-    if ((this.hush -= dt) < 0) { this.hush = 9 + Math.random() * 16; const near = this.all.filter((a) => a.root.visible && Math.hypot(a.root.position.x - view.x, a.root.position.z - view.z) < 30); if (near.length && view.d < 120) { const a = near[Math.floor(Math.random() * near.length)]; a.yap = 0.7; this.onBark?.({ x: a.root.position.x, z: a.root.position.z }); } }
-    // Two long bodies need room: each is a row of three circles, and overlapping ones slide apart.
-    for (let i = 0; i < this.all.length; i++) for (let j = i + 1; j < this.all.length; j++) { const p = this.all[i], q = this.all[j]; if (p.side !== q.side) continue; const A = p.root.position, B = q.root.position; if (Math.abs(A.x - B.x) + Math.abs(A.z - B.z) > 5) continue;
-      let dx = 0, dz = 0, deep = 0; for (const s of [-0.62, 0, 0.62]) for (const t of [-0.62, 0, 0.62]) { const x = A.x + Math.sin(p.root.rotation.y) * s * p.k.s - B.x - Math.sin(q.root.rotation.y) * t * q.k.s, z = A.z + Math.cos(p.root.rotation.y) * s * p.k.s - B.z - Math.cos(q.root.rotation.y) * t * q.k.s, d = Math.hypot(x, z) || 0.01, over = 0.78 * p.k.s - d; if (over > deep) { deep = over; dx = x / d; dz = z / d; } }
-      if (deep > 0) { const m = Math.min(deep / 2, dt * 2.6); A.x += dx * m; A.z += dz * m; B.x -= dx * m; B.z -= dz * m; for (const [a, w] of [[p, 1], [q, -1]] as const) if (a.v < 0.3) { a.to = { x: a.root.position.x + dx * w * 1.1, z: a.root.position.z + dz * w * 1.1 }; a.wait = 3 + Math.random() * 4; } } }
-    for (const a of this.all) {
-      const p = a.root.position, m = this.master(a.side); if (m) a.home = { x: m.x, z: m.z }; a.root.visible = Math.hypot(p.x - view.x, p.z - view.z) < 45 + view.d * 0.9; const far = Math.hypot(p.x - a.home.x, p.z - a.home.z);
-      if (far > 60) { const ox = a.seed % 2 ? 2.6 : -2.6; p.set(a.home.x + ox, height(a.home.x + ox, a.home.z + 1.2), a.home.z + 1.2); a.to = { x: p.x, z: p.z }; } if (far > 6.5 && a.joy <= 0) { a.to = { x: a.home.x - 2.6 - (a.seed % 2) * 1.2, z: a.home.z + 0.4 + (a.seed % 2) * 1.8 }; a.wait = 2 + Math.random() * 3; } a.scare = far > 9 ? 1 : 0;
-      if (a.joy > 0) { a.joy -= dt; a.v = 0; a.root.rotation.y += dt * 7; } else { const keep = a.home; a.home = { x: keep.x, z: keep.z }; trot(a, dt); }
-      const y = height(p.x, p.z); p.y = y + (a.joy > 0 ? Math.abs(Math.sin(a.joy * 9)) * 0.45 : 0); if (!a.root.visible) continue; pose(a, dt, time + a.seed); a.tail.rotation.y = Math.sin(time * (a.joy > 0 ? 26 : a.v > 0.4 ? 13 : 8) + a.seed) * (a.joy > 0 ? 0.9 : 0.5);
-      // Ears and nose up while running; sitting down when there is nothing to do.
-      const sit = a.v < 0.1 && a.joy <= 0 && Math.sin(time * 0.21 + a.seed) > 0.1 ? 1 : 0; a.air += ((sit ? -2 : -1) - a.air) * Math.min(1, dt * 4); const k = -1 - a.air; a.hull.rotation.x = -0.32 * k; a.hull.position.y += -0.17 * k; if (k > 0.5) a.head.rotation.x = 0.25 + Math.sin(time * 0.8 + a.seed) * 0.12; if (a.yap > 0) { a.yap -= dt; a.head.rotation.x = -0.25 - Math.abs(Math.sin(a.yap * 14)) * 0.3; }
-    }
-  }
-}
-/** Dogs walk where people walk, so they care only about water and walls of the keep. */
-function trot(a: Creature, dt: number) {
-  const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz), k = a.k;
-  if (d < 0.3) { a.v = Math.max(0, a.v - dt * 6); if ((a.wait -= dt) <= 0) { const g = 1.3 + Math.random() * 3.4, l = 2.6 + Math.random() * 3.6, q = { x: a.home.x + Math.cos(g) * l, z: a.home.z + Math.sin(g) * l }; if (!blocked(q) && bank(q) > 1) a.to = q; a.wait = 2.5 + Math.random() * 6; } return; }
-  let e = Math.atan2(dx, dz) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); const want = (a.scare > 0 ? k.flee : k.pace) * Math.min(1, 0.3 + d / 1.5) * (Math.abs(e) > 1.2 ? 0.35 : 1); a.v += (want - a.v) * Math.min(1, dt * 4); const m = Math.min(d, a.v * dt); a.root.rotation.y += e * Math.min(1, dt * 7); p.x += (dx / d) * m; p.z += (dz / d) * m; a.phase += (m / k.stride) * Math.PI * 2 * (a.v > 3 ? 0.62 : 1);
 }
 /** Room an animal takes up, as a radius. */
 const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (a.kind === 'camel' ? 1.5 : a.kind === 'meerkat' ? 0.34 : a.k.tail ? 1.25 : a.kind === 'fox' ? 0.6 : 0.95) : a.kind === 'goose' ? 0.5 : 0.36) * a.root.scale.x;

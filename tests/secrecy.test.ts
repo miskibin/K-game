@@ -4,7 +4,7 @@ import { Bot } from '../shared/bot.ts';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HAMLETS, FIELDS, HOMES, SITES, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
-import { Sim } from '../shared/sim.ts';
+import { Sim, maxHp } from '../shared/sim.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
 
 const TOP = ['time', 'side', 'folk', 'standing', 'people', 'free', 'stock', 'queue', 'towers', 'weather', 'units', 'mates', 'out', 'foes', 'hamlets', 'forests', 'prints', 'events', 'zone', 'chests', 'shrines', 'boon', 'castle', 'castles', 'limit'].sort();
@@ -99,6 +99,15 @@ test('falling fire is told only to those who see the spot, and only as a place',
   const s = new Sim(4, ['king']), w = s.add(0, 'witch', { x: -8, z: -44 }), t = s.add(1, 'knight', { x: 0, z: -44 }); s.order(0, { t: 'attack', ids: [w.id], target: s.view(0).foes[0]?.id ?? t.id }); let seen = 0;
   for (let i = 0; i < 120; i++) { s.step(); for (const side of [0, 1] as const) for (const e of s.view(side).events) if (e.e === 'blast') { seen++; assert.deepEqual(Object.keys(e).sort(), ['e', 'x', 'z']); assert.ok(s.sees(side, e)); } }
   assert.ok(seen > 0);
+});
+
+test('the hooded mode has no dachshunds on the wire, and the stronghold shows a rival only what is in sight', () => {
+  const s = new Sim(4, ['king']); s.step(); for (const side of [0, 1] as const) assert.ok(!/"dogs"|"pups"|"pack"/.test(JSON.stringify(s.view(side))));
+  const q = new Siege(5, ['king']), h = HOMES[0]; q.stock[0] = { food: 500, wood: 500, bread: 50, stone: 50 }; q.order(0, { t: 'build', what: 'playground', ids: [], x: h.x + 14, z: h.z + 14 }); for (const u of q.works(0)) { u.built = 1; u.hp = maxHp(u); }
+  const far = q.king(0); for (let i = 0; i < 200; i++) q.step(); assert.ok(!/playground|"dog"|"pups"/.test(JSON.stringify(q.view(1))), 'nobody of the red side is near');
+  const foe = q.add(1, 'knight', { x: far.x + 3, z: far.z }); q.order(1, { t: 'attack', ids: [foe.id], target: 'x' }); let out = 0, seen = 0, late = 0;
+  for (let i = 0; i < 400; i++) { q.step(); const mine = q.view(0).dogs ?? [], theirs = q.view(1); out = Math.max(out, mine.length); assert.equal(theirs.dogs?.length ?? 0, 0, 'a rival gets no list of its own'); for (const f of theirs.foes) if (f.role === 'dog') { seen++; if (q.sees(1, f)) late = 0; else assert.ok(++late <= 4, 'people are looked up every other step, so sight lags by one at most'); } for (const e of theirs.events) if (e.e === 'pack') assert.deepEqual(Object.keys(e).sort(), ['e', 'now', 'side']); }
+  assert.ok(out > 0, 'the dachshunds came out'); assert.ok(seen > 0, 'and whoever fights them sees them');
 });
 
 test('how soldiers were told to behave is known to their own player only, and nobody can change it for others', () => {

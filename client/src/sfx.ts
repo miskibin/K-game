@@ -105,6 +105,8 @@ export class Sfx {
     }
   }
   /** One audible release per volley, independent of the archers' cooldown. */
+  /** Birds leave a tree. */
+  flutter(vol: number) { this.play('crows', vol * 0.05, 1.25); }
   tower(vol: number, pan: number, fire = false) {
     if (vol < 0.08) return;
     this.play('tower', vol * (fire ? 0.19 : 0.22), fire ? 0.78 : 1, 0.06, 0, pan);

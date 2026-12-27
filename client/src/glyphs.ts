@@ -40,6 +40,8 @@ const buckler = dot(OWN, 16, 16, 14) + '<circle fill="url(#litown)" stroke="none
 const plate = p(STEEL, 'M8 3c1 6 15 6 16 0l6 4-3 8c1 6-1 11-3 14-5 2-11 2-16 0-2-3-4-8-3-14L2 7z') + mark('#8b98a8', 'M16 9v19M7 18c5 4 13 4 18 0', 1.500) + mark(GOLD, 'M9 7c3 4 11 4 14 0', 1.700);
 const cog = p('#8d97a5', Array.from({ length: 16 }, (_, i) => { const a = (Math.floor(i / 2) + (i % 2 ? .62 : .12)) * Math.PI / 4, at = (r: number, q: number) => `${(16 + Math.cos(q) * r).toFixed(1)} ${(16 + Math.sin(q) * r).toFixed(1)}`; return i % 2 ? `L${at(14.500, a - .12)}L${at(10.500, a)}` : `${i ? 'L' : 'M'}${at(10.500, a - .1)}L${at(14.500, a)}`; }).join('') + 'z') + dot(BARK, 16, 16, 4.500);
 
+/** A dachshund looks to the right: a long nose, a longer ear and a collar in the colour of the kingdom. */
+const dachshund = p('#c0692f', 'M9 8c3-5 10-5 13-1l8 6c2 2 1 6-2 6l-8 1c-2 3-2 6-1 10H4c0-8 1-15 5-22z') + p('#e0a062', 'M19 17l10-1c1 2 0 3-1 3l-8 1z', 'stroke="none"') + p(OWN, 'M5 23c4 2 9 2 14 0l-.5 4.500c-4 2-10 2-14 0z') + p('#83401d', 'M9 7C3 8 0 16 2 21c2 4 7 3 8-1 1-5 4-9-1-13z') + dot(INK, 18.500, 11, 1) + dot(INK, 29.500, 14, 2);
 export const GLYPH = {
   // Goods.
   gold: dot('#e0982b', 19, 20, 10) + dot(GOLD, 13, 13, 10.500) + mark('#fff0a8', 'M6.500 13a6.500 6.500 0 0 1 6.500-6.500', 2) + p('#e0982b', 'M13 8l4 5-4 5-4-5z', 'stroke="none"'),
@@ -64,6 +66,8 @@ export const GLYPH = {
   shaft: p(SHADE, 'M1.500 30C2 10 9 3 16 3s14 7 14.500 27z') + p('#1d1512', 'M8 30V12h16v18z') + line(WOOD, 'M8 30V12M24 30V12M6 12h20', 2.400) + p('#7f9dc0', 'M11 21l3-4 3 2 3-1 1 3z') + p(STEEL, 'M10 21h12l-2 6h-8z') + dot(INK, 13, 28.500, 1.300) + dot(INK, 19, 28.500, 1.300),
   smithy: p('#8fa0b8', 'M2 15h6v-2h21c0 5-4 6-8 7v3l4 3v3H9v-3l4-3v-3C7 20 3 19 2 15z') + `<g transform="translate(5 -9) rotate(35 16 16)">${p(WOOD, 'M14.500 13h3v14h-3z') + p(STEEL, 'M10 8h12v6H10z')}</g>` + mark('#ffb02e', 'M10 9L7 6M14 7l-1-4M8 12H4', 2.200),
   cottage: p('#fff0d0', 'M5 14h22v16H5z') + p(BARK, 'M19 30v-9h5v9z') + p('#ffd873', 'M8 19h7v6H8z') + mark(INK, 'M11.500 19v6M8 22h7', 1.200) + p(BARK, 'M22 3h4v7h-4z') + roof('M1.500 17L16 3l14.500 14z'),
+  playground: p('#fff0d0', 'M4 14h24v16H4z') + p('#1d1512', 'M7 30v-7c0-7 11-7 11 0v7z') + roof('M1 16L11 3h10l10 13z') + `<g transform="translate(9 12) scale(.62)">${dachshund}</g>`,
+  dog: dachshund,
   market: p('#fff0d0', 'M5 13h22v17H5z') + p(WOOD, 'M3 21h26v9H3z') + dot(RED, 9, 19, 2.800) + dot('#7fbf3f', 16, 19, 2.800) + dot(GOLD, 23, 19, 2.800) + p('#f6ecd8', 'M4 3h24l3 9c0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0z') + p(RED, 'M9.500 3h4L13 12c0 4-6 4-6 0zM18.500 3h4L25 12c0 4-6 4-6 0z'),
   orchard: p(BARK, 'M14 18h4v12h-4z') + p('#5f9a35', 'M16 2c7-1 9 4 9 6 6 2 5 12-3 12H10C2 20 1 10 7 8c0-2 2-7 9-6z') + dot(RED, 10, 13, 2.500) + dot(RED, 17, 8, 2.500) + dot(RED, 22, 14, 2.500),
   hopyard: line(WOOD, 'M6 3v27M26 3v27M4 5h24', 1.800) + `<g transform="translate(5.500 5) scale(.66)">${p('#9cbf4a', 'M16 3c-9 0-10 10-7 17 2 5 5 8 7 11 2-3 5-6 7-11 3-7 2-17-7-17z') + mark('#5f9a35', 'M9 12c3 4 5 3 7 1 2 2 4 3 7-1M10 20c3 3 4 2 6 0 2 2 3 3 6 0', 2.400)}</g>` + p('#5f9a35', 'M16 9c-3-4-7-3-8-1 3 3 6 3 8 1 2 2 5 2 8-1-1-2-5-3-8 1z'),
