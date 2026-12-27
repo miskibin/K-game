@@ -1,3 +1,4 @@
+import { stores } from './houses.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
@@ -49,7 +50,7 @@ test('village orders are validated, paid once, limited to two distinct sites and
   s.order(0,{...order,work:'post'});
   assert.equal(s.stock[0].wood,wood);
   assert.deepEqual(s.view(0).hamlets[0].works?.map(w=>w.kind),['granary','sawmill']);
-  const g=GRANARIES[0],u=s.add(0,'peasant',{x:g.x,z:g.z+5});
+  const g=GRANARIES[0],u=s.add(0,'peasant',{x:g.x+14,z:g.z+5});stores(s);
   u.folk=HOUSE_OF.indexOf(0);u.load='wood';u.amount=5;
   const food=s.stock[0].food;
   s.unload(u);s.unload(u);
@@ -127,7 +128,7 @@ test('lords choose village projects by shortages, their position and whether a g
 
 test('upgraded mill actually brings the extra flour to the store',()=>{
   const s=new Realm(12);
-  const g=GRANARIES[0];
+  const g=GRANARIES[0];stores(s);
   const mill=s.add(0,'mill',{x:g.x,z:g.z-12});
   Object.assign(mill,{built:1,level:1});
   mill.hp=maxHp(mill);
@@ -162,7 +163,7 @@ test('the stable only speeds its loaded villagers and the fair pays on arrival',
     s.order(0,{t:'develop',hamlet:0,work});
     s.pass(V.seconds+1);
   }
-  const g=GRANARIES[0],u=s.add(0,'peasant',{x:g.x,z:g.z+5});
+  const g=GRANARIES[0],u=s.add(0,'peasant',{x:g.x+14,z:g.z+5});stores(s);
   u.folk=HOUSE_OF.indexOf(0);
   const empty=s.pace(u);
   assert.ok(empty>0);

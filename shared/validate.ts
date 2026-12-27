@@ -1,5 +1,5 @@
 import { CFG } from './config.ts';
-import { ARSENAL, EQUIPMENT, KINDS_OF_GOODS, VILLAGE_WORKS } from './types.ts';
+import { ARSENAL, STORES, EQUIPMENT, KINDS_OF_GOODS, VILLAGE_WORKS } from './types.ts';
 import { CHOICE } from './map.ts';
 import type { Say } from './engine.ts';
 import type { Bag, ClientMsg, Goods, Look, Order } from './types.ts';
@@ -33,8 +33,8 @@ function order(o: any): Order | null {
     case 'guard': return ids(o.ids) ? { t: 'guard', ids: o.ids } : null;
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
-    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
+    case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'medic', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
+    case 'build': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, ...STORES, 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what } : null;
     case 'wall': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) && (o.diagonal === undefined || typeof o.diagonal === 'boolean') ? { t: 'wall', ...(o.plan ? {plan:true} : {}), ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, ...(o.diagonal ? { diagonal: true } : {}) } : null;
     case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;
     case 'trade': return o.good !== 'gold' && !EQUIPMENT.includes(o.good) && KINDS_OF_GOODS.includes(o.good) && typeof o.buy === 'boolean' ? { t:'trade', good:o.good, buy:o.buy } : null;

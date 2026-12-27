@@ -6,7 +6,7 @@ import { Siege } from '../shared/siege.ts';
 import { parse } from '../shared/validate.ts';
 
 function run(s: Siege, ticks: number) { for (let i=0;i<ticks;i++) s.step(); }
-function range(distance=34, kind: 'farm'|'wall'|'gate' = 'farm', teams=[0,1]) {
+function range(distance=20, kind: 'farm'|'wall'|'gate' = 'farm', teams=[0,1]) {
   const s = new Siege(17,['king'],teams.map(()=>'even'),teams);
   const x = -24, z = -60;
   const gun = s.add(0,'catapult',{x:x-distance,z});
@@ -36,7 +36,7 @@ test('buying checks the queue and live cap atomically, charges stone, and is for
 });
 
 test('one shot has travel time, cannot be sped up by spam and cannot hurt troops or ignite masonry', () => {
-  const {s,t,gun,fire}=range(34,'wall'), start=t.hp;
+  const {s,t,gun,fire}=range(20,'wall'), start=t.hp;
   fire(); run(s,12);assert.equal(t.hp,start);
   for (let i=0;i<34;i++) {fire();s.step();}
   assert.equal(t.hp,start-CFG.dmg.catapult);
@@ -51,7 +51,7 @@ test('no point-blank fire, no shot after stop, no hit across a new alliance', ()
   const near=range(8);near.fire();run(near.s,35);assert.equal(near.t.hp,maxHp(near.t));
   const stop=range();stop.fire();run(stop.s,8);stop.s.order(0,{t:'stop',ids:[stop.gun.id]});run(stop.s,20);
   assert.equal(stop.t.hp,maxHp(stop.t));
-  const {s,t,fire}=range(34,'farm',[0,1,2]);fire();run(s,8);
+  const {s,t,fire}=range(20,'farm',[0,1,2]);fire();run(s,8);
   s.order(0,{t:'pact',to:1});s.order(1,{t:'answer',id:s.view(1).offers![0].id,yes:true});
   run(s,25);assert.equal(t.hp,maxHp(t));
 });
@@ -70,7 +70,7 @@ test('fire is finite, uses normal destruction and survives a save without restar
 
 test('rain or peace extinguishes a fire before its next tick', () => {
   for (const rain of [true,false]) {
-    const {s,t,gun,fire}=range(34,'farm',[0,1,2]);t.hp=150;fire();run(s,21);
+    const {s,t,gun,fire}=range(20,'farm',[0,1,2]);t.hp=150;fire();run(s,21);
     s.order(0,{t:'stop',ids:[gun.id]});assert.ok(s.view(1).towers[0].burning);
     if(rain) s.weather='rain';
     else {s.order(0,{t:'pact',to:1});s.order(1,{t:'answer',id:s.view(1).offers![0].id,yes:true});}
@@ -96,7 +96,7 @@ test('a single bomb can start a fire, repeated damage never creates parallel fir
 });
 
 test('a survey stake is hidden until construction starts, then stone hits the fragile scaffold', () => {
-  const {s,t,gun}=range(34,'wall');
+  const {s,t,gun}=range(20,'wall');
   t.built=0;run(s,6);
   assert.ok(!s.view(0).towers.some(v=>v.side===1));
   t.built=0.4;t.hp=CFG.dmg.catapult+1;
@@ -104,4 +104,17 @@ test('a survey stake is hidden until construction starts, then stone hits the fr
   const target=s.view(0).towers.find(v=>v.side===1)!;
   s.order(0,{t:'attack',ids:[gun.id],target:target.key});
   run(s,24);assert.equal(t.alive,false);
+});
+
+test('a catapult goes on to the next building in reach by itself, towers first, and rests when there is none', () => {
+  const {s,t,gun,fire}=range(20,'wall'), put=(kind:'farm'|'tower',x:number,z:number)=>{const b=s.add(1,kind,{x:gun.x+x,z:gun.z+z});b.built=1;b.hp=1;return b;};
+  const farm=put('farm',16,14), tower=put('tower',14,-14), far=put('farm',44,0), at={x:gun.x,z:gun.z};
+  t.hp=1; fire(); run(s,45); assert.equal(t.alive,false); assert.equal(gun.target,tower);
+  run(s,45); assert.equal(tower.alive,false); assert.equal(gun.target,farm);
+  run(s,60); assert.equal(farm.alive,false); assert.equal(gun.target,null); assert.ok(far.alive); assert.ok(Math.hypot(gun.x-at.x,gun.z-at.z)<0.5);
+});
+
+test('a catapult never outranges a tower of the third level or higher', () => {
+  const s=new Siege(3,['king']), tower=s.add(1,'tower',{x:0,z:0}), bulk=(s as unknown as {bulk(t:unknown):number}).bulk(tower);
+  for(const level of [2,3]) assert.ok(CFG.reach.catapult+bulk<=CFG.tower.range[level]); assert.ok(CFG.reach.catapult+bulk>CFG.tower.range[1]);
 });

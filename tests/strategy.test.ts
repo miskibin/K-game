@@ -1,3 +1,4 @@
+import { works } from './houses.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
@@ -140,7 +141,7 @@ test('the Baron builds for the missing link and keeps a builder at the populatio
   v.free=3;v.people=12;v.limit=24;
   assert.equal(bottleneck(v,own,'baron'),'bakery');
   assert.equal(bottleneck(v,own,'gromislaw'),undefined);
-  assert.equal(bot.think(v).find(o=>o.t==='build')?.what,'bakery');
+  assert.equal(bot.think(v).find(works)?.what,'bakery');
   v.stock.flour=0;
   assert.equal(bottleneck(v,own,'baron'),'mill');
   v.stock.food=0;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRANARIES, H, W } from '../../../shared/map.ts';
+import { H, W } from '../../../shared/map.ts';
 import { footprint, half, isWall, localOffset } from '../../../shared/siege.ts';
 import type { P, Snapshot, TowerView } from '../../../shared/types.ts';
 
@@ -23,7 +23,6 @@ export class Wear {
   constructor() {
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     for (let i = 2; i < this.pixels.length; i += 4) this.pixels[i] = 128;
-    this.stores();
     this.texture.needsUpdate = true;
     wearMap.value = this.texture;
   }
@@ -86,21 +85,9 @@ export class Wear {
     if (!v) return;
     this.yards.delete(key);
     this.paint(v, true, destroyed);
-    this.stores();
     // Restore adjacent overlapping aprons, including along walls.
     for (const q of this.yards.values()) if (Math.abs(q.x-v.x) < 24 && Math.abs(q.z-v.z) < 24) this.paint(q);
     this.texture.needsUpdate = true;
-  }
-  private stores() {
-    // The two porches stand at either side of the granary (stores.ts).
-    for (const p of GRANARIES) for (const side of [-1, 1]) {
-      const x = p.x + W/2 + side*4.75, z = p.z + H/2 + 4.3;
-      for (let j = Math.floor(z)-4; j <= z+4; j++) for (let i = Math.floor(x)-5; i <= x+5; i++) {
-        const f = falloff((i+0.5-x)/4.5, (j+0.5-z)/3.7), k = (j*W+i)*4;
-        this.pixels[k+1] = Math.max(this.pixels[k+1], Math.round(200*f));
-        this.pixels[k+3] = Math.max(this.pixels[k+3], Math.round(155*f*f));
-      }
-    }
   }
   private paint(v: TowerView, clear = false, destroyed = false) {
     const [rw,rd] = half(v), [w,d] = footprint(v), wall = isWall(v.kind), a = this.pixels;

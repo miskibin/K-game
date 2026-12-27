@@ -5,7 +5,7 @@ import { PLAIN, type Skin } from '../skins.ts';
 import { cloak, costume, arm, hood, off } from './figure.ts';
 import { CORNER, Geo, WORN } from './geo.ts';
 import { Beast } from './beasts.ts';
-import { barnGeo } from './stores.ts';
+import { storeGeo, storeRoof } from './stores.ts';
 import { lairGeo } from './strong.ts';
 import { chestGeo } from './wonders.ts';
 
@@ -30,7 +30,7 @@ function things(side: Side): Record<string, Shot> {
   { const g = new Geo(3); g.lump(0.5, '#e8b48c', 0, 0.25, 0.1, 0.05, 1, 0.95); for (let i = 0; i < 4; i++) g.lump(0.17, '#f0c29c', -0.33 + i * 0.22, 0.48, 0.42, 0.04, 1, 1.2); g.lump(0.16, '#f0c29c', 0.42, 0.12, 0.4, 0.04, 1); g.cyl(0.36, 0.4, 0.7, 8, s.main, 0, -0.5, 0); g.cyl(0.46, 0.46, 0.2, 8, s.trim, 0, -0.22, 0); for (let i = 0; i < 7; i++) { const a = -1.3 + i * 0.433; g.cone(0.1, 0.45, 4, i % 2 ? '#ffd23f' : '#ff8a3a', Math.sin(a) * 1, 0.25 + Math.cos(a) * 0.95, 0, [0, 0, -a]); } out.might = one(g, 0.2, 1.22, 0.1, 0.05); }
   { const g = new Geo(4); g.box(0.62, 1, 0.55, '#9a5f34', -0.15, 0.2, 0); g.box(0.62, 0.3, 1.25, '#9a5f34', -0.15, -0.42, 0.3); g.lump(0.33, '#a86c3e', -0.15, -0.35, 0.85, 0.03, 1, 0.8); g.box(0.7, 0.13, 1.45, '#4b352e', -0.15, -0.62, 0.32); g.box(0.75, 0.24, 0.68, '#ffd23f', -0.15, 0.66, 0); for (let i = 0; i < 3; i++) g.box(0.09, 0.24, 0.95 - i * 0.24, i % 2 ? '#dff4ff' : '#ffffff', 0.25, 0.42 - i * 0.26, -0.72 + i * 0.09, [0.35 + i * 0.12, 0, 0]); out.swift = one(g, 0.02, 1.12, 1.15, 0.1); }
   { const g = new Geo(5); g.lump(0.8, '#fff7dc', 0, 0, 0, 0.02, 2, 0.62, 0.02); g.ball(0.38, '#ffb52e', 0, 0, 0.5, 2); g.ball(0.18, '#141225', 0, 0, 0.8, 1); for (let i = 0; i < 9; i++) { const a = -1.4 + i * 0.35; g.cone(0.09, 0.4, 4, '#ffd23f', Math.sin(a) * 1.05, Math.cos(a) * 0.9, 0, [0, 0, -a]); } out.sight = one(g, 0.15, 1.2, 0.08, 0.02); }
-  out.house = one(barnGeo(side), 3.6, 4.9, 0.5, 0.3); out.lair = one(lairGeo('#b8aca4'), 1.8, 4.6, 0.3, 0.3);
+  out.house = { parts: [{ g: storeGeo(side, 'depot').build() }, { g: storeRoof(side, 'depot').build() }], y: 2.7, r: 4.9, yaw: 0.5, pitch: 0.3 }; out.lair = one(lairGeo('#b8aca4'), 1.8, 4.6, 0.3, 0.3);
   for (const k of ['wolf', 'troll'] as const) { const b = new Beast(k, { x: 0, z: 0 }); b.root.updateMatrixWorld(true); const parts: Shot['parts'] = []; b.root.traverse((o) => { const g = o.userData.geo as THREE.BufferGeometry | undefined; if (g) parts.push({ g: g.clone().applyMatrix4(o.matrixWorld) }); }); out[k] = k === 'wolf' ? { parts, y: 1.75, r: 1.35, yaw: 0.55, pitch: 0.1 } : { parts, y: 4.6, r: 2.7, yaw: 0.35, pitch: 0.08 }; }
   { const g = new Geo(8); g.ball(0.62, '#ffd23f', 0, 0, 0, 2, 1, 0.03); for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; g.cone(0.17, 0.5, 4, '#ffb020', Math.sin(a) * 0.98, Math.cos(a) * 0.98, 0, [0, 0, -a]); } out.sun = one(g, 0, 1.3, 0, 0); }
   { const g = new Geo(9); cloud(g, '#dbe6f2'); for (let i = 0; i < 5; i++) g.cone(0.13, 0.5, 5, '#4aa8ff', -0.6 + i * 0.36, -0.42 - (i % 2) * 0.28, 0.2); out.rain = one(g, 0.2, 1.22, 0, 0.05); }

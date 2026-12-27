@@ -14,7 +14,10 @@ const to = (a: P, b: P) => Math.atan2(b.x - a.x, b.z - a.z), NONE: Duty = { task
  * to the world instead of waving tools in the air. Looks alone: nothing here goes back to the rules.
  */
 export function duty(h: Hand, all: Iterable<Hand>, keeps: Iterable<{ v: TowerView }>, woods: Woods, siege: boolean, time: number, king: P | null = null, pet: (p: P) => P | null = () => null): Duty {
-  const f = h.fig, me = { x: h.px, z: h.pz }, side = f.side; if (f.role !== 'peasant' || (f.masked && !f.own)) return NONE;
+  const f = h.fig, me = { x: h.px, z: h.pz }, side = f.side;
+  // A medic turns to whoever lies closest and works with both hands.
+  if (f.role === 'medic') { if (f.mode !== 'work') return NONE; let near: Hand | null = null, d = 5; for (const q of all) if (q.id !== h.id && q.fig.side === side) { const k = dist(me, { x: q.px, z: q.pz }); if (k < d) { d = k; near = q; } } return { ...NONE, task: 'knead', face: near && d > 0.1 ? to(me, { x: near.px, z: near.pz }) : null, key: 'tend' }; }
+  if (f.role !== 'peasant' || (f.masked && !f.own)) return NONE;
   if (f.mode === 'work') {
     let own: TowerView | null = null, od = 9;
     for (const { v } of keeps) if (v.side === side && v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'trap') {

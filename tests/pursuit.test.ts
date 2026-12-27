@@ -12,7 +12,7 @@ test('a knight can finish a swing in pursuit, but the victim still moves and the
   knight.target = target; knight.swing = 0;
   s.order(1, { t: 'move', ids: [target.id], ...end });
   for (let i = 0; i < 25; i++) s.step();
-  assert.ok(target.hp <= CFG.hp.knight - 2 * CFG.dmg.knight);
+  assert.ok(target.hp <= CFG.hp.knight * CFG.siege.soldierTough - 2 * CFG.dmg.knight);
   assert.ok(target.x > start.x + 10);
   assert.equal(knight.struckAt, undefined);
 });
@@ -55,7 +55,7 @@ test('fire towers lead a moving target, but a change of direction dodges the mar
       }
     }
     assert.ok(landed);
-    assert.equal(runner.hp < CFG.hp.knight, !turn);
+    assert.equal(runner.hp < CFG.hp.knight * CFG.siege.soldierTough, !turn);
   }
 });
 
@@ -63,7 +63,7 @@ test('a hit in hooded mode leaves the common pace alone', () => {
   const s = new Sim(1, ['king']), runner = s.add(1, 'knight', start);
   s.add(0, 'tower', { x: runner.x + 8, z: runner.z });
   for (let i = 0; i < CFG.tick; i++) s.step();
-  assert.ok(runner.hp < CFG.hp.knight);
+  assert.ok(runner.hp < CFG.hp.knight * CFG.siege.soldierTough);
   assert.equal(runner.struckAt, undefined);
 });
 

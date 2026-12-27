@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRANARIES, HOUSE_OF, HAMLETS, HOMES, HOUSES, OPEN, bank, dist } from '../../../shared/map.ts';
+import { HOUSE_OF, HAMLETS, HOMES, HOUSES, OPEN, bank, dist } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P, Side } from '../../../shared/types.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
@@ -37,8 +37,8 @@ export class Life {
       const h: Hen = { root, hull, head, legs, home: { ...c }, to: { ...p }, wait: Math.random() * 4, v: 0, step: 0, peck: Math.random() * 6, fear: 0, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(h); this.hens.push(h);
     } };
     HAMLETS.forEach((h, i) => { const a = 1.1 + i; flock({ x: h.x + Math.cos(a) * 5.5, z: h.z + Math.sin(a) * 5.5 }, 3); }); HOMES.forEach((h) => flock({ x: h.x + 12, z: h.z + 4 }, 4));
-    GRANARIES.forEach((p, i) => {
-      const c = FURS[i % FURS.length], root = new THREE.Group(), hull = new THREE.Object3D(), home = { x: p.x, z: p.z + 3 }, mouse = new THREE.Group(); root.add(hull); wildPart(wildGeo(`cat${i}b`, () => catBody(c)), hull); const head = wildPart(wildGeo(`cat${i}h`, () => catHead(c)), hull, 0, 0.4, 0.44), tail = wildPart(wildGeo(`cat${i}t`, () => catTail(c)), hull, 0, 0.2, -0.4), paws = wildPart(wildGeo(`cat${i}p`, () => catPaws(c)), root, 0, 0, 0.24);
+    HOMES.forEach((p, i) => {
+      const c = FURS[i % FURS.length], root = new THREE.Group(), hull = new THREE.Object3D(), home = { x: p.x + 5.5, z: p.z + 2 }, mouse = new THREE.Group(); root.add(hull); wildPart(wildGeo(`cat${i}b`, () => catBody(c)), hull); const head = wildPart(wildGeo(`cat${i}h`, () => catHead(c)), hull, 0, 0.4, 0.44), tail = wildPart(wildGeo(`cat${i}t`, () => catTail(c)), hull, 0, 0.2, -0.4), paws = wildPart(wildGeo(`cat${i}p`, () => catPaws(c)), root, 0, 0, 0.24);
       root.scale.setScalar(1.5); root.position.set(home.x, height(home.x, home.z), home.z); root.rotation.y = 0.7; mouse.scale.setScalar(1.4); mouse.visible = false; wildPart(wildGeo('mouse', mouseBody), mouse); for (const o of [root, mouse]) crowd.people.add({ root: o, side: WILD, tint: 0, ring: null, plain: true });
       this.cats.push({ root, hull, head, tail, paws, mouse, home, up: 0, awake: 0, t: 0, run: 8 + i * 5 + Math.random() * 14, way: 1, joy: 0, seed: i * 2.4 });
     });

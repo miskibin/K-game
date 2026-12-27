@@ -1,4 +1,6 @@
 /** Every model on one stand, for whoever changes them: `npm run dev`, then /gallery.html. Not part of the build. */
+import { STORES } from '../../shared/types.ts';
+import { Stores } from './world/stores.ts';
 import * as THREE from 'three';
 import type { Blow, Role, Side } from '../../shared/types.ts';
 import { dress } from './skins.ts';
@@ -29,7 +31,7 @@ scene.background = new THREE.Color('#767d8c'); sun.position.set(-14, 22, 16); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7b8464' })); floor.receiveShadow = true; scene.add(sun, new THREE.HemisphereLight('#cfe2ff', '#8a8468', 1.7), floor, stand, crowd.group); U.uTime.value = 5;
 
 type Live = { root: THREE.Object3D; update?(dt: number): void; hide?(): void }; let live: Live[] = [];
-const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear'];
+const PEOPLE: (Role | null)[] = [null, 'king', 'knight', 'templar', 'thief', 'witch', 'peasant', 'archer', 'bomber', 'spear', 'medic'];
 /** A workshop with its people at work, just as a match shows it. */
 function shop(kind: Piece['kind'], crew: number, side: Side): [number, number, number] {
   const p = new Piece(side, kind, 0, 0.08, 0, 0), v = { key: 'k', x: 0, z: 0, side, kind, built: 1, hp: 1 } as unknown as TowerView, hands: Hand[] = []; let time = 0; p.set(0, 1, true); p.busy = true; live.push(Object.assign(p, { hide: () => p.dispose() }));
@@ -42,6 +44,8 @@ const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { c
 /** Part of the real valley, moved to the middle. */
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
 const VIEWS: Record<string, () => [number, number, number]> = {
+  // The three houses for goods, closed and with the roof off.
+  stores: () => { STORES.forEach((k, i) => { for (const bare of [false, true]) { const q = new Piece(bare ? 1 : 0, k, (i - 1) * 18, 0, bare ? 8 : -8, 0); q.set(0, 1, false); q.unroof(bare); live.push({ root: q.root, update: (dt) => { q.update(dt); }, hide: () => q.dispose() }); } }); const heaps = new Stores(), houses = STORES.map((k, i) => ({ kind: k, side: 1 as Side, built: 1, at: new THREE.Object3D(), open: () => {} })); houses.forEach((h, i) => h.at.position.set((i - 1) * 18, 0, 8)); heaps.set(1, { food: 250, flour: 80, bread: 150, apples: 60, hops: 30, ale: 40, wood: 300, stone: 170, iron: 60, arms: 16, bows: 12, shields: 12, armor: 8, gears: 4 }, houses); live.push({ root: heaps.group, update: (dt) => heaps.update(dt), hide: () => {} }); scene.add(heaps.group); return [1, 62, 0.75]; },
   riders: () => { row([0, 1, 2, 3], 5.2, (i, x) => { const f = new Rider(i as Side, i); f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [2.6, 20, 0.14]; },
   barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
   rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },

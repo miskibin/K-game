@@ -1,3 +1,4 @@
+import { stores } from './houses.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
@@ -17,7 +18,7 @@ function household(workers=1) {
   const others=Array<Role>(S.room-1-workers).fill('knight');
   const s=new Siege(7,['king',...Array<Role>(workers).fill('peasant'),...others]);
   s.stock[0]={food:160,wood:0,bread:0,flour:0,iron:0,arms:0};
-  const g=GRANARIES[0];
+  const g=GRANARIES[0];stores(s);
   const hut=s.add(0,'hut',{x:g.x-20,z:g.z-36});
   const farm=s.add(0,'farm',{x:g.x-36,z:g.z-8});
   const mill=s.add(0,'mill',{x:g.x,z:g.z-12});
@@ -89,7 +90,7 @@ test('a starving town reserves a farmer even when builders have been requested',
 
 test('pausing after a smith has withdrawn both inputs finishes exactly one batch, even across a save and repeated orders',()=>{
   const s=new Siege(3,['king','peasant']),g=GRANARIES[0],smith=s.add(0,'smithy',{x:g.x,z:g.z+18});
-  const st=s.stock[0];st.iron=20;st.arms=0;
+  stores(s);const st=s.stock[0];st.iron=20;st.arms=0;
   for(let i=0;i<30*CFG.tick && st.iron===20;i++) s.step();
   assert.equal(st.iron,20-S.jobs.smithy.take);
   for(let n=0;n<80;n++) { s.order(0,production(smith.id,false));s.order(0,production(smith.id)); }

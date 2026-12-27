@@ -1,4 +1,4 @@
-import { OPEN, ISLE, ORES, ROCKS, GRANARIES, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
+import { OPEN, ISLE, ORES, ROCKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
 
 import { WORN } from './world/geo.ts';
 import { LAND } from './world/theme.ts';
@@ -46,7 +46,6 @@ export function drawValley(c: HTMLCanvasElement, w: number) {
   x.fillStyle = '#7d5a44'; for (const h of HOUSES) { x.save(); x.translate(X(h.x), Z(h.z)); x.rotate(-h.rot); x.fillRect((-h.w / 2) * k, (-h.d / 2) * k, h.w * k, h.d * k); x.restore(); }
   CASTLES.forEach((q, i) => { x.save(); x.translate(X(q.x), Z(q.z)); x.rotate(-q.rot); x.fillStyle = '#8b8ba0'; x.fillRect(-10 * k, -10 * k, 20 * k, 20 * k); x.fillStyle = WORN[i].main; x.fillRect(-5 * k, -8.500 * k, 10 * k, 7 * k); x.restore(); });
   for (const q of ROCKS) { x.fillStyle = '#d3d6e0'; x.strokeStyle = '#3a3e4c'; x.lineWidth = 1.5; x.beginPath(); x.arc(X(q.x), Z(q.z), 5 * k, 0, 7); x.fill(); x.stroke(); }
-  for (const g of GRANARIES) { x.fillStyle = '#e8b84a'; x.strokeStyle = '#4a2f1a'; x.lineWidth = 2; x.fillRect(X(g.x) - 5 * k, Z(g.z) - 4 * k, 10 * k, 8 * k); x.strokeRect(X(g.x) - 5 * k, Z(g.z) - 4 * k, 10 * k, 8 * k); }
   return { X, Z, k };
 }
 export const HAMLET_AT = HAMLETS;

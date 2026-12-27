@@ -12,6 +12,9 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-chest-2` | Mamy skrzynię, panie. Ubyło z niej mniej niż zwykle. |
 | `news-boon-1` | Kamienie dały nam moc. O cenę nikt nie pytał. |
 | `news-vet-1` | Mamy weterana, panie. Nauczył się najważniejszego: stać za innymi. |
+| `news-vet-2` | Kolejny weteran, panie. [dryly] Prosi o podwyżkę. Wytłumaczyłem mu, że żyje. |
+| `news-vet-3` | Ten żołnierz przeżył już trzy walki, panie. [dryly] Reszta oddziału prosi, żeby przestał o tym opowiadać. |
+| `news-vet-4` | Mamy bohatera, panie. [dryly] Pomnik wyjdzie taniej niż emerytura. |
 | `news-tower-1` | Strażnica gotowa. Klęskę zobaczymy z wyprzedzeniem. |
 | `news-tower-2` | Wieża stoi, panie. Budowniczowie w większości też. |
 | `news-village-1` | Wioska jest nasza. Entuzjazm ludności wymaga jeszcze pracy. |
@@ -111,6 +114,16 @@ Gbur, który wszystko rozumie; mówi też w wioskach. Głos `vqOgeIKbSrqoPlW9oJv
 | `life-village-4` | Nowy pan, stare batogi. |
 | `life-village-5` | Troll zjadł poborcę. Pierwszy pożytek z trolla. |
 | `life-village-6` | Wczoraj nas wyzwolili. Jutro znowu wyzwolą. |
+| `life-village-7` | Sąsiad mówi, że będzie wojna. Pożyczył taczkę i nie oddaje. |
+| `life-village-8` | Zmienił się pan, zmieniła się flaga. Gnój ten sam. |
+| `life-village-9` | Studnia wyschła. Karczma nie. Bóg jednak istnieje. |
+| `life-village-10` | Syn chce zostać rycerzem. Mówię mu: umiesz kopać, będziesz kopał. |
+| `life-village-11` | Przyszedł poborca. Zabrał kurę. Jajko kazał donieść. |
+| `life-village-12` | Ładną mamy pogodę. Pewnie też ją opodatkują. |
+| `life-village-13` | Teściowa przyjechała na tydzień. To było przed oblężeniem. |
+| `life-village-14` | Koza znowu zjadła obwieszczenie. Nikt nie wie, co jest zakazane. |
+
+Kwestie `life-village-7` do `-14` są po polsku; angielskie nagrania mają własne słowa.
 
 W Twierdzy chłopi mówią sami, gdy obraz jest blisko, i po kliknięciu. Te kwestie są tylko po polsku.
 
@@ -128,6 +141,35 @@ W Twierdzy chłopi mówią sami, gdy obraz jest blisko, i po kliknięciu. Te kwe
 | `folk-quarry-2` | Kamień nie narzeka. Uczę się od niego. |
 | `folk-hungry-1` | [weakly] Spichlerz pusty. Buty wyglądają coraz smaczniej. |
 | `folk-raid-1` | [panicked] Wróg pod murem! [flatly] Ja tu tylko pracuję. |
+
+W Twierdzy chłopka w chustce mówi własnym głosem: głupiutka wiejska baba. Głos `3XNJWqPElD6Lj1zVYuEo`. Tylko po polsku.
+
+| Plik | Kwestia |
+| --- | --- |
+| `baba-pick-1` | [slow, dim-witted] Co? [pause] Aaa... że ja? |
+| `baba-pick-2` | [defensive] Nic nie zbiłam. [pause] Samo spadło. |
+| `baba-pick-3` | Mama mówiła, żeby nie gadać z obcymi. [puzzled] A król to obcy? |
+| `baba-pick-4` | Słucham, słucham. [puzzled] A co pan mówił? |
+| `baba-build-1` | Trzymam deskę. Nie wiem po co. Ale trzymam. |
+| `baba-build-2` | Drzwi zrobiłam. [proudly] W podłodze. |
+| `baba-wood-1` | Drzewo położyło się spać. [tenderly] To je przykryłam. |
+| `baba-wood-2` | [straining] Niosę belkę. [confused] Albo belka niesie mnie. |
+| `baba-food-1` | Posiałam chleb. [sadly] Nie wzeszedł. |
+| `baba-food-2` | Liczyłam snopy. [thinking hard] Wyszło mi... dużo. |
+| `baba-food-3` | Marchewka rośnie do góry nogami. [whispers] Nikomu nie mówię. |
+| `baba-fire-1` | Ogień gorący. Sprawdziłam. [proudly] Dwa razy. |
+| `baba-fire-2` | Siedzę i myślę. [long pause] [relieved] Już nie myślę. |
+| `baba-fire-3` | [suspicious] Kura na mnie patrzy. Chyba coś wie. |
+| `baba-fire-4` | Mój chłop poszedł na wojnę po cebulę. [puzzled] I nie wraca. |
+| `baba-mill-1` | Młyn się kręci. To ja też. [dizzy laugh] Łooo. |
+| `baba-bakery-1` | Bułka mnie oparzyła. To ją ugryzłam. [satisfied] Jesteśmy kwita. |
+| `baba-bakery-2` | Dałam do chleba piasku. [proudly] Żeby chrupał. |
+| `baba-quarry-1` | Znalazłam kamień. A pod nim... [amazed] drugi kamień! |
+| `baba-hungry-1` | [whining] Głodna jestem. Zjadłam zupę z wody. Bez wody. |
+| `baba-raid-1` | [cheerfully] O, goście! [pause] [confused] A czemu z mieczami? |
+| `baba-raid-2` | [panicked, shouting] Wróg! Wróg! [confused] A który to nasz? |
+| `baba-annoyed-1` | [annoyed] Nie szturchaj, bo zapomnę, jak się oddycha! |
+| `baba-annoyed-2` | [annoyed] Ej! Bo powiem mamie! [pause] Mamo! |
 
 ## Rycerz
 
