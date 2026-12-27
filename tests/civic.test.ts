@@ -66,13 +66,13 @@ test('trading by hand needs no market, only funds, and never has to wait', () =>
   const [lot, price, value] = CFG.siege.civic.prices.wood;
   assert.equal(st.wood, old.wood - lot);
   assert.equal(st.gold, old.gold! + value);
-  st.gold = 0;
+  st.gold = price - 1;
   const wood = st.wood;
   s.order(0, { ...order, buy: true });
   assert.equal(st.wood, wood);
-  st.gold = 100;
+  st.gold = 2 * price;
   s.order(0, { ...order, buy: true }); s.order(0, { ...order, buy: true });
-  assert.equal(st.wood, wood + 2 * lot); assert.equal(st.gold, 100 - 2 * price);
+  assert.equal(st.wood, wood + 2 * lot); assert.equal(st.gold, 0);
 });
 const read = (o: object) => parse(JSON.stringify({ m: 'order', o }));
 test('a market keeps stocks between the limits of its owner, and only while it stands', () => {

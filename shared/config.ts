@@ -121,7 +121,7 @@ export const CFG = {
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
       /** The highest amount one may tell a market to keep. */ standing: 900,
       // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
-      prices: { food:[30,26,5], wood:[40,30,4], stone:[20,32,6], flour:[16,30,6],
+      prices: { food:[30,26,5], wood:[40,60,4], stone:[20,36,6], flour:[16,30,6],
         bread:[22,50,10], iron:[10,34,6], arms:[3,52,10], apples:[20,20,4],
         hops:[9,20,4], ale:[12,38,7] } as Record<Commodity,[number,number,number]>,
     },
