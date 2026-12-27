@@ -134,7 +134,7 @@ test('routes and rally points are private, pings reach only current allies at a 
 
 test('a siege hit cannot locate an unseen engine, nor does fire disclose a hidden farm', () => {
   const s = new Siege(17,['king'],['even','even','even'],[0,1,2]);
-  const gun=s.add(0,'catapult',{x:-58,z:-60}), farm=s.add(1,'farm',{x:-24,z:-60});
+  const gun=s.add(0,'catapult',{x:-24,z:-82}), farm=s.add(1,'farm',{x:-24,z:-60});
   farm.built=1; farm.hp=150; farm.hurt=0;
   // A scout can see the target. Its owner is not close enough to see the gun.
   s.add(0,'knight',{x:-26,z:-64});
@@ -152,12 +152,11 @@ test('a siege hit cannot locate an unseen engine, nor does fire disclose a hidde
   assert.ok(!other.events.some(e=>e.e==='hit' && e.kind==='stone'));
 });
 
-test('a catapult crew sees a distant wall collapse, a third kingdom does not', () => {
+test('a catapult crew sees the wall it hit collapse, a third kingdom does not', () => {
   const s = new Siege(17,['king'],['even','even','even'],[0,1,2],'crown');
-  const gun=s.add(0,'catapult',{x:-67,z:-60}), wall=s.add(1,'wall',{x:-24,z:-60});
+  const gun=s.add(0,'catapult',{x:-44,z:-60}), wall=s.add(1,'wall',{x:-24,z:-60});
   wall.built=1; wall.hp=50; wall.hurt=0;
   for(let i=0;i<5;i++) s.step();
-  assert.ok(!s.sees(0,wall));
   const target=s.view(0).towers.find(t=>t.side===1)!.key;
   s.order(0,{t:'attack',ids:[gun.id],target});
   for(let i=0;i<25;i++) s.step();

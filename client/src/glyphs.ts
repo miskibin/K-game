@@ -58,6 +58,9 @@ export const GLYPH = {
   bows: bow, shields: buckler, armor: plate, gears: cog,
   bowyer: shop(bow), shieldmaker: shop(buckler), armorer: shop(plate), engineer: shop(cog),
   // Buildings: what is done there comes before how the house looks.
+  barn: roof('M1 15L16 3l15 12z') + p('#fff0d0', 'M4 15h24v15H4z') + `<g transform="translate(4.500 9) scale(.72)">${wheat}</g>`,
+  depot: roof('M1 14L16 4l15 10z') + p(BARK, 'M4 14h24v16H4z') + dot('#f0c283', 10, 25.500, 3.800) + dot('#f0c283', 18, 25.500, 3.800) + dot('#f0c283', 14, 19, 3.800) + p(STONE, 'M22 30v-9h5v9z'),
+  armory: roof('M1 14L16 4l15 10z') + p(STONE, 'M4 14h24v16H4z') + `<g transform="translate(7 13) scale(.56)">${buckler}</g>`,
   hut: p(BARK, 'M4 22h24v7H4z') + dot('#f0c283', 5.500, 25.500, 3.500) + `<g transform="translate(1 -3) rotate(28 16 16)">${axe}</g>`,
   quarry: p(SHADE, 'M1.500 30l4-10 7-3 5 13z') + p(STONE, 'M11 30l4-13 9-1 6.500 14z') + `<g transform="translate(-1 -4) rotate(38 16 16)">${pick}</g>`,
   farm: p('#a8432f', 'M2 29V14l8-9 8 9v15z') + p('#fff0d0', 'M6 29v-9h8v9z') + mark(INK, 'M6 20l8 9M14 20l-8 9', 1.300) + `<g transform="translate(9 3) scale(.86)">${ear(16)}</g>` + `<g transform="translate(3 6) scale(.78)">${ear(22)}</g>`,

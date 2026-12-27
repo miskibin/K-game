@@ -351,8 +351,8 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .card > em { flex-wrap:wrap; justify-content:center; line-height:1.05; font-size:12.5px; font-weight:800; color:var(--sepia); }
 .stronghold .card kbd { display:none; } .stronghold .card:hover kbd { display:block; z-index:1; color:#fff0c4; background:#42250f; border-radius:3px; }
 .stronghold .card .n { color:#8a2d1a; text-shadow:none; font-weight:800; }
-.stronghold .card:hover,.stronghold .card.glow { filter:brightness(1.07); border-color:#f2bd5a; } .stronghold .card.on { box-shadow:0 0 0 2px #c94a33; }
-.stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .tab.next:not(.on)::after { animation:none; }
+.stronghold .card:hover,.stronghold .card.glow { filter:brightness(1.07); border-color:#f2bd5a; } .stronghold .card.on { border-color:#fff1b9; box-shadow:0 0 0 2px #ffd15c, 0 0 12px #ffd15c99; }
+.stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .card.on { border-color:#fff1b9; background:linear-gradient(#fff6cf,#ffd873); box-shadow:0 0 0 2px #ffd15c, 0 0 12px #ffd15c99; } .stronghold .tab.next:not(.on)::after { animation:none; }
 .stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#b3261a; }
 .stronghold .card.locked { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.locked > i { filter:grayscale(.85); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#b89a70; }
 .stronghold .card.fitted { box-shadow:inset 0 0 0 2px #4f9048; }
@@ -360,7 +360,7 @@ bdi { display:inline-flex; align-items:center; }
 
 /* Two strips at the top, read the same way: the state of the realm, then the stores. The name of each figure is in its hint. */
 .boards { display:flex; flex-wrap:wrap; gap:7px; } .realm[hidden] { display:none; }
-.stronghold .corner { right:176px; }
+.stronghold .corner { right:176px; } .stronghold .fightbox { position:static; transform:none; } .purse.brim b { color:var(--gold); } .place.filled { background:#3c6b46; color:#fff; }
 .stronghold .top { padding:3px 7px; } .stronghold :is(.wares,.realm-line,.chain) { display:flex; align-items:center; gap:2px; } .stronghold .chain .purse::before { content:none !important; }
 .stronghold .purse { gap:5px; padding:2px 7px 2px 3px; border-radius:5px; opacity:1; pointer-events:auto; } .stronghold .purse > i { width:28px; height:28px; flex:none; }
 .stronghold .purse b { font-size:17px; white-space:nowrap; min-width:0; } .stronghold .purse small,.stronghold .realm-line .hams { display:none; }

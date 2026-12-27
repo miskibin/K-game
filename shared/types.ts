@@ -5,15 +5,18 @@ export type Side = 0 | 1 | 2 | 3;
 export interface Look { skin: number; trim: number; hair: number; extra: number; queen: boolean }
 export const ARSENAL = ['bowyer','shieldmaker','armorer','engineer'] as const;
 export type ArsenalShop = typeof ARSENAL[number];
+/** Where goods are kept. Each kingdom puts up its own, where it likes. */
+export const STORES = ['barn','depot','armory'] as const;
+export type Storehouse = typeof STORES[number];
 export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
 export type Equipment = typeof EQUIPMENT[number];
-export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground' | 'dog';
+export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP, OPEN, GRANARIES, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, WONDERS, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, ORES, ROCKS, ISLE, CASTLES, CASTLE_SCALE, FORESTS, HAMLETS, HOMES, HOME_R, HOUSE_OF, HOUSES, PACKS, ROADS, RUINS, FIELDS, VILLAGE_R, WONDERS, biomeAt, borderAt, dist, type Biome } from '../../../shared/map.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
@@ -169,6 +169,5 @@ export function paintGround(trees: Shade[]) {
   for (const h of HOUSES) { x.save(); x.translate(h.x, h.z); x.rotate(-h.rot); x.filter = 'blur(9px)'; x.fillStyle = 'rgba(44,48,46,.45)'; x.fillRect(-h.w / 2 - 0.9, -h.d / 2 - 0.9, h.w + 1.8, h.d + 1.8); x.filter = 'none'; x.restore(); }
   for (const q of CASTLES) { x.save(); x.translate(q.x, q.z); x.rotate(-q.rot); x.scale(CASTLE_SCALE, CASTLE_SCALE); x.filter = 'blur(12px)'; x.strokeStyle = OPEN ? 'rgba(0,0,0,0)' : 'rgba(44,46,52,.5)'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(-2.6, 9.7); x.lineTo(-9.7, 9.7); x.lineTo(-9.7, -9.7); x.lineTo(9.7, -9.7); x.lineTo(9.7, 9.7); x.lineTo(2.6, 9.7); x.stroke(); x.fillStyle = 'rgba(44,46,52,.42)'; x.fillRect(-5.2, -9, 10.4, 8.2); x.filter = 'none'; x.restore(); }
   if (!OPEN) for (const q of ROCKS) blob(q.x, q.z, 10, '168,168,172', 0.85);
-  for (const g of GRANARIES) { x.filter = 'blur(9px)'; x.fillStyle = 'rgba(70,58,44,.5)'; for (const k of [-1, 1]) x.fillRect(g.x + k * 4.75 - 2.9, g.z - 4.4, 5.8, 8.8); x.filter = 'none'; }
   groundTexture.value?.dispose(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; groundTexture.value = t;
 }

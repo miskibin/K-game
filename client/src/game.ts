@@ -11,8 +11,8 @@ import { depositAt } from './deposit.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
-import { MAP, WONDERS, SPREAD, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, GRANARIES, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
-import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Summary, TowerView, Weather } from '../../shared/types.ts';
+import { MAP, WONDERS, SPREAD, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
+import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Storehouse, Summary, TowerView, Weather } from '../../shared/types.ts';
 import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
 import * as T from './text.ts';
@@ -35,7 +35,9 @@ import { Tower, shape as towerShape } from './world/tower.ts';
 import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
 import { height, standY } from './world/terrain.ts';
-import { isArsenal } from '../../shared/siege.ts';
+import { isArsenal, isEquipment, isShop, kept, roomFor } from '../../shared/siege.ts';
+import { isStore } from './world/stores.ts';
+import { strike, strikeHouse } from './aim.ts';
 import { villagePlots } from '../../shared/plots.ts';
 
 type Place = Build | 'wall';
@@ -60,7 +62,7 @@ interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: numbe
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
-export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone'; text: string; /** What stands in the way right now, in place of the usual reason. */ why?: string; at: P | null; pick?: number[]; urgent?: boolean }
+export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone' | 'barn' | 'depot'; text: string; /** What stands in the way right now, in place of the usual reason. */ why?: string; at: P | null; pick?: number[]; urgent?: boolean }
 export const FIGHTERS: Role[] = ['knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer'];
 
 const surface = (p: P): Surface => (onBridge(p) ? 'wood' : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
@@ -133,7 +135,7 @@ export class Game {
       if (light.dusk !== this.stage.time) this.stage.setTime(light.dusk);
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
     if (!this.snap) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
-    if (this.siege) this.stage.stores?.set(this.side, s.stock); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
+    if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
     const seen = new Set<string>();
     const put = (key: string, side: Side, u: { x: number; z: number; mode: MyUnit['mode']; masked: boolean }, role: Role | null) => {
       seen.add(key);
@@ -349,7 +351,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'offer':
         if (e.kind === 'pact') this.sfx.pactOffer(); else this.sfx.coin();
         this.comment('news-offer', 0.25); break;
-      case 'deal': { this.sfx.coin(); const name = this.nameOf(e.with), gift = !Object.keys(e.gave).length || !Object.keys(e.got).length; h.toast(gift ? (e.asked ? tr('Dar wysłany: {name}', { name }) : tr('Dar od: {name}', { name })) : tr('Umowa zawarta: {name}', { name }), 'good'); if (!gift && !(e.asked && this.rival?.answer(e.with, true))) this.advise('news-deal', 40); const c = GRANARIES[this.side]; (Object.keys(e.got) as (keyof typeof e.got)[]).forEach((k, i) => this.pops.push({ x: c.x + i * 3, z: c.z, t: performance.now() + i, el: `+${e.got[k]}`, kind: k })); break; }
+      case 'deal': { this.sfx.coin(); const name = this.nameOf(e.with), gift = !Object.keys(e.gave).length || !Object.keys(e.got).length; h.toast(gift ? (e.asked ? tr('Dar wysłany: {name}', { name }) : tr('Dar od: {name}', { name })) : tr('Umowa zawarta: {name}', { name }), 'good'); if (!gift && !(e.asked && this.rival?.answer(e.with, true))) this.advise('news-deal', 40); const c = this.storehouse('barn') ?? HOMES[this.side]; (Object.keys(e.got) as (keyof typeof e.got)[]).forEach((k, i) => this.pops.push({ x: c.x + i * 3, z: c.z, t: performance.now() + i, el: `+${e.got[k]}`, kind: k })); break; }
       case 'fate': this.sfx.coin(); h.toast(T.FATE_NEWS[e.news].replace('{name}', this.nameOf(e.who)), /^(gift|captives|guests|loot|thanks|betWon|bidWon|cook|lent|repaid|paid|letter)$/.test(e.news) ? 'good' : /^(alone|betOn)$/.test(e.news) ? '' : 'bad'); break;
       case 'refused': this.sfx.no(); h.toast(tr('Odmowa: {name}', { name: this.nameOf(e.by) }), 'bad'); if (!this.rival?.answer(e.by, false)) this.advise('news-refused', 40); break;
       case 'pact': { const own = e.a === this.side || e.b === this.side, names = { a: this.nameOf(e.a), b: this.nameOf(e.b) }; if (own) { this.sfx.flag(true); this.advisor('news-pact'); h.big(tr('Sojusz'), tr('{a} i {b}', names)); } else h.toast(`${tr('Sojusz')}: ${tr('{a} i {b}', names)}`); break; }
@@ -409,12 +411,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Where the own ruler walks right now; nobody bows to one who has been standing around for an hour. */
   private ruler(): P | null { for (const a of this.actors.values()) if (a.mine?.role === 'king') return a.fig.moving > 0.4 ? { x: a.x, z: a.z } : null; return null; }
   /** Hens, the cat, wild animals and the doors of the store react to a click. */
+  /** The own finished house of this kind. */
+  storehouse(kind: string): TowerView | undefined { return this.snap?.towers.find((t) => t.kind === kind && t.side === this.side && t.built === 1); }
+  private showStores(s: Snapshot) {
+    this.stage.stores?.set(this.side, s.stock, [...this.keeps.values()].flatMap(({ t, v }) => (t instanceof Piece && isStore(v.kind) ? [{ kind: v.kind, side: v.side, built: v.built, at: t.root, open: (bare: boolean) => t.unroof(bare) }] : [])));
+  }
   private fondle(px: number, py: number): boolean {
-    const p = this.stage.pick(px, py), g = GRANARIES[this.side]; if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
+    const p = this.stage.pick(px, py); if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
     const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(`beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
     // Somebody who is giving orders is not looking for hedgehogs.
     const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { v.world(voiceOf(wild.kind), 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
-    if (!this.selected.size && Math.abs(p.x - g.x) < 8 && p.z - g.z > -3.5 && p.z - g.z < 5) { this.stage.stores?.knock(this.side, p.x < g.x); this.sfx.build(0.35); return true; }
     return false;
   }
   private drills = new Map<Piece, Drill>(); private creak = 4;
@@ -551,7 +557,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     HAMLETS.forEach((h, i) => { const q = s.hamlets[i]; if (q.flag) add(`h${i}`, h, 11, `place ${CORNER[q.flag.side]}`, q.flag.paused ? 'fight' : 'flag', q.flag.paused ? '' : `${Math.round(q.flag.k * 100)}%`); });
     for (const [k, { v }] of this.keeps) if ((v.built < 1 && (v.kind !== 'wall' && v.kind !== 'trap' || v.built > 0)) || (v.up !== null && v.kind !== 'wall' && v.kind !== 'gate')) add(`b${k}`, v, v.kind === 'wall' || v.kind === 'trap' ? 4 : 9, `place ${CORNER[v.side]}`, v.kind, `${Math.round((v.built < 1 ? v.built : v.up!) * 100)}%`);
     s.shrines.forEach((q, i) => { if (q.k > 0) add(`s${i}`, SHRINES[i], 10, 'place seen', 'might', `${Math.round(q.k * 100)}%`); });
-    if (this.siege) for (const [k, { v }] of this.keeps) if (v.built === 1 && v.crew && v.side === this.side) { if (v.paused) add(`p${k}`, v, 7, 'place stopped', 'pause', ''); else if (v.crew[0] < v.crew[1]) add(`c${k}`, v, 7, 'place seen', 'peasant', `${v.crew[0]}/${v.crew[1]}`); else if (v.lack) add(`l${k}${v.lack}`, v, 7, 'place want', v.lack, '!'); }
+    if (this.siege) for (const [k, { v }] of this.keeps) if (v.built === 1 && v.crew && v.side === this.side) { if (v.paused) add(`p${k}`, v, 7, 'place stopped', 'pause', ''); else if (v.full && isShop(v.kind)) { const kit = S.jobs[v.kind].makes; if (kit === 'arms' || isEquipment(kit)) add(`f${k}`, v, 7, 'place filled', kit, `${s.stock[kit] ?? 0}/${roomFor(kit, !!this.storehouse('armory'))}`); } else if (v.crew[0] < v.crew[1]) add(`c${k}`, v, 7, 'place seen', 'peasant', `${v.crew[0]}/${v.crew[1]}`); else if (v.lack) add(`l${k}${v.lack}`, v, 7, 'place want', v.lack, '!'); }
     if (this.placing === 'cottage' && this.shape?.visible) {
       const at = this.shape.position, n = beds(this.side, at);
       const pending = s.towers.reduce((total, t) => total + (t.side === this.side && t.kind === 'cottage' && t.built < 1 ? beds(this.side, t) : 0), 0);
@@ -623,7 +629,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const m = a.mine, sel = !!m && this.selected.has(m.id), hp = u.hp ?? 1, role = u.role ?? 'unknown';
       out.push({ x: p.x, y: p.y, side: m ? this.side : isBeast(role as Role) ? -1 : (a.foe ?? a.mate)!.side, role, hp: hp < 1 || sel ? hp : null, faint: !a.foe, sel, warn: !!m && (m.outside > 0 || (m.role === 'king' && !m.masked && !this.siege)), shield: !!m?.shield, vet: !!u.vet, ward: !!m?.ward && (m === asked || (!!lord && dist(m, lord) < S.ward.radius)) });
     }
-    for (const { t, v } of this.keeps.values()) if ((v.hp < 1 && v.built === 1) || (v.id !== null && v.id === this.tower)) { const p = this.stage.project(v.x, t.root.position.y + t.top + 4, v.z); if (p.ok) out.push({ x: p.x, y: p.y, side: v.side, role: 'tower', hp: v.hp, bare: true }); }
+    for (const { t, v } of this.keeps.values()) if ((v.hp < 1 && v.built === 1) || (v.id !== null && v.id === this.tower)) { const p = this.stage.project(v.x, t.root.position.y + (t instanceof Piece ? t.tall : t.top) + (t instanceof Piece && t.tall < t.top ? 2 : 4), v.z); if (p.ok) out.push({ x: p.x, y: p.y, side: v.side, role: 'tower', hp: v.hp, bare: true }); }
     this.stand.forEach((q, i) => { const hp = this.stage.stands?.hp(i) ?? 1; if (hp >= 1 || hp <= 0) return; const p = this.stage.project(q.x, 9, q.z); if (p.ok) out.push({ x: p.x, y: p.y, side: -1, role: 'tower', hp, bare: true }); });
     return out;
   }
@@ -668,7 +674,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (d.on) { const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY); if (!e.shiftKey) this.selected.clear(); this.tower = null; for (const a of this.actors.values()) if (a.mine) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.4, a.z); if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) this.selected.add(a.mine.id); } this.refresh(); return; }
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
-      if (hit && !a) { this.poke('peasant'); this.sfx.voices.reply(this.mood(hit)); }
+      if (hit && !a) { this.poke('peasant', this.woman(hit)); this.sfx.voices.reply(this.mood(hit)); }
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), whose = q && this.stage.dogs.near(q)?.side, pet = q && this.stage.dogs.pet(q); if (pet) { if (whose === this.side) this.remark('pet', 40); this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // A free deposit puts its building in hand at once; the next click builds it.
       const lode = !hit && !d.on ? this.lode(e.clientX, e.clientY) : null; if (lode) { this.selected.clear(); this.tower = null; this.hud.villages.close(); this.hud.showCard(lode.kind); this.refresh(); this.quick(lode.kind); return; }
@@ -849,21 +855,23 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       return false;
     })) ?? -1;
   }
+  /** What lies in a house for goods, for the hint. */
+  private contents(house: Storehouse) {
+    const s = this.snap!, big = !!this.storehouse('armory');
+    return kept(house, big).filter((k) => (s.stock[k] ?? 0) >= 1).map((k) => `${T.GOODS[k][0]}: ${Math.floor(s.stock[k] ?? 0)}${isEquipment(k) ? `/${roomFor(k, big)}` : ''}`).join(' · ') || tr('Pusto');
+  }
+  /** The building under the pointer: the first one the line of sight runs into. Only when there is none, one that is a few pixels away. */
   private towerAt(px: number, py: number, selecting = false): TowerView | null {
-    let best: TowerView | null = null, bd = Infinity;
-    const r = Math.max(30, 3600 / this.stage.cam.d);
+    const ray = this.stage.sight(px, py), spare = this.stage.metre(6); let best: TowerView | null = null, bd = Infinity, close: TowerView | null = null, cd = Infinity;
     for (const { v, t } of this.keeps.values()) {
-      const small = v.kind === 'wall' || v.kind === 'gate' || v.kind === 'trap' || v.kind === 'bakery' || v.kind === 'mill' || v.kind === 'smithy' || isArsenal(v.kind);
-      // The barracks spans three cells. Its roof and both wings should be clickable up close.
-      const offsets = selecting && v.side === this.side && v.kind === 'barracks' ? [-4, 0, 3.2] : [0];
-      const depths = v.kind !== 'barracks' ? [0] : selecting && v.side === this.side ? [-4.6, 0, 4.5] : [-4.6, 0];
-      const top=t.top+(v.level ? v.kind==='barracks'?5:v.kind==='cottage'||v.kind==='smithy'?2.4:0 : 0);
-      for (const dx of offsets) for (const dz of depths) for (const y of [1.5, t.top * 0.6, t.top + 1, top]) {
-        const p = this.stage.project(v.x + dx, t.root.position.y + y, v.z + dz), d = Math.hypot(p.x - px, p.y - py);
-        if (p.ok && d < (small ? r * 0.6 : r) && d < bd) { bd = d; best = v; }
-      }
+      const thin = isWall(v.kind), [w, d] = thin ? [1.1, 2.1] : SIZE[v.kind as Build].map((q) => q / 2), y0 = t.root.position.y;
+      const top = v.built < 1 ? Math.min(t.top, 3) : t.top + (v.level ? v.kind === 'barracks' ? 5 : v.kind === 'cottage' || v.kind === 'smithy' ? 2.4 : 0 : 0);
+      // Soldiers are sent across the yard of a barracks, so an order there does not mean the house.
+      const front = v.kind === 'barracks' && !(selecting && v.side === this.side) ? 2 : undefined;
+      const block = { x: v.x, z: v.z, y0, y1: y0 + top, w, d, rot: v.rot, front }, hit = thin || v.kind === 'tower' ? strike : strikeHouse, at = hit(ray, block);
+      if (at !== null) { if (at < bd) { bd = at; best = v; } } else if (!best) { const by = hit(ray, block, spare); if (by !== null && by < cd) { cd = by; close = v; } }
     }
-    return best;
+    return best ?? close;
   }
   /** The own wall, gate or tower under the pointer, judged by its whole outline on the screen, with a little to spare. */
   private rampart(px: number, py: number): TowerView | null {
@@ -919,11 +927,15 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private lacking(why: string) { const l = ({ food: 'news-nofood', wood: 'news-nowood', stone: 'news-nostone', limit: 'news-full' } as Record<string, Line>)[why]; if (l) this.advise(l, 25); }
   /** Whoever is clicked over and over loses patience. */
   private pokes = { role: '' as string, n: 0, t: 0 };
-  private poke(role: Role) { const t = performance.now(), k = this.pokes; if (k.role !== role || t - k.t > 1500) k.n = 0; k.role = role; k.t = t; if (++k.n < 5) return; k.n = 0; if (role === 'knight' || role === 'peasant' || role === 'archer') this.sfx.voices.news(`${role}-annoyed`); }
+  private poke(role: Role, woman = false) { const t = performance.now(), k = this.pokes; if (k.role !== role || t - k.t > 1500) k.n = 0; k.role = role; k.t = t; if (++k.n < 5) return; k.n = 0; if (role === 'knight' || role === 'peasant' || role === 'archer') this.sfx.voices.news(woman ? this.herWords('peasant-annoyed') as Line : `${role}-annoyed`); }
   private greeted = new Set<number>();
   private greet() { const fresh = [...this.selected].filter((i) => !this.greeted.has(i)); this.greeted = new Set(this.selected); if (fresh.length) { const who = this.speaker(fresh); if (who) this.sfx.voices.reply(`${who}-pick`, 0.75); } }
   /** What is on the mind of somebody who works or idles at the castle: trouble first, then his trade. */
-  private mood(a: Actor): string {
+  private mood(a: Actor): string { const line = this.mind(a); return this.woman(a) ? this.herWords(line) : line; }
+  private woman(a: Actor) { return a.fig instanceof Figure && a.fig.kind === 1; }
+  /** A woman has lines of her own, where they are recorded. */
+  private herWords(line: string): string { const own = line.replace(/^(peasant|folk|life)-/, 'baba-').replace('-village', '-pick') as Line; return this.sfx.voices.has(own) ? own : line; }
+  private mind(a: Actor): string {
     const s = this.snap!, home = HOMES[this.side]; if (HAMLETS.some((h, i) => dist(h, a) < VILLAGE_R[i])) return 'life-village';
     if (s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62).length > 1) return 'folk-raid'; if (s.time > 60 && s.stock.food < 5) return 'folk-hungry';
     if (a.duty?.task === 'build') return 'peasant-build'; if (a.fig.load === 'wood' || a.duty?.task === 'chop' || a.duty?.task === 'saw') return 'peasant-wood'; if (dist(a, { x: home.x, z: home.z + 3 }) < 9) return 'folk-fire';
@@ -1032,7 +1044,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** One-click orders for everyone selected. */
   quick(what: 'fury' | 'hold' | 'food' | 'wood' | 'guard' | 'crown' | Place) {
-    if (this.siege && isArsenal(what)) {
+    if (this.siege && (isArsenal(what) || isStore(what))) {
       const shop=this.snap?.towers.find(t=>t.side===this.side && t.kind===what);
       if (shop) {
         this.setPlacing(null);
@@ -1096,7 +1108,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (a?.mate?.side === this.side) return this.hud.tip(`<b>${T.ROLE.dog}</b>${this.queen ? tr('Broni królowej') : tr('Broni króla')}`, m); if (a?.mate) return this.hud.tip(`<b>${T.ROLE[a.mate.role!]}: ${this.label(a.mate.side)}</b>${tr('Sojusznik')}`, m);
     if (this.placing) return this.hud.tip(null);
     const ramp = u && this.climbers() ? this.rampart(m.x, m.y) : null; this.edge = ramp; if (ramp) return this.hud.tip(`<b>${T.ROLE[ramp.kind]}</b>${act(tr('wskocz na górę'))}`, m);
-    const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) + (keep.level ? S.extraBeds : 0) }) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.pups && keep.built === 1 ? this.pupsAt(keep.pups) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
+    const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) + (keep.level ? S.extraBeds : 0) }) : ''}${isStore(keep.kind) && keep.built === 1 ? this.contents(keep.kind) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.pups && keep.built === 1 ? this.pupsAt(keep.pups) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${isArsenal(keep.kind) && !this.storehouse('armory') ? tr('Zapas pełny. Postaw zbrojownię, a zmieści się dwa razy więcej') : tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
     const p = this.stage.pick(m.x, m.y); if (!p) return this.hud.tip(null);
     const dog = this.stage.dogs.near(p); if (dog) return this.hud.tip(`<b>${dog.kind === 'jamnik' ? tr('Jamnik') : tr('Jamniczka')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
     const lode = this.lode(m.x, m.y); if (lode) return this.hud.tip(`<b>${lode.kind === 'quarry' ? tr('Złoże kamienia') : lode.rich ? tr('Bogate złoże żelaza') : tr('Małe złoże żelaza')}</b><em>${lode.kind === 'quarry' ? tr('Kliknij: postaw kamieniołom') : tr('Kliknij: postaw kopalnię')}</em>`, m);
@@ -1106,8 +1118,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (s.chests.some((c) => dist(c, p) < 2.2)) return this.hud.tip(`<b>${tr('Skrzynia')}</b>${act(tr('otwórz'))}`, m);
     const k = SHRINES.findIndex((q) => dist(q, p) < 8.5); if (k >= 0) return this.hud.tip(`<b>${tr('Kamienny krąg')}</b>${s.shrines[k].rest ? tr('Znów gotowy za {time}', { time: T.time(s.shrines[k].rest) }) : `${tr('Postój tu 5 sekund, a zyskasz dar.')}${act(tr('módl się'))}`}`, m);
     const ruin = this.standAt(p); if (ruin >= 0) { const q = this.stand[ruin]; return this.hud.tip(`<b>${T.ROLE[q.kind as Role]}</b>${q.kind === 'lair' ? T.SKILL.lair : ''}${act(tr('zburz'))}`, m); }
-    if (this.siege) { const g = GRANARIES[this.side]; if (Math.abs(p.x - g.x) < 8 && Math.abs(p.z - g.z) < 4) { const barn = p.x < g.x, own = s.stock, list = (barn ? ['food', 'flour', 'bread'] : ['wood', 'stone', 'iron', 'arms']) as (keyof typeof own)[]; return this.hud.tip(`<b>${barn ? tr('Spichlerz') : tr('Skład')}</b>${list.filter((q) => (own[q] ?? 0) >= 1).map((q) => `${T.GOODS[q][0]}: ${Math.floor(own[q] ?? 0)}`).join(' · ') || tr('Pusto')}`, m); } }
-    else if (dist(p, CASTLES[this.side]) < 12) return this.hud.tip(`<b>${tr('Twój zamek')}</b><em>${tr('Kliknij: rozbudowa')}</em>`, m);
+    if (!this.siege && dist(p, CASTLES[this.side]) < 12) return this.hud.tip(`<b>${tr('Twój zamek')}</b><em>${tr('Kliknij: rozbudowa')}</em>`, m);
     const w = this.siege ? -1 : SITES.findIndex((q) => inSite(q, p, 1)); if (w >= 0) return this.hud.tip(u ? act(w < FIELDS.length ? tr('koś zboże') : tr('ścinaj drzewa')) : null, m);
     const h = HAMLETS.findIndex((q, i) => dist(q, p) < (i === ISLE ? CFG.captureRadius : VILLAGE_R[i])); if (h >= 0) return this.hud.tip(`<b>${T.hamlet(h)}</b>${s.hamlets[h].owner === this.side ? (this.siege ? tr('Kliknij, aby rozbudować wieś') : tr('Twoja')) : act(tr('zajmij'))}`, m);
     this.hud.tip(null);

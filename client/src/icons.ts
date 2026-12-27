@@ -12,7 +12,7 @@ export const ICON: Record<Goods | Role | 'people' | 'village' | 'unknown' | 'foo
   gate: glyph('gate'), barracks: glyph('barracks'), cottage: glyph('cottage'), house: ic('house'), lair: ic('lair'), ram: glyph('ram'), catapult: glyph('catapult'), raze: glyph('raze'),
   king: glyph('king'), knight: glyph('knight'), templar: glyph('templar'), medic: glyph('medic'), thief: ic('thief'), witch: ic('witch'), peasant: glyph('peasant'), tower: glyph('tower'), wall: glyph('wall'), trap: glyph('trap'), wolf: ic('wolf'), troll: ic('troll'), chest: ic('chest'), fort: glyph('fort'), might: ic('might'), swift: ic('swift'), sight: ic('sight'), unknown: ic('unknown'),
   food: glyph('food'), wood: glyph('wood'), crown: glyph('crown'), shield: glyph('shield'), up: glyph('up'), fight: glyph('fight'), eye: ic('eye'), flag: glyph('flag'), sun: ic('sun'), rain: ic('rain'), fog: ic('fog'), storm: ic('storm'),
-  bowyer: glyph('bowyer'), shieldmaker: glyph('shieldmaker'), armorer: glyph('armorer'), engineer: glyph('engineer'), bows: glyph('bows'), shields: glyph('shields'), armor: glyph('armor'), gears: glyph('gears'),
+  barn: glyph('barn'), depot: glyph('depot'), armory: glyph('armory'), bowyer: glyph('bowyer'), shieldmaker: glyph('shieldmaker'), armorer: glyph('armorer'), engineer: glyph('engineer'), bows: glyph('bows'), shields: glyph('shields'), armor: glyph('armor'), gears: glyph('gears'),
   people: glyph('people'), village: glyph('village'),
   pennant: svg('<path d="M4 2h2v20H4zM7.500 3.500c4-1.500 6.500 2 13 0V13c-6.500 2-9-1.500-13 0z"/>'),
   play: svg('<path d="M6 3l15 9-15 9z"/>'),

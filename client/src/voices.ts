@@ -7,6 +7,7 @@ const LINES = [
   'news-fog', 'news-hungry', 'news-nowood', 'news-nofood', 'news-nostone', 'news-full', 'news-won', 'news-lost', 'news-offer', 'news-deal', 'news-refused', 'news-pact', 'news-betrayed', 'news-traitor', 'knight-mutiny',
   'fate-merchant', 'fate-refugees', 'fate-loggers', 'fate-cake', 'fate-birthday', 'fate-granary', 'fate-bet', 'fate-auction', 'fate-cook', 'fate-loan', 'fate-goat', 'fate-letter', 'fate-debt', 'fate-bill',
   'peasant-pick', 'peasant-go', 'peasant-food', 'peasant-wood', 'peasant-build', 'peasant-annoyed', 'news-timber', 'life-village', 'folk-fire', 'folk-mill', 'folk-bakery', 'folk-quarry', 'folk-hungry', 'folk-raid',
+  'baba-pick', 'baba-build', 'baba-wood', 'baba-food', 'baba-fire', 'baba-mill', 'baba-bakery', 'baba-quarry', 'baba-hungry', 'baba-raid', 'baba-annoyed',
   'knight-pick', 'knight-go', 'knight-attack', 'knight-guard', 'knight-annoyed',
   'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'king-dogs', 'king-pet', 'king-pack', 'king-thanks', 'queen-dogs', 'queen-pet', 'queen-pack', 'queen-thanks', 'baron-start', 'baron-took', 'baron-lost',
   'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-chat', 'baron-deal', 'baron-refused', 'baron-win', 'baron-lose',

@@ -58,6 +58,7 @@ export let OUTCROPS: P[] = [];
 export const HOME_R = 14;
 export let HOMES: P[] = [];
 /** Granaries of the realm: goods end up here. They cannot be harmed. */
+/** Level ground next to each keep where a granary fits well. Nothing stands there until somebody builds it. */
 export let GRANARIES: P[] = [];
 export const isHome = (side: Side, p: P) => dist(HOMES[side], p) < HOME_R || inCastle(side, p);
 
@@ -258,7 +259,6 @@ export function solid(p: P): boolean {
     if (!OPEN && ax < 11 && az < 11 && (ax > 8.4 || az > 8.4) && !(l.z > 0 && ax < 2)) return true;
     if (ax < 4.8 && l.z < -1.5 && l.z > -9) return true;
   }
-  for (const g of GRANARIES) if (Math.abs(p.x - g.x) < 7.8 && Math.abs(p.z - g.z) < 3.7) return true;
   if (wall(p)) return true;
   for (const q of WONDERS) if (dist(q, p) < 4.6) return true;
   for (const q of RUINS) if (dist(q, p) > 5 && dist(q, p) < 7 && Math.sin(Math.atan2(p.z - q.z, p.x - q.x) * 8) > 0.35) return true;

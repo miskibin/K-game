@@ -799,7 +799,7 @@ export class Warlord {
         const point = nearestFree({x:keep.x + Math.cos(bearing)*plan.stand, z:keep.z + Math.sin(bearing)*plan.stand});
         this.send(s, [...army, ...rams].filter(u=>dist(u,point)>CFG.siege.catapult.min),out,{t:'move',ids:[],...point},5);
         for (const gun of guns) if (gun.mode!=='fight') {
-          const t=walls.filter(w=>dist(gun,w)>=CFG.siege.catapult.min && dist(gun,w)<=CFG.reach.catapult+plan.approach)
+          const t=walls.filter(w=>dist(gun,w)>=CFG.siege.catapult.min && dist(gun,w)<=CFG.reach.catapult+plan.roll)
             .sort((a,b)=>a.hp-b.hp+Number(b.kind==='tower')-Number(a.kind==='tower'))[0];
           if (t || dist(gun,point)>plan.approach) this.send(s,[gun],out,t?{t:'attack',ids:[],target:t.key}:{t:'move',ids:[],...point},5);
         }
@@ -924,6 +924,10 @@ export class Warlord {
     if (defensive || this.lord==='hrabina') choices.push('bowyer');
     if (smith) choices.push('armorer');
     choices.push('shieldmaker','bowyer');
+    if (own.filter(t=>isArsenal(t.kind)).length>1 && !has('armory') && stock.wood>=rules.cost.armory.wood+plan.reserve) {
+      const at=this.replacement('armory',this.to(18,-19),s);
+      if(at) { out.push({t:'build',ids:[],what:'armory',x:at.x,z:at.z}); this.nextWorkshop=s.time+plan.interval; return true; }
+    }
     for (const kind of new Set(choices)) {
       if (has(kind) || s.castle<(rules.civic.requires[kind]??0)) continue;
       const j=rules.jobs[kind], timber=j.from==='wood'?j.take:j.also?.wood??0;
@@ -1034,8 +1038,19 @@ export class Warlord {
     return false;
   }
 
+  /** The granary beside the keep, close to the mill and the bakery, and the storehouse on the side of the woods. Both are free, so they come before everything else. */
+  private stores(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    if (s.time < this.shelter) return;
+    for (const [kind, x, z] of [['barn', 20, -4], ['depot', 8, -12]] as const) {
+      if (own.some((t) => t.kind === kind)) continue; this.shelter = s.time + 12;
+      const want = snap(kind, this.to(x, z)), free = !own.some((t) => clash(want, t)) && fits(want), at = free ? want : this.replacement(kind, want, s);
+      if (at) out.push({ t: 'build', ids: [], x: at.x, z: at.z, what: kind });
+    }
+  }
+  private shelter = 0;
   private build(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
-    if (own.some((t) => t.built < 1 && !isWall(t.kind))) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
+    this.stores(s, own, out);
+    if (own.some((t) => t.built < 1 && !isWall(t.kind) && t.kind !== 'barn' && t.kind !== 'depot')) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
     const skill = CFG.bots.skill[this.level], towers = own.filter((t) => t.kind === 'tower').length;
     const urgent=this.level!=='easy' && bottleneck(s,own,this.lord);
     const indices=this.plan.map((_,i)=>i);

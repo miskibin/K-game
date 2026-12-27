@@ -51,6 +51,9 @@ export function plan(s: Snapshot, friend: (side: Side) => boolean, foe: P): Advi
   // Villages of allies are left alone, and so is one that is being taken already.
   const near = HAMLETS.map((h, i) => ({ h, v: s.hamlets[i] })).filter(({ v }) => (v.owner === null || !friend(v.owner)) && v.flag?.side !== s.side).sort((a, b) => dist(a.h, home) - dist(b.h, home))[0]?.h, taking = s.hamlets.some((h) => h.flag?.side === s.side && h.owner !== s.side);
 
+  // Until there are houses for goods, everybody carries them all the way to the keep.
+  if (!has('barn')) return build('barn', tr('Postaw spichlerz. Wybierz miejsce blisko farm'));
+  if (!has('depot')) return build('depot', tr('Postaw skład. Wybierz miejsce blisko lasu'));
   if (has('hut') < 2) return build('hut', tr('Postaw chatę drwala przy lesie (L)'), SITES[NEAR_WOOD[s.side]]);
   if (!has('farm')) return build('farm', tr('Postaw farmę (O)'));
   if (s.stock.food < 15 && s.time > 60 && (s.flow?.food ?? 0) <= 0 && !rising('farm') && has('farm') < S.max.farm) return { ...build('farm', tr('Brakuje zboża. Postaw farmę (O)')), urgent: true };

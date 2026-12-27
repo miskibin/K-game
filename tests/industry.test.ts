@@ -1,3 +1,4 @@
+import { stores } from './houses.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
@@ -19,7 +20,7 @@ class Realm extends Siege {
 }
 
 for(const kind of ARSENAL) test(kind+' delivers real loads and releases the worker while full',()=>{
-  const s=new Realm(7), g=GRANARIES[0];
+  const s=new Realm(7), g=GRANARIES[0];stores(s);
   const shop=s.site(kind,g.x,g.z-12), kit=S.jobs[kind].makes as Equipment;
   Object.assign(s.stock[0],{food:300,wood:300,iron:80});
   let carried=false;
@@ -40,7 +41,7 @@ for(const kind of ARSENAL) test(kind+' delivers real loads and releases the work
 });
 
 test('missing iron does not tie up a worker and pausing preserves an already paid batch',()=>{
-  const s=new Realm(7), g=GRANARIES[0], st=s.stock[0];
+  const s=new Realm(7), g=GRANARIES[0], st=s.stock[0];stores(s);
   const shop=s.site('armorer',g.x,g.z-12);
   st.iron=0;
   s.pass(3);

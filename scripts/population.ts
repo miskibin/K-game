@@ -58,7 +58,7 @@ class Towns extends Siege {
   }
 }
 function run(players: number, cap: number, battle: boolean) {
-  Object.assign(CFG.siege, { roomMax: cap, roomCrowd: cap });
+  Object.assign(CFG.siege, { roomMax: cap, roomDuel: cap, roomCrowd: cap });
   const teams = Array.from({ length: players }, (_, i) => i);
   const sim = new Towns(
     7,

@@ -1,4 +1,5 @@
 import { bedModel, isField, joinedWidth, layouts, rail, sections, single, type Layout, type Plot } from './fields.ts';
+import { EAVES, isStore, storeGeo, storeRoof } from './stores.ts';
 import { militaryModels } from './military.ts';
 import { garden, civicModels } from './civic.ts';
 import * as THREE from 'three';
@@ -66,7 +67,7 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: playgroundGeo };
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, barn: (s) => storeGeo(s, 'barn'), depot: (s) => storeGeo(s, 'depot'), armory: (s) => storeGeo(s, 'armory'), wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: playgroundGeo };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
   damage = 0;
@@ -77,6 +78,11 @@ export class Piece {
   /** The dachshunds of a playground. */ litter: Litter | null = null; near = true; private kick = 0; private given = 2; /** Blows to the marks in the yard, one for each moving part. */ private marks = [0, 0, 0, 0];
   /** The worker's hands or tool have met what he works on. */
   stroke(task: string, mark = 0) { if (task === 'quench') this.given = this.given >= 5 ? 1 : this.given + 1; if (mark) { this.marks[mark] = 1; if (task === 'blow') this.kick = 1; return; } this.kick = 1; if (task === 'lay') this.given = this.given >= 5 ? 1 : this.given + 1; else if (task === 'pour') this.given = Math.min(5, this.given + 2); else if (task === 'scoop') this.given = Math.max(0, this.given - 0.5); }
+  /** The roof of a house for goods. It comes off while `bare`, so that its owner sees what he has. */
+  private roof: THREE.Object3D | null = null; private lid = 1; private bare = false;
+  unroof(bare: boolean) { this.bare = bare; }
+  /** How high it stands now: a house without its roof ends at the walls. */
+  get tall() { return this.bare ? 3 : this.top; }
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
   private motions: Moving[] = [];
@@ -87,7 +93,7 @@ export class Piece {
       this.root.rotation.y += (r() - 0.5) * 0.14;
       this.root.scale.y = 0.93 + r() * 0.14;
     }
-    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6 }[kind]; crowd.people.add(this); }
+    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, barn: 6, depot: 5.5, armory: 5.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6 }[kind]; crowd.people.add(this); }
   private field = single;
   setField(plan: Layout) {
     if (this.field.style === plan.style && this.field.fence === plan.fence) return;
@@ -129,6 +135,7 @@ export class Piece {
         // Flip just the timber model. The walkway, wall axis and stone upgrade stay aligned.
         if (rng(x * 7919 + z * 101)() < 0.5) this.hull.rotation.y = Math.PI;
       }
+      if (isStore(this.kind)) { const kind = this.kind; this.roof = wildPart(wildGeo(`${model}roof`, () => storeRoof(this.owner, kind)), this.hull); this.roof.userData.geo.userData.structure = true; }
       this.motions = extended ? extendedMotion(this.kind,v) : MOVING[this.kind] ?? [];
       this.parts = this.motions.map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}/${extended}/${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built; if (this.kind === 'playground' && built >= 1 && !this.litter) this.litter = new Litter(this.owner, this.root.position, this.parts[0]);
     if (OPEN && this.hull && this.kind !== 'trap') {
@@ -141,7 +148,7 @@ export class Piece {
   collapse() { this.fall = 0; this.litter?.dispose(); this.litter = null; }
   update(dt: number) {
     if (this.fall >= 0) { this.fall += dt; this.root.position.y -= dt * 2.6; this.root.rotation.z = this.fall * 0.5; return this.fall < 1.3; }
-    this.gate += ((this.open ? 1 : 0) - this.gate) * Math.min(1, dt * 7); this.t += dt; this.pop = Math.max(0, this.pop - dt * 2.2); this.crops.forEach((c, i) => { this.grown[i] = Math.min(1, this.grown[i] + dt / 34); const now = c.userData.h ?? 1, h = now + (this.grown[i] - now) * Math.min(1, dt * 9); c.userData.h = h; if (this.kindOf === 2) c.visible = h > 0.5; else { const p = this.root.position, g = gustAt(p.x + (i % 4) * 2 - 3, p.z + Math.floor(i / 4) * 2 - 3), s = g * (1 + Math.sin(this.t * 13 + i) * 0.3); c.scale.y = h * (1 - s * 0.16); c.position.x = s * 0.2 * U.uGust.value.x; c.position.z = s * 0.2 * U.uGust.value.y; } }); this.parts.forEach((o, i) => this.motions[i].move(o, this.t, this.busy, (this.kind === 'barracks' || this.kind === 'smithy') && i > 0 && i < 4 ? this.marks[i] : this.kick, this.given)); for (let i = 1; i < 4; i++) this.marks[i] = Math.max(0, this.marks[i] - dt * 3); this.kick = Math.max(0, this.kick - dt * 3); if (this.hull) { const p = this.pop, b = Math.sin(p * Math.PI * 2) * p * 0.09; this.hull.scale.set(1 - b * 0.6, 1 + b, 1 - b * 0.6); if (this.leaf) this.leaf.position.y = this.gate * 3.1; else this.hull.position.y = -this.gate * 2.75; } this.litter?.update(dt, this.near); return true;
+    this.gate += ((this.open ? 1 : 0) - this.gate) * Math.min(1, dt * 7); this.t += dt; this.pop = Math.max(0, this.pop - dt * 2.2); if (this.roof) { this.lid += Math.sign((this.bare ? 0 : 1) - this.lid) * Math.min(dt * 2.5, Math.abs((this.bare ? 0 : 1) - this.lid)); this.roof.visible = this.lid > 0.03; this.roof.scale.y = Math.max(0.03, this.lid); this.roof.position.y = EAVES * (1 - this.lid); } this.crops.forEach((c, i) => { this.grown[i] = Math.min(1, this.grown[i] + dt / 34); const now = c.userData.h ?? 1, h = now + (this.grown[i] - now) * Math.min(1, dt * 9); c.userData.h = h; if (this.kindOf === 2) c.visible = h > 0.5; else { const p = this.root.position, g = gustAt(p.x + (i % 4) * 2 - 3, p.z + Math.floor(i / 4) * 2 - 3), s = g * (1 + Math.sin(this.t * 13 + i) * 0.3); c.scale.y = h * (1 - s * 0.16); c.position.x = s * 0.2 * U.uGust.value.x; c.position.z = s * 0.2 * U.uGust.value.y; } }); this.parts.forEach((o, i) => this.motions[i].move(o, this.t, this.busy, (this.kind === 'barracks' || this.kind === 'smithy') && i > 0 && i < 4 ? this.marks[i] : this.kick, this.given)); for (let i = 1; i < 4; i++) this.marks[i] = Math.max(0, this.marks[i] - dt * 3); this.kick = Math.max(0, this.kick - dt * 3); if (this.hull) { const p = this.pop, b = Math.sin(p * Math.PI * 2) * p * 0.09; this.hull.scale.set(1 - b * 0.6, 1 + b, 1 - b * 0.6); if (this.leaf) this.leaf.position.y = this.gate * 3.1; else this.hull.position.y = -this.gate * 2.75; } this.litter?.update(dt, this.near); return true;
   }
   dispose() { crowd.people.delete(this); this.litter?.dispose(); this.litter = null; }
 }
