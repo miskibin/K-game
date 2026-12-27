@@ -25,7 +25,7 @@ test('a mine stands only on ore, and a rich deposit gives more', () => {
   useMap('realm'); const s = world(); s.order(0, { t: 'build', what: 'shaft', ids: [], x: -140, z: -100 }); assert.equal(s.works(0).length, 0); assert.ok(s.view(0).events.some((e) => e.e === 'denied' && e.why === 'ore'));
   // The pit alone, without the walk to the castle: how long two men dig for one load.
   const dig = (rich: boolean) => { const w = world(['king', 'peasant', 'peasant']), q = near(0, rich), m = w.add(0, 'shaft', q); m.x = q.x; m.z = q.z; m.built = 1; m.hp = maxHp(m); let from = 0, took = 0; run(w, 150, () => { const v = w.view(0); if (!from && w.units.some((u) => u.role === 'peasant' && u.side === 0 && u.mode === 'work')) from = w.time; if (from && !took && v.folk.some((f) => f.load === 'iron')) took = w.time - from; }); assert.ok(took > 0, `rich ${rich}`); return took; };
-  const rich = dig(true), poor = dig(false); assert.ok(Math.abs(rich - S.jobs.shaft.sec) < 1, `${rich}`); assert.ok(Math.abs(poor / rich - S.lean) < 0.3, `${poor} against ${rich}`);
+  const rich = dig(true), poor = dig(false); assert.ok(Math.abs(rich - S.jobs.shaft.sec * S.slow) < 1, `${rich}`); assert.ok(Math.abs(poor / rich - S.lean) < 0.3, `${poor} against ${rich}`);
 });
 
 test('the smith turns iron and wood into arms, waits for what is missing and rests when there is plenty', () => {

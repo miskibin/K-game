@@ -195,7 +195,7 @@ export function barred(t: Thing, side: Side, castles: readonly P[], soldiers: re
 // ---------- rules ----------
 interface Post { unit: Unit | null; back: number }
 /** What somebody from the castle does: fetch at `aim`, saw at the hut, bring it home. */
-interface Job { at: Unit; stage: 'get' | 'fetch' | 'saw' | 'home'; aim: P; t: number; wood: number; row: number; /** Stands idle for want of goods or trees. */ dry?: boolean; /** What exactly is missing. */ lack?: Goods; /** Rests, because there is plenty in store. */ full?: boolean }
+interface Job { at: Unit; stage: 'get' | 'fetch' | 'saw' | 'home'; aim: P; t: number; wood: number; row: number; /** Seconds walked since the last load. The way to a new place is not counted. */ way?: number; /** Stands idle for want of goods or trees. */ dry?: boolean; /** What exactly is missing. */ lack?: Goods; /** Rests, because there is plenty in store. */ full?: boolean }
 /** Somebody on a wall, or on the way up or down. `route` leads over the tops of walls. */
 interface Climb { on: Unit; slot: number; route: Unit[]; stage: 'to' | 'up' | 'along' | 'stand' | 'down'; t: number; goal: Unit; then: Order | null; /** Where a leap began. */ from?: P | null }
 /** A small dachshund: at home while `out` is null. `rest` counts the seconds of peace until it can run out again. */
@@ -292,7 +292,7 @@ export class Siege extends Sim {
     const list = this.improvements[i];
     if (this.captures[i] || list.length >= S.village.slots || list.some(q => q.kind === work || q.left > 0)) return;
     if (this.pay1(side, S.village.costs[work])) {
-      list.push({ kind: work, left: S.village.seconds });
+      list.push({ kind: work, left: S.village.seconds * S.slow });
       this.refence();
     }
   }
@@ -993,7 +993,7 @@ export class Siege extends Sim {
   /** What a damaged wall or tower waits for. */
   private wants(t: Unit): Goods | undefined { return (Object.entries(worth(t)) as [Goods, number][]).find(([g, n]) => n && (this.stock[t.side][g] ?? 0) < 1)?.[0]; }
   protected override stand(t: Unit, dt: number) {
-    if (t.built < 1) { let n = 0; for (const [u, b] of this.helps) if (b === t && u.alive && u.mode === 'work') n++; if (!n || (t.built === 0 && !this.start(t))) return; const d = Math.min(1 - t.built, (dt * (1 + S.hand * (n - 1))) / S.sec[t.role as Work]); t.built += d; t.hp += maxHp(t) * 0.85 * d; if (t.built > 0.9999) { t.built = 1; this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: 0, kind: t.role as Work }); } return; }
+    if (t.built < 1) { let n = 0; for (const [u, b] of this.helps) if (b === t && u.alive && u.mode === 'work') n++; if (!n || (t.built === 0 && !this.start(t))) return; const d = Math.min(1 - t.built, (dt * (1 + S.hand * (n - 1))) / (S.sec[t.role as Work] * S.slow)); t.built += d; t.hp += maxHp(t) * 0.85 * d; if (t.built > 0.9999) { t.built = 1; this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: 0, kind: t.role as Work }); } return; }
     if (t.side !== WILD && t.hp < maxHp(t) && this.time - t.hurt > S.mendAfter) this.mend(t, dt);
     super.stand(t, dt);
   }
@@ -1207,19 +1207,20 @@ export class Siege extends Sim {
   private flow = this.sides.map(() => ({ food: 0, wood: 0, stone: 0, flour: 0, bread: 0, iron: 0, arms: 0, apples: 0, hops: 0, ale: 0, gold: 0, bows: 0, shields: 0, armor: 0, gears: 0 }) as Record<Goods, number>);
   protected override pay(side: Side, kind: Goods, n: number, p: P, loot: boolean) { super.pay(side, kind, n, p, loot); if (!loot) this.flow[side][kind] += n; }
   protected override economy(dt: number) {
+    const work = dt / S.slow;
     for (let i=0; i<this.improvements.length; i++) {
       const current = this.improvements[i].at(-1);
       if (current?.left && this.owners[i] !== null && !this.captures[i]) current.left = Math.max(0, current.left - dt);
     }
     const fade = Math.exp(-dt / S.flowOver); for (const f of this.flow) for (const k in f) f[k as Goods] *= fade;
-    if (this.n % (S.regrow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
+    if (this.n % Math.round(S.regrow * S.slow * CFG.tick) === 0) this.felled = this.felled.map((f) => Math.max(0, f - 1));
     if (this.agreements.length || this.offers.some(o=>o.terms)) this.pruneTerms();
     if (this.offers.length) this.offers = this.offers.filter((q) => q.until > this.time && !this.out[q.from] && !this.out[q.to]);
     for (const s of this.sides) {
-      if (this.out[s]) continue; const g = (CFG.handicap[this.levels[s]].gain * dt) / CFG.castleEvery, st = this.stock[s], n = this.people(s); st.food += g; st.wood += g; this.earned[s] += 2 * g; this.made[s].food += g; this.made[s].wood += g; this.flow[s].food += g; this.flow[s].wood += g;
+      if (this.out[s]) continue; const g = (CFG.handicap[this.levels[s]].gain * work) / CFG.castleEvery, st = this.stock[s], n = this.people(s); st.food += g; st.wood += g; this.earned[s] += 2 * g; this.made[s].food += g; this.made[s].wood += g; this.flow[s].food += g; this.flow[s].wood += g;
       if (this.n % Math.round(S.civic.pace * CFG.tick) === 0) this.broker(s);
       const rate = arrivalRate(this.councils[s]);
-      if (this.household(s,n,dt)) { this.hungry[s] = 0; if (n < this.limit(s) && this.idle(s).length < S.waiting && (this.came[s] += rate * dt * CFG.handicap[this.levels[s]].gain) >= S.arrive) { this.came[s] = 0; const u = this.add(s, 'peasant', fromCastle(s, { x: 0, z: 3 })); u.folk = TOWN; } }
+      if (this.household(s,n,work)) { this.hungry[s] = 0; if (n < this.limit(s) && this.idle(s).length < S.waiting && (this.came[s] += rate * work * CFG.handicap[this.levels[s]].gain) >= S.arrive) { this.came[s] = 0; const u = this.add(s, 'peasant', fromCastle(s, { x: 0, z: 3 })); u.folk = TOWN; } }
       else if ((this.hungry[s] += dt) >= S.starve) { this.hungry[s] = 0; const u = this.idle(s)[0] ?? this.town(s)[0]; if (u) this.leave(u); }
       const q = this.queue[s];
       if (!q.length) continue;
@@ -1227,7 +1228,7 @@ export class Siege extends Sim {
       // Advance the original trainees once, even when both finish on the same tick.
       // A prepared recruit in lane two may finish before the first.
       for (let i=0, index=0; i<slots; i++) {
-        if ((q[index].left -= dt) > 0) { index++; continue; }
+        if ((q[index].left -= work) > 0) { index++; continue; }
         const [{role,kit}] = q.splice(index,1);
         const at = b ? onPlot(this.thing(b), slots > 1 ? i * 3 - 1.5 : 0, 9.2) : fromCastle(s, { x: 0, z: 3 });
         const u = this.add(s, role, at);
@@ -1406,17 +1407,18 @@ export class Siege extends Sim {
       u.mode = 'idle';
       return;
     }
+    if (u.path.length && j.way !== undefined) j.way += dt;
     if (j.stage === 'home' && !u.load) { this.fetch(u, j); return; } if (u.path.length) return;
     if (j.stage === 'get' && this.store(u)) { const w = S.jobs[j.at.role as Shop], st = this.stock[u.side]; if ((j.t -= dt) > 0) return; const need: Bag = { [w.from!]: w.take, ...w.also }, full = w.makes === 'arms' && (st.arms ?? 0) >= roomFor('arms', this.armed(u.side)), lack = (Object.keys(need) as Goods[]).find((k) => (st[k] ?? 0) < need[k]! + (k === 'food' ? S.spare : 0)); j.full = full; if (lack || full) { u.mode = 'idle'; j.t = 1; j.dry = !full; j.lack = lack; return; } j.dry = false; for (const k of Object.keys(need) as Goods[]) { st[k]! -= need[k]!; this.flow[u.side][k] -= need[k]!; } u.load = w.from; u.amount = w.take; j.stage = 'fetch'; j.t = 0; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (dist(u, j.aim) > 2.4) { if ((u.repath -= dt) > 0) return; this.go(u, j.aim); u.repath = u.path.length ? 0.2 : 3; return; }
     const w = S.jobs[j.at.role as Shop]; if (j.stage === 'home' || j.stage === 'get') { this.carry(u); j.aim = u.path[u.path.length - 1] ?? j.aim; return; }
     if (j.stage === 'fetch' && j.at.role === 'hut' && (j.wood < 0 || this.felled[j.wood] >= CFG.trees)) { j.dry = j.wood < 0; if ((j.t += dt) > 3) this.fetch(u, j); return; }
     // A harvest goes along the rows, not all in one place.
-    if (j.at.role === 'farm' && j.t > w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = this.thing(j.at), at = localOffset(b, u.x - b.x, u.z - b.z); j.aim = onPlot(b, Math.max(-4.6, Math.min(4.6, at.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), Math.max(-1.4, Math.min(4.6, at.z + 1.4))); this.go(u, j.aim); if (u.path.length) return; }
-    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec)) return; j.t = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
+    if (j.at.role === 'farm' && j.t > S.slow * w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = this.thing(j.at), at = localOffset(b, u.x - b.x, u.z - b.z); j.aim = onPlot(b, Math.max(-4.6, Math.min(4.6, at.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), Math.max(-1.4, Math.min(4.6, at.z + 1.4))); this.go(u, j.aim); if (u.path.length) return; }
+    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < S.slow * (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec) + (S.slow - 1) * (j.way ?? 0)) return; j.t = j.way = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
     if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (j.at.role === 'inn') {
-      this.servedUntil[u.side] = this.time + S.civic.serve;
+      this.servedUntil[u.side] = this.time + S.civic.serve * S.slow;
       j.stage = 'home';
       return;
     }
@@ -1484,7 +1486,9 @@ export class Siege extends Sim {
   }
   protected override gather(u: Unit, dt: number) {
     if (!u.path.length && u.load) { if ((u.repath -= dt) > 0) return; this.carry(u); u.repath = u.path.length ? 0 : 2; return; }
-    super.gather(u, dt);
+    // The way counts as well, as in `toil`: it is owed before the work begins.
+    if (u.path.length) u.work -= dt * (1 - 1 / S.slow);
+    super.gather(u, dt / S.slow);
   }
 
   // ---------- diplomacy ----------

@@ -144,6 +144,12 @@ export const CFG = {
     },
     /** Three kinds of goods at most, together with the equipment, so that a price fits on its card. */
     hire: { knight: { bread: 14, arms: 1 }, templar: { gold: 45, arms: 4 }, medic: { bread: 12, gold: 5 }, spear: { bread: 7, wood: 6 }, rider: { gold: 12, arms: 1 }, bomber: { bread: 10, wood: 15 }, archer: { bread: 7, wood: 12 }, catapult: { wood: 85, stone: 70 }, ram: { wood: 45 } } as Record<Exclude<Buyable, 'peasant' | 'witch' | 'thief'>, Partial<Stock>>,
+    /**
+     * Everything a town does takes this many times as long: building, training, newcomers and new trees, but also meals and taxes, so that nothing gets scarcer.
+     * The times below are for 1. Walking stays as fast as ever, so a worker
+     * makes up for his ways at his place: a whole round takes this much longer, whether he walks a lot or not. Marches, fights, repairs and prices know nothing about it.
+     */
+    slow: 1.1,
     /** Peasants walk to a site and build it. Seconds of work for one of them. */
     sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13, barn: 5, depot: 4, armory: 9, playground: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 18, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, barn: 1, depot: 1, armory: 1, playground: 1 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */

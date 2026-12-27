@@ -79,13 +79,38 @@ test('no flour means no priority for a bakery, and manual pauses win even during
   assert.equal(crew(farm.id),0);assert.equal(crew(mill.id),0);
 });
 
+test('a slower town slows a whole round of work alike, whether its workers walk a lot or hardly at all',()=>{
+  const rules=S as {slow:number}, usual=rules.slow;
+  const bread=(slow:number,far:number)=>{
+    rules.slow=slow;
+    const s=new Siege(7,['king','peasant']),g=GRANARIES[0];stores(s);
+    s.add(0,'bakery',{x:g.x,z:g.z+far});
+    let had=s.stock[0].bread ?? 0,last=0;const rounds:number[]=[];
+    for(let n=0;n<400*CFG.tick;n++){
+      s.stock[0].flour=100;s.stock[0].food=100;s.stock[0].wood=0;s.step();
+      const now=s.stock[0].bread ?? 0;
+      if(now>had){rounds.push(s.time-last);last=s.time;}
+      had=now;
+    }
+    assert.ok(rounds.length>5,`${rounds.length} loads`);
+    // Bread now and then comes from elsewhere as well, so the usual round counts.
+    return rounds.sort((a,b)=>a-b)[rounds.length>>1];
+  };
+  try {
+    for(const far of [16,60]) {
+      const ratio=bread(1.1,far)/bread(1,far);
+      assert.ok(Math.abs(ratio-1.1)<0.02,`${far} m: ${ratio}`);
+    }
+  } finally { rules.slow=usual; }
+});
+
 test('a starving town reserves a farmer even when builders have been requested',()=>{
   const {s,farm,crew}=household(2);
   s.stock[0].food=15;
   const site=s.add(0,'tower',{x:CASTLES[0].x+34,z:CASTLES[0].z+28});
   site.built=0.1;
   run(s,2);assert.ok(crew(farm.id)>0);
-  run(s,40);assert.ok(s.stock[0].food>15);assert.equal(site.built,1);
+  run(s,40*S.slow);assert.ok(s.stock[0].food>15);assert.equal(site.built,1);
 });
 
 test('pausing after a smith has withdrawn both inputs finishes exactly one batch, even across a save and repeated orders',()=>{

@@ -42,10 +42,10 @@ test('village orders are validated, paid once, limited to two distinct sites and
   s.order(0,{...order,work:'watch'});
   assert.equal(s.view(0).hamlets[0].works?.length,1);
   assert.equal(s.view(1).hamlets[0].works,undefined);
-  s.pass(V.seconds+1);
+  s.pass(V.seconds*S.slow+1);
   s.order(0,order);
   s.order(0,{...order,work:'sawmill'});
-  s.pass(V.seconds+1);
+  s.pass(V.seconds*S.slow+1);
   const wood=s.stock[0].wood;
   s.order(0,{...order,work:'post'});
   assert.equal(s.stock[0].wood,wood);
@@ -61,7 +61,7 @@ test('village orders are validated, paid once, limited to two distinct sites and
 test('a siege suspends construction and transfers both finished and unfinished works',()=>{
   const s=village();
   s.order(0,{t:'develop',hamlet:0,work:'post'});
-  s.pass(V.seconds+1);
+  s.pass(V.seconds*S.slow+1);
   s.order(0,{t:'develop',hamlet:0,work:'fair'});
   const soldier=s.add(1,'knight',HAMLETS[0]);
   const hit:Hit={to:soldier,from:HAMLETS[0],by:null,kind:'arrow',dmg:10};
@@ -74,7 +74,7 @@ test('a siege suspends construction and transfers both finished and unfinished w
   s.pass(CFG.captureTime);
   assert.equal(s.owners[0],1);
   assert.equal(s.damage(hit),exposed*V.shelter);
-  s.pass(V.seconds+1);
+  s.pass(V.seconds*S.slow+1);
   assert.deepEqual(s.view(1).hamlets[0].works,[{kind:'post',left:0},{kind:'fair',left:0}]);
 });
 
@@ -161,7 +161,7 @@ test('the stable only speeds its loaded villagers and the fair pays on arrival',
   const s=village();
   for(const work of ['stable','fair'] as const){
     s.order(0,{t:'develop',hamlet:0,work});
-    s.pass(V.seconds+1);
+    s.pass(V.seconds*S.slow+1);
   }
   const g=GRANARIES[0],u=s.add(0,'peasant',{x:g.x+14,z:g.z+5});stores(s);
   u.folk=HOUSE_OF.indexOf(0);
@@ -180,7 +180,7 @@ test('the stable only speeds its loaded villagers and the fair pays on arrival',
 test('a finished watchtower fires at a raider by the flag',()=>{
   const s=village();
   s.order(0,{t:'develop',hamlet:0,work:'watch'});
-  s.pass(V.seconds+1);
+  s.pass(V.seconds*S.slow+1);
   const raider=s.add(1,'knight',HAMLETS[0]),hp=raider.hp;
   s.pass(2);
   assert.ok(raider.hp<hp);

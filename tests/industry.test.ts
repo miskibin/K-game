@@ -73,7 +73,7 @@ test('only successful orders reserve kits and the second lane can finish first',
   assert.equal(s.queue[0][1].left,CFG.spawnTime*A.training);
   s.order(0,{t:'buy',role:'archer'});
   assert.equal(st.wood,wood-S.hire.archer.wood!);
-  s.pass(CFG.spawnTime*A.training);
+  s.pass(CFG.spawnTime*A.training*S.slow);
   assert.ok(s.view(0).units.some(u=>u.role==='archer' && u.kit==='bows'));
   assert.deepEqual(s.queue[0].map(q=>q.role),['spear','archer']);
   assert.equal(s.queue[0][1].left,CFG.spawnTime);
