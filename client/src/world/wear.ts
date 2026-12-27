@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { H, W } from '../../../shared/map.ts';
-import { half, isWall } from '../../../shared/siege.ts';
+import { footprint, half, isWall, localOffset } from '../../../shared/siege.ts';
 import type { P, Snapshot, TowerView } from '../../../shared/types.ts';
 
 /** One texel per metre. Foot traffic, exposed soil, ash and flour (neutral 128), lamplight.
@@ -90,7 +90,7 @@ export class Wear {
     this.texture.needsUpdate = true;
   }
   private paint(v: TowerView, clear = false, destroyed = false) {
-    const [w,d] = half(v), wall = isWall(v.kind), a = this.pixels;
+    const [rw,rd] = half(v), [w,d] = footprint(v), wall = isWall(v.kind), a = this.pixels;
     const fire = v.kind === 'smithy' || v.kind === 'bakery', dusty = v.kind === 'mill' || v.kind === 'hut';
     const cottage = v.kind === 'cottage';
     // The cottage facade sits well inside the eight-metre plot. Keep the pool against its windows.
@@ -98,9 +98,9 @@ export class Wear {
     const yard = v.kind === 'inn' || v.kind === 'brewery' || v.kind === 'market';
     const lamp = v.kind === 'inn' ? 164 : v.kind === 'brewery' ? 122 : fire ? 156 : cottage ? 112 : v.kind === 'mill' ? 75 : 0;
     const sideways = v.kind === 'gate' && d > w;
-    for (let j = Math.max(0, Math.floor(v.z+H/2-d-4)); j < Math.min(H,v.z+H/2+d+4); j++) {
-      for (let i = Math.max(0, Math.floor(v.x+W/2-w-4)); i < Math.min(W,v.x+W/2+w+4); i++) {
-        const k = (j*W+i)*4, x = i+0.5-W/2-v.x, z = j+0.5-H/2-v.z;
+    for (let j = Math.max(0, Math.floor(v.z+H/2-rd-4)); j < Math.min(H,v.z+H/2+rd+4); j++) {
+      for (let i = Math.max(0, Math.floor(v.x+W/2-rw-4)); i < Math.min(W,v.x+W/2+rw+4); i++) {
+        const k = (j*W+i)*4, { x, z } = localOffset(v, i+0.5-W/2-v.x, j+0.5-H/2-v.z);
         const rim = falloff(Math.max(0,Math.abs(x)-w+0.6)/2.3, Math.max(0,Math.abs(z)-d+0.6)/2.3);
         if (clear) {
           a[k+1] = a[k+3] = 0; a[k+2] = 128;

@@ -29,7 +29,7 @@ export const SKILL: Record<Role, string> = table({
   spear: 'Tani. Zatrzymuje konnych długą włócznią.', rider: 'Pędzi szybciej niż wszyscy. Uderzenie z rozpędu przewraca. Uważaj na włóczników i mury.', shaft: 'Dwóch górników kopie żelazo. Stoi tylko na rudzie, a bogate złoże daje więcej.', smithy: 'Kowal robi broń z żelaza i drewna. Potrzebują jej rycerze i husarze.', playground: 'Bawią się tu cztery małe jamniki. Gdy ktoś zaatakuje władcę, wybiegną go bronić i wezmą ciosy na siebie.', dog: 'Broni swojego władcy. Najpierw pokonaj jamniki.',
 });
 /** The same people do other things in the stronghold mode. */
-export const SIEGE_SKILL: Partial<Record<Role, string>> = table({ tower: 'Baszta z łucznikami.', peasant: 'Sam przychodzi i sam znajduje pracę.', wall: 'Zatrzymuje wszystkich. Przeciągnij od rogu do rogu.' });
+export const SIEGE_SKILL: Partial<Record<Role, string>> = table({ tower: 'Baszta z łucznikami.', peasant: 'Sam przychodzi i sam znajduje pracę.', wall: 'Zatrzymuje wszystkich. Przeciągnij prosto lub pod kątem 45°. Ctrl wymusza zakręt 90°, Shift kontynuuje mur.' });
 const REALM = table(['Wrzosowa Wioska', 'Jesienna Wioska', 'Śnieżna Wioska', 'Lodowa Wioska', 'Gliniana Wioska', 'Palmowa Wioska', 'Bagienna Wioska', 'Olchowa Wioska']);
 const PASS = table(['Roztopiona Wioska', 'Zaspana Wioska', 'Brzozowa Wioska', 'Zawiana Wioska', 'Lodowa Wioska', 'Mroźna Wioska']);
 const BALK = table(['Wrzosowa Wioska', 'Klonowa Wioska', 'Polna Wioska', 'Rdzawa Wioska', 'Sporna Wioska']);

@@ -4,7 +4,7 @@ import { Portrait } from './portrait.ts';
 import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
 import { VillagePanel, upgrades } from './development.ts';
-import { extensionCost, isShop, populationCap, roomFor } from '../../shared/siege.ts';
+import { extensionCost, isShop, populationCap, roomFor, wallScale } from '../../shared/siege.ts';
 import { CASTLES, FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import { EQUIPMENT } from '../../shared/types.ts';
 import type { Goods, P, Role, Snapshot, Stock } from '../../shared/types.ts';
@@ -231,7 +231,15 @@ export class Hud {
   /** The stronghold map answers three questions: where the castles are, whose the villages are and where the armies stand. Villagers, beasts and traps are left to the picture. */
   private mapSiege(s: Snapshot, g: Game) {
     const x = this.map.getContext('2d')!, { X, Z } = this.mapT;
-    for (const t of s.towers) if (t.kind !== 'trap') { const r = t.kind === 'wall' || t.kind === 'gate' ? 2.5 : 3.5; x.fillStyle = uiOf(t.side); x.fillRect(X(t.x) - r, Z(t.z) - r, r * 2, r * 2); }
+    for (const t of s.towers) {
+      if (t.kind === 'trap') continue;
+      if (t.kind !== 'wall' && t.kind !== 'gate') {
+        x.fillStyle = uiOf(t.side); x.fillRect(X(t.x) - 3.5, Z(t.z) - 3.5, 7, 7); continue;
+      }
+      const r = S.cell / 2 * wallScale(t.rot), dx = Math.sin(t.rot) * r, dz = Math.cos(t.rot) * r;
+      x.strokeStyle = uiOf(t.side); x.lineWidth = t.kind === 'gate' ? 6 : 4;
+      x.beginPath(); x.moveTo(X(t.x - dx), Z(t.z - dz)); x.lineTo(X(t.x + dx), Z(t.z + dz)); x.stroke();
+    }
     HAMLETS.forEach((h, i) => { const o = s.hamlets[i].owner; if (o !== null) drawHut(x, X(h.x), Z(h.z), 11, uiOf(o)); });
     const keeps = () => CASTLES.forEach((c, i) => drawKeep(x, X(c.x), Z(c.z), 13, s.out[i] ? '#77717f' : uiOf(i), i === s.side ? '#ffd15c' : undefined));
     // People of one kingdom who stand together share a dot.

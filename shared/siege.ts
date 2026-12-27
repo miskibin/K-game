@@ -26,15 +26,38 @@ export const populationCap = (out: readonly boolean[]) => { const n = out.filter
 export const crowded = (side: Side, out: readonly boolean[], cottages: readonly (P & { level: number; up: number | null })[]) =>
   cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(out);
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
-/** Footprints in metres. Walls and gates lie along an edge of the grid. */
+/** Footprints in metres. Walls and gates span one edge or diagonal of the grid. */
 export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [16, 8], depot: [8, 8], armory: [8, 8], playground: [8, 8], house: [7, 7], lair: [9, 9] };
 /** Houses of the villages first, then the lairs. Orders and snapshots speak of them by their place in this list. */
 export const standing = (): Thing[] => [...HOUSES.map((h) => ({ x: h.x, z: h.z, kind: 'house' as const, rot: h.rot })), ...PACKS.map((p) => ({ ...p, kind: 'lair' as const, rot: 0 }))];
 export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k === 'gate';
-/** Half width along x and half depth along z. */
-export function half(t: Thing): [number, number] { if (isWall(t.kind)) return Math.abs(Math.sin(t.rot)) > 0.5 ? [G / 2, 0.5] : [0.5, G / 2]; const [w, d] = SIZE[t.kind]; return [w / 2, d / 2]; }
+/** Siege uses 0, π/2 and ±π/4. The network rounds angles to hundredths. */
+export const diagonal = (rot: number) => Math.abs(Math.abs(rot) - Math.PI / 4) < 0.01 ? Math.sign(rot) : 0;
+export const wallScale = (rot: number) => diagonal(rot) ? Math.SQRT2 : 1;
+const slant = (t: Thing) => isWall(t.kind) ? diagonal(t.rot) : 0;
+/** Half extents in world axes. */
+export function half(t: Thing): [number, number] {
+  if (slant(t)) { const r = G / 2 + 0.5 * Math.SQRT1_2; return [r, r]; }
+  if (isWall(t.kind)) return Math.abs(Math.sin(t.rot)) > 0.5 ? [G / 2, 0.5] : [0.5, G / 2];
+  const [w, d] = SIZE[t.kind]; return [w / 2, d / 2];
+}
+/** Keep axis-aligned footprints in world axes. Only diagonal walls need a local frame. */
+export function footprint(t: Thing): [number, number] {
+  return slant(t) ? [0.5, G * Math.SQRT1_2] : half(t);
+}
+export function localOffset(t: Thing, x: number, z: number): P {
+  const k = slant(t);
+  return k ? { x: (x - k * z) * Math.SQRT1_2, z: (z + k * x) * Math.SQRT1_2 } : { x, z };
+}
+function onPlot(t: Thing, x: number, z: number): P {
+  const k = slant(t);
+  return k ? { x: t.x + (x + k * z) * Math.SQRT1_2, z: t.z + (z - k * x) * Math.SQRT1_2 } : { x: t.x + x, z: t.z + z };
+}
 /** Distance from a point to the edge of a building; 0 inside. */
-export function gap(t: Thing, p: P) { const [w, d] = half(t); return Math.hypot(Math.max(0, Math.abs(p.x - t.x) - w), Math.max(0, Math.abs(p.z - t.z) - d)); }
+export function gap(t: Thing, p: P) {
+  const [w, d] = footprint(t), q = localOffset(t, p.x - t.x, p.z - t.z);
+  return Math.hypot(Math.max(0, Math.abs(q.x) - w), Math.max(0, Math.abs(q.z) - d));
+}
 /** The place on the grid a building takes when the pointer is at `p`. A gate prefers to replace a wall. */
 export function snap(kind: Build, p: P, all: readonly Thing[] = []): Thing {
   if (kind === 'gate') {
@@ -47,16 +70,44 @@ export function snap(kind: Build, p: P, all: readonly Thing[] = []): Thing {
   const [w, d] = SIZE[kind], odd = (v: number) => ((v / G) % 2 ? G / 2 : 0); return { x: near(p.x, kind === 'tower' ? 0 : odd(w)), z: near(p.z, kind === 'tower' ? 0 : odd(d)), kind, rot: 0 };
 }
 export const corner = (p: P): P => ({ x: near(p.x), z: near(p.z) });
-/** Walls between two corners of the grid: first along the longer way, then around the bend. */
-export function course(a: P, b: P): Thing[] {
-  a = corner(a); b = corner(b); const out: Thing[] = [], dx = b.x - a.x, dz = b.z - a.z, wide = Math.abs(dx) >= Math.abs(dz), n = Math.abs(dx) / G, m = Math.abs(dz) / G, zx = wide ? a.z : b.z, xz = wide ? b.x : a.x;
-  const alongX = () => { for (let i = 0; i < n; i++) out.push({ x: a.x + Math.sign(dx) * G * (i + 0.5), z: zx, kind: 'wall', rot: Math.PI / 2 }); }, alongZ = () => { for (let i = 0; i < m; i++) out.push({ x: xz, z: a.z + Math.sign(dz) * G * (i + 0.5), kind: 'wall', rot: 0 }); };
-  if (wide) { alongX(); alongZ(); } else { alongZ(); alongX(); } return out;
+/** One straight leg and one diagonal, or the original square bend for old orders and Ctrl. */
+export function course(a: P, b: P, diagonal = false): Thing[] {
+  a = corner(a); b = corner(b);
+  const out: Thing[] = [], dx = b.x - a.x, dz = b.z - a.z;
+  const nx = Math.abs(dx) / G, nz = Math.abs(dz) / G, both = diagonal ? Math.min(nx, nz) : 0;
+  let { x, z } = a;
+  function leg(count: number, sx: number, sz: number) {
+    const rot = sx && sz ? sx * sz * Math.PI / 4 : sx ? Math.PI / 2 : 0;
+    for (let i = 0; i < count; i++) {
+      out.push({ x: x + sx * G / 2, z: z + sz * G / 2, kind: 'wall', rot });
+      x += sx * G; z += sz * G;
+    }
+  }
+  const X = Math.sign(dx), Z = Math.sign(dz);
+  if (nx >= nz) { leg(nx - both, X, 0); leg(nz - both, 0, Z); }
+  else { leg(nz - both, 0, Z); leg(nx - both, X, 0); }
+  leg(both, X, Z);
+  return out;
+}
+/** Two diagonals can cross at the same centre. Only an identical span is already paid for. */
+export function sameSpan(t: Thing, q: Thing) {
+  return dist(t, q) < 0.5 && Math.abs(t.rot - q.rot) < 0.01;
+}
+/** Compare actual grid endpoints. Nearby parallel walls must not share a walkway. */
+function joined(a: Unit, b: Unit) {
+  if (!diagonal(a.rot) && !diagonal(b.rot)) return dist(a, b) < G * 1.1;
+  if (Math.abs(a.x - b.x) > G || Math.abs(a.z - b.z) > G) return false;
+  const ax = Math.round(Math.sin(a.rot)) * G / 2, az = Math.round(Math.cos(a.rot)) * G / 2;
+  const bx = Math.round(Math.sin(b.rot)) * G / 2, bz = Math.round(Math.cos(b.rot)) * G / 2;
+  for (const i of a.role === 'tower' ? [0] : [-1, 1]) for (const j of b.role === 'tower' ? [0] : [-1, 1]) {
+    if (a.x + i * ax === b.x + j * bx && a.z + i * az === b.z + j * bz) return true;
+  }
+  return false;
 }
 /** Would it stand on a slope? The larger it is, the more the ground under it may differ; a wall follows the land a little. */
 export function steep(t: Thing): boolean {
-  const [w, d] = half(t); let low = Infinity, high = -Infinity;
-  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const y = lift(t.x + (w * i) / 2, t.z + (d * j) / 2); if (y < low) low = y; if (y > high) high = y; }
+  const [w, d] = footprint(t); let low = Infinity, high = -Infinity;
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const p = onPlot(t, w * i / 2, d * j / 2), y = lift(p.x, p.z); if (y < low) low = y; if (y > high) high = y; }
   return high - low > (isWall(t.kind) ? S.slope.wall : S.slope.base + S.slope.size * 2 * Math.max(w, d));
 }
 /** Is there an outcrop of stone right here? */
@@ -67,17 +118,24 @@ export const oreAt = (p: P) => ORES.find((q) => dist(q, p) < 1);
 export const rooted = (t: Thing) => (t.kind === 'quarry' ? onRock(t) : t.kind !== 'shaft' || !!oreAt(t));
 /** Is the ground itself fit for this? */
 export function fits(t: Thing): boolean {
-  const [w, d] = half(t), rock = t.kind === 'quarry' || t.kind === 'shaft'; if (!rooted(t)) return false; if (HOMES.some((h) => gap(t, h) < 6)) return false;
+  const [w, d] = footprint(t), rock = t.kind === 'quarry' || t.kind === 'shaft'; if (!rooted(t)) return false; if (HOMES.some((h) => gap(t, h) < 6)) return false;
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
-    const p = { x: t.x + w * (i / 2 - 1) * 0.97, z: t.z + d * (j / 2 - 1) * 0.97 };
+    const p = onPlot(t, w * (i / 2 - 1) * 0.97, d * (j / 2 - 1) * 0.97);
     if (solid(p) || blocked(p) || bank(p) < 1.6 || (!rock && OUTCROPS.some((q) => dist(q, p) < ROCK_R)) || FIELDS.some((q) => inSite(q, p, 0.6)) || FORESTS.some((q) => dist(q, p) < q.r + 0.5) || HAMLETS.some((h, k) => dist(h, p) < VILLAGE_R[k])) return false;
   }
   return !steep(t);
 }
 /** Does it clash with something that stands already? Walls may run into towers, and a gate may take the place of a wall. */
 export function clash(t: Thing, q: Thing): boolean {
-  if (isWall(t.kind) && isWall(q.kind)) return dist(t, q) < 0.5 && !(t.kind === 'gate' && q.kind === 'wall'); if ((isWall(t.kind) && q.kind === 'tower') || (isWall(q.kind) && t.kind === 'tower')) return false;
-  const [a, b] = half(t), [c, d] = half(q); return Math.abs(t.x - q.x) < a + c - 0.7 && Math.abs(t.z - q.z) < b + d - 0.7;
+  if (isWall(t.kind) && isWall(q.kind)) return dist(t, q) < 0.5 && !(t.kind === 'gate' && q.kind === 'wall' && sameSpan(t, q)); if ((isWall(t.kind) && q.kind === 'tower') || (isWall(q.kind) && t.kind === 'tower')) return false;
+  const [a, b] = half(t), [c, d] = half(q);
+  if (Math.abs(t.x - q.x) >= a + c - 0.7 || Math.abs(t.z - q.z) >= b + d - 0.7) return false;
+  // Separating axes of the diagonal as well as the plot. A corner may touch the wall.
+  const wall = slant(t) ? t : slant(q) ? q : null;
+  if (!wall) return true;
+  const p = localOffset(wall, t.x - q.x, t.z - q.z), r = (wall === t ? c + d : a + b) * Math.SQRT1_2;
+  const [w, depth] = footprint(wall);
+  return Math.abs(p.x) < r + w - 0.7 && Math.abs(p.z) < r + depth - 0.7;
 }
 /** Where the people of a village work. */
 export const siteOf = (hamlet: number) => SITES.map((q, i) => [dist(q, HAMLETS[hamlet]), i]).sort((a, b) => a[0] - b[0])[0][1];
@@ -246,9 +304,9 @@ export class Siege extends Sim {
     if (what === 'gate') for (const w of own) if (w.role === 'wall' && dist(w, t) < 0.5) this.kill(w);
     const u = this.raised(side, t); this.refence(); return u;
   }
-  protected override raise(side: Side, a: P, b: P): Unit | null {
+  protected override raise(side: Side, a: P, b: P, diagonal = false): Unit | null {
     let first: Unit | null = null, bad: Bar | null = null; const foes = this.menace(side), mine = this.works(side).filter((u) => isWall(u.role)).map(this.thing);
-    for (const t of course(a, b).slice(0, 60)) { if (mine.some((q) => dist(q, t) < 0.5)) continue; const bar = this.bar(side, t, foes); if (bar) { bad ??= bar; continue; } if (this.full(side, 'wall') || !this.pay1(side, S.cost.wall)) break; const u = this.raised(side, t); first ??= u; }
+    for (const t of course(a, b, diagonal).slice(0, 60)) { if (mine.some((q) => sameSpan(q, t))) continue; const bar = this.bar(side, t, foes); if (bar) { bad ??= bar; continue; } if (this.full(side, 'wall') || !this.pay1(side, S.cost.wall)) break; const u = this.raised(side, t); first ??= u; }
     if (!first && bad) this.emit(side, { e: 'denied', why: bad }); this.refence(); return first;
   }
   private routes = new Map<Unit, { points: P[]; patrol: boolean }>();
@@ -325,7 +383,7 @@ export class Siege extends Sim {
       this.kill(t); this.refence(); if (n) this.pay(side, 'wood', n, t, false); return;
     }
     // Everything goes up on its own, and people find their work themselves.
-    if (o.t === 'build' || o.t === 'wall') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'build') this.found(side, o, o.what); else this.raise(side, { x: o.ax, z: o.az }, { x: o.bx, z: o.bz }); return; }
+    if (o.t === 'build' || o.t === 'wall') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'build') this.found(side, o, o.what); else this.raise(side, { x: o.ax, z: o.az }, { x: o.bx, z: o.bz }, o.diagonal); return; }
     if (o.t === 'propose') return this.proposeTerms(side,o.to,o.terms);
     if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes, o.tribute); else this.betray(side); return; }
     if (o.t === 'choose') { const c = this.asked[side]; if (this.over || this.out[side] || !c || c.id !== o.id) return; useMap(this.map); const lack = this.short(side, F.cards[c.kind][o.pick].cost); if (lack) return this.emit(side, { e: 'denied', why: lack }); this.choose(side, o.pick); return; }
@@ -603,7 +661,7 @@ export class Siege extends Sim {
   protected override above(u: Unit) { const c = this.climbs.get(u); return !!c && c.stage !== 'to'; }
   private tops(side: Side) { return this.works(side).filter((u) => (isWall(u.role) || u.role === 'tower') && u.built >= 1); }
   /** The tops of all walls connected with this one, and how to get from it to each. */
-  private spread2(from: Unit): Map<Unit, Unit | null> { const all = this.tops(from.side), seen = new Map<Unit, Unit | null>([[from, null]]), todo = [from]; for (let i = 0; i < todo.length; i++) for (const w of all) if (!seen.has(w) && dist(w, todo[i]) < G * 1.1) { seen.set(w, todo[i]); todo.push(w); } return seen; }
+  private spread2(from: Unit): Map<Unit, Unit | null> { const all = this.tops(from.side), seen = new Map<Unit, Unit | null>([[from, null]]), todo = [from]; for (let i = 0; i < todo.length; i++) for (const w of all) if (!seen.has(w) && joined(w, todo[i])) { seen.set(w, todo[i]); todo.push(w); } return seen; }
   private place2(c: Climb): P { const w = c.on, o = w.role === 'tower' ? 0.6 : 1; return { x: w.x + Math.sin(w.rot) * o * (c.slot ? 1 : -1), z: w.z + Math.cos(w.rot) * o * (c.slot ? 1 : -1) }; }
   private man(side: Side, ids: number[], id: number) {
     const all = this.tops(side), goal = all.find((w) => w.id === id), us = this.mine(side, ids).filter((u) => u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'rider'); if (!goal || !us.length) return; const seen = this.spread2(goal), taken = new Set<string>(); for (const [u, c] of this.climbs) if (!us.includes(u)) taken.add(`${c.goal.id}/${c.slot}`);
@@ -704,7 +762,7 @@ export class Siege extends Sim {
     }
     if (t.role === 'tower') { if (t.level === 2 && this.locked(side, S.civic.finalTower)) return; const c = S.towerUp[t.level]; if (c && this.pay1(side, c)) t.up = CFG.tower.upgradeTime; return; } if (!isWall(t.role)) return;
     // The whole connected wall turns to stone, as far as the timber lasts.
-    const all = this.works(side).filter((u) => isWall(u.role) || u.role === 'tower'), run = [t]; for (let i = 0; i < run.length; i++) for (const w of all) if (!run.includes(w) && dist(w, run[i]) < G * 1.1) run.push(w);
+    const all = this.works(side).filter((u) => isWall(u.role) || u.role === 'tower'), run = [t]; for (let i = 0; i < run.length; i++) for (const w of all) if (!run.includes(w) && joined(w, run[i])) run.push(w);
     for (const w of run) if (isWall(w.role) && w.level === 0 && w.built >= 1 && w.up <= 0) { if (!this.pay1(side, { stone: S.wallStone })) return; w.up = 4; }
   }
   protected override strengthen(side: Side) {
@@ -749,7 +807,15 @@ export class Siege extends Sim {
     super.refence(); const f = this.fence;
     for (const u of this.units) {
       if (!u.alive || !BUILT.has(u.role) || u.built === 0 || u.role === 'trap' || u.role === 'farm' || u.role === 'orchard' || u.role === 'hopyard') continue;
-      if (isWall(u.role)) { const own = 1 << u.side, bits = own | (u.role === 'wall' ? 16 << u.side : 0); for (let k = -4; k <= 4; k++) for (const o of [-0.35, 0.35]) f[cell({ x: u.x + Math.sin(u.rot) * k * 0.48 + Math.cos(u.rot) * o, z: u.z + Math.cos(u.rot) * k * 0.48 - Math.sin(u.rot) * o })] |= bits; continue; }
+      if (isWall(u.role)) {
+        const own = 1 << u.side, bits = own | (u.role === 'wall' ? 16 << u.side : 0);
+        // Cover both sides of every grid vertex, including the seam between diagonals.
+        const dx = Math.round(Math.sin(u.rot)), dz = Math.round(Math.cos(u.rot));
+        for (let k = -G; k <= G; k++) for (const o of [-0.35, 0.35]) {
+          f[cell({ x: u.x + dx * k * 0.48 + dz * o, z: u.z + dz * k * 0.48 - dx * o })] |= bits;
+        }
+        continue;
+      }
       const [w, d] = half(this.thing(u)), in2 = u.role === 'tower' ? 0.4 : 0.7; for (let x = u.x - w + in2; x <= u.x + w - in2 + 0.01; x += 0.5) for (let z = u.z - d + in2; z <= u.z + d - in2 + 0.01; z += 0.5) f[cell({ x, z })] |= HARD;
     }
     this.improvements?.forEach((list,i) => list.forEach((_,j) => {
@@ -761,9 +827,9 @@ export class Siege extends Sim {
   }
   protected override bit(u: Unit) { return u.side === WILD ? 15 | HARD : this.bits[u.side]; }
   protected override by(u: Unit, t: Unit): P {
-    const [w, d] = half(this.thing(t)), bit = this.bit(u); let best: P = t, bd = Infinity;
+    const thing = this.thing(t), [w, d] = footprint(thing), bit = this.bit(u); let best: P = t, bd = Infinity;
     for (let k = 0; k < 16; k++) {
-      const a = k * 0.3927, c = Math.cos(a), s = Math.sin(a), m = Math.max(Math.abs(c), Math.abs(s)), p = { x: t.x + (c / m) * (w + 1.2), z: t.z + (s / m) * (d + 1.2) }; if (blocked(p) || this.fence[cell(p)] & bit) continue;
+      const a = k * 0.3927, c = Math.cos(a), s = Math.sin(a), m = Math.max(Math.abs(c), Math.abs(s)), p = onPlot(thing, (c / m) * (w + 1.2), (s / m) * (d + 1.2)); if (blocked(p) || this.fence[cell(p)] & bit) continue;
       const v = dist(u, p) + ((u.id * 7 + k * 5) % 16) * 0.22; if (v < bd) { bd = v; best = p; }
     }
     return best;

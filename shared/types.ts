@@ -71,7 +71,7 @@ export type Order =
   | { t: 'crown'; id: number }
   | { t: 'build'; ids: number[]; x: number; z: number; what: Build }
   /** A line of wall from a to b. */
-  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number }
+  | { t: 'wall'; ids: number[]; ax: number; az: number; bx: number; bz: number; diagonal?: boolean }
   /** Strengthen the castle. */
   | { t: 'fort' }
   | { t: 'develop'; hamlet: number; work: VillageWork }
