@@ -3,7 +3,7 @@ import { keepHip, keepSpire } from './roofs.ts';
 import * as THREE from 'three';
 import { themeOf, type Build } from './villages.ts';
 import { MAP, OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
-import { C, Geo, ROOF, duskify, lights, rng, solidMat } from './geo.ts';
+import { C, Geo, ROOF, duskify, lights, rng, facadeMat, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { regionalKeep } from './architecture.ts';
 import { height } from './terrain.ts';
@@ -99,7 +99,7 @@ export function castle(out: Built, side: number) {
     if (ground) out.glows.push({ x: p.x, y: 0, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55, dusk: true });
   };
   torch(-1.9, 3, -1.4); torch(1.9, 3, -1.4); if (!bare) { torch(-3.6, 3.4, T + 1.5); torch(3.6, 3.4, T + 1.5); torch(-T, 9.9, T, false); torch(T, 9.9, -T, false); }
-  const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), solidMat()); mesh.castShadow = mesh.receiveShadow = true;
+  const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), facadeMat()); mesh.castShadow = mesh.receiveShadow = true;
   const flags = new THREE.Mesh(bg.build(), solidMat()); flags.castShadow = true; out.banners.push(flags);
   root.add(mesh, flags, lights(l)); out.group.add(root);
 }

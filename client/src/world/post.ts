@@ -16,7 +16,7 @@ const NOISE = /* glsl */ `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.
 const FOCUS = /* glsl */ `uniform float uFocus, uBlur; float blurOf(float z) {
     // Keep the entire playing field in focus; only very near/far scenery gets lens blur.
     float d = (z - uFocus) / max(uFocus, 1.0);
-    if (uLandscape && d > 0.0) return smoothstep(0.34, 1.08, d) * uBlur;
+    if (uLandscape && d > 0.0) return smoothstep(0.26, 0.88, d) * uBlur;
     return sign(d) * smoothstep(0.45, 1.15, abs(d)) * uBlur;
   }`;
 const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
@@ -45,9 +45,10 @@ export class Post {
     (this.bloom.highPassUniforms as Record<string, THREE.IUniform>).smoothWidth.value = 0.25;
     const depth = { uLandscape: landscape, tDepth: { value: this.scene.depthTexture }, uClip: this.clip, uTan: this.tan }, light = { uCam: this.cam, uSunDir: this.sunDir, uTime: this.time, uDusk: this.dusk };
     // Half size: red keeps contact shade, green short shadows, blue the light that hangs in the air.
+    // Alpha carries a short-range estimate of bounced light on Ultra.
     this.ao = quad(/* glsl */ `varying vec2 vUv; uniform vec2 uHalf, uPx; uniform mat4 uCam, uSunBox; uniform vec3 uSunDir; uniform float uTime, uHasSun, uThick, uGloom; ${DEPTH} ${NOISE}
       #ifdef ULTRA
-        uniform sampler2DShadow tSun;
+        uniform sampler2DShadow tSun; uniform sampler2D tScene;
         float lit(vec3 w) { vec3 q = (uSunBox * vec4(w, 1.0)).xyz; if (uHasSun < 0.5 || q.z < 0.0 || q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 1.0; return texture(tSun, vec3(q.xy, q.z - 0.002)); }
         #define TAPS 20
       #else
@@ -58,14 +59,26 @@ export class Post {
       void main() {
         vec3 p = spot(vUv), a = spot(vUv + vec2(uHalf.x, 0.0)) - p, a2 = p - spot(vUv - vec2(uHalf.x, 0.0)), b = spot(vUv + vec2(0.0, uHalf.y)) - p, b2 = p - spot(vUv - vec2(0.0, uHalf.y));
         vec3 crossN = cross(abs(a.z) < abs(a2.z) ? a : a2, abs(b.z) < abs(b2.z) ? b : b2);
-        if (-p.z > uClip.y * 0.97 || dot(crossN, crossN) < 1e-12) { gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+        if (-p.z > uClip.y * 0.97 || dot(crossN, crossN) < 1e-12) { gl_FragColor = vec4(1.0, 1.0, 0.0, 0.0); return; }
         vec3 n = normalize(crossN);
+        float bounce = 0.0;
         float spin = dither() * 6.283, hide = 0.0, contact = 1.0, air = 0.0;
         for (int i = 0; i < TAPS; i++) {
           // Every other tap looks close by, for corners and feet; the rest look farther, for walls and trees.
           float t = (float(i) + 0.5) / float(TAPS), ang = spin + float(i) * 2.399963, R = i % 2 == 0 ? 2.6 : 0.95; vec2 uv = vUv + vec2(cos(ang), sin(ang)) * t * R / (uTan * 2.0 * -p.z);
           if (!inside(uv)) continue;
-          vec3 v = spot(uv) - p; float d = length(v); hide += max(0.0, dot(n, v / max(d, 0.001)) - 0.12) * (1.0 - smoothstep(0.0, R * 1.6, d));
+          vec3 v = spot(uv) - p;
+          float d = length(v), cosine = dot(n, v / max(d, 0.001));
+          float cover = max(0.0, cosine - (uLandscape ? .075 : .12)) * (1.0 - smoothstep(0.0, R * 1.6, d));
+          hide += cover;
+          #ifdef ULTRA
+            // Reuse five of the broad AO taps. Only nearby surfaces facing
+            // into this hemisphere can return light. Cap hot particles.
+            if (uLandscape && i % 4 == 2 && cover > 0.0) {
+              float incident = dot(texture2D(tScene, uv).rgb, vec3(.32,.61,.07));
+              bounce += cover * min(incident, 1.5);
+            }
+          #endif
         }
         float o = 1.0 - clamp(hide / float(TAPS) * 2.0, 0.0, 0.7) * (1.0 - smoothstep(180.0, 420.0, -p.z));
         #ifdef ULTRA
@@ -93,12 +106,12 @@ export class Post {
             air = (1.0 - exp(-air / 14.0 * len * 0.035)) * mix(0.24, 1.0, uThick) * (1.0 - uGloom);
           }
         #endif
-        gl_FragColor = vec4(o, contact, air, 1.0);
-      }`, { ...depth, ...light, uHalf: this.half, uPx: this.px, uSunBox: this.sunBox, tSun: this.sunMap, uHasSun: this.hasSun, uThick: this.thick, uGloom: this.gloom });
+        gl_FragColor = vec4(o, contact, air, bounce * .4);
+      }`, { ...depth, ...light, uHalf: this.half, uPx: this.px, uSunBox: this.sunBox, tSun: this.sunMap, tScene: { value: this.scene.texture }, uHasSun: this.hasSun, uThick: this.thick, uGloom: this.gloom });
     this.mix = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tShade; uniform vec2 uHalf; uniform vec3 uHaze, uSunDir; uniform float uThick, uFar, uTime, uDusk, uGloom; uniform mat4 uCam; ${DEPTH} ${NOISE}
       vec3 skyAt(float h) { vec3 a = mix(vec3(0.92, 0.78, 0.60), vec3(0.60, 0.38, 0.44), uDusk), b = mix(vec3(0.40, 0.55, 0.74), vec3(0.24, 0.18, 0.38), uDusk); return mix(mix(a, b, smoothstep(0.1, 0.8, h)), vec3(0.42, 0.45, 0.52), uGloom * 0.6); }
       void main() {
-        vec4 raw = texture2D(tColor, vUv); vec3 c = raw.rgb, p = place(vUv), s = vec3(0.0); float z = -p.z, w = 0.0;
+        vec4 raw = texture2D(tColor, vUv); vec3 c = raw.rgb, p = place(vUv), s = vec3(0.0); float z = -p.z, w = 0.0, bounce = 0.0;
         #ifdef PLAIN
           s = vec3(1.0, 1.0, 0.0);
         #else
@@ -109,7 +122,8 @@ export class Post {
             vec2 uv = clamp(center + vec2(x, y) * uHalf, uHalf * 0.5, 1.0 - uHalf * 0.5);
             vec2 dist = (uv - vUv) / uHalf;
             float k = exp(-dot(dist, dist) * 1.25 - abs(eye(uv) - z) / max(0.3, z * 0.006));
-            s += texture2D(tShade, uv).rgb * k; w += k;
+            vec4 tap = texture2D(tShade, uv);
+            s += tap.rgb * k; bounce += tap.a * k; w += k;
           }
           s = w > 0.001 ? s / w : vec3(1.0, 1.0, 0.0);
         #endif
@@ -152,8 +166,11 @@ export class Post {
           // Deepen contact at feet and eaves using the existing occlusion and
           // shadow samples. Leave reflections and dusk light alone.
           float daylight = uLandscape ? (1.0 - wet) * (1.0 - uDusk) * (1.0 - uGloom) : 0.0;
-          c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * (0.20 + 0.11 * daylight);
-          s.r *= 1.0 - (1.0 - s.r) * 0.93 * daylight;
+          float surface = uLandscape ? (1.0 - wet) * (1.0 - smoothstep(1.0, 2.5, max(c.r, c.g))) : 0.0;
+          c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * (0.20 + 0.20 * daylight);
+          float occlusion = 1.0 - s.r;
+          s.r = max(.035, s.r * (1.0 - occlusion * surface * (1.21 + .89 * daylight)));
+          c += sqrt(max(c, vec3(0.0))) * vec3(.28,.195,.105) * surface * min(.42, bounce / max(w,.001));
         #endif
         c *= mix(vec3(0.52, 0.50, 0.57), vec3(1.0), s.r);
         float low = exp(-max(0.0, q.y + 1.0) * 0.22), away = smoothstep(uFar * 0.95, uFar * 2.8, z);
@@ -162,8 +179,8 @@ export class Post {
         #ifdef ULTRA
           // Sunlit air lifts the distant tree line. Keep wet surfaces,
           // buildings near the focus plane and the sky out of this blend.
-          float veil = smoothstep(1.04, 1.96, z / uFar) * daylight;
-          if (z < uClip.y * 0.97) c = mix(c, vec3(.69,.61,.54), .115 * veil);
+          float veil = smoothstep(1.12, 2.14, z / uFar) * daylight;
+          if (z < uClip.y * 0.97) c = mix(c, vec3(.60,.58,.55), .152 * veil);
           vec3 warm = mix(vec3(1.0, 0.86, 0.67), vec3(0.98, 0.66, 0.52), uDusk);
           if (z < uClip.y * 0.97) c = mix(c, warm * 0.65, s.b * 0.20);
         #endif
@@ -213,7 +230,7 @@ export class Post {
         }
         gl_FragColor = vec4(w > 0.001 ? c / w : texture2D(tColor, vUv).rgb, b);
       }`, { ...depth, tColor: { value: this.mixed.texture }, uPx: this.px, uFocus: this.focus, uBlur: this.blur });
-    this.bokeh = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tSoft; uniform vec2 uHalf;
+    this.bokeh = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tSoft; uniform vec2 uHalf; uniform bool uLandscape;
       #ifdef ULTRA
         #define TAPS 24
       #else
@@ -222,7 +239,7 @@ export class Post {
       void main() {
         vec4 me = texture2D(tSoft, vUv); float off = abs(me.a);
         if (off < 0.02) { gl_FragColor = vec4(me.rgb, 0.0); return; }
-        float size = clamp(0.0028 / uHalf.y, 0.75, 4.0) * off;
+        float size = clamp((uLandscape ? .0039 : .0028) / uHalf.y, .75, 4.0) * off;
         vec3 sum = me.rgb; float w = 1.0;
         for (int i = 0; i < TAPS; i++) {
           float r = sqrt((float(i) + 0.5) / float(TAPS)) * size, a = float(i) * 2.399963;
@@ -232,7 +249,7 @@ export class Post {
           sum += s.rgb * k; w += k;
         }
         gl_FragColor = vec4(sum / w, smoothstep(0.03, 0.65, off));
-      }`, { tSoft: { value: this.soft[0].texture }, uHalf: this.half });
+      }`, { uLandscape: landscape, tSoft: { value: this.soft[0].texture }, uHalf: this.half });
     this.grade = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tSoft; uniform vec2 uPx; uniform float uDusk, uGloom, uTime, uLight, uColour; ${DEPTH} ${FOCUS}
       void main() {
         vec3 c = texture2D(tColor, vUv).rgb; vec2 mid = vUv - 0.5;
@@ -250,8 +267,34 @@ export class Post {
             if (mask > 0.0) { vec4 soft = texture2D(tSoft, vUv); c = mix(c, soft.rgb, min(mask, soft.a) * 0.75); }
           }
         #endif
+        #ifdef ULTRA
+          if (uLandscape) {
+            // Recover mid-frequency detail from the AA neighbourhood, without
+            // ringing across silhouettes, clipped highlights or out-of-focus scenery.
+            float detail = m - .25*(a+b+d+e);
+            float strength = (1.0-smoothstep(.15,.43,hi-lo)) * (1.0-abs(blurOf(eye(vUv))));
+            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .68 * max(0.0,strength);
+          }
+        #endif
         // Filmic curve with a firm toe.
-        c = max(c, vec3(0.0)) * (0.98 - uGloom * 0.05) * uLight; c = pow(c, vec3(1.05)); c = (c * (2.36 * c + 0.05)) / (c * (2.28 * c + 0.54) + 0.13); c = clamp(c, 0.0, 1.0);
+        c = max(c, vec3(0.0)) * (0.98 - uGloom * 0.05) * uLight;
+        #ifdef ULTRA
+          if (uLandscape) {
+            // Fitted ACES curve in linear light. Warm the sunlit part of
+            // foliage before the shoulder compresses the brightest channels.
+            float sun = (1.0-uDusk)*(1.0-uGloom);
+            float leaf = smoothstep(.004,.072,c.g-max(c.r,c.b)) * sun;
+            float gold = smoothstep(.08,.38, dot(c,L));
+            c *= mix(vec3(1.0), vec3(1.04+.20*gold,1.055,.865), leaf);
+            c *= mix(.98,1.055,sun);
+            c = (c * (2.51*c + .03)) / (c * (2.43*c + .59) + .14);
+          } else
+        #endif
+        {
+          c = pow(c, vec3(1.05));
+          c = (c * (2.36 * c + 0.05)) / (c * (2.28 * c + 0.54) + 0.13);
+        }
+        c = clamp(c, 0.0, 1.0);
         // Muted greens and blues, while firelight, gold and skin keep their warmth.
         float l = dot(c, vec3(0.3, 0.59, 0.11)), green = clamp((c.g - max(c.r, c.b)) * 5.0, 0.0, 1.0), warm = smoothstep(0.02, 0.3, c.r - c.b); c = mix(vec3(l), c, ((0.93 - uGloom * 0.1) - green * 0.05 + warm * 0.1) * uColour); c.r += green * l * 0.05; c.b -= green * l * 0.02;
         // Cold shade against warm light.
@@ -260,15 +303,13 @@ export class Post {
         #ifdef ULTRA
           if (uLandscape) {
             float sun = (1.0 - uGloom) * (1.0 - uDusk);
-            // Keep the shadows plum, the highlights creamy and the heraldic
-            // blues deep. Compress vivid reds and yellows before the vignette.
-            float value = dot(c, L);
-            float blue = smoothstep(.08, .42, c.b - c.r);
-            float amber = smoothstep(.10, .54, c.r - c.b);
-            vec3 print = mix(c, vec3(value), .04 + .10 * amber);
-            print *= mix(vec3(1.025,1.005,.974), vec3(.88,.81,.89), blue);
-            print += vec3(.032,.016,.028) * (1.0 - smoothstep(.04,.44,value));
-            c = mix(c, print, sun);
+            float value = dot(c,L);
+            float blue = smoothstep(.06,.43,c.b - max(c.r,c.g*.68));
+            float amber = smoothstep(.06,.45,c.r - c.b);
+            vec3 print = mix(vec3(value), c, 1.015 + .045*blue - .082*amber);
+            print *= mix(vec3(1.034,1.008,.972), vec3(.91,.855,.94), blue);
+            print += vec3(.022,.016,.028) * (1.0-smoothstep(.035,.36,value));
+            c = mix(c, print, .36 + .64*sun);
           }
         #endif
         c *= 1.0 - smoothstep(0.12, 0.85, dot(mid, mid) * 1.7) * 0.10;
@@ -303,7 +344,10 @@ export class Post {
     r.copyFramebufferToTexture(this.mixed.texture);
     this.past[0] = to; this.past[1] = from;
     this.before.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fresh.value = 0.18;
-    this.bloom.strength = 0.16 + o.dusk * 0.14; this.bloom.render(r, this.shade, this.mixed, 0, false);
+    this.bloom.strength = landscape.value ? .153 + o.dusk * .063 : .16 + o.dusk * .14;
+    this.bloom.radius = landscape.value ? .23 : .48;
+    this.bloom.threshold = landscape.value ? 1.03 : 1.15;
+    this.bloom.render(r, this.shade, this.mixed, 0, false);
     if ((top || this.tier === 'fine') && this.blur.value > 0.01) { r.setRenderTarget(this.soft[0]); this.near.render(r); r.setRenderTarget(this.soft[1]); this.bokeh.render(r); }
     r.setRenderTarget(null); this.grade.render(r);
   }

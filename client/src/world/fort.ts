@@ -13,7 +13,7 @@ import { gustAt } from './breeze.ts';
 import { Litter, playgroundGeo } from './playground.ts';
 import { brazier, cloth, flag, masonry, slit, soil, spire } from './parts.ts';
 import { LAND } from './theme.ts';
-import { C, Geo, ROOF, U, WORN, glowMat, rng, solidMat } from './geo.ts';
+import { C, Geo, ROOF, U, WORN, glowMat, rng, facadeMat } from './geo.ts';
 
 /** One piece of wall lies along local z, `CFG.wall.len` long. Posts overlap, so that corners close. */
 export function wallGeo(side: Side, level: number) {
@@ -176,7 +176,7 @@ export function arrangeFields(keeps: Iterable<{ t: object; v: TowerView }>) {
 
 /** What every level adds to a castle: roofs and hoardings, then an outer ring, then the golden spire. */
 export function buildForts(): { group: THREE.Group; tiers: THREE.Group[][] } {
-  const group = new THREE.Group(), mat = solidMat(), glow = glowMat(), T = 9.7;
+  const group = new THREE.Group(), mat = facadeMat(), glow = glowMat(), T = 9.7;
   const tiers = CASTLES.map((_, side) => {
     const q = CASTLES[side], root = new THREE.Group(), team = ROOF[side]; root.position.set(q.x, 0, q.z); root.rotation.y = q.rot; root.scale.setScalar(CASTLE_SCALE); group.add(root); const corners: [number, number, number][] = [[-T, -T, 8.6], [T, -T, 8.6], [-T, T, 7.4], [T, T, 7.4]];
     return [0, 1, 2].map((lv) => {

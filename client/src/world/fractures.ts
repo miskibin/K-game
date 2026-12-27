@@ -50,7 +50,7 @@ const variants = new Map<number, THREE.MeshLambertMaterial>();
 export function buildingMaterial(stage = -1) {
   const cached = variants.get(stage);
   if (cached) return cached;
-  const mat = duskify(new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide}), {alive:stage<0});
+  const mat = duskify(new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide}), {alive:stage<0, architecture:true});
   const base = mat.onBeforeCompile;
   mat.customProgramCacheKey = () => stage<0 ? 'building' : 'tower';
   mat.onBeforeCompile = (s,r) => {

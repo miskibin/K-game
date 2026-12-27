@@ -1,3 +1,4 @@
+import { landscape } from './turf.ts';
 import * as THREE from 'three';
 import { FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
@@ -179,6 +180,7 @@ export class Effects {
   update(dt: number, zoom: number) {
     this.settle(dt);
     const t = U.uTime.value, d = this.d, cols = ['#ff6a2a', '#ffab3d', '#ffe9a0'];
+    (this.flames.material as THREE.MeshBasicMaterial).color.setScalar(landscape.value ? 3.7 : 1.8);
     this.flameAt.forEach((p, i) => { const lit = this.built.torches.has(p) ? litAt(p.x, p.z) : 1, blow = gustAt(p.x, p.z); for (let k = 0; k < 3; k++) { const s = [1, 0.7, 0.4][k] * lit, f = 0.85 + Math.sin(t * (9 + k * 3) + i * 2.1 + k) * 0.16; d.position.set(p.x + Math.sin(t * 7 + i) * 0.04, p.y, p.z + (k ? 0.05 * k : 0)); d.scale.set(s, s * f * 1.15, s); d.rotation.set(Math.sin(t * 5 + i + k) * 0.1, blow ? 0 : t * 0.7 + k, Math.cos(t * 6 + i) * 0.1 - blow * (0.6 + Math.sin(t * 23 + i) * 0.15)); d.updateMatrix(); this.flames.setMatrixAt(i * 3 + k, d.matrix); if (this.dye > 0) this.flames.setColorAt(i * 3 + k, this.c.set(cols[k])); } });
     this.dye--; this.flames.instanceMatrix.needsUpdate = true; if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
     const fires = this.hearths.length ? [...this.chimneys, ...this.hearths.slice(0, this.spare)] : this.chimneys; this.smoke.count = fires.length * 6;
