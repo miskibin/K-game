@@ -67,8 +67,8 @@ export function buildTerrain(): THREE.Object3D {
     px[k] = x; pz[k] = z; py[k] = height(x, z);
   }
   const col = (h: string) => new THREE.Color(h), rock = ['#a08c86', '#8d7b7c', '#786a72', '#b39d90'].map(col), soil = ['#a07a58', '#8c6a4e', '#785a46', '#b38c66'].map(col);
-  // Chunks, so that whatever is off screen costs nothing.
-  const chunk = 34, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[] }>(), out = new THREE.Color();
+  // Chunks, so that whatever is off screen costs little. Each is one more thing to ask about and to draw, so they are not small.
+  const chunk = 68, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[] }>(), out = new THREE.Color();
   const tints = new Map(Object.entries(LAND).map(([n, l]) => [n, new THREE.Color(l.cliff)])), tint = (x: number, z: number) => tints.get(biomeAt({ x, z }))!;
   // One steep facet among gentle ones is a dark splinter, so open ground is lit smoothly. Banks and rocks keep their edges.
   const slopeAt = (n: number) => { const i = n % (nx + 1), l = i ? n - 1 : n, e = i < nx ? n + 1 : n, u = n > nx ? n - nx - 1 : n, d = n + nx + 1 < py.length ? n + nx + 1 : n, a = (py[l] - py[e]) / (px[e] - px[l]), b = (py[u] - py[d]) / (pz[d] - pz[u]), L = Math.hypot(a, b, 1); return [a / L, 1 / L, b / L]; };

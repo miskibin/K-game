@@ -2,6 +2,7 @@ import type { P } from '../../../shared/types.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
+import { coarse as simple } from './coarse.ts';
 import { clear, plants, sow } from './drifts.ts';
 import { scenes } from './scenes.ts';
 import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, ORES, OUTCROPS } from '../../../shared/map.ts';
@@ -103,6 +104,11 @@ function scots(seed: number) {
 const plant = () => [pine(1, 6.4), pine(2, 7.4), pine(3, 5.6), oak(4, '#66894c'), oak(5, '#547f4c'), oak(6, '#7b9250'), oak(12, '#bd8446'), oak(13, '#a9643e'), birch(14, '#cfae4c'), birch(15, '#c8c455'), oak(16, '#d498b0', '#6b4a46'), oak(17, '#dcb9c6', '#6b4a46'), firn(18, 6.6), firn(19, 5.2), palm(20), cactus(21), deadTree(22), willow(23), scots(24)];
 export const TREES = plant(); coarse = true;
 const FAR = plant(); coarse = false;
+/**
+ * The very same shapes for the light: only places, each corner once instead of once for every face. They must not be any simpler,
+ * or a tree would throw dark spots on its own crown.
+ */
+const casts = new Map([...TREES, ...FAR].map((g) => [g, simple(g, 0.004, true)]));
 
 interface Loose { x: number; z: number; m: THREE.InstancedMesh; i: number; r: number }
 const PATCH = 16;
@@ -119,6 +125,9 @@ export class Woods {
   cells: { m: THREE.InstancedMesh; x: number; z: number; r: number; far: number }[] = []; private crowns: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
   /** Two shapes of the same tree: from a distance nobody can count the leaves. */
   two(m: THREE.InstancedMesh, far: THREE.BufferGeometry) { const b = m.boundingSphere!; this.crowns.push({ m, x: b.center.x, z: b.center.z, near: m.geometry, far }); }
+  private shown: THREE.BufferGeometry[] = [];
+  /** Lends the trees their lighter shapes while shadows are drawn. */
+  cast(on: boolean) { this.crowns.forEach((c, i) => { if (on) { this.shown[i] = c.m.geometry; c.m.geometry = casts.get(c.m.geometry) ?? c.m.geometry; } else c.m.geometry = this.shown[i]; }); }
   private lastEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   thin(cam: THREE.Vector3) {
     if (cam.equals(this.lastEye)) return;

@@ -149,7 +149,7 @@ export class Game {
       this.dawn = light.dawn;
       if (light.dusk !== this.stage.time) this.stage.setTime(light.dusk);
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
-    if (!this.snap) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
+    const first = !this.snap; if (first) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
     this.orders?.sites(s.sites);
     if (this.siteId !== null && !s.sites?.some(q => q.id === this.siteId)) this.siteId = null;
     if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
@@ -227,12 +227,22 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) this.seams.sync([...this.keeps.values()].map((k) => k.v));
     this.stage.setHamlets(s.hamlets);
     U.uZone.value = s.zone ?? 999;
-    const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
+    this.stage.busy = true; if (first) this.look(s); else this.later = 2;
     this.fighters = 0; for (const list of [s.units, s.foes, s.mates]) for (const u of list) if (u.mode === 'fight') this.fighters++;
     for (const e of s.events) this.event(e);
     const kf = s.foes.find((f) => f.role === 'king'); if (kf) this.kingSeen = { at: { x: kf.x, z: kf.z }, time: s.time, name: 'w polu widzenia' };
     this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null);
-    this.hud.update(s, this);
+    if (first) this.hud.update(s, this);
+  }
+  /**
+   * A snapshot comes ten times a second. All that follows from it in one frame is a small hitch each time, so the panels are filled in
+   * the next frame and the light over the land in the one after.
+   */
+  private later = 0;
+  private settle() { if (this.later && this.snap && !this.stage.busy) { if (this.later-- === 2) this.hud.update(this.snap, this); else this.look(this.snap); } }
+  /** Lights up what our people see. */
+  private look(s: Snapshot) {
+    const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
   }
 
   /** Our whole team is out, and we watch the rest from above. */
@@ -398,13 +408,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   finish(sum: Summary) {
     const loser = sum.winner === null ? null : (this.realms.map((_, s) => s).filter((s) => sum.teams[s] !== sum.winner).sort((a, b) => sum.paths[b].length - sum.paths[a].length)[0] as Side), path = loser === null ? null : sum.paths[loser], at = path?.[path.length - 1] ?? null;
     this.sfx.battle(null, this.stage.cam);
-    this.ended = { t: 0, at }; this.selected.clear(); this.stage.setVision(null);
+    this.ended = { t: 0, at }; this.selected.clear(); this.later = 0; this.stage.setVision(null);
     if (at && (sum.reason === 'king' || sum.reason === 'zone')) { this.stage.look(at.x, at.z, 26); this.stage.fx.burst(at.x, at.z, '#ffd15c', 34, 8); }
   }
 
   // ---------- frame ----------
   update(dt: number) {
-    const s = this.snap; if (!s) return;
+    const s = this.snap; if (!s) return; this.settle();
     this.clock += dt; const want = s.time - DELAY; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
     this.steer(dt);
     for (const a of this.actors.values()) this.animate(a, dt);
@@ -504,7 +514,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     a.x = x; a.z = z; const up = this.height(a); if (Math.abs(up - a.lift) > 1.6 && a.leap <= 0 && (a.mine?.high || a.foe?.high || a.lift > 2)) a.leap = 0.5; a.leap = Math.max(0, a.leap - dt); a.lift += (up - a.lift) * Math.min(1, dt * 8); if (a.lift < 0.01) a.lift = 0; if (f instanceof Figure) f.plain = a.lift > 0.5 || (f.moving < 0.4 && (INDOORS.has(f.task) || !!a.duty?.key.startsWith('work'))); const y = a.ground + a.lift + Math.sin((a.leap / 0.5) * Math.PI) * 1.1; f.root.position.set(x, y, z); a.hold = Math.max(0, a.hold - dt); a.wait += a.hold > 0 ? dt * 0.12 : dt;
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
     if (f instanceof Rider) f.couch = this.runs(a, f);
-    const c = this.stage.cam, far = c.d > 150 || Math.hypot(x - c.x, z - c.z) > c.d * 1.1 + 15; if (!far || ++a.nap > 2) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
+    // At the other end of the land it is enough to keep up now and then.
+    const c = this.stage.cam, off = Math.hypot(x - c.x, z - c.z), far = c.d > 150 || off > c.d * 1.1 + 15; if (!far || ++a.nap > (off > c.d * 2 + 40 ? 7 : 2)) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
     if (f.mode === 'work' && !(f instanceof Figure && f.task) && (a.chop += dt) > 1.1) { a.chop = 0; if (FORESTS.some((q) => dist(q, a) < q.r + 1)) this.sfx.chop(this.near(a)); }
     a.step += sp * dt;
     if (a.step > 2.1) {

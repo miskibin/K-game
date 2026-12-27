@@ -10,9 +10,12 @@ const SLIDERS: [keyof Tune, string, number, number, number][] = [
 ];
 const SKIES: [Weather | '', string][] = [['', tr('jak w meczu')], ['sun', tr('słońce')], ['fog', tr('mgła')], ['rain', tr('deszcz')], ['storm', tr('burza')]];
 
+/** Which graphics card the browser really uses. A name with "SwiftShader" or "Basic Render" means none: hardware acceleration is off. */
+function card(r: Stage['renderer']): string { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
+
 /** F3: light, weather and speed under one's fingers. What changes the match itself works only in training. */
 export class Debug {
-  private box = el('div', 'debug'); private stat = el('pre'); private cheats = el('div', 'row'); private n = 0; private sum = 0; private worst = 0; private stage: Stage; private link: () => unknown; private fill: (() => void)[] = [];
+  private box = el('div', 'debug'); private stat = el('pre'); private cheats = el('div', 'row'); private n = 0; private sum = 0; private worst = 0; private card?: string; private stage: Stage; private link: () => unknown; private fill: (() => void)[] = [];
   constructor(root: HTMLElement, stage: Stage, link: () => unknown) {
     this.stage = stage; this.link = link; this.box.hidden = true; root.append(this.box); const head = el('div', 'row'), close = el('button', '', '×') as HTMLButtonElement; close.ariaLabel = tr('Zamknij'); close.onclick = () => this.toggle(); head.append(el('b', '', 'Debug'), close); this.box.append(head, this.stat);
     const t = stage.tune, day = this.slider(tr('Pora dnia'), 0, 1, 0.01, () => t.day ?? stage.time, (v) => { t.day = v; stage.setTime(v); }); this.box.append(day);
@@ -34,7 +37,7 @@ export class Debug {
   /** Called once a frame with the time since the last one. */
   frame(ms: number) {
     this.n++; this.sum += ms; this.worst = Math.max(this.worst, ms); if (this.sum < 500) return;
-    if (!this.box.hidden) { const r = this.stage.renderer, s = r.getDrawingBufferSize(this.stage.size2); this.cheats.hidden = !(this.link() as Local | null)?.solo; this.stat.textContent = tr('{fps} kl./s   najdłuższa {ms} ms\nobraz {size}   pora {time}', { fps: Math.round((1000 * this.n) / this.sum), ms: Math.round(this.worst), size: `${s.x}×${s.y}`, time: this.stage.time.toFixed(2) }); }
+    if (!this.box.hidden) { const r = this.stage.renderer, s = r.getDrawingBufferSize(this.stage.size2); this.cheats.hidden = !(this.link() as Local | null)?.solo; this.stat.textContent = tr('{fps} kl./s   najdłuższa {ms} ms\nobraz {size}   pora {time}', { fps: Math.round((1000 * this.n) / this.sum), ms: Math.round(this.worst), size: `${s.x}×${s.y}`, time: this.stage.time.toFixed(2) }) + `\n${this.card ??= card(r)}`; }
     this.n = this.sum = this.worst = 0;
   }
 }

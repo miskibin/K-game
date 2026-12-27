@@ -27,7 +27,7 @@ import { Stage } from './world/stage.ts';
 document.documentElement.lang = LANG;
 const ui = document.getElementById('ui')!, prefs = loadPrefs();
 let game: Game | null = null, link: Link | null = null, room: Extract<ServerMsg, { m: 'room' }> | null = null, kind = 'table', realms: Realm[] = [], step = -1, music = '';
-const stage = new Stage(document.getElementById('view') as HTMLCanvasElement, () => game?.snap?.time ?? 0);
+const stage = new Stage(document.getElementById('view') as HTMLCanvasElement, () => game?.snap?.time ?? 0, prefs.quality);
 const sound = new Music(`${import.meta.env.BASE_URL}audio/`), sfx = new Sfx(`${import.meta.env.BASE_URL}audio/`);
 const hud = new Hud(ui, () => menu());
 const veil = el('div', { class: 'veil' }); ui.append(veil);

@@ -23,6 +23,7 @@ import { Wonders } from './wonders.ts';
 import { crowd } from './crowd.ts';
 import { drawIcons } from './portraits.ts';
 import { Post } from './post.ts';
+import { Reach } from './reach.ts';
 import { qualityAt, type Quality } from './quality.ts';
 import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
@@ -49,6 +50,9 @@ const SUN = new THREE.Vector3(-165, 160, 93), UP = new THREE.Vector3(0, 1, 0);
 export interface Hooks { built: (p: P, r?: number) => boolean; cursor: () => P | null; knight: () => Loan | null; noise: (n: Noise, at: P) => void }
 export const QUIET: Hooks = { built: () => false, cursor: () => null, knight: () => null, noise: () => {} };
 
+/** What never moves again needs its place in the world worked out once, not in every frame. */
+function still(o: THREE.Object3D) { o.updateMatrixWorld(true); o.updateMatrixWorld = () => {}; }
+
 export class Stage {
   private outposts!: Outposts;
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 3, 1500);
@@ -65,8 +69,9 @@ export class Stage {
   sky2 = new Sky(); weather: Weather = 'sun'; private thick = 0; private haze = new THREE.Color('#dfe3e0');
   private ray = new THREE.Raycaster(); private v = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, gameTime: () => number) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  /** Only the low quality draws straight to the page. The others smooth their edges earlier, and a page with samples of its own would only cost memory and time. */
+  constructor(canvas: HTMLCanvasElement, gameTime: () => number, quality: Quality = 'medium') {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low', powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.autoUpdate = false; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.visTex = new THREE.DataTexture(new Uint8Array(VW * VH), VW, VH, THREE.RedFormat); this.visTex.magFilter = this.visTex.minFilter = THREE.LinearFilter; this.visTex.needsUpdate = true; U.uVis.value = this.visTex;
@@ -74,7 +79,8 @@ export class Stage {
     s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
     const fill = new THREE.DirectionalLight('#a9c4ff', 0.35); fill.position.set(60, 40, -50); s.add(fill);
-    s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); this.gameTime = gameTime;
+    s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
+    this.light();
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
   }
   private gameTime: () => number; /** The land that is drawn now, and everything that belongs to it. */
@@ -83,14 +89,14 @@ export class Stage {
   setMap(id: MapId) {
     if (id === this.map) { useMap(id); return; } useMap(id); this.map = id; const q = this.quality; this.fauna.dispose(); this.birds.dispose(); this.scenes.dispose(); this.traces.dispose(); this.dogs.dispose(); this.life.dispose(); this.wonders.clear(); this.scene.remove(this.scenery);
     const mats = new Set<THREE.Material>(); this.scenery.traverse((o) => { const m = o as THREE.Mesh; if (!m.geometry) return; m.geometry.dispose(); for (const k of Array.isArray(m.material) ? m.material : [m.material]) mats.add(k); (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose(); }); for (const m of mats) m.dispose();
-    unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); this.build(); this.setQuality(q); this.fx.warm();
+    unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); (this.visTex.image.data as Uint8Array).fill(0); this.visTex.needsUpdate = true; this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
     const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group);
+    this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group); still(terrain); still(n.group);
     // In the valley a small fire burns next to every castle, off the road and clear of the trees.
     if (!OPEN) for (const h of HOMES) { let best: P | null = null, bd = 1e9; for (let i = 0; i < 400; i++) { const a = i * 2.4, d = 10.5 + i * 0.03, p = { x: h.x + Math.cos(a) * d, z: h.z + Math.sin(a) * d }; if (d < bd && roomy(p, 3.4) && roadDist(p) > 5 && !n.woods.all.some((q) => dist(q, p) < 4.5)) { best = p; bd = d; } } if (best) s.add(campfire(b, best)); }
     this.fx = new Effects(b, b.glows, this.gameTime); s.add(this.fx.group); this.buildFlags(); this.paint = [from, painted()];
@@ -236,7 +242,7 @@ export class Stage {
     const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();
 
     const data = this.visTex.image.data as Uint8Array, q = Math.min(1, dt * 4); let changed = false;
-    for (let i = 0; i < data.length; i++) { const v = this.vis[i] + (this.visGoal[i] - this.vis[i]) * q; this.vis[i] = v; const b = (v * 255) | 0; if (b !== data[i]) { data[i] = b; changed = true; } }
+    for (let i = 0; i < data.length; i++) { const to = this.visGoal[i], was = this.vis[i]; if (was === to) continue; const v = Math.abs(to - was) < 0.002 ? to : was + (to - was) * q; this.vis[i] = v; const b = (v * 255) | 0; if (b !== data[i]) { data[i] = b; changed = true; } }
     if (changed) this.visTex.needsUpdate = true;
     this.flags.forEach((fl, i) => {
       const y = fl.cloth.userData.y ?? fl.y; fl.cloth.position.y += (y - fl.cloth.position.y) * Math.min(1, dt * 7);
@@ -248,7 +254,26 @@ export class Stage {
     const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
-  private nth = 0;
-  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.nth++ % (this.cam.d > 260 ? 4 : crowd.packed ? 3 : 2) === 0; // from far away nobody sees a shadow lag by three frames
+  private reach = new Reach(); private nth = 99; private litFrom = new THREE.Vector3(Infinity, 0, 0);
+  /** Set for a frame that already has a lot to do: shadows wait for the next one. */ busy = false;
+  /** The pass that draws shadows leaves out what cannot be seen, and takes lighter copies of the trees. */
+  private light() {
+    (this.sun.shadow as unknown as { _frustum: THREE.Frustum })._frustum = this.reach;
+    const map = this.renderer.shadowMap as unknown as { render(l: THREE.Light[], s: THREE.Scene, c: THREE.Camera): void; needsUpdate: boolean }, own = map.render;
+    map.render = (l, s, c) => {
+      if (!map.needsUpdate) return;
+      this.reach.aim(c, this.way.copy(SUN).negate(), this.slack()); this.woods.cast(true); crowd.cast(true);
+      try { own.call(map, l, s, c); } finally { this.woods.cast(false); crowd.cast(false); }
+    };
+  }
+  private way = new THREE.Vector3(); private slack() { return 4 + this.cam.d * 0.08; }
+  /** From far away nobody sees a shadow lag by three frames. */
+  private shadows() {
+    const every = this.cam.d > 260 ? 4 : crowd.packed ? 3 : 2, at = this.camera.position; this.nth++;
+    // A sudden jump of the view would show land whose shadows were left out.
+    const jump = at.distanceTo(this.litFrom) > this.slack() * 0.6, due = jump || this.nth > every || (this.nth === every && !this.busy); this.busy = false;
+    if (due) { this.nth = 0; this.litFrom.copy(at); } return due;
+  }
+  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows();
     if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }); }
 }
