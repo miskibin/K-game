@@ -1036,7 +1036,12 @@ export class Warlord {
     if (s.time < plan.start || !has('bakery') || own.some(t=>t.built<1 && !isWall(t.kind))) return false;
     // Bots trade by hand, so a market, which only spares the clicks, is of no use to them.
     for (const kind of ['orchard','hopyard','brewery','inn'] as const) {
-      if (has(kind)) continue;
+      if (has(kind)) {
+        // Expand only after the inn, when the current harvest runs out and a worker is free.
+        if (kind !== 'orchard' || !has('inn') || !s.free || st.apples || st.wood < plan.brew + plan.reserve) continue;
+        const gardens = own.filter(t => t.kind === 'orchard').length;
+        if (gardens >= CFG.siege.max.orchard || s.people <= gardens * plan.peoplePerGarden) continue;
+      }
       if (s.castle < (c.requires[kind] ?? 0) || st.wood < Math.max(priceOf(kind,0).wood!, kind === 'orchard' ? 0 : plan.brew) + plan.reserve) break;
       const at = this.replacement(kind,this.to(-16,-26),s);
       if (at) {
