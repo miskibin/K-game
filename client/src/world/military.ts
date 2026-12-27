@@ -62,7 +62,7 @@ function cuirass(g:Geo,side:Side){
   for(let i=0;i<2;i++)g.cyl(.51+i*.05,.56+i*.05,.15,10,i?iron:steel,0,-.63-.15*i,0);
 }
 
-function wheel(g:Geo,teeth=true){
+export function wheel(g:Geo,teeth=true){
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8,x=Math.sin(a),y=Math.cos(a);
     g.box(.33,.145,.2,i%2?oak:heart,.78*x,.78*y,0,[0,0,-a]);
@@ -162,7 +162,7 @@ function bowyer(side:Side) {
     }
   });
   for(let i=0;i<5;i++)g.cyl(.106,.098,2.9,7,i%2?ash:oak,2.1+i*.23,.21,-.38,front);
-  g.at(3.21,0,1.5,0,()=>sheaf(g,side));
+  g.at(3.21,0,1.92,0,()=>sheaf(g,side));
   g.at(-2.87,0,2.41,0,()=>sheaf(g,side));
   g.box(.15,.16,1.14,heart,1.05,3.28,.39);
   g.box(.13,.96,.13,dark,1.05,3.02,.37,[-.77,0,0]);
@@ -183,7 +183,7 @@ function shieldmaker(side:Side){
     g.at(0,1.08,-.77,Math.PI,()=>shield(g,side));
   });
   bench(g,.24,2.53,2.65);
-  for(let i=0;i<4;i++)g.cyl(.77,.77,.128,12,i%2?heart:oak,.21,1.22+i*.13,2.53);
+  for(let i=0;i<4;i++)g.cyl(.63,.63,.128,12,i%2?heart:oak,.21,1.22+i*.13,2.53);
   g.cyl(.166,.16,.09,10,brass,.21,1.74,2.53);
   for(const k of [-1,1])g.box(.19,1.56,.19,heart,2.85+k*.58,.78,2.04,[0,0,-k*.37]);
   disk(g,.19,.91,dark,2.85,1.52,2.15);
@@ -199,6 +199,7 @@ function armorer(side:Side){
   // A square ashlar stack, a hood with a riveted lip and a hot bed.
   g.at(1.94,0,-1.64,0,()=>{
     g.box(3.26,1.05,2.94,C.stoneDark,0,.49,0);
+    masonry(g,rng(213),3.29,2.96,0,1,6);
     g.box(3.38,.19,3.08,C.stoneLight,0,1.07,0);
     g.box(2.98,2.07,1.67,'#412725',0,1.98,-.53);
     for(const k of [-1,1])g.box(.43,1.45,2.57,C.stone,k*1.34,1.82,.16);
@@ -206,6 +207,9 @@ function armorer(side:Side){
     for(let i=0;i<11;i++){
       const y=4.33+i*.335;
       g.box(1.49,.333,1.49,i%3?'#8b4e3d':'#ac654d',0,y,0);
+      for(let k=0;k<4;k++) g.at(0,y,0,k*Math.PI/2,()=>{
+        g.box(.62,.27,.055,i%2?'#a65939':'#78392b',i%2?.33:-.33,0,.752);
+      });
       if(i%4===0)g.box(1.67,.126,1.67,iron,0,y+.04,0);
     }
     for(let i=0;i<3;i++)g.box(1.64+i*.16,.16,1.64+i*.16,i===1?rim:C.stoneLight,0,7.89+i*.16,0);
@@ -215,7 +219,7 @@ function armorer(side:Side){
     for(let j=0;j<12;j++)g.lump(.235,j%3?'#ff8b22':'#f63615',(j%6-2.5)*.37,1.22,.64+.44*(j%2),.2,0);
     g.at(0,7.01,.84,0,()=>cloth(g,s,1.02,1.56));
   });
-  for(let i=0;i<2;i++)g.at(-2.87+i*1.55,0,2.56,.18,()=>{
+  for(let i=0;i<2;i++)g.at(-3.11+i*1.49,0,2.56,.18,()=>{
     g.box(.88,.16,.77,dark,0,.19,0);g.box(.16,2.28,.16,oak,0,1.24,0);
     g.at(0,1.65,.09,0,()=>cuirass(g,side),.79);
     g.cyl(.35,.38,.28,10,iron,0,2.38,0);g.cone(.4,.48,10,steel,0,2.72,0);
@@ -267,8 +271,8 @@ function engineer(side:Side) {
   }
   g.cyl(.29,.29,2.89,8,oak,-3.62,1.54,2.31,[0,0,Math.PI/2]);
   for(let j=0;j<7;j++)g.cyl(.37,.37,.1,10,ash,-3.98+j*.13,1.54,2.31,[0,0,Math.PI/2]);
-  bench(g,-.88,2.89,1.97);
-  g.at(-.84,1.19,2.83,0,()=>{
+  bench(g,-.88,2.48,1.97);
+  g.at(-.84,1.19,2.42,0,()=>{
     for(let i=0;i<7;i++)g.box(1.42,.09,.13,i%2?oak:ash,0,i*.085,-.24+i%3*.2);
   });
   return g.ground(.66,2.45);

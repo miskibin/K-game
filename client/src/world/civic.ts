@@ -219,10 +219,14 @@ function brewery(side: Side) {
       0.095
     );
     for (const y of [1.86, 4.43, 5.06]) g.cyl(1.535, 1.535, 0.15, 14, y === 4.43 ? brass : dark, 0, y, 0);
+    for (let i = 0; i < 14; i++) g.at(0, 0, 0, i * Math.PI / 7, () => {
+      g.box(0.043, 2.4, 0.046, '#924425', 0, 3.16, 1.49);
+      for (const y of [2.03,4.27]) g.box(0.086, 0.087, 0.077, brass, 0, y, 1.52);
+    });
+    for (const y of [2.99, 3.09]) g.cyl(1.52, 1.52, 0.065, 14, y < 3 ? dark : brass, 0, y, 0);
     g.cyl(0.58, 0.58, 0.14, 10, hoop, 0, 7.41, 0);
     g.cone(0.78, 0.74, 10, '#4e8d80', 0, 7.94, 0);
     g.ball(0.13, brass, 0, 8.35, 0);
-    for (let j = 0; j < 10; j++) g.ball(0.065, brass, Math.sin(j * 0.628) * 1.51, 2.13, Math.cos(j * 0.628) * 1.51);
     g.cyl(0.14, 0.14, 1.65, 7, brass, 0, 2.13, 1.98, [half, 0, 0]);
     g.cyl(0.16, 0.16, 0.46, 7, brass, 0, 1.96, 2.76);
     g.cyl(0.98, 1.06, 1.2, 12, oak, 0, 0.59, 3.21);
@@ -251,8 +255,8 @@ function inn(side: Side) {
   });
   g.box(0.91, 4.48, 0.93, '#9b5039', 1.64, 6.52, -2.35);
   for (const y of [8.44, 8.79]) g.box(1.16, 0.19, 1.18, dark, 1.64, y, -2.35);
-  g.box(0.19, 0.17, 2.34, dark, 2.66, 4.5, 1.6);
-  g.box(0.15, 1.6, 0.15, oak, 2.66, 4, 1.32, [0.87, 0, 0]);
+  g.box(0.19, 0.17, 2.34, dark, 3.12, 4.5, 1.6);
+  g.box(0.15, 1.6, 0.15, oak, 3.12, 4, 1.32, [0.87, 0, 0]);
   g.at(3.68, 0, -0.8, 0, () => {
     for (const x of [0, 1.18]) keg(g, x, 0.025, 0);
     keg(g, 0.59, 1.3, 0, 0.85);
@@ -265,8 +269,14 @@ function inn(side: Side) {
   });
   for (const x of [-2.26, 0.34]) lamp(g, x, 2.42, 0.8);
   g.at(-4.42, 5.94, -1.4, 0, () => flag(g, 3.8, WORN[side].main, milk, 2.1));
-  g.at(0.84, 1.18, 3.07, 0, () => {
+  g.at(1.73, 1.18, 3.07, 0, () => {
     g.box(2.38, 1.18, 0.76, oak, 0, -0.59, 0);
+    for (let i = -3; i <= 3; i++) g.box(0.317, 1.08, 0.065, i % 2 ? '#ba7d42' : '#9d592f', i * 0.333, -0.6, 0.39);
+    for (const y of [-0.19, -1.03]) g.box(2.44, 0.115, 0.11, dark, 0, y, 0.42);
+    for (const x of [-1.1, 1.1]) {
+      g.box(0.15, 1.15, 0.13, dark, x, -0.59, 0.44);
+      for (const y of [-0.19, -1.03]) g.ball(0.054, brass, x, y, 0.5);
+    }
     g.box(2.55, 0.15, 0.85, hay);
     for (const x of [-0.9, -0.35, 0.32]) tankard(g, x, 0.08, 0);
   });
@@ -322,7 +332,7 @@ export const civicModels = { orchard: (s: Side) => garden(s, false), hopyard: (s
 export const civicMotion: Partial<Record<string, Moving[]>> = {
   inn: [
     {
-      at: [2.66, 4.41, 2.31],
+      at: [3.12, 4.41, 2.31],
       turn: 0,
       geo: () => {
         const g = new Geo(44);

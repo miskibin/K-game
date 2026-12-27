@@ -81,9 +81,9 @@ export function hip(g: Geo, x: number, y: number, z: number, w: number, d: numbe
   const e = at(0, 1); g.quad(e[3], e[2], e[1], e[0], C.timberDark, 0.8); g.box(ridge * 2 + 0.3, 0.24, 0.3, C.gold, x, y + h + 0.06, z); for (const k of [-1, 1]) { g.ball(0.24, C.gold, x + k * ridge, y + h + 0.25, z, 1); g.cone(0.1, 0.7, 5, '#f0cb70', x + k * ridge, y + h + 0.7, z); }
 }
 /** Two slopes of single tiles or thick thatch, ridge along x. `wall` is the height of the walls, `w` and `d` are half sizes. */
-export function gable(g: Geo, r: () => number, w: number, d: number, wall: number, rise: number, tones: string[], thatch: boolean, snow = 0) {
+export function gable(g: Geo, r: () => number, w: number, d: number, wall: number, rise: number, tones: string[], thatch: boolean, snow = 0, cols = thatch ? 9 : 13) {
   const weathered = OPEN && !snow && tones.some(t => t !== tones[0]);
-  const over = 0.75, side = w + 0.62, rows = thatch ? 5 : 9, cols = thatch ? 9 : 13, at = (t: number, s: number, up: number) => { const q = Math.min(t, 1.02), sag = Math.sin(q * Math.PI) * 0.07; return { y: wall + rise + 0.14 - q * (rise + over * 0.6) + up - sag, z: s * q * (d + over) + s * up * 0.5 }; };
+  const over = 0.75, side = w + 0.62, rows = thatch ? 5 : 9, at = (t: number, s: number, up: number) => { const q = Math.min(t, 1.02), sag = Math.sin(q * Math.PI) * 0.07; return { y: wall + rise + 0.14 - q * (rise + over * 0.6) + up - sag, z: s * q * (d + over) + s * up * 0.5 }; };
   for (const s of [-1, 1]) {
     for (let k = 0; k < rows; k++) for (let c = 0; c < cols; c++) { const o = (k % 2) * 0.5, x0 = Math.max(-side, -side + ((c - o) / (cols - 0.5)) * side * 2), x1 = Math.min(side, -side + ((c + 1 - o) / (cols - 0.5)) * side * 2 - (thatch ? 0 : 0.025)), a = at(k / rows, s, 0.02), b = at((k + 1.12 + r() * (thatch ? 0.2 : 0.09)) / rows, s, thatch ? 0.24 : 0.12 + r() * 0.03), tone = tones[Math.floor(r() * tones.length)], f = 0.92 + r() * 0.16; if (x1 - x0 < 0.05) continue;
       const start = g.pos.length;
@@ -99,6 +99,13 @@ export function gable(g: Geo, r: () => number, w: number, d: number, wall: numbe
         g.col[i] = (g.col[i] * (1 - moss) + 0.108 * moss) * shade;
         g.col[i + 1] = (g.col[i + 1] * (1 - moss) + 0.183 * moss) * shade;
         g.col[i + 2] = (g.col[i + 2] * (1 - moss) + 0.044 * moss) * shade;
+      }
+      // Split reeds run down the bundles. Use the actual tile slope, including sag.
+      if (thatch && !snow) for (let j = 0; j < 3; j++) {
+        const x = x0 + (j + 0.5) * (x1 - x0) / 3, t = 0.18 + (j % 2) * 0.16;
+        const tip = [x, a.y + (b.y - a.y) * t + 0.022, a.z + (b.z - a.z) * t];
+        const left = [x - 0.026, b.y + 0.02, b.z], right = [x + 0.026, b.y + 0.02, b.z];
+        g.tri(s > 0 ? left : right, s > 0 ? right : left, tip, tone, light * (j === 1 ? 0.58 : 1.22));
       }
     }
     const t = at(0, s, 0), e = at(1, s, 0); if (s > 0) g.quad([-side, t.y - 0.06, 0], [side, t.y - 0.06, 0], [side, e.y - 0.08, e.z], [-side, e.y - 0.08, e.z], '#4a3a34', 0.9); else g.quad([side, t.y - 0.06, 0], [-side, t.y - 0.06, 0], [-side, e.y - 0.08, e.z], [side, e.y - 0.08, e.z], '#4a3a34', 0.9);
