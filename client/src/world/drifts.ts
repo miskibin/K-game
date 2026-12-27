@@ -14,7 +14,8 @@ const SOWS: Partial<Record<MapId, { most: number; on: Partial<Record<Biome, Bloo
   balk: { most: 30, on: { meadow: ['sunflower', 'poppy', 'lupin', 'sunflower', 'daisy', 'flax'] } },
   gorge: { most: 40, on: { heath: ['heather', 'heather', 'lupin', 'heather'], autumn: ['bracken'] } },
   market: { most: 14, on: { heath: ['lupin', 'heather', 'lupin'] } },
-  wells: { most: 16, on: { meadow: ['papyrus', 'poppy', 'papyrus', 'flax'] } },
+  mire: { most: 15, on: { heath: ['heather', 'heather', 'lupin'], autumn: ['bracken'] } },
+  wells: { most: 28, on: { meadow: ['papyrus', 'poppy', 'papyrus', 'flax'], heath: ['heather', 'lupin', 'heather'] } },
 };
 /** Metres between two plants, and size. */
 const SOWN: Record<Bloom, { gap: number; s: number; vary: number }> = { sunflower: { gap: 0.95, s: 0.85, vary: 0.45 }, poppy: { gap: 0.95, s: 1, vary: 0.5 }, lupin: { gap: 0.9, s: 1, vary: 0.55 }, daisy: { gap: 0.95, s: 1, vary: 0.5 }, flax: { gap: 0.9, s: 0.9, vary: 0.45 }, heather: { gap: 1.05, s: 0.95, vary: 0.65 }, bracken: { gap: 1.15, s: 0.9, vary: 0.6 }, papyrus: { gap: 0.85, s: 0.85, vary: 0.4 } };

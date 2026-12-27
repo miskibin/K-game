@@ -399,7 +399,7 @@ function balk() {
   groves([[-64, -84, 13, 'oak', 'autumn'], [-136, -88, 13, 'blossom', 'blossom'], [-30, 110, 12, 'autumn', 'birch']]);
   ROCKS = both([{ x: -76, z: 66 }]); ORES = both([{ x: -120, z: 12, rich: false }, { x: -20, z: 80, rich: true }]); PACKS = both([{ x: -146, z: 108 }]);
   WONDERS = [{ x: 26, z: -62, kind: 'mill' }, { x: -26, z: 62, kind: 'mill' }, { x: -152, z: -120, kind: 'oak' }, { x: 152, z: 120, kind: 'oak' }];
-  mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }, { x: 6, z: -128, b: 'heath' }, { x: -136, z: -92, b: 'blossom' }, { x: -150, z: -58, b: 'blossom' }]));
+  mostly('meadow', both([{ x: -122, z: 70, b: 'autumn' }, { x: -90, z: 104, b: 'autumn' }, { x: -34, z: 116, b: 'autumn' }, { x: -150, z: 30, b: 'autumn' }, { x: -20, z: -110, b: 'heath' }, { x: 6, z: -128, b: 'heath' }, { x: -50, z: -122, b: 'heath' }, { x: -136, z: -92, b: 'blossom' }, { x: -150, z: -58, b: 'blossom' }, { x: -104, z: -118, b: 'blossom' }, { x: -112, z: -74, b: 'blossom' }]));
   const roads = [[{ x: -30, z: 34 }, { x: -20, z: 14 }, HAMLETS[4]], [HAMLETS[4], { x: -8, z: -40 }, HAMLETS[0]], [{ x: -58, z: 34 }, { x: -92, z: 44 }, HAMLETS[1]]].map(curve), all = [...roads, ...roads.map((r) => r.map(mirror))];
   finish(HAMLETS.flatMap((h, k) => settle(h, k, all)), all, true); LAMPS = [];
 }
@@ -487,7 +487,7 @@ function mire() {
   HAMLETS = [{ x: 0, z: hub }]; VILLAGE_R = [15]; FIELDS = each([field(12, hub - 35, 14, 9, 0.2, false)]);
   woods(12, [[104, hub - 79, 11, 'dead'], [120, hub - 53, 11, 'dead']], ['autumn', 'birch', 'autumn']);
   ROCKS = each([rel(-12, -34)]); ORES = [...seat(32, -50).map((q) => ({ ...q, rich: false })), ...each([{ ...rel(116, -26), rich: true }])]; PACKS = []; WONDERS = [];
-  mostly('swamp', [...[...seat(0, 0), ...seat(36, 20), ...seat(-36, 20), ...seat(-30, -34), ...seat(34, -34), ...seat(0, 44), ...seat(4, -72)].map((q) => ({ ...q, b: 'autumn' as const })), ...[[0, 0], [22, -14], [-22, -14], [0, 24], [0, -30], [28, 16], [-28, 16]].map(([x, z]) => ({ ...rel(x, z), b: 'meadow' as const }))]);
+  mostly('swamp', [...[...seat(0, 0), ...seat(36, 20), ...seat(34, -34), ...seat(0, 44), ...seat(4, -72)].map((q) => ({ ...q, b: 'autumn' as const })), ...[...seat(-36, 20), ...seat(-30, -34), ...seat(-52, -6)].map((q) => ({ ...q, b: 'heath' as const })), ...[[0, 0], [22, -14], [-22, -14], [0, 24], [0, -30], [28, 16], [-28, 16]].map(([x, z]) => ({ ...rel(x, z), b: 'meadow' as const }))]);
   people([[rel(20, -140), rel(37, -127), rel(67, -100), rel(80, -80), rel(84, -58), rel(70, -40.5), rel(37, -21.5), rel(20, -12), rel(0, 0)], [rel(-20, -140), rel(-37, -127), rel(-67, -100), rel(-80, -80), rel(-84, -58)]]);
 }
 /** Orchards in bloom around one rich town. Its four quarters stand wall to wall, so whoever holds one looks into the windows of the others. */
@@ -515,7 +515,9 @@ function wells() {
   ROCKS = [...seat(-52, 12), ...each([rel(-112, -92)])]; ORES = [...seat(32, -50).map((q) => ({ ...q, rich: false })), ...each([{ ...rel(-54, -38), rich: true }])]; PACKS = each([rel(-24, -98)]); WONDERS = [...each([rel(36, -36)]).map((q) => ({ ...q, kind: 'well' as const })), { x: -190, z: -170, kind: 'pyramid' }, { x: 190, z: -170, kind: 'pyramid' }];
   mostly('desert', [{ x: 0, z: hub, b: 'meadow' }, ...each([{ ...rel(20, -26), b: 'meadow' as const }, { ...rel(66, -64), b: 'meadow' as const }, { ...rel(84, -78), b: 'meadow' as const },
     // Golden steppe under the table mountains, between the bare sand and the green.
-    { ...rel(-66, -84), b: 'autumn' as const }, { ...rel(-104, -88), b: 'autumn' as const }, { ...rel(-40, -58), b: 'autumn' as const }])]);
+    { ...rel(-66, -84), b: 'autumn' as const }, { ...rel(-104, -88), b: 'autumn' as const }, { ...rel(-40, -58), b: 'autumn' as const },
+    // Behind every castle the desert is in flower on one hand, and the steppe comes back on the other.
+    ...[[-46, -212], [-78, -194]].map(([x, z]) => ({ ...rel(x, z), b: 'heath' as const })), ...[[62, -196], [84, -168]].map(([x, z]) => ({ ...rel(x, z), b: 'autumn' as const }))])]);
   people([[rel(12, -124), rel(30, -112), rel(48, -96), rel(84, -96), rel(121, -70)], [rel(121, -70), rel(92, -44), rel(58, -40), rel(24, -14)]]);
 }
 
