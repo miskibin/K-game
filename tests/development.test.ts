@@ -185,26 +185,3 @@ test('a finished watchtower fires at a raider by the flag',()=>{
   s.pass(2);
   assert.ok(raider.hp<hp);
 });
-
-test('a large town expands a depleted garden after the inn if a worker is available', () => {
-  const s = village();
-  s.site('barracks', -23, 20);
-  s.site('bakery', -21);
-  s.site('orchard', -31, 1);
-  s.site('hopyard', -32, 21);
-  s.site('brewery', -31, -22);
-  s.site('inn', 0, -32);
-  const v = s.view(0);
-  v.time = S.civic.bot.start + 1;
-  v.castle = 1;
-  v.people = S.civic.bot.peoplePerGarden + 1;
-  v.free = 1;
-  const order = () => new Warlord(0, 'normal', () => .5, [0,1], 'baron', s.map, 7)
-    .think(v).find(o => o.t === 'build' && o.what === 'orchard');
-  assert.ok(order());
-  v.free = 0;
-  assert.equal(order(), undefined);
-  v.free = 1;
-  v.stock.apples = 12;
-  assert.equal(order(), undefined);
-});

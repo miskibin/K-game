@@ -1,4 +1,4 @@
-import { arrivalRate, collectionRate, taxYield, townDemand } from '../../shared/siege.ts';
+import { arrivalRate } from '../../shared/siege.ts';
 import { CFG } from '../../shared/config.ts';
 import type { Commodity, Order, Rate, Snapshot } from '../../shared/types.ts';
 import { el } from './dom.ts';
@@ -28,7 +28,7 @@ const write = (node: HTMLElement, value: string) => {
 
 /** Gold from taxes in a minute. */
 export const income = (s: Snapshot) =>
-  !s.council || (s.council.target === 0 && !s.stock.food && !s.stock.apples) ? 0 : Math.round(taxYield(s.people ?? 0, s.council) / CFG.siege.slow);
+  !s.council || (s.council.target === 0 && !s.stock.food && !s.stock.apples) ? 0 : Math.round((s.people ?? 0) * c.tax[s.council.tax]);
 /** How the people feel, as a face: the number alone does not say whether it is good. */
 const smile = (cheer: string) => {
   const [skin, mouth] = { good: ['#8fd05a', 'M7 14q5 6 10 0'], fair: ['#ffd15c', 'M7.500 15.500h9'], bad: ['#ff7a66', 'M7 17.500q5-6 10 0'] }[cheer]!;
@@ -48,7 +48,6 @@ export class CouncilPanel {
   private mood = el('b');
   private target = el('span');
   private bar = el('div', { class: 'civic-meter' }, el('s'), el('i'));
-  private demand = el('div', { class: 'town-demand' });
   private arrivals = el('b');
   private diet = el('b');
   private ale = el('b');
@@ -148,7 +147,6 @@ export class CouncilPanel {
         stat('apples', tr('Dieta'), this.diet),
         stat('ale', tr('Piwo'), this.ale)
       ),
-      this.demand,
       row('tax', tr('Podatki')),
       row('ration', tr('Racje')),
       this.stores,
@@ -226,13 +224,6 @@ export class CouncilPanel {
     write(this.arrivals, Math.round(100 * arrivalRate(m)) + '%');
     write(this.diet, m.varied ? '+' + c.variety : '–');
     write(this.ale, m.served ? '+' + c.tavern : '–');
-    const demand = townDemand(s.people ?? 0);
-    const collection = Math.round(100 * collectionRate(m));
-    this.demand.hidden = !demand && (collection === 100 || !m.tax);
-    write(this.demand, [
-      demand ? tr('Wielkość osady: −{n}', { n: demand }) : '',
-      m.tax && collection < 100 ? tr('Pobór podatków: {n}%', { n: collection }) : '',
-    ].filter(Boolean).join(' · '));
     write(this.tax, '+' + income(s) + '/min');
     write(this.ration, Math.round(100 * c.rations[m.ration]) + '%');
     write(this.purse, String(s.stock.gold ?? 0));

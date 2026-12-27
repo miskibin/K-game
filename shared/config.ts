@@ -112,11 +112,9 @@ export const CFG = {
       bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
         low: 55, high: 180, target: 110, bread: 15,
         /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
-        save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, peoplePerGarden: 35, timber: 70, loaves: 30, rubble: 220, spare: 18 },
+        save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
       gold: 35, tax: [0, 0.5, 1], rations: [0.6, 1, 1.5], fruitShare: 0.4,
-      base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 24,
-      /** One point of extra demand per group above the small-town allowance. */
-      demand: { free: 25, group: 3, max: 24 }, minCollection: 0.4,
+      base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
       serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, /** A market trades one lot by itself this often, in seconds. */ pace: 1,
       upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 120, gold: 120 }] as Bag[],
       finalTower: 2,
@@ -171,7 +169,7 @@ export const CFG = {
       shieldmaker: { crew: 1, sec: 11, load: 2, makes: 'shields', from: 'wood', take: 10 },
       armorer: { crew: 1, sec: 15, load: 1, makes: 'armor', from: 'iron', take: 4, also: { wood: 3 } },
       engineer: { crew: 1, sec: 20, load: 1, makes: 'gears', from: 'wood', take: 20, also: { iron: 3 } },
-      orchard: { crew: 1, sec: 8, load: 3, makes: 'apples', from: null, take: 0 },
+      orchard: { crew: 1, sec: 8, load: 7, makes: 'apples', from: null, take: 0 },
       hopyard: { crew: 1, sec: 11, load: 3, makes: 'hops', from: null, take: 0 },
       brewery: { crew: 1, sec: 14, load: 4, makes: 'ale', from: 'hops', take: 3, also: { wood: 4 } },
       inn: { crew: 1, sec: 15, load: 0, makes: 'ale', from: 'ale', take: 3 },

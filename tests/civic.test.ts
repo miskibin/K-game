@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
 import { CASTLES } from '../shared/map.ts';
-import { stores } from './houses.ts';
-import { Siege, townDemand, collectionRate, taxYield } from '../shared/siege.ts';
+import { Siege } from '../shared/siege.ts';
 import { maxHp } from '../shared/sim.ts';
 import type { Build, Order } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
@@ -150,49 +149,4 @@ test('changing tax for the last tick of each second cannot hide the previous lev
     s.step();
   }
   assert.ok(s.view(0).council!.mood < CFG.siege.civic.base);
-});
-
-test('the town needs more than one garden at scale and an active inn restores tax revenue', () => {
-  function town(people: number, beer: boolean) {
-    const s = new Siege(5);
-    stores(s);
-    Object.assign(s.stock[0], { food: 5000, wood: 5000 });
-    for (let i = s.people(0); i < people; i++) {
-      s.add(0, 'spear', { x: CASTLES[0].x + 8 + i % 15, z: CASTLES[0].z + 16 + Math.floor(i / 15) });
-    }
-    site(s, 'orchard', -22, 10);
-    if (beer) {
-      site(s, 'hopyard', -22, -7);
-      site(s, 'brewery', 21, -18);
-      site(s, 'inn', 21, 10);
-    }
-    run(s, 120);
-    const start = s.stock[0].gold!;
-    let mood = 0, varied = 0, served = 0;
-    for (let i = 0; i < 120; i++) {
-      run(s, 1);
-      const c = s.view(0).council!;
-      mood += c.mood;
-      varied += Number(c.varied);
-      served += Number(c.served);
-    }
-    assert.equal(s.people(0), people);
-    return { mood: mood / 120, varied, served, income: s.stock[0].gold! - start };
-  }
-  const small = town(20, false), large = town(100, false), inn = town(100, true);
-  assert.ok(small.varied > 100 && small.mood > CFG.siege.civic.base);
-  assert.ok(large.varied < 60 && large.mood < CFG.siege.civic.base);
-  assert.ok(inn.served > 100 && inn.mood > large.mood + 15);
-  assert.ok(inn.income > large.income * 1.4);
-});
-
-test('town pressure is bounded and tax collection responds to current morale', () => {
-  const c = CFG.siege.civic, council = new Siege(7).view(0).council!;
-  assert.equal(townDemand(c.demand.free), 0);
-  assert.equal(townDemand(c.demand.free + 1), 1);
-  assert.equal(townDemand(CFG.siege.roomDuel), c.demand.max);
-  assert.equal(collectionRate({ ...council, mood: 0 }), c.minCollection);
-  assert.equal(collectionRate({ ...council, mood: 100 }), 1);
-  assert.equal(taxYield(100, { ...council, tax: 0 }), 0);
-  assert.ok(taxYield(100, { ...council, mood: 100 }) < c.prices.wood[1]);
 });

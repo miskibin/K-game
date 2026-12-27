@@ -221,13 +221,6 @@ export const uphill = (a: P, b: P) => { const d = lift(a.x, a.z) - lift(b.x, b.z
 /** Do two castles stand almost at each other's gates? */
 export const tight = () => CASTLES.length === 2 && dist(CASTLES[0], CASTLES[1]) < S.close.apart;
 export const arrivalRate = ({ mood }: Council) => Math.min(S.civic.maxArrival,Math.max(S.civic.minArrival,mood / S.civic.base));
-export function townDemand(people: number) {
-  const { free, group, max } = S.civic.demand;
-  return Math.min(max, Math.ceil(Math.max(0, people - free) / group));
-}
-/** Based on current mood, so toggling a policy cannot instantly restore collections. */
-export const collectionRate = ({ mood }: Council) => Math.min(1, Math.max(S.civic.minCollection, mood / S.civic.base));
-export const taxYield = (people: number, council: Council) => people * S.civic.tax[council.tax] * collectionRate(council);
 export function extensionCost(kind: string): Bag | undefined {
   return Object.hasOwn(S.extensions,kind) ? S.extensions[kind as keyof typeof S.extensions] : undefined;
 }
@@ -1199,12 +1192,12 @@ export class Siege extends Sim {
     st.food -= grain; flow.food -= grain;
     st.apples = (st.apples ?? 0) - apples; flow.apples -= apples;
     const fed = st.food + st.apples > 1;
-    const gold = fed ? taxYield(n, c) * dt / 60 : 0;
+    const gold = fed ? n * cfg.tax[c.tax] * dt / 60 : 0;
     st.gold = (st.gold ?? 0) + gold; flow.gold += gold; this.made[s].gold += gold; this.earned[s] += gold;
     // Tax, consumption and mood use the same interval, including short-lived policies.
     c.varied = apples > 0 && grain > 0;
     c.served = this.servedUntil[s] > this.time;
-    c.target = fed ? Math.max(0, Math.min(100, cfg.base - townDemand(n) + cfg.taxMood[c.tax] + cfg.foodMood[c.ration]
+    c.target = fed ? Math.max(0, Math.min(100, cfg.base + cfg.taxMood[c.tax] + cfg.foodMood[c.ration]
       + (c.varied ? cfg.variety : 0) + (c.served ? cfg.tavern : 0))) : 0;
     c.mood += Math.sign(c.target - c.mood) * Math.min(cfg.adjust * dt, Math.abs(c.target - c.mood));
     return fed;

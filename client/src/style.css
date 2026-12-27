@@ -251,7 +251,6 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .perks,.civic-stock,.treasury { justify-content:space-between; }
 .perks,.civic-stock { font-size:11.5px; padding-bottom:11px; border-bottom:var(--rule); }
 .perks b { color:#315936; }
-.town-demand { margin-top:7px; color:#852e16; font-size:11.5px; }
 .council .perks span,.council .civic-stock span { gap:3px; }
 .council .perks i { width:17px; height:17px; }
 .rates { display:grid; grid-template-columns:30% repeat(3,minmax(0,1fr)); gap:4px; align-items:center; margin:12px 0; }
