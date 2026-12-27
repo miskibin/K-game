@@ -311,6 +311,15 @@ test('the books of the last screen add up to what was gathered', () => {
   for (const q of s.sides) { const last = o.goods[q][3]; assert.equal(last.length, KINDS_OF_GOODS.length); assert.ok(Math.abs(last.reduce((a, b) => a + b, 0) - o.earned[q]) <= 3); o.goods[q].forEach((row, i) => row.forEach((n, k) => assert.ok(!i || n >= o.goods[q][i - 1][k]))); }
 });
 
+test('no more beds than a kingdom may fill, sites and storeys under way included', () => {
+  const s = world(), { x, z } = CASTLES[0], why = (o: Parameters<typeof s.order>[1]) => { s.order(0, o); const e = s.view(0).events.find((q) => q.e === 'denied'); return e?.e === 'denied' ? e.why : null; };
+  s.stock[0].wood = 500; (s as unknown as { forts: number[] }).forts[0] = 1; const first = s.add(0, 'cottage', { x: x + 16, z }); first.built = 1; const need = Math.ceil((S.roomMax - S.room) / 10); for (let i = 1; i < need - 1; i++) s.add(0, 'cottage', { x: x + 16, z: z + i }).built = i < need - 2 ? 1 : 0;
+  assert.equal(s.limit(0), S.room + (need - 2) * 10);
+  const wood = s.stock[0].wood; assert.ok(s.limit(0) < S.roomMax);
+  assert.equal(why({ t: 'build', what: 'cottage', ids: [], x: x - 20, z }), null); assert.equal(s.stock[0].wood < wood, true); const left = s.stock[0].wood;
+  assert.equal(why({ t: 'build', what: 'cottage', ids: [], x: x - 20, z: z + 16 }), 'full'); assert.equal(why({ t: 'upgrade', id: first.id }), 'full'); assert.equal(s.stock[0].wood, left);
+});
+
 test('cottages house more people by their own keep and respect the population cap', () => {
   const s = world();
   for (const side of s.sides) {
@@ -319,7 +328,7 @@ test('cottages house more people by their own keep and respect the population ca
     const add = (d: number) => s.add(side, 'cottage', { x: x + d, z });
     add(16).built = 1; add(28).built = 1; add(44).built = 0.9;
     assert.equal(s.limit(side), S.room + 18);
-    for (let i = 0; i < 8; i++) add(45 + i * 8).built = 1;
+    for (let i = 0; i * 6 < S.roomMax; i++) add(45 + i * 8).built = 1;
     assert.equal(s.limit(side), S.roomMax);
   }
 });

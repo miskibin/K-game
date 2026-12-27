@@ -265,3 +265,132 @@ test('a small raid cannot force the siege column to abandon its rams',()=>{
   const orders=bot.think(v);
   assert.ok(!orders.some(o=>o.t==='move' && dist(o,CASTLES[1])<10 && o.ids.some(id=>column.includes(id))));
 });
+
+test('blades around a rival king first take those who shield him, and never all queue for him',()=>{
+  const {s,bot}=setup('baron','realm',0);
+  const spot=at(CASTLES[1],6), t=CFG.bots.storm;
+  const men=Array.from({length:18},(_,i)=>s.add(0,'knight',{x:spot.x+8+i%6,z:spot.z+Math.floor(i/6)*2}).id);
+  s.add(0,'ram',at(CASTLES[1],50));
+  const v=s.view(0);
+  v.time=907;
+  const king:Foe={...rider(spot,'king'),role:'king'};
+  const shield:Foe={...rider({x:spot.x+2,z:spot.z},'shield'),role:'archer'};
+  const guard:Foe={...rider({x:spot.x+CFG.shieldRadius+6,z:spot.z},'guard'),role:'spear'};
+  const sent=(foes:Foe[])=>{
+    const brain=new Warlord(0,'normal',()=>0.5,[0,1],'baron','realm');
+    brain.restore({...bot.checkpoint(),foe:1,war:{since:842,on:900,force:18,walls:0}});
+    v.foes=foes;
+    const orders=brain.think(v);
+    return (id:string)=>new Set(orders.flatMap(o=>o.t==='attack' && o.target===id ? o.ids : []).filter(id=>men.includes(id))).size;
+  };
+  const busy=sent([king,shield,guard]);
+  assert.equal(busy('king'),t.most);
+  assert.ok(busy('shield')>=t.unguard);
+  assert.ok(busy('guard')>0);
+  assert.equal(busy('shield')+busy('guard'),men.length-t.most);
+  assert.equal(sent([king])('king'),men.length);
+});
+
+test('recruits do not run one by one after a storm already under way',()=>{
+  const near=HAMLETS.map((h,i)=>({i,d:dist(h,CASTLES[0])})).sort((a,b)=>a.d-b.d)[0].i;
+  const march=(on:number,robbed=false)=>{
+    const {s,bot}=setup('baron','realm',0);
+    const post=at(CASTLES[1],-90);
+    const column=Array.from({length:12},()=>s.add(0,'knight',post).id);
+    // The usual reserve stays anyway, so there are more recruits than that.
+    const recruits=Array.from({length:10},(_,i)=>s.add(0,'spear',at(CASTLES[0],12+i)).id);
+    s.add(0,'ram',post);
+    const v=s.view(0);
+    v.time=1300;v.foes=[];
+    bot.restore({...bot.checkpoint(),foe:1,war:{since:1200,on,force:13,walls:99},
+      ...(robbed?{grudges:new Map([[near,{times:1,seen:2,at:1250}]])}:{})});
+    if(robbed) {
+      v.hamlets=v.hamlets.map((h,i)=>i===near?{...h,owner:1 as const}:h);
+      const party=bot.think(v).flatMap(o=>o.t==='move' && dist(o,HAMLETS[near])<1 ? o.ids : []);
+      return [column,recruits].map(ids=>ids.filter(id=>party.includes(id)).length);
+    }
+    const gone=new Set(bot.think(v).flatMap(o=>o.t==='move' && dist(o,CASTLES[1])<100 ? o.ids : []));
+    return [column,recruits].map(ids=>ids.filter(id=>gone.has(id)).length);
+  };
+  const [early,helped]=march(1300-CFG.bots.campaign.recruits+5);
+  const [late,alone]=march(1300-CFG.bots.campaign.recruits-5);
+  assert.ok(helped>0);
+  assert.equal(alone,0);
+  assert.equal(early,12);
+  assert.equal(late,12);
+  // A village lost behind the army is their job.
+  const [army,home]=march(1200,true);
+  assert.equal(army,0);
+  assert.ok(home>2);
+});
+
+test('gold buys what the recruits lack, and a rich ruler saves timber for the market',()=>{
+  const plan=CFG.siege.civic.bot;
+  const court=(level:'easy'|'normal',market:boolean)=>{
+    const {s}=setup('baron','realm',9), bot=new Warlord(0,level,()=>0.5,[0,1],'baron','realm');
+    for(const [kind,d] of [['barracks',14],['bakery',22],...(market?[['market',30]]:[])] as ['barracks',number][]) s.add(0,kind,at(CASTLES[0],d)).built=1;
+    const v=s.view(0);
+    v.time=900;v.castle=1;v.free=6;v.people=30;v.limit=45;v.foes=[];
+    Object.assign(v.stock,{food:150,wood:20,stone:150,bread:60,gold:400,arms:0,iron:20});
+    return {v,bot};
+  };
+  const lots=(level:'easy'|'normal',stock:object)=>{
+    const {v,bot}=court(level,true); Object.assign(v.stock,stock);
+    return bot.think(v).filter(o=>o.t==='trade').map(o=>(o.buy?'+':'-')+o.good);
+  };
+  assert.deepEqual(lots('normal',{}),['+wood']);
+  assert.deepEqual(lots('normal',{bread:0}),['+bread']);
+  assert.deepEqual(lots('normal',{gold:0,stone:plan.rubble+1,wood:plan.timber}),['-stone']);
+  // The easy one does not know that.
+  assert.deepEqual(lots('easy',{}),[]);
+  const hires=(gold:number)=>{
+    const {v,bot}=court('normal',false); Object.assign(v.stock,{gold,wood:60});
+    return bot.think(v).filter(o=>o.t==='buy').map(o=>o.role);
+  };
+  assert.ok(hires(0).length>0);
+  assert.deepEqual(hires(400),[]);
+});
+
+test('flour that nobody bakes asks for another bakery before anything else',()=>{
+  const {v}=setup('baron');
+  const own=(['barracks','mill','bakery','farm'] as const).map((k,i)=>({...shop(at(CASTLES[0],14+i*8),k),side:0 as const}));
+  Object.assign(v.stock,{food:200,bread:0,wood:20,flour:200});
+  v.free=3;v.people=20;v.limit=40;
+  assert.equal(bottleneck(v,own,'baron'),'bakery');
+  v.stock.flour=0;
+  assert.equal(bottleneck(v,own,'baron'),undefined);
+});
+
+test('a village taken again and again brings a bigger party back sooner, and it stays to watch',()=>{
+  const {s,bot}=setup('baron','realm',24), i=HAMLETS.map((h,i)=>({i,d:dist(h,CASTLES[0])})).sort((a,b)=>a.d-b.d)[0].i, flag=HAMLETS[i];
+  const v=s.view(0);
+  const own=(side:0|1|null)=>{v.hamlets=v.hamlets.map((h,k)=>k===i?{...h,owner:side}:h);};
+  const party=(foes=0)=>{
+    v.foes=Array.from({length:foes},(_,k)=>rider({x:flag.x+k,z:flag.z},String(k)));
+    // Everybody is free again: only the size of the answer counts here.
+    bot.restore({...bot.checkpoint(),next:0,busy:new Map(),scoutAt:1e9,raidAt:1e9,scout:null,raid:null,war:null,rest:0,failed:0});
+    return new Set(bot.think(v).flatMap(o=>o.t==='move' && dist(o,flag)<1 ? o.ids : [])).size;
+  };
+  const lose=(foes:number)=>{
+    v.events=[];own(0);v.time+=1;party();
+    v.events=[{e:'captured',hamlet:i,side:1}];own(1);v.time+=1;party(foes);v.events=[];
+  };
+  const back=()=>{ // seconds until somebody is sent
+    for(let t=0;t<200;t+=5){v.time+=5;const n=party();if(n)return {after:t+5,n};}
+    return {after:Infinity,n:0};
+  };
+  v.time=300;
+  lose(0); const first=back();
+  lose(0); const second=back();
+  lose(10); const third=back();
+  assert.ok(first.n>=CFG.bots.strategy.guard);
+  assert.ok(second.n>first.n && second.after<first.after,JSON.stringify([first,second]));
+  assert.ok(third.n>second.n && third.after<=second.after,JSON.stringify([second,third]));
+  v.events=[{e:'captured',hamlet:i,side:0}];own(0);v.time+=1;party();v.events=[];v.time+=5;
+  assert.equal(party(),third.n);
+  v.time+=CFG.bots.grudge.stay;
+  assert.equal(party(),0);
+  // Against a crowd he cannot beat, he gathers instead of feeding it.
+  lose(20);v.time+=100;
+  assert.equal(party(20),0);
+});

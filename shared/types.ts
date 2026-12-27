@@ -7,13 +7,13 @@ export const ARSENAL = ['bowyer','shieldmaker','armorer','engineer'] as const;
 export type ArsenalShop = typeof ARSENAL[number];
 export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
 export type Equipment = typeof EQUIPMENT[number];
-export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop;
+export type Role = 'king' | 'knight' | 'templar' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop;
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | 'playground';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -107,7 +107,7 @@ export interface MyUnit extends P {
 /** What a player may know about a rival unit. `role` and `hp` exist only while it is unmasked. */
 export interface Foe extends P { id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
 /** `key` is what an attack order names. `built` and `up` run from 0 to 1; `up` is null unless an upgrade is under way. */
-export interface TowerView extends P { crop?: GardenCrop; burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own shop only. Existing paid batches may still be delivered. */ paused?: boolean; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
+export interface TowerView extends P { crop?: GardenCrop; burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; /** Own shop only. Existing paid batches may still be delivered. */ paused?: boolean; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Playgrounds: how many small dachshunds are at play, and how many are in bed with their wounds. */ pups?: [number, number]; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
 /** A rival footprint. Golden ones belong to a king, or to someone who pretends. */
 export interface Print extends P { a: number; king: boolean; age: number }
 
@@ -145,6 +145,8 @@ export type GameEvent =
   /** Goods changed hands with `with`. `asked` is true for the side that proposed it. */
   | { e: 'deal'; with: Side; gave: Bag; got: Bag; asked: boolean }
   | { e: 'fate'; news: FateNews; who: Side }
+  /** The dachshunds of `side` ran out to defend their ruler, were all beaten, or went back to play. */
+  | { e: 'pack'; side: Side; now: 'out' | 'down' | 'home' }
   | { e: 'refused'; by: Side; kind: Offer['kind'] }
   | { e: 'agreed'; with: Side; result: 'tribute' | 'cession' | 'joint' }
   | { e: 'pact'; a: Side; b: Side }
@@ -152,7 +154,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'cooldown' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
@@ -190,6 +192,8 @@ export interface Snapshot {
   /** Siege only: how much of each kind of goods comes in or goes out in a minute, without purchases. */
   council?: Council; tradeWait?: number;
   flow?: Record<Goods, number>;
+  /** Siege only: own and allied dachshunds that are out defending their ruler. Those of rivals are among `foes`. */
+  dogs?: Foe[];
   /** Siege only: the question the advisor asks this side right now. */
   card?: Card | null;
 }

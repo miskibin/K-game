@@ -26,11 +26,23 @@ const write = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
 };
 
+/** Gold from taxes in a minute. */
+export const income = (s: Snapshot) =>
+  !s.council || (s.council.target === 0 && !s.stock.food && !s.stock.apples) ? 0 : Math.round((s.people ?? 0) * c.tax[s.council.tax]);
+/** How the people feel, as a face: the number alone does not say whether it is good. */
+const smile = (cheer: string) => {
+  const [skin, mouth] = { good: ['#8fd05a', 'M7 14q5 6 10 0'], fair: ['#ffd15c', 'M7.500 15.500h9'], bad: ['#ff7a66', 'M7 17.500q5-6 10 0'] }[cheer]!;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="${skin}" stroke="#2e1d15" stroke-width="1.500"/><path d="${mouth}" fill="none" stroke="#2e1d15" stroke-width="2" stroke-linecap="round"/><circle cx="8.500" cy="9.500" r="1.500" fill="#2e1d15"/><circle cx="15.500" cy="9.500" r="1.500" fill="#2e1d15"/></svg>`;
+};
+
 /** A single panel for the keep and market. Never rebuild a button while the pointer is down. */
 export class CouncilPanel {
   private gameSend: ((o: Order) => void) | null = null;
-  private status = el('strong');
-  private coins = el('strong');
+  private status = el('b');
+  private face = el('i');
+  private cheer = '';
+  /** The page closes the village ledger first, since both stand in the same place. */
+  onOpen = () => this.open();
   private title = el('strong');
   private tier = el('small');
   private mood = el('b');
@@ -60,12 +72,9 @@ export class CouncilPanel {
   private latest?: Snapshot;
   readonly toggle = el(
     'button',
-    { type: 'button', class: 'civic-toggle panel', onclick: () => this.open(!!this.root.hidden), 'aria-label': tr('Zarządzaj osadą') },
-    image('fort'),
-    this.status,
-    image('gold'),
-    this.coins,
-    el('kbd', {}, 'H')
+    { type: 'button', class: 'purse civic-toggle', onclick: () => (this.root.hidden ? this.onOpen() : this.open(false)), 'aria-label': tr('Zarządzaj osadą'), 'data-tip': '' },
+    this.face,
+    el('div', {}, this.status)
   );
   readonly root = el('section', { class: 'council panel', hidden: true });
 
@@ -173,8 +182,12 @@ export class CouncilPanel {
     const m = s.council;
     if (!m) return;
     this.latest = s;
-    write(this.status, names[s.castle] + ' · ' + m.mood + '/100');
-    write(this.coins, String(s.stock.gold ?? 0));
+    write(this.status, String(m.mood));
+    const cheer = m.mood < c.base ? 'bad' : m.mood < c.base + 15 ? 'fair' : 'good';
+    if (cheer !== this.cheer) {
+      this.cheer = this.toggle.dataset.cheer = cheer;
+      this.face.innerHTML = smile(cheer);
+    }
     if (this.root.hidden) return;
     write(this.title, names[s.castle]);
     write(this.mood, String(m.mood));
@@ -185,8 +198,7 @@ export class CouncilPanel {
     write(this.arrivals, Math.round(100 * arrivalRate(m)) + '%');
     write(this.diet, m.varied ? '+' + c.variety : '–');
     write(this.ale, m.served ? '+' + c.tavern : '–');
-    const income = m.target === 0 && !s.stock.food && !s.stock.apples ? 0 : Math.round((s.people ?? 0) * c.tax[m.tax]);
-    write(this.tax, '+' + income + '/min');
+    write(this.tax, '+' + income(s) + '/min');
     write(this.ration, Math.round(100 * c.rations[m.ration]) + '%');
     write(this.purse, String(s.stock.gold ?? 0));
     for (const [b, key, i] of this.buttons)

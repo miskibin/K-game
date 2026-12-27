@@ -72,3 +72,22 @@ test('a match saved before the books were kept still loads and ends', () => {
   const loaded = Room.restore(old); loaded.reconnectSolo(() => {}); for (let i = 0; i < 400; i++) loaded.tick(); loaded.sim!.finish(null, 'draw'); const { goods, time } = loaded.sim!.over!;
   assert.equal(goods.length, 2); assert.equal(goods[0].length, Math.floor(time / CFG.tally) + 1);
 });
+
+test('a match saved while dachshunds defend their ruler goes on just the same', () => {
+  const match = new Room('local', 'solo');
+  match.game = 'siege';
+  match.join('Player', () => {}, 'private');
+  match.handle(0, { m: 'ready', on: true });
+  const sim = match.sim!, king = sim.king(0), dogs = (s: typeof sim) => s.units.filter((u) => u.alive && u.role === 'dog');
+  sim.add(0, 'playground', { x: king.x + 14, z: king.z + 14 });
+  for (let i = 0; i < (CFG.siege.pack.fresh + 2) * CFG.tick; i++) match.tick();
+  const foes = [0, 1, 2].map((i) => sim.add(1, 'knight', { x: king.x + 3, z: king.z + i - 1 }));
+  for (const f of foes) f.target = king;
+  for (let i = 0; i < 2 * CFG.tick; i++) match.tick();
+  assert.equal(dogs(sim).length, CFG.siege.pack.dogs);
+  const loaded = Room.restore(structuredClone(match.checkpoint()));
+  loaded.reconnectSolo(() => {});
+  for (let i = 0; i < 30 * CFG.tick; i++) { match.tick(); loaded.tick(); }
+  assert.ok(JSON.stringify(loaded.sim!.view(0)) === JSON.stringify(sim.view(0)));
+  assert.deepEqual(dogs(loaded.sim!).map((u) => [u.x, u.z, u.hp]), dogs(sim).map((u) => [u.x, u.z, u.hp]));
+});

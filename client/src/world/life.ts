@@ -2,16 +2,13 @@ import * as THREE from 'three';
 import { GRANARIES, HOUSE_OF, HAMLETS, HOMES, HOUSES, OPEN, bank, dist } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P, Side } from '../../../shared/types.ts';
-import type { Skin } from '../skins.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
+import { HOMESPUN, henParts } from './extras.ts';
 import { Geo } from './geo.ts';
 import { height } from './terrain.ts';
 
-const henBody = (c: string, tail: string) => { const g = new Geo(21); g.loft([[0, 0.34, -0.34, 0.05, 0.1], [0, 0.34, -0.2, 0.16, 0.18], [0, 0.33, 0.02, 0.2, 0.2], [0, 0.38, 0.18, 0.13, 0.17], [0, 0.5, 0.25, 0.08, 0.1]], 8, c, '#f6ecd8'); for (const k of [-1, 0, 1]) g.loft([[k * 0.03, 0.4, -0.28, 0.05, 0.05], [k * 0.08, 0.62, -0.42, 0.04, 0.07], [k * 0.1, 0.72, -0.5, 0.01]], 4, tail); for (const k of [-1, 1]) g.loft([[k * 0.17, 0.38, 0.1, 0.03, 0.08], [k * 0.2, 0.33, -0.08, 0.035, 0.11], [k * 0.16, 0.33, -0.25, 0.01, 0.03]], 5, tail); return g; };
-const henHead = (c: string) => { const g = new Geo(22); g.loft([[0, -0.06, -0.02, 0.07, 0.08], [0, 0.06, 0.01, 0.085, 0.09], [0, 0.14, 0.01, 0.05, 0.06]], 7, c); g.cone(0.03, 0.1, 4, '#e8a53a', 0, 0.05, 0.12, [Math.PI / 2, 0, 0]); for (let i = 0; i < 3; i++) g.ball(0.032, '#d8323c', 0, 0.17 - i * 0.012, 0.05 - i * 0.045, 0); g.ball(0.028, '#d8323c', 0, -0.03, 0.09, 0); for (const k of [-1, 1]) g.ball(0.014, '#17141c', k * 0.07, 0.08, 0.05); return g; };
-const henLeg = () => { const g = new Geo(23); g.cyl(0.014, 0.014, 0.18, 4, '#e0a040', 0, -0.09, 0); g.box(0.09, 0.015, 0.12, '#e0a040', 0, -0.18, 0.03); return g; };
 interface Hen { root: THREE.Group; hull: THREE.Object3D; head: THREE.Object3D; legs: THREE.Object3D[]; home: P; to: P; wait: number; v: number; step: number; peck: number; fear: number; fly?: number; side: typeof WILD; tint: number; ring: null; plain: true }
 
 /** The cat of the granary: it sleeps on the grass by the steps, and there is always one mouse that takes the risk. */
@@ -24,9 +21,8 @@ const catTail = (c: string[]) => new Geo(33).loft([[0, 0, 0, 0.05], [0, 0.03, -0
 const mouseBody = () => { const g = new Geo(34); g.loft([[0, 0.08, -0.14, 0.03], [0, 0.1, -0.05, 0.085], [0, 0.09, 0.08, 0.06], [0, 0.07, 0.17, 0.01]], 7, '#8d8a94', '#d8d4da'); for (const k of [-1, 1]) g.ball(0.04, '#d8a8a4', k * 0.05, 0.16, 0.06, 0); g.loft([[0, 0.06, -0.13, 0.012], [0.04, 0.04, -0.28, 0.01], [-0.02, 0.05, -0.42, 0.004]], 4, '#d8a8a4'); return g; };
 interface Cat { root: THREE.Group; hull: THREE.Object3D; head: THREE.Object3D; tail: THREE.Object3D; paws: THREE.Object3D; mouse: THREE.Group; home: P; up: number; awake: number; t: number; run: number; way: number; joy: number; seed: number }
 
-/** Plain clothes for people of a village that belongs to nobody. */
-const HOMESPUN: Skin = { name: 'Samodział', cloak: '#6f6a5c', main: '#8a7a58', dark: '#544a3a', trim: '#d8c8a0', roof: '#7a6a4a', ui: '#e8dcc0', band: 'hem' };
 interface Villager { fig: Figure; at: P; stops: { p: P; task: Task | null; face: number }[]; i: number; stay: number; hid: boolean; hamlet: number; pace: number }
+/** What a village feels now, if anything. */ export type Mood = { hamlet: number; task: Task } | null;
 
 /**
  * Hens in the yards, and two people in every village of the realm who sweep, fetch water, chat and go home when swords are drawn.
@@ -37,7 +33,7 @@ export class Life {
   constructor(yards: P[][]) {
     if (!OPEN) return;
     const flock = (c: P, n: number) => { for (let i = 0; i < n; i++) {
-      const white = i % 3 === 1, c1 = white ? '#efe6d4' : i % 3 ? '#b5733a' : '#8a5230', c2 = white ? '#d8ccb4' : '#5a3524', k = `hen${i % 3}`, root = new THREE.Group(), hull = new THREE.Object3D(), a = i * 2.1, p = { x: c.x + Math.cos(a) * 2, z: c.z + Math.sin(a) * 2 }; wildPart(wildGeo(`${k}b`, () => henBody(c1, c2)), hull); const head = wildPart(wildGeo(`${k}h`, () => henHead(c1)), hull, 0, 0.56, 0.27), legs = [-1, 1].map((s) => wildPart(wildGeo('henl', henLeg), hull, s * 0.08, 0.2, 0)); root.add(hull); root.scale.setScalar(1.35); root.position.set(p.x, height(p.x, p.z), p.z); root.rotation.y = a * 3;
+      const { root, hull, head, legs } = henParts(i), a = i * 2.1, p = { x: c.x + Math.cos(a) * 2, z: c.z + Math.sin(a) * 2 }; root.position.set(p.x, height(p.x, p.z), p.z); root.rotation.y = a * 3;
       const h: Hen = { root, hull, head, legs, home: { ...c }, to: { ...p }, wait: Math.random() * 4, v: 0, step: 0, peck: Math.random() * 6, fear: 0, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(h); this.hens.push(h);
     } };
     HAMLETS.forEach((h, i) => { const a = 1.1 + i; flock({ x: h.x + Math.cos(a) * 5.5, z: h.z + Math.sin(a) * 5.5 }, 3); }); HOMES.forEach((h) => flock({ x: h.x + 12, z: h.z + 4 }, 4));
@@ -62,7 +58,7 @@ export class Life {
         { p: mate, task: 'talk' as const, face: face(mate, h) },
         ...pickup(yards[k][1 + i]),
       ].filter(s => !blocked(s.p) && bank(s.p) > 1);
-      const fig = new Figure(WILD as unknown as Side, HOMESPUN); fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = (k + i * 2 + 1) % 4; fig.trade = 'none'; const v: Villager = { fig, at: { ...stops[0].p }, stops, i: Math.floor(Math.random() * stops.length), stay: 0, hid: false, hamlet: k, pace: 2 + i * 0.4 }; v.at = { ...stops[v.i].p }; fig.root.position.set(v.at.x, height(v.at.x, v.at.z), v.at.z); fig.show(); this.folk.push(v);
+      const fig = new Figure(WILD as unknown as Side, HOMESPUN); fig.role = 'peasant'; fig.own = true; fig.masked = false; fig.kind = (k + i * 2 + 1) % 4; fig.trade = 'none'; fig.plain = true; const v: Villager = { fig, at: { ...stops[0].p }, stops, i: Math.floor(Math.random() * stops.length), stay: 0, hid: false, hamlet: k, pace: 2 + i * 0.4 }; v.at = { ...stops[v.i].p }; fig.root.position.set(v.at.x, height(v.at.x, v.at.z), v.at.z); fig.show(); this.folk.push(v);
     } });
   }
   /** A touch of the hand: hens flutter off, a cat wakes up and purrs. */
@@ -86,7 +82,7 @@ export class Life {
   }
   dispose() { for (const h of this.hens) crowd.people.delete(h); for (const c of this.cats) for (const q of crowd.people) if (q.root === c.root || q.root === c.mouse) crowd.people.delete(q); for (const v of this.folk) v.fig.hide(); }
   /** `danger` tells whether swords are drawn near a village. */
-  update(dt: number, people: Iterable<P>, view: { x: number; z: number; d: number }, danger: (hamlet: number) => boolean) {
+  update(dt: number, people: Iterable<P>, view: { x: number; z: number; d: number }, danger: (hamlet: number) => boolean, mood: Mood = null) {
     const range = 40 + view.d * 0.9, close = view.d < 170, seen = (p: P) => close && Math.hypot(p.x - view.x, p.z - view.z) < range; let near: P[] | null = null;
     for (const h of this.hens) {
       const p = h.root.position; h.root.visible = view.d < 110 && seen(p); if (!h.root.visible) continue; near ??= [...people]; const f = near.find((q) => Math.abs(q.x - p.x) < 2.2 && Math.abs(q.z - p.z) < 2.2);
@@ -114,7 +110,7 @@ export class Life {
     for (const v of this.folk) {
       const f = v.fig, risk = danger(v.hamlet), home = v.stops[0], s = risk ? home : v.stops[v.i], dx = s.p.x - v.at.x, dz = s.p.z - v.at.z, d = Math.hypot(dx, dz), sp = d > 0.1 ? Math.min(risk ? 5.5 : v.pace, d * 3 + 0.5) : 0;
       if (d > 0.1) { const m = Math.min(d, sp * dt); v.at.x += (dx / d) * m; v.at.z += (dz / d) * m; f.heading = Math.atan2(dx, dz); v.stay = 5 + Math.random() * 11; f.task = null; if (v.hid && !risk) v.hid = false; }
-      else { f.heading = s.face; f.task = risk ? null : s.task; if (risk || (v.i === 0 && v.stay > 1)) v.hid = true; else v.hid = false; if (!risk && (v.stay -= dt) < 0) v.i = (v.i + 1 + Math.floor(Math.random() * (v.stops.length - 1))) % v.stops.length; }
+      else { f.heading = s.face; f.task = risk ? null : mood?.hamlet === v.hamlet && v.i ? mood.task : s.task; if (risk || (v.i === 0 && v.stay > 1)) v.hid = true; else v.hid = false; if (!risk && (v.stay -= dt) < 0) v.i = (v.i + 1 + Math.floor(Math.random() * (v.stops.length - 1))) % v.stops.length; }
       f.moving = sp; f.root.visible = seen(v.at) && !v.hid; if (!f.root.visible) continue; f.root.position.set(v.at.x, height(v.at.x, v.at.z), v.at.z); f.update(dt);
     }
   }

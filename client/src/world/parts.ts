@@ -110,7 +110,7 @@ export function gable(g: Geo, r: () => number, w: number, d: number, wall: numbe
 /** Window of a house with shutters, a cross and a box of flowers. */
 export function pane(g: Geo, l: Geo, r: () => number, paint: string, box = true) {
   const start = l.pos.length;
-  l.box(0.95, 1.05, 0.08, r() > 0.5 ? '#ffc266' : '#ffd58a', 0, 0, 0.03, undefined, 0); for (const s of [-1, 1]) { g.box(0.13, 1.25, 0.18, C.timberDark, s * 0.53, 0, 0.07); g.box(1.2, 0.13, 0.18, C.timberDark, 0, s * 0.58, 0.07); g.at(s * 0.86, 0, 0.08, s * 0.25, () => { g.box(0.52, 1.16, 0.07, paint, 0, 0, 0.02, undefined, 0.06); for (const y of [-0.36, 0.36]) g.box(0.46, 0.08, 0.05, C.timberDark, 0, y, 0.07); }); } g.box(0.07, 1.05, 0.12, C.timberDark, 0, 0, 0.07); g.box(0.95, 0.07, 0.12, C.timberDark, 0, 0.08, 0.07);
+  const glass = () => l.box(0.95, 1.05, 0.08, r() > 0.5 ? '#ffc266' : '#ffd58a', 0, 0, 0.03, undefined, 0); if (l === g) g.shine(glass); else glass(); for (const s of [-1, 1]) { g.box(0.13, 1.25, 0.18, C.timberDark, s * 0.53, 0, 0.07); g.box(1.2, 0.13, 0.18, C.timberDark, 0, s * 0.58, 0.07); g.at(s * 0.86, 0, 0.08, s * 0.25, () => { g.box(0.52, 1.16, 0.07, paint, 0, 0, 0.02, undefined, 0.06); for (const y of [-0.36, 0.36]) g.box(0.46, 0.08, 0.05, C.timberDark, 0, y, 0.07); }); } g.box(0.07, 1.05, 0.12, C.timberDark, 0, 0, 0.07); g.box(0.95, 0.07, 0.12, C.timberDark, 0, 0.08, 0.07);
   if (OPEN && g === l) g.underLedge(start, 0.53, 1.12, 0.36);
   if (box) { g.box(1.2, 0.22, 0.32, C.timber, 0, -0.76, 0.22); for (let i = 0; i < 6; i++) { g.lump(0.14, '#5f8a4a', -0.48 + i * 0.19, -0.6, 0.24, 0.2, 0); g.ball(0.07, ['#d8586a', '#f0c04a', '#f3ead8'][Math.floor(r() * 3)], -0.45 + i * 0.18, -0.48, 0.28 + r() * 0.08); } }
 }

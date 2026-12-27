@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import type { Blow, Role, Side } from '../../shared/types.ts';
 import { dress } from './skins.ts';
 import { Figure } from './world/figure.ts';
-import { Piece } from './world/fort.ts';
 import { duty, toolOf, type Hand } from './world/trades.ts';
 import type { TowerView } from '../../shared/types.ts';
 import { Rider } from './world/rider.ts';
 import { Beast, KIND, WILD, animal, caught } from './world/beasts.ts';
+import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
+import { Bird } from './world/birds.ts';
+import { Piece } from './world/fort.ts';
 import { crowd } from './world/crowd.ts';
 import { U, Geo, solidMat, wear } from './world/geo.ts';
 import { CASTLES, HAMLETS, HOUSES } from '../../shared/map.ts';
@@ -55,6 +57,11 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
   ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge'] as const).map((m) => [m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
+  dogs: () => { row(['stand', 'sit', 'lie', 'sleep', 'belly', 'dig', 'bark', 'bow', 'sniff', 'sulk', 'shake', 'beg', 'scratch', 'stretch'] as Trick[], 2, (t, x) => { const i = Math.round(x / 2 + 6.5), q = new Dachshund(COATS[i % 4], 1.25, { side: WILD, plain: true, collar: '#4a9a8a' }); q.trick = t; q.root.position.set((i % 7 - 3) * 2.2, 0, i < 7 ? -1.6 : 1.4); q.face(0.8); q.show(); live.push(q); }); return [0.7, 15, 0.3]; },
+  pack: () => { row([0, 1, 2, 3, 4, 5, 6], 2.3, (i, x) => { const q = defender(0, i); q.root.position.set(x, 0, 0); q.face(1.1); q.show(); if (i === 1) q.moving = 2; if (i === 2) q.moving = 7; if (i === 3) q.mode = 'fight'; if (i === 4) q.mode = 'work'; if (i === 5) q.surface(); if (i === 6) q.fall = 0; live.push(q); }); return [0.7, 15, 0.25]; },
+  yard: () => { const p = new Piece(0, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([4, 0]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
+  ward: () => { const p = new Piece(1, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([1, 3]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
+  birds: () => { row([0, 1, 2, 0, 1, 2], 1.1, (k, x) => { const q = new Bird(k, 3), i = Math.round(x / 1.1 + 2.5); q.root.position.set(x, 1, 0); q.root.rotation.y = 0.7; q.show(); live.push({ root: q.root, update: (dt) => { if (i < 3) q.sit(dt, performance.now() / 1000); else q.fly(dt, i === 5 ? -2 : 2); }, hide: () => q.hide() }); }); return [0.5, 7, 1]; },
   trees: () => { row(TREES, 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
@@ -67,7 +74,7 @@ function show(name: string) { for (const q of live) q.hide?.(); live = []; stand
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
-const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
+const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
 for (const k of Object.keys(VIEWS)) add(k, () => show(k));
 add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.moving = q.moving ? 0 : q instanceof Rider ? 9 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });

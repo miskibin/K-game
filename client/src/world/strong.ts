@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { HOMES, HOUSES, PACKS, type Biome, biomeAt } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, Role, Side } from '../../../shared/types.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
-import { house, type Built } from './buildings.ts';
+import { campfire, house, type Built } from './buildings.ts';
 import { crowd } from './crowd.ts';
-import { C, Geo, WORN, glowMat, rng, solidMat } from './geo.ts';
+import { gustAt } from './breeze.ts';
+import { PLANK_AT, plankGeo } from './playground.ts';
+import { C, Geo, WORN, lights, rng, solidMat } from './geo.ts';
 import { flag, cloth, door, gable, ivy, furrow, masonry, pane, slit, soil } from './parts.ts';
 import { height } from './terrain.ts';
 import { LAND } from './theme.ts';
@@ -436,6 +438,7 @@ export interface Moving { geo: (side: Side) => Geo; at: [number, number, number]
 /** Where the cart is: `p` runs from 0 to 1 over a round. It only turns back when the round is done. */
 const trolley = (o: THREE.Object3D, t: number, busy: boolean) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.p ??= 0; if (busy || d.p > 0) d.p += k / 15; if (d.p >= 1) d.p = 0; const s = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }, p = d.p; return 2.7 - 3.5 * (s((p - 0.18) / 0.22) - s((p - 0.6) / 0.24)); };
 export const MOVING: Partial<Record<string, Moving[]>> = {
+  playground: [{ geo: plankGeo, at: PLANK_AT, turn: 0, move: () => { /* the pups do that */ } }],
   ...militaryMotion,
   ...civicMotion,
   mill: [{ geo: sails, at: [0, 5.75, 1.72], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 1.15 : 0.16) - (d.v ?? 0)) * Math.min(1, k * 0.8); o.rotation.z -= d.v * k; } },
@@ -443,7 +446,7 @@ export const MOVING: Partial<Record<string, Moving[]>> = {
     { geo: () => { const g = new Geo(78); g.cyl(0.86, 0.9, 0.3, 14, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (let i = 0; i < 6; i++) g.box(0.08, 0.05, 0.5, '#8d91a2', Math.sin(i * 1.047) * 0.55, 0.16, Math.cos(i * 1.047) * 0.55, [0, i * 1.047, 0]); g.cyl(0.18, 0.18, 0.34, 8, '#3a2f2c', 0, 0.02, 0); return g; }, at: [1.95, 0.56, 2.9], turn: 0, move: (o, t, busy) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; d.v = (d.v ?? 0) + ((busy ? 2.4 : 0.1) - (d.v ?? 0)) * Math.min(1, k * 0.9); o.rotation.y += d.v * k; } },
     { geo: () => new Geo(79).lump(0.62, '#f8f4ea', 0, 0, 0, 0.12, 2, 0.6, 0.02), at: [-1.85, 0.42, 3.1], turn: 0, move: (o, _t, _b, kick, given) => { const s = o.scale.y + ((0.55 + given * 0.14) - kick * 0.12 - o.scale.y) * 0.12; o.scale.set(0.8 + s * 0.2, s, 0.72 + s * 0.12); } }],
   quarry: [{ geo: () => { const g = new Geo(72); g.box(0.06, 2.6, 0.06, '#c0a67c', 0, 1.65, 0); g.box(0.9, 0.7, 0.8, '#b4b7c3', 0, 0, 0, undefined, 0.05); for (const q of [-0.3, 0.3]) g.box(0.06, 0.8, 0.86, '#c0a67c', q, 0, 0); return g; }, at: [-2.79, 1.95, 3.32], turn: -0.5, move: (o, t, busy) => { o.position.y = 1.75 + (busy ? Math.sin(t * 0.7) * 0.75 : -1); o.rotation.y = -0.5 + Math.sin(t * 0.5) * 0.5; o.scale.y = 1; } }],
-  barracks: [{ geo: (side) => { const g = new Geo(73), s = WORN[side], n = 5; for (let i = 0; i < n; i++) { const x = i * 0.48, z = Math.sin(i * 1.3) * 0.1, z2 = Math.sin((i + 1) * 1.3) * 0.1, h = 0.62 - i * 0.03; for (const f of [1, -1]) { const a = [x, h, z], b = [x, -h, z], c = [x + 0.48, -h + 0.03, z2], d = [x + 0.48, h - 0.03, z2]; if (f > 0) g.quad(b, c, d, a, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); else g.quad(a, d, c, b, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); } } return g; }, at: [5.5, 4.75, -1], turn: 0, move: (o, t) => { o.rotation.y = Math.sin(t * 1.7) * 0.22 + Math.sin(t * 3.9) * 0.08; o.scale.x = 1 + Math.sin(t * 5.2) * 0.035; } },
+  barracks: [{ geo: (side) => { const g = new Geo(73), s = WORN[side], n = 5; for (let i = 0; i < n; i++) { const x = i * 0.48, z = Math.sin(i * 1.3) * 0.1, z2 = Math.sin((i + 1) * 1.3) * 0.1, h = 0.62 - i * 0.03; for (const f of [1, -1]) { const a = [x, h, z], b = [x, -h, z], c = [x + 0.48, -h + 0.03, z2], d = [x + 0.48, h - 0.03, z2]; if (f > 0) g.quad(b, c, d, a, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); else g.quad(a, d, c, b, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); } } return g; }, at: [5.5, 4.75, -1], turn: 0, move: (o, t) => { const g = gustAt(o.matrixWorld.elements[12], o.matrixWorld.elements[14]); o.rotation.y = (Math.sin(t * 1.7) * 0.22 + Math.sin(t * 3.9) * 0.08) * (1 - g * 0.75) + Math.sin(t * 19) * 0.05 * g; o.scale.x = 1 + Math.sin(t * 5.2) * 0.035 * (1 - g) + g * 0.06; } },
     // Two men of straw on a post. A blow knocks them back, and they swing until they are still.
     ...[1.7, 5.5].map((z): Moving => ({ geo: (side) => { const g = new Geo(82), s = WORN[side]; g.box(0.17, 2.1, 0.17, C.timberDark, 0, 0.95, 0); g.box(0.14, 0.14, 1.7, C.timberDark, 0, 1.45, 0); g.loft([[0, 0.6, 0, 0.27, 0.3], [0, 1.15, 0, 0.34, 0.42], [0, 1.65, 0, 0.24, 0.32]], 8, '#d2b06a'); for (const y of [0.85, 1.4]) g.cyl(0.36, 0.36, 0.07, 8, '#8a5a34', 0, y, 0); g.ball(0.27, '#dcbf7e', 0, 1.98, 0, 1); g.cone(0.34, 0.3, 8, '#8f93a2', 0, 2.25, 0); g.cyl(0.42, 0.42, 0.1, 11, s.main, 0.32, 1.2, -0.62, [0, 0, Math.PI / 2]); g.ball(0.1, C.gold, 0.4, 1.2, -0.62, 1); for (let i = 0; i < 6; i++) g.box(0.03, 0.3, 0.03, '#e0c27c', Math.cos(i) * 0.2, 0.5, Math.sin(i) * 0.24, [Math.sin(i) * 0.4, 0, Math.cos(i) * 0.4]); return g; }, at: [-4.1, 0.1, z], turn: 0, move: (o, t, _b, kick) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; if (kick > 0.95 && !d.hit) { d.v = (d.v ?? 0) + 3.4; d.hit = true; } if (kick < 0.5) d.hit = false; d.v = ((d.v ?? 0) - (d.a ?? 0) * 120 * k) * Math.exp(-3.4 * k); d.a = (d.a ?? 0) + d.v * k; o.scale.setScalar(1.18); o.rotation.z = d.a; } })),
     // The arrow in flight. It stays in the butt until the next one leaves the string.
@@ -487,13 +490,13 @@ const rubble = (seed: number, tones: string[]) => { const g = new Geo(seed), r =
 export class Stands {
   group = new THREE.Group(); private all: { whole: THREE.Group; ruin: THREE.Mesh; smoke: THREE.Vector3[]; high: number[]; down: boolean; t: number; hp: number }[] = [];
   constructor(out: Built) {
-    const mat = solidMat(), glow = glowMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: THREE.BufferGeometry | null, smoke: THREE.Vector3[], tones: string[], i: number) => {
-      const whole = new THREE.Group(), m = new THREE.Mesh(body, mat), ruin = new THREE.Mesh(rubble(90 + i, tones).build(), mat); m.castShadow = m.receiveShadow = ruin.castShadow = ruin.receiveShadow = true; whole.add(m); if (light) whole.add(new THREE.Mesh(light, glow)); ruin.position.set(x, height(x, z), z); ruin.visible = false; this.group.add(whole, ruin); this.all.push({ whole, ruin, smoke, high: smoke.map((p) => p.y), down: false, t: 9, hp: 1 });
+    const mat = solidMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: Geo | null, smoke: THREE.Vector3[], tones: string[], i: number) => {
+      const whole = new THREE.Group(), m = new THREE.Mesh(body, mat), ruin = new THREE.Mesh(rubble(90 + i, tones).build(), mat); m.castShadow = m.receiveShadow = ruin.castShadow = ruin.receiveShadow = true; whole.add(m); if (light) whole.add(lights(light)); ruin.position.set(x, height(x, z), z); ruin.visible = false; this.group.add(whole, ruin); this.all.push({ whole, ruin, smoke, high: smoke.map((p) => p.y), down: false, t: 9, hp: 1 });
     };
-    HOUSES.forEach((h, i) => { const g = new Geo(40 + i), l = new Geo(2), own: Built = { ...out, chimneys: [], glows: [] }; house(own, g, l, h, i); out.chimneys.push(...own.chimneys); add(h.x, h.z, g.ground(0.62, 2.6).build(), l.build(), own.chimneys, [C.stone, C.stoneDark, '#8a6a50'], i); });
+    HOUSES.forEach((h, i) => { const g = new Geo(40 + i), l = new Geo(2), own: Built = { ...out, chimneys: [], glows: [] }; house(own, g, l, h, i); out.chimneys.push(...own.chimneys); add(h.x, h.z, g.ground(0.62, 2.6).build(), l, own.chimneys, [C.stone, C.stoneDark, '#8a6a50'], i); });
     PACKS.forEach((p, i) => { const g = new Geo(1), rock = LAND[biomeAt(p)].rock; void g; const b = lairGeo(rock).build(); b.translate(p.x, height(p.x, p.z) - 0.1, p.z); add(p.x, p.z, b, null, [], [rock, C.stoneDark], 40 + i); });
     // The fire where people without work meet.
-    HOMES.forEach((p, i) => { const g = new Geo(58), l = new Geo(3), z = p.z + 3, y = height(p.x, z); g.at(p.x, y, z, 0, () => { for (let k = 0; k < 9; k++) g.lump(0.3, k % 2 ? C.stone : C.stoneLight, Math.cos(k * 0.698) * 1.05, 0.12, Math.sin(k * 0.698) * 1.05, 0.2, 1, 0.75); g.cyl(0.95, 0.95, 0.06, 10, '#2f2724', 0, 0.05, 0); for (let k = 0; k < 5; k++) g.at(0, 0.3, 0, k * 1.257, () => g.cyl(0.13, 0.13, 1.5, 6, '#5f4433', 0, 0.1, 0.25, [Math.PI / 2 - 0.5, 0, 0])); for (const a of [0.5, 2.6, 4.4]) g.at(Math.cos(a) * 2.6, 0.26, Math.sin(a) * 2.6, -a, () => g.cyl(0.26, 0.26, 1.7, 7, '#7a553c', 0, 0, 0, [Math.PI / 2, 0, 0])); }); void l; const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; this.group.add(m); out.flames.push(new THREE.Vector3(p.x, y + 0.35, z)); out.glows.push({ x: p.x, y: 0, z, r: 5.5, color: '#ff9a4a', k: 0.6 }); });
+    HOMES.forEach((p) => this.group.add(campfire(out, { x: p.x, z: p.z + 3 })));
   }
   hp(i: number) { return this.all[i]?.hp ?? 1; }
   /** Sets the health of one of them; returns true when it has just fallen. */

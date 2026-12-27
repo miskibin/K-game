@@ -3,13 +3,13 @@ import { keepHip, keepSpire } from './roofs.ts';
 import * as THREE from 'three';
 import { themeOf, type Build } from './villages.ts';
 import { MAP, OPEN, ISLE, CASTLES, CASTLE_SCALE, HOMES, HOME_R, HOUSE_OF, HOUSES, LAMPS, RUINS, GATES, FIELDS, HAMLETS, VILLAGE_R, bank, biomeAt, dist, type Biome, type House } from '../../../shared/map.ts';
-import { C, Geo, ROOF, duskify, glowMat, rng, solidMat } from './geo.ts';
+import { C, Geo, ROOF, duskify, lights, rng, solidMat } from './geo.ts';
 import { cloth, door, gable, hip, ivy, masonry, pane, slit, spire } from './parts.ts';
 import { regionalKeep } from './architecture.ts';
 import { height } from './terrain.ts';
 
-export interface Glow { x: number; y: number; z: number; r: number; color: string; k: number; lamp?: number }
-export interface Built { group: THREE.Group; flames: THREE.Vector3[]; chimneys: THREE.Vector3[]; glows: Glow[]; wheels: THREE.Object3D[]; banners: THREE.Mesh[]; lampHeads: THREE.Mesh[] }
+export interface Glow { x: number; y: number; z: number; r: number; color: string; k: number; lamp?: number; /** Shines only in the evening. */ dusk?: boolean }
+export interface Built { group: THREE.Group; flames: THREE.Vector3[]; chimneys: THREE.Vector3[]; glows: Glow[]; wheels: THREE.Object3D[]; banners: THREE.Mesh[]; lampHeads: THREE.Mesh[]; /** Flames that are lit only in the evening. */ torches: Set<THREE.Vector3>; /** Campfires. */ fires: { x: number; z: number }[] }
 
 function tower(g: Geo, r: () => number, x: number, z: number, h: number, w: number) {
   g.at(x, 0, z, 0, () => {
@@ -81,13 +81,13 @@ export function castle(out: Built, side: number) {
   }
   const torch = (px: number, py: number, pz: number, ground = true) => {
     g.cyl(0.32, 0.16, 0.42, 7, '#2a2733', px, py, pz); g.cyl(0.36, 0.36, 0.07, 7, '#4a4654', px, py + 0.2, pz); g.cyl(0.06, 0.05, 0.9, 6, C.timberDark, px, py - 0.55, pz); g.box(0.09, 0.09, 0.5, '#2a2733', px, py - 0.45, pz - 0.22);
-    const p = new THREE.Vector3(px, py + 0.25, pz).applyMatrix4(root.matrixWorld); out.flames.push(p);
-    if (ground) out.glows.push({ x: p.x, y: 0, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55 });
+    const p = new THREE.Vector3(px, py + 0.25, pz).applyMatrix4(root.matrixWorld); out.flames.push(p); out.torches.add(p);
+    if (ground) out.glows.push({ x: p.x, y: 0, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55, dusk: true });
   };
   torch(-1.9, 3, -1.4); torch(1.9, 3, -1.4); if (!bare) { torch(-3.6, 3.4, T + 1.5); torch(3.6, 3.4, T + 1.5); torch(-T, 9.9, T, false); torch(T, 9.9, -T, false); }
   const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), solidMat()); mesh.castShadow = mesh.receiveShadow = true;
   const flags = new THREE.Mesh(bg.build(), solidMat()); flags.castShadow = true; out.banners.push(flags);
-  root.add(mesh, flags, new THREE.Mesh(l.build(), glowMat())); out.group.add(root);
+  root.add(mesh, flags, lights(l)); out.group.add(root);
 }
 
 export function keg(g: Geo, x: number, y: number, z: number, s = 1) { g.at(x, y, z, x, () => { g.loft([[0, 0, 0, 0.36], [0, 0.35, 0, 0.45], [0, 0.72, 0, 0.45], [0, 1.08, 0, 0.36]], 9, C.timber, undefined, 0.12); g.cyl(0.34, 0.34, 0.04, 9, '#8a6a50', 0, 1.09, 0); for (const q of [0.22, 0.86]) g.cyl(0.445, 0.445, 0.08, 9, '#3f4250', 0, q, 0); }, s); }
@@ -208,7 +208,7 @@ function cottage(out: Built, g: Geo, l: Geo, h: House, i: number) {
     if (i % 2 && land !== 'snow' && land !== 'desert') g.at(0, 0, 0, Math.PI / 2, () => ivy(g, r, -d * 0.2, 0.5, w, 2.2, 3.2, land === 'autumn' ? '#a0523c' : '#5f7f45'));
     out.chimneys.push(local(h, cx, y0 + ch + 0.9, -d * 0.3));
   }));
-  const front = local(h, h.w * 0.15, 0, h.d / 2 + 2.2); out.glows.push({ x: front.x, y: 0, z: front.z, r: 4, color: '#ff9c50', k: 0.42 });
+  const front = local(h, h.w * 0.15, 0, h.d / 2 + 2.2); out.glows.push({ x: front.x, y: 0, z: front.z, r: 4, color: '#ff9c50', k: 0.42, dusk: true });
 }
 function mill(out: Built, h: House) {
   const y0 = height(h.x, h.z) - 0.1;
@@ -283,14 +283,14 @@ export function buildVillages(): { group: THREE.Group; cloth: THREE.MeshLambertM
 }
 
 export function buildBuildings(): Built {
-  const out: Built = { group: new THREE.Group(), flames: [], chimneys: [], glows: [], wheels: [], banners: [], lampHeads: [] };
+  const out: Built = { group: new THREE.Group(), flames: [], chimneys: [], glows: [], wheels: [], banners: [], lampHeads: [], torches: new Set(), fires: [] };
   CASTLES.forEach((_, i) => castle(out, i));
   // Houses of the realm can fall one by one, so `Stands` keeps each as a model of its own.
   const parts = CASTLES.length; if (!OPEN) for (let part = 0; part < parts; part++) {
     const g = new Geo(40 + part), l = new Geo(2);
     HOUSES.slice(Math.floor((part * HOUSES.length) / parts), Math.floor(((part + 1) * HOUSES.length) / parts)).forEach((h, i) => house(out, g, l, h, i));
     if (parts === 2) props(out, g, part); pennants(g, part);
-    const m = new THREE.Mesh(g.ground(0.62, 2.6).build(), solidMat()); m.castShadow = m.receiveShadow = true; out.group.add(m, new THREE.Mesh(l.build(), glowMat()));
+    const m = new THREE.Mesh(g.ground(0.62, 2.6).build(), solidMat()); m.castShadow = m.receiveShadow = true; out.group.add(m, lights(l));
   }
   // Lamps: post and lantern. Heads are separate so that they can go out.
   const post = new Geo(6);
@@ -298,10 +298,16 @@ export function buildBuildings(): Built {
     if (HAMLETS.some((h) => dist(h, p) < 11)) return;
     const y = height(p.x, p.z);
     post.at(p.x, y, p.z, i * 1.3, () => { post.box(0.24, 3.5, 0.24, C.timberDark, 0, 1.75, 0); post.box(1.2, 0.18, 0.18, C.timberDark, 0.45, 3.35, 0); post.box(0.7, 0.14, 0.14, C.timberDark, 0.3, 2.95, 0, [0, 0, 0.8]); post.box(0.62, 0.12, 0.62, '#2a2733', 0.95, 3.05, 0); post.box(0.5, 0.1, 0.5, '#2a2733', 0.95, 2.35, 0); });
-    const h = new THREE.Mesh(new Geo(i).box(0.42, 0.6, 0.42, '#ffcf7d', 0, 0, 0, undefined, 0).build(), glowMat());
+    const h = new THREE.Mesh(new Geo(i).box(0.42, 0.6, 0.42, '#ffcf7d', 0, 0, 0, undefined, 0).build(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }));
     h.position.set(p.x + Math.cos(i * 1.3) * 0.95, y + 2.7, p.z - Math.sin(i * 1.3) * 0.95); out.group.add(h); out.lampHeads.push(h);
-    out.glows.push({ x: h.position.x, y: 0, z: h.position.z, r: 4.2, color: '#ffae58', k: 0.6, lamp: out.lampHeads.length - 1 });
+    out.glows.push({ x: h.position.x, y: 0, z: h.position.z, r: 4.2, color: '#ffae58', k: 0.6, lamp: out.lampHeads.length - 1, dusk: true });
   });
   const pm = new THREE.Mesh(post.build(), solidMat()); pm.castShadow = true; out.group.add(pm);
   return out;
+}
+
+/** A ring of stones, burning logs and three trunks to sit on. */
+export function campfire(out: Built, p: { x: number; z: number }) {
+  const g = new Geo(58), y = height(p.x, p.z); g.at(p.x, y, p.z, 0, () => { for (let k = 0; k < 9; k++) g.lump(0.3, k % 2 ? C.stone : C.stoneLight, Math.cos(k * 0.698) * 1.05, 0.12, Math.sin(k * 0.698) * 1.05, 0.2, 1, 0.75); g.cyl(0.95, 0.95, 0.06, 10, '#2f2724', 0, 0.05, 0); for (let k = 0; k < 5; k++) g.at(0, 0.3, 0, k * 1.257, () => g.cyl(0.13, 0.13, 1.5, 6, '#5f4433', 0, 0.1, 0.25, [Math.PI / 2 - 0.5, 0, 0])); for (const a of [0.5, 2.6, 4.4]) g.at(Math.cos(a) * 2.6, 0.26, Math.sin(a) * 2.6, -a, () => g.cyl(0.26, 0.26, 1.7, 7, '#7a553c', 0, 0, 0, [Math.PI / 2, 0, 0])); });
+  const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true; out.fires.push({ x: p.x, z: p.z }); out.flames.push(new THREE.Vector3(p.x, y + 0.35, p.z)); out.glows.push({ x: p.x, y: 0, z: p.z, r: 5.5, color: '#ff9a4a', k: 0.6 }); return m;
 }

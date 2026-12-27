@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { FORESTS } from '../../../shared/map.ts';
+import { FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
+import { blocked } from '../../../shared/path.ts';
+import { WATER } from './details.ts';
 import type { P, Print, Side } from '../../../shared/types.ts';
 import type { Built, Glow } from './buildings.ts';
-import { Geo, TEAM, U, duskify, radialTexture, rng } from './geo.ts';
+import { gustAt } from './breeze.ts';
+import { Geo, TEAM, U, duskify, litAt, radialTexture, rng } from './geo.ts';
 import { height, standY } from './terrain.ts';
 
 type Shot = { target?: P & { lift: number } | null; land?: () => void };
@@ -26,8 +29,6 @@ export class Effects {
   hearths: THREE.Vector3[] = [];
   private glow: THREE.InstancedMesh; private glows: Glow[];
   private prints: THREE.InstancedMesh; private pInfo: THREE.InstancedBufferAttribute; private list: { p: Print; born: number }[] = [];
-  private birds: { m: THREE.Mesh; v: THREE.Vector3; t: number; w: number }[] = [];
-  private birdMat = new THREE.MeshBasicMaterial({ color: '#d9d4ea', side: THREE.DoubleSide });
   /** Finished effects are kept and used again: making and dropping materials in a fight stalls the picture. */
   private pool = new Map<string, THREE.Mesh[]>();
   private take(kind: string, make: () => THREE.Mesh) { const m = this.pool.get(kind)?.pop() ?? make(); if (!m.parent) this.group.add(m); m.visible = true; m.userData.kind = kind; return m; }
@@ -71,13 +72,14 @@ export class Effects {
     this.prints.count = 0; this.prints.frustumCulled = false; this.prints.renderOrder = 2; this.group.add(this.prints);
     this.chips.frustumCulled = false; this.chips.renderOrder = 8; this.chips.setColorAt(0, this.c.set('#ffffff')); this.chips.count = 0; this.group.add(this.chips);
     this.arrows.frustumCulled = false; this.arrows.renderOrder = 8; this.arrows.count = 0; this.group.add(this.arrows);
-    // Fireflies.
-    const n = 340, fp = new Float32Array(n * 3), fs = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const f = FORESTS[i % FORESTS.length], a = r() * 6.28, q = f.r * (0.5 + r() * 1.1), x = f.x + Math.cos(a) * q, z = f.z + Math.sin(a) * q; fp.set([x, height(x, z) + 0.7 + r() * 2.6, z], i * 3); fs[i] = r() * 50; }
+    // Fireflies: small swarms over the meadows and along the water, at night only.
+    const n = 720, fp = new Float32Array(n * 3), fs = new Float32Array(n);
+    const wet: { x: number; z: number }[] = [], dry: typeof wet = []; for (let i = 0; i < 9000 && (wet.length < 26 || dry.length < 34); i++) { const p = { x: (r() - 0.5) * (W - 30), z: (r() - 0.5) * (H - 30) }, b = bank(p), land = biomeAt(p); if (land === 'snow' || land === 'desert') continue; if (b < 1 && b > -4.5) { if (wet.length < 26) wet.push(p); } else if (b > 4 && forestAt(p) < 0 && !blocked(p) && dry.length < 34) dry.push(p); }
+    const pools = [...wet, ...dry]; for (let i = 0; i < n; i++) { const f = pools[i % pools.length] ?? HOMES[0], a = r() * 6.28, q = 7 * Math.sqrt(r()), x = f.x + Math.cos(a) * q, z = f.z + Math.sin(a) * q; fp.set([x, Math.max(WATER, height(x, z)) + 0.6 + r() * 2.2, z], i * 3); fs[i] = r() * 50; }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aS', new THREE.BufferAttribute(fs, 1));
     const flies = new THREE.Points(fg, new THREE.ShaderMaterial({
       uniforms: { ...U, uPx: { value: 900 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */ `attribute float aS; uniform float uTime, uPx; varying float vA; void main() { vec3 p = position + vec3(sin(uTime * 0.5 + aS) * 1.3, sin(uTime * 0.8 + aS * 2.0) * 0.5, cos(uTime * 0.4 + aS) * 1.3); vA = pow(max(0.0, sin(uTime * 1.2 + aS * 3.0)), 2.0); vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(uPx * 0.6 / -v.z, 2.0, 12.0); }`,
+      vertexShader: /* glsl */ `attribute float aS; uniform float uTime, uPx, uDusk; varying float vA; void main() { vec3 p = position + vec3(sin(uTime * 0.5 + aS) * 1.3, sin(uTime * 0.8 + aS * 2.0) * 0.5, cos(uTime * 0.4 + aS) * 1.3); vA = pow(max(0.0, sin(uTime * 1.2 + aS * 3.0)), 2.0) * smoothstep(0.5, 0.78, uDusk + fract(aS) * 0.1); vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(uPx * 0.6 / -v.z, 2.0, 12.0); }`,
       fragmentShader: /* glsl */ `varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.92, 1.0, 0.42) * vA, smoothstep(0.5, 0.0, d) * vA); }`,
     }));
     flies.frustumCulled = false; flies.renderOrder = 7; this.group.add(flies);
@@ -159,10 +161,6 @@ export class Effects {
     const m = this.take('bomb', () => new THREE.Mesh(bombGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))), wait = sec * 0.4, a = new THREE.Vector3(fx, standY(fx, fz) + 2.6 + this.lift(fx, fz), fz), b = new THREE.Vector3(x, standY(x, z) + 0.4 + this.lift(x, z), z);
     m.position.copy(a); m.visible = false; m.renderOrder = 8; this.shots.push({ m, a, b, t: -wait, life: sec - wait, arc: 3.4 });
   }
-  flock(x: number, z: number, n = 13) {
-    const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, 0.75, 0.12, -0.12, 0, 0, -0.18, 0, 0, 0.3, 0, 0, -0.18, -0.75, 0.12, -0.12], 3));
-    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(wing, this.birdMat), a = Math.random() * 6.28; m.position.set(x + (Math.random() - 0.5) * 5, 3 + Math.random() * 2, z + (Math.random() - 0.5) * 5); const v = new THREE.Vector3(Math.cos(a) * 4, 4.5 + Math.random() * 3, Math.sin(a) * 4 - 2); m.rotation.y = Math.atan2(v.x, v.z); m.renderOrder = 8; this.group.add(m); this.birds.push({ m, v, t: -i * 0.05, w: 14 + Math.random() * 6 }); }
-  }
   private ember = new THREE.Color('#ff9a3c').multiplyScalar(1.5);
   /** Sparks fly on from the blow, away from whoever struck it. */
   sparks(fx: number, fz: number, x: number, z: number, color: string, n: number) {
@@ -181,15 +179,16 @@ export class Effects {
   update(dt: number, zoom: number) {
     this.settle(dt);
     const t = U.uTime.value, d = this.d, cols = ['#ff6a2a', '#ffab3d', '#ffe9a0'];
-    this.flameAt.forEach((p, i) => { for (let k = 0; k < 3; k++) { const s = [1, 0.7, 0.4][k], f = 0.85 + Math.sin(t * (9 + k * 3) + i * 2.1 + k) * 0.16; d.position.set(p.x + Math.sin(t * 7 + i) * 0.04, p.y, p.z + (k ? 0.05 * k : 0)); d.scale.set(s, s * f * 1.15, s); d.rotation.set(Math.sin(t * 5 + i + k) * 0.1, t * 0.7 + k, Math.cos(t * 6 + i) * 0.1); d.updateMatrix(); this.flames.setMatrixAt(i * 3 + k, d.matrix); if (this.dye > 0) this.flames.setColorAt(i * 3 + k, this.c.set(cols[k])); } });
+    this.flameAt.forEach((p, i) => { const lit = this.built.torches.has(p) ? litAt(p.x, p.z) : 1, blow = gustAt(p.x, p.z); for (let k = 0; k < 3; k++) { const s = [1, 0.7, 0.4][k] * lit, f = 0.85 + Math.sin(t * (9 + k * 3) + i * 2.1 + k) * 0.16; d.position.set(p.x + Math.sin(t * 7 + i) * 0.04, p.y, p.z + (k ? 0.05 * k : 0)); d.scale.set(s, s * f * 1.15, s); d.rotation.set(Math.sin(t * 5 + i + k) * 0.1, blow ? 0 : t * 0.7 + k, Math.cos(t * 6 + i) * 0.1 - blow * (0.6 + Math.sin(t * 23 + i) * 0.15)); d.updateMatrix(); this.flames.setMatrixAt(i * 3 + k, d.matrix); if (this.dye > 0) this.flames.setColorAt(i * 3 + k, this.c.set(cols[k])); } });
     this.dye--; this.flames.instanceMatrix.needsUpdate = true; if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
     const fires = this.hearths.length ? [...this.chimneys, ...this.hearths.slice(0, this.spare)] : this.chimneys; this.smoke.count = fires.length * 6;
     fires.forEach((p, i) => { for (let k = 0; k < 6; k++) { const a = (t * 0.13 + k / 6 + i * 0.17) % 1, s = Math.sin(Math.PI * Math.min(1, a * 1.15)) * (0.55 + a * 1.5); d.position.set(p.x + a * a * 2.4 + Math.sin(t * 0.6 + k * 2 + i) * 0.25 * a, p.y + a * 5.2, p.z + Math.cos(k * 3 + i) * 0.3 * a); d.rotation.set(k, t * 0.2 + k, 0); d.scale.setScalar(Math.max(0.001, s)); d.updateMatrix(); this.smoke.setMatrixAt(i * 6 + k, d.matrix); } });
     this.smoke.instanceMatrix.needsUpdate = true;
-    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
+    this.glows.forEach((g, i) => { this.glow.setColorAt(i, this.c.set(g.color).multiplyScalar(g.k * (g.dusk ? litAt(g.x, g.z) * (g.lamp === undefined ? 1 : 1.25) : 1) * (0.62 + 0.5 * U.uDusk.value) * (0.94 + Math.sin(t * 5 + i * 1.7) * 0.06))); });
     this.glow.instanceColor!.needsUpdate = true;
+    for (const h of this.built.lampHeads) { const k = litAt(h.position.x, h.position.z); (h.material as THREE.MeshBasicMaterial).color.setRGB(0.22 + 1.48 * k, 0.26 + 1.44 * k, 0.34 + 1.36 * k); }
     this.built.wheels.forEach((w) => { if (w.userData.wind) w.rotation.z -= dt * 0.7; else w.rotation.x += dt * 0.5; });
-    this.built.banners.forEach((b, i) => { b.position.y = 0; b.rotation.z = Math.sin(t * 1.4 + i) * 0.006; });
+    this.built.banners.forEach((b, i) => { b.position.y = 0; const c = b.parent!.position, g = gustAt(c.x, c.z); b.rotation.z = Math.sin(t * 1.4 + i) * 0.006 * (1 - g) + Math.sin(t * 17 + i) * 0.003 * g; });
     this.mists.forEach((m, i) => { m.position.x = m.userData.x + Math.sin(t * 0.09 + i * 1.7) * 3; });
 
     const now = this.time(); this.list = this.list.filter((q) => now - q.born < 60);
@@ -212,7 +211,6 @@ export class Effects {
     this.blasts = this.blasts.filter((q) => { q.t += dt; const k = q.t / 0.4; if (k >= 1) return gone(q.m); q.m.scale.setScalar(q.m.userData.r * (0.35 + 0.65 * (1 - (1 - k) ** 3))); (q.m.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k) ** 1.5; return true; });
     this.scorch = this.scorch.filter((q) => { q.t += dt; (q.m.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.min(1, (9 - q.t) / 4); return q.t < 9 || gone(q.m); });
     this.souls = this.souls.filter((q) => { q.t += dt; if (q.t > 1.7) return gone(q.m); q.m.position.y += dt * 2.6; q.m.rotation.y += dt * 4; q.m.scale.setScalar(1 - q.t * 0.35); (q.m.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - q.t / 1.7); return true; });
-    this.birds = this.birds.filter((b) => { b.t += dt; if (b.t < 0) return true; b.m.position.addScaledVector(b.v, dt); b.v.x *= 1 + dt * 0.35; b.v.z *= 1 + dt * 0.35; b.m.scale.set(1, 1 + Math.sin(b.t * b.w) * 7, 1).multiplyScalar(0.9 * big); if (b.t > 3.6) { this.group.remove(b.m); return false; } return true; });
     this.bits = this.bits.filter((b) => { b.t += dt; b.v.y -= 12 * dt; b.p.addScaledVector(b.v, dt); return b.t < b.life; }); this.bits.forEach((b, i) => { d.position.copy(b.p); d.rotation.set(b.t * b.spin, b.spin, 0); d.scale.setScalar(Math.max(0.01, 1 - b.t / b.life) * 1.3); d.updateMatrix(); this.chips.setMatrixAt(i, d.matrix); this.chips.setColorAt(i, b.c); }); this.chips.count = this.bits.length; this.chips.instanceMatrix.needsUpdate = true; if (this.chips.instanceColor) this.chips.instanceColor.needsUpdate = true;
     this.rings = this.rings.filter((b) => { b.t += dt; const k = Math.min(1, b.t / b.life), s = b.from + (b.to - b.from) * (1 - (1 - k) ** 2); b.m.scale.set(s, 1, s); (b.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.85; return k < 1 || this.put(b.m); });
   }
