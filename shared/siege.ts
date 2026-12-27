@@ -27,7 +27,7 @@ export const crowded = (side: Side, out: readonly boolean[], cottages: readonly 
   cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(out);
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates span one edge or diagonal of the grid. */
-export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [16, 8], depot: [8, 8], armory: [8, 8], playground: [8, 8], house: [7, 7], lair: [9, 9] };
+export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [8, 8], depot: [16, 8], armory: [8, 8], playground: [8, 8], house: [7, 7], lair: [9, 9] };
 /** Houses of the villages first, then the lairs. Orders and snapshots speak of them by their place in this list. */
 export const standing = (): Thing[] => [...HOUSES.map((h) => ({ x: h.x, z: h.z, kind: 'house' as const, rot: h.rot })), ...PACKS.map((p) => ({ ...p, kind: 'lair' as const, rot: 0 }))];
 export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k === 'gate';
@@ -1259,8 +1259,8 @@ export class Siege extends Sim {
   protected override carry(u: Unit) {
     const b = this.depot(u), k = ((u.id * 5) % 12) / 11 - 0.5; if (!b) { const h = HOMES[u.side]; this.go(u, { x: h.x + k * 6, z: h.z + 1.5 }); return; }
     // The granary has a doorway on both of its long sides, the others only in front.
-    const [, d] = half(this.thing(b)), way = b.role === 'barn' && u.z < b.z ? -1 : 1, door = (s: number) => ({ x: b.x + k * 3.4, z: b.z + s * (d + 1.3) }), shut = (p: P) => blocked(p) || !!(this.fence[cell(p)] & this.bit(u));
-    const at = [door(way), ...(b.role === 'barn' ? [door(-way)] : [])].find((p) => !shut(p)); this.go(u, at ?? this.by(u, b));
+    const [, d] = half(this.thing(b)), way = b.role === 'depot' && u.z < b.z ? -1 : 1, door = (s: number) => ({ x: b.x + k * 3.4, z: b.z + s * (d + 1.3) }), shut = (p: P) => blocked(p) || !!(this.fence[cell(p)] & this.bit(u));
+    const at = [door(way), ...(b.role === 'depot' ? [door(-way)] : [])].find((p) => !shut(p)); this.go(u, at ?? this.by(u, b));
   }
   protected override gather(u: Unit, dt: number) {
     if (!u.path.length && u.load) { if ((u.repath -= dt) > 0) return; this.carry(u); u.repath = u.path.length ? 0 : 2; return; }

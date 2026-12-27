@@ -21,12 +21,12 @@ test('every kingdom starts without a house and may put one of each up for free, 
   go('barn', g().x, g().z - 14); assert.equal(s.works(0).length, 2, 'one of each'); assert.equal(s.stock[0].wood, 0);
 });
 
-test('goods go into their own house, food through both doorways, and into the yard while there is no house', () => {
+test('goods go into their own house, or into the yard while there is no house', () => {
   const s = new Town(3), yard = { x: HOMES[0].x, z: HOMES[0].z };
   assert.ok(s.hands(yard, 'food') && s.hands(yard, 'wood') && s.hands(yard, 'bows'));
   const { barn, depot } = stores(s); s.step(); const side = (u: P, k: number) => ({ x: u.x, z: u.z + k * 5 });
-  for (const k of [-1, 1]) { assert.ok(s.hands(side(barn, k), 'food'), `doorway ${k}`); assert.ok(!s.hands(side(barn, k), 'wood')); }
-  assert.ok(s.hands(side(depot, 1), 'stone')); assert.ok(!s.hands(side(depot, 1), 'bread')); assert.ok(!s.hands(yard, 'food'), 'the yard is no longer used');
+  for (const k of [-1, 1]) { assert.ok(s.hands(side(depot, k), 'wood'), `doorway ${k}`); assert.ok(!s.hands(side(depot, k), 'food')); }
+  assert.ok(s.hands(side(barn, 1), 'food')); assert.ok(!s.hands(side(depot, 1), 'bread')); assert.ok(!s.hands(yard, 'food'), 'the yard is no longer used');
   assert.ok(s.hands(side(depot, 1), 'bows'), 'the storehouse keeps arms while there is no armoury');
   const armory = house(s, 0, 'armory', { x: g().x + 26, z: g().z }); s.step(); assert.ok(!s.hands(side(depot, 1), 'bows')); assert.ok(s.hands(side(armory, 1), 'bows'));
 });

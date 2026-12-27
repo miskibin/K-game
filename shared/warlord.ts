@@ -1052,7 +1052,7 @@ export class Warlord {
   /** The granary beside the keep, close to the mill and the bakery, and the storehouse on the side of the woods. Both are free, so they come before everything else. */
   private stores(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
     if (s.time < this.shelter) return;
-    for (const [kind, x, z] of [['barn', 20, -4], ['depot', 8, -12]] as const) {
+    for (const [kind, x, z] of [['barn', 16, -4], ['depot', 4, -16]] as const) {
       if (own.some((t) => t.kind === kind)) continue; this.shelter = s.time + 12;
       const want = snap(kind, this.to(x, z)), free = !own.some((t) => clash(want, t)) && fits(want), at = free ? want : this.replacement(kind, want, s);
       if (at) out.push({ t: 'build', ids: [], x: at.x, z: at.z, what: kind });

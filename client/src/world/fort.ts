@@ -99,7 +99,7 @@ export class Piece {
       this.root.rotation.y += (r() - 0.5) * 0.14;
       this.root.scale.y = 0.93 + r() * 0.14;
     }
-    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, barn: 6, depot: 5.5, armory: 5.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6 }[kind]; crowd.people.add(this); }
+    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, barn: 6, depot: 6, armory: 5.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6 }[kind]; crowd.people.add(this); }
   private field = single;
   setField(plan: Layout) {
     if (this.field.style === plan.style && this.field.fence === plan.fence) return;
