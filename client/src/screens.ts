@@ -1,3 +1,4 @@
+import { Dressing } from './world/dressing.ts';
 import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, Reckon, ServerMsg, Side, Summary } from '../../shared/types.ts';
 import { readSaves, type Save } from './saves.ts';
 import { choice, HAMLETS, MAP, useMap, type MapId } from '../../shared/map.ts';
@@ -39,26 +40,27 @@ export { called };
 
 /** From the easiest to the hardest. */
 const LORD_LIST = ['gromislaw', 'baron', 'hrabina'] as const;
-export interface Actions { save(): Promise<void>; load(save: Save): void; solo(k: 'solo' | 'tutorial'): void; tell(m: ClientMsg): void; host(): void; join(code: string): void; quit(): void; ready(on: boolean): void; surrender(): void; resume(): void; table(): void; prefs(p: Prefs): void; look(l: Look): void; show(on: boolean): void }
+export interface Actions { save(): Promise<void>; load(save: Save): void; solo(k: 'solo' | 'tutorial'): void; tell(m: ClientMsg): void; host(): void; join(code: string): void; quit(): void; ready(on: boolean): void; surrender(): void; resume(): void; table(): void; prefs(p: Prefs): void; look(l: Look): void; }
 
 /** Full screen views: menu, room, settings, end of match. */
 export class Screens {
   root = el('div', { class: 'screens' }); open = ''; private replay = 0;
   private p: Prefs; private a: Actions;
   constructor(parent: HTMLElement, p: Prefs, a: Actions) { this.p = p; this.a = a; parent.append(this.root); }
-  close() { this.open = ''; cancelAnimationFrame(this.replay); this.root.replaceChildren(); this.root.className = 'screens'; }
+  close() { if (this.open === 'skins') this.preview?.close(); this.open = ''; cancelAnimationFrame(this.replay); this.root.replaceChildren(); this.root.className = 'screens'; }
   private show(name: string, cls: string, ...kids: (Node | null)[]) { this.close(); this.open = name; this.root.className = `screens on ${cls}`; this.root.append(...kids.filter((k): k is Node => !!k)); }
   /** Polish or English. The whole page starts again, so it is offered only outside a match. */
   private tongue() { const to: Lang = LANG === 'pl' ? 'en' : 'pl'; return el('button', { type: 'button', class: 'tongue', lang: to, onclick: () => { this.p.lang = to; this.a.prefs(this.p); location.reload(); } }, to === 'en' ? 'English' : 'Polski'); }
   private nameField() { const i = el('input', { id: 'name', maxlength: 16, placeholder: tr('np. Karolina'), autocomplete: 'nickname', spellcheck: 'false' }); i.value = this.p.name; i.addEventListener('input', () => { this.p.name = i.value.trim(); this.a.prefs(this.p); }); return el('label', { class: 'field', for: 'name' }, el('span', {}, tr('Twoje imię')), i); }
 
-  /** Rows of choices for the clothes; every click shows at once on the figures behind. */
+  private preview?: Dressing;
+  drawPreview() { this.preview?.draw(); }
   private wardrobe() {
-    const l = this.p.look, set = () => { this.a.prefs(this.p); this.a.look({ ...l }); draw(); }, box = el('div', { class: 'wardrobe' });
+    const l = this.p.look, set = (monarch=false) => { this.a.prefs(this.p); this.a.look({ ...l }); this.preview?.change(l,monarch); draw(); }, box = el('div', { class: 'wardrobe' });
     const line = (name: string, ...kids: Node[]) => el('div', { class: 'wear' }, el('span', {}, name), el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...kids)), pill = (text: string, on: boolean, go: () => void) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `pill ${on ? 'on' : ''}`, onclick: go }, text);
     const dot = (name: string, css: string, on: boolean, go: () => void, cls = '') => el('button', { type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': name, title: name, class: `${cls} ${on ? 'on' : ''}`, style: css, onclick: go });
     const draw = () => box.replaceChildren(
-      line(tr('Rządzi'), pill(tr('Król'), !l.queen, () => { l.queen = false; set(); }), pill(tr('Królowa'), l.queen, () => { l.queen = true; set(); })),
+      line(tr('Rządzi'), pill(tr('Król'), !l.queen, () => { l.queen = false; set(true); }), pill(tr('Królowa'), l.queen, () => { l.queen = true; set(true); })),
       line(tr('Kolor'), ...SKINS.map((q, i) => dot(q.name, `--a:${q.main};--b:${q.trim};--c:${q.cloak}`, i === l.skin, () => { l.skin = i; set(); }))),
       line(tr('Wykończenie'), ...TRIMS.map((c, i) => dot(c ? `${tr('Wykończenie')} ${i}` : tr('Jak w stroju'), `background:${c || SKINS[l.skin].trim}`, i === l.trim, () => { l.trim = i; set(); }, c ? '' : 'auto'))),
       line(tr('Włosy'), ...HAIRS.map((c, i) => dot([tr('Naturalne'), tr('Blond'), tr('Rude'), tr('Czarne'), tr('Brązowe'), tr('Różowe'), tr('Niebieskie')][i], `background:${c || '#8d7a68'}`, i === l.hair, () => { l.hair = i; set(); }, c ? '' : 'auto'))),
@@ -81,10 +83,11 @@ export class Screens {
     const all: Land[] = m.game === 'hoods' ? [n > 2 ? 'glen' : 'valley'] : [...choice(n)]; if (all.length > 1) all.push('any'); const now = all.includes(m.land) ? m.land : all[0];
     return el('div', {}, el('div', { class: 'lands', style: `--n: ${all.length}`, role: 'radiogroup', 'aria-label': tr('Mapa') }, ...all.map((l) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === now), class: l === now ? 'on' : '', title: T.LANDS[l][1], ...(pick && all.length > 1 ? { onclick: () => pick(l) } : { disabled: '' }) }, l === 'any' ? el('em', {}, '?') : this.view(l), el('b', {}, T.LANDS[l][0])))), el('p', { class: 'fine about' }, T.LANDS[now][1]));
   }
-  /** Dressing room: the whole team stands in front of the castle. */
-  skins(back: () => void) {
-    this.a.show(true);
-    this.show('skins', 'left', el('div', { class: 'hero dressing' }, el('h2', {}, tr('Wygląd postaci')), this.wardrobe(), el('p', { class: 'fine' }, tr('To tylko wygląd. Gdy dwie osoby wybiorą ten sam kolor, jedna dostanie inny.')), el('nav', {}, btn(tr('Gotowe'), () => { this.a.show(false); this.open = ''; back(); }, 'main'))));
+
+  skins(back: () => void, mode = this.p.game) {
+    const preview = this.preview ??= new Dressing();
+    this.show('skins', 'atelier', el('div', { class: 'hero dressing' }, el('h2', {}, tr('Wygląd postaci')), this.wardrobe(), el('p', { class: 'fine' }, tr('To tylko wygląd. Gdy dwie osoby wybiorą ten sam kolor, jedna dostanie inny.')), el('nav', {}, btn(tr('Gotowe'), () => { this.close(); back(); }, 'main'))),preview.root);
+    preview.open(this.p.look,mode === 'siege');
   }
   /** The installed game has no address bar, so a link from a friend is pasted here. */
   private door() {
@@ -126,7 +129,7 @@ export class Screens {
       el('p', { class: 'fine' }, mine ? tr('Odciąża serwer, ale ten komputer zna wszystkie tajemnice partii. Gdy gospodarz wyjdzie, partia przepada.') : tr('Nikt nie może podejrzeć tajemnic rywala.')));
     this.show('room', 'mid', el('div', { class: 'panel sheet table' }, el('h2', {}, tr('Kto gra?')), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null, solo ? null : el('div', { class: 'copy' }, link, copy), this.modes(m.game, host ? (g) => { this.p.game = g; this.a.prefs(this.p); tell({ m: 'game', game: g }); } : undefined),
       this.lands(m, used.length, host ? (l) => { this.p.land = l; this.a.prefs(this.p); tell({ m: 'land', land: l }); } : undefined), plans, el('div', { class: 'chairs' }, ...m.chairs.map(row)), reckon, el('p', { class: 'fine odds' }, why || (used.length > 2 ? tr('Drużyna widzi to samo i wygrywa razem. Kto straci władcę, ogląda dalej.') : tr('Jeśli ktoś gra lepiej, ustawcie mu „Trudniej”.'))),
-      el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table())), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
+      el('div', { class: 'row' }, btn(tr('Wyjdź'), () => this.a.quit()), btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table(),m.game)), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 
   settings(back: () => void) {

@@ -15,7 +15,7 @@ export function soil(g: Geo, r: () => number, w: number, d: number, tones: strin
   const out = (x: number, z: number) => { const a = Math.abs(x) - w / 2 + R, b = Math.abs(z) - d / 2 + R; return Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - R + Math.sin(x * 1.1 + t0 + z * 0.4) * 0.26 + Math.sin(z * 1.3 + t1 - x * 0.5) * 0.26 + Math.sin((x + z) * 2.3 + t2) * 0.24; };
   const at = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => { const x = -w / 2 - M + ((i + (r() - 0.5) * 0.7) * (w + 2 * M)) / nx, z = -d / 2 - M + ((j + (r() - 0.5) * 0.7) * (d + 2 * M)) / nz, o = out(x, z), k = Math.max(0, Math.min(1, (0.75 - o) / 1.35)); return { p: [x, -0.32 + (top + 0.32) * k * (2 - k) + (r() - 0.5) * 0.07 * k, z], o }; }));
   // The colour belongs to the corners, not to the faces: one tone runs into the next, and the last one into the land.
-  const edge = new THREE.Color(rim), own = tones.map((t) => new THREE.Color(t)), tint = at.map((row) => row.map(({ p, o }) => { const k = Math.max(0, Math.min(1, (o + 2.8) / 2.5)), q = (0.5 + 0.28 * Math.sin(p[0] * 0.9 + t1 + p[2] * 0.5) + 0.22 * Math.sin(p[2] * 1.2 + t2 - p[0] * 0.4)) * (own.length - 1), i = Math.max(0, Math.min(own.length - 2, Math.floor(q))); return own[i].clone().lerp(own[i + 1], Math.max(0, Math.min(1, q - i))).multiplyScalar(0.97 + r() * 0.06).lerp(edge, k * k * (3 - 2 * k) * 0.88); }));
+  const edge = new THREE.Color(rim), own = tones.map((t) => new THREE.Color(t)), tint = at.map((row) => row.map(({ p, o }) => { const k = Math.max(0, Math.min(1, (o + 2.8) / 2.5)), q = (0.5 + 0.28 * Math.sin(p[0] * 0.9 + t1 + p[2] * 0.5) + 0.22 * Math.sin(p[2] * 1.2 + t2 - p[0] * 0.4)) * (own.length - 1), i = Math.max(0, Math.min(own.length - 2, Math.floor(q))); return own[i].clone().lerp(own[i + 1], Math.max(0, Math.min(1, q - i))).multiplyScalar(1 + (r() - 0.5) * (OPEN ? 0.24 : 0.06)).lerp(edge, k * k * (3 - 2 * k) * 0.88); }));
   const face = (...v: [number, number][]) => { const [a, b, c] = v.map(([j, i]) => at[j][i]), [ca, cb, cc] = v.map(([j, i]) => tint[j][i]); if (Math.min(a.o, b.o, c.o) <= 0.7) g.soft(a.p, b.p, c.p, ca, cb, cc); };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (r() > 0.5) { face([j, i], [j + 1, i], [j + 1, i + 1]); face([j, i], [j + 1, i + 1], [j, i + 1]); } else { face([j, i], [j + 1, i], [j, i + 1]); face([j, i + 1], [j + 1, i], [j + 1, i + 1]); }
   // Clods on both sides of the edge.
@@ -30,17 +30,79 @@ export function furrow(g: Geo, r: () => number, x0: number, x1: number, z: numbe
 export function door(g: Geo, w: number, h: number, wood = '#6f4437', stone = C.stoneLight, dark = '#2a2733') {
   const start = g.pos.length;
   const n = Math.max(3, Math.round(w / 0.36)), R = w / 2, up = h - R; for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * w - R, t = up + Math.sqrt(Math.max(0, R * R - x * x)) - 0.04; g.box(w / n - 0.03, t, 0.12, wood, x, t / 2, 0.05, undefined, 0.09); }
-  if (OPEN) g.underLedge(start, h - 0.14, h, 0.44);
+  if (OPEN) {
+    g.underLedge(start, h - .14, h, .55);
+    // Catch light on the iron straps and a brass handle plate.
+    for (const y of [.24,.72]) {
+      const t = up*y+.17;
+      g.quad([-.46*w,t,.157],[.46*w,t,.157],[.46*w,t+.022,.157],[-.46*w,t+.022,.157],'#897465');
+    }
+    g.box(.139,.285,.025,'#9b682f',R*.6,up*.55-.05,.141);
+  }
   for (const y of [0.24, 0.72]) g.box(w * 0.94, 0.1, 0.05, dark, 0, up * y + 0.12, 0.13); for (const x of [-1, 1]) for (const y of [0.24, 0.72]) g.ball(0.055, dark, x * w * 0.36, up * y + 0.12, 0.17); g.cyl(0.1, 0.1, 0.05, 8, C.gold, R * 0.6, up * 0.55, 0.15, [Math.PI / 2, 0, 0]);
-  if (stone) { for (const s of [-1, 1]) for (let i = 0, y = 0; y < up - 0.05; i++) { const b = Math.min(0.46, up - y); g.box(i % 2 ? 0.26 : 0.36, b - 0.03, 0.26, stone, s * (R + (i % 2 ? 0.12 : 0.17)), y + b / 2, 0.06, undefined, 0.09); y += b; } const m = 7; for (let i = 0; i < m; i++) { const a = ((i + 0.5) / m) * Math.PI, q = R + 0.15; g.box(((R + 0.3) * Math.PI) / m - 0.03, 0.32, i === 3 ? 0.36 : 0.26, stone, Math.cos(a) * q, up + Math.sin(a) * q, 0.06, [0, 0, a - Math.PI / 2], 0.09); } }
+  if (stone) { for (const s of [-1, 1]) for (let i = 0, y = 0; y < up - 0.05; i++) { const b = Math.min(0.46, up - y); g.box(i % 2 ? 0.26 : 0.36, b - 0.03, 0.26, stone, s * (R + (i % 2 ? 0.12 : 0.17)), y + b / 2, 0.06, undefined, 0.09); y += b; }
+    if (OPEN) return voussoirs(g, R, up, stone);
+    const m = 7; for (let i = 0; i < m; i++) { const a = ((i + 0.5) / m) * Math.PI, q = R + 0.15; g.box(((R + 0.3) * Math.PI) / m - 0.03, 0.32, i === 3 ? 0.36 : 0.26, stone, Math.cos(a) * q, up + Math.sin(a) * q, 0.06, [0, 0, a - Math.PI / 2], 0.09); } }
 }
+// Radial cuts meet the door at the spring line. Only the exposed faces
+// need geometry. The keystone comes out a little further than its neighbours.
+function voussoirs(g: Geo, radius: number, up: number, stone: string) {
+  const count = radius > .8 ? 11 : 9;
+  for (let i = 0; i < count; i++) {
+    const key = i === (count - 1) / 2;
+    const reach = radius + (key ? .406 : .303), depth = key ? .284 : .205;
+    const point = (side: number, r: number, z: number) => {
+      const t = Math.PI * (i + side) / count;
+      return [r * Math.cos(t), up + r * Math.sin(t), z];
+    };
+    const face = (r: number, z: number) => [point(.008,r,z),point(.992,r,z)];
+    const [a,b] = face(radius-.03,depth), [c,d] = face(reach,depth);
+    const [e,f] = face(radius-.03,0), [h,j] = face(reach,0);
+    g.quad(a,c,d,b,stone,key ? 1.36 : .94 + .13 * (i % 3));
+    g.quad(e,a,b,f,stone,.55);
+    g.quad(c,h,j,d,stone,.88);
+    if (key) {
+      g.quad(a,e,h,c,stone,.69);
+      g.quad(b,d,j,f,stone,.69);
+    }
+  }
+}
+
 /** Narrow window with a sill and a lintel; `l` gets the light behind it, when there is one. */
 export function slit(g: Geo, l: Geo | null, x: number, y: number, z: number, w = 0.26, h = 1.1) {
-  if (l) l.box(w, h, 0.06, C.glow, x, y, z + 0.02, undefined, 0); else g.box(w, h, 0.06, '#1d1a26', x, y, z + 0.02); for (const s of [-1, 1]) g.box(0.14, h + 0.1, 0.16, C.stoneLight, x + s * (w / 2 + 0.07), y, z + 0.04); g.box(w + 0.5, 0.16, 0.24, C.stoneLight, x, y - h / 2 - 0.1, z + 0.07); g.box(w + 0.5, 0.2, 0.2, C.stoneLight, x, y + h / 2 + 0.12, z + 0.05); if (w > 0.4) { g.box(0.06, h, 0.1, '#3a2c2c', x, y, z + 0.06); g.box(w, 0.06, 0.1, '#3a2c2c', x, y + h * 0.1, z + 0.06); }
+  if (l) {
+    const start = l.pos.length;
+    l.box(w, h, .06, C.glow, x, y, z+.02, undefined, 0);
+    if (OPEN) l.underLedge(start,y+h/2,h,.42);
+  } else g.box(w, h, 0.06, '#1d1a26', x, y, z + 0.02); for (const s of [-1, 1]) g.box(0.14, h + 0.1, 0.16, C.stoneLight, x + s * (w / 2 + 0.07), y, z + 0.04); g.box(w + 0.5, 0.16, 0.24, C.stoneLight, x, y - h / 2 - 0.1, z + 0.07); g.box(w + 0.5, 0.2, 0.2, C.stoneLight, x, y + h / 2 + 0.12, z + 0.05); if (w > 0.4) { g.box(0.06, h, 0.1, '#3a2c2c', x, y, z + 0.06); g.box(w, 0.06, 0.1, '#3a2c2c', x, y + h * 0.1, z + 0.06); }
 }
 /** Dressed stones on the corners of a box and scattered ones on its faces. */
 export function masonry(g: Geo, r: () => number, w: number, d: number, y0: number, y1: number, loose = 14) {
   for (let y = y0, i = 0; y < y1 - 0.2; y += 0.52, i++) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const a = (i + (sx * sz > 0 ? 1 : 0)) % 2; g.box(a ? 0.86 : 0.5, 0.48, a ? 0.5 : 0.86, r() > 0.5 ? C.stoneLight : '#8d90a0', sx * (w / 2 - (a ? 0.39 : 0.21)), y + 0.25, sz * (d / 2 - (a ? 0.21 : 0.39)), undefined, 0.08); }
+  if (OPEN && loose) {
+    // Replace scattered, protruding boxes with bonded stone courses. The
+    // mortar is the underlying wall. Leave the corner stones proud of it.
+    const rows = Math.max(1, Math.round((y1-y0)/.52)), height = (y1-y0)/rows;
+    const palette = ['#878391','#868494','#777987','#898694','#807f90','#93909a'];
+    for (let k=0; k<4; k++) g.at(0,0,0,k*Math.PI/2,() => {
+      const edge = (k%2 ? d : w)/2 - .055, z = (k%2 ? w : d)/2;
+      for (let row=0; row<rows; row++) {
+        const y = y0 + row*height, top = y + height - .021;
+        let x = -edge;
+        while (x < edge) {
+          const width = x === -edge && row%2 ? .54 : .87 + r()*.5;
+          const end = x+width > edge-.32 ? edge : x+width;
+          const color = palette[Math.floor(r()*palette.length)];
+          const from = g.pos.length;
+          g.quad([x,y,z],[end-.02,y,z],[end-.02,top,z],[x,top,z],color);
+          // Eaves cast cool shade and soil darkens the first course.
+          if (rows >= 4) g.underLedge(from,y1,1.3,.46);
+          x = end;
+        }
+      }
+    });
+    return;
+  }
   for (let i = 0; i < loose; i++) { const k = i % 4, side = k % 2 ? d : w, face = k % 2 ? w : d, o = (r() - 0.5) * (side - 2.3), y = y0 + 0.4 + r() * (y1 - y0 - 0.8); if (side < 2.4) continue; g.at(0, 0, 0, k * 1.5708, () => { g.box(0.72, 0.34, 0.1, r() > 0.5 ? C.stoneLight : C.stoneDark, o, y, face / 2, undefined, 0.08); if (r() > 0.5) g.box(0.5, 0.3, 0.09, '#8d90a0', o + 0.45, y + 0.37, face / 2, undefined, 0.08); }); }
 }
 /** Roof with flared eaves and courses of tiles, ending in a golden finial. `y` is the height of the eaves. */
@@ -92,7 +154,7 @@ export function gable(g: Geo, r: () => number, w: number, d: number, wall: numbe
       // Fade from a sunlit ridge to a stained drip edge. The overlap shadows the top of each tile.
       const edge = k / (rows - 1), patch = Math.sin(x0 * 1.8 + s + wall * 3) + Math.cos(x0 * 3.2 + k * 0.72 + d * 6);
       const moss = weathered ? Math.max(0, edge * 1.85 + patch * 0.55 - 1.48) * 0.38 : 0;
-      const light = 1.28 - 0.47 * edge + 0.09 * patch;
+      const light = (weathered ? 1.28 : 1.12) - .46 * edge + .08 * patch;
       for (let i = start; i < g.col.length; i += 3) {
         const overlap = g.pos[i + 1] > g.pos[start + 1] + 0.001;
         const shade = light * (overlap && k > 0 ? 0.67 : 1);

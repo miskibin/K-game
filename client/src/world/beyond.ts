@@ -4,7 +4,7 @@ import { GROUND, Geo, duskify, rng, solidMat } from './geo.ts';
 import { noise2 as noise, shore, steepness } from './coast.ts';
 import { CFG } from '../../../shared/config.ts';
 import { shipAt } from '../../../shared/ship.ts';
-import { TREES } from './nature.ts';
+import { treeModels } from './nature.ts';
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 interface Isle { x: number; z: number; r: number; h: number; snow: boolean; trees: number[] }
@@ -38,7 +38,7 @@ export class Sea {
       const byKind = new Map<number, THREE.Matrix4[]>();
       const { g, y } = island(q, i * 7.3 + 2), m = new THREE.Mesh(g, mat); m.position.set(q.x, 0, q.z); m.updateMatrix(); m.matrixAutoUpdate = false; this.group.add(m);
       for (let k = 0, n = 0; k < 900 && n < q.r * 1.1; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * q.r * 0.8, x = Math.cos(a) * d, z = Math.sin(a) * d, h = y(x, z); if (h < 2.4 || h > q.h * 0.62 || noise(x * 0.06 + i, z * 0.06) < 0.42 || Math.abs(y(x + 1.5, z) - h) > 1.6) continue; n++; const s = 0.9 + r() * 0.5; o.position.set(q.x + x, h - 0.3, q.z + z); o.rotation.set(0, r() * 6, 0); o.scale.setScalar(s); o.updateMatrix(); const t = q.trees[Math.floor(r() * q.trees.length)]; if (!byKind.has(t)) byKind.set(t, []); byKind.get(t)!.push(o.matrix.clone()); }
-      for (const [k, list] of byKind) { const t = new THREE.InstancedMesh(TREES[k], leaf, list.length); list.forEach((q, i) => t.setMatrixAt(i, q)); boundScenery(t); this.group.add(t); }
+      for (const [k, list] of byKind) { const t = new THREE.InstancedMesh(treeModels(false)[k], leaf, list.length); list.forEach((q, i) => t.setMatrixAt(i, q)); boundScenery(t); this.group.add(t); }
     });
     // Rocks worn by the surf, mostly below cliffs.
     const stone = new Geo(302).lump(1.3, '#8d8790', 0, 0.2, 0, 0.24, 1, 1.15).lump(0.8, '#a19aa0', 1.2, -0.1, 0.5, 0.24, 1, 0.8).lump(0.6, '#7d7680', -0.9, -0.2, 0.9, 0.24, 0, 0.8).build(), at: THREE.Matrix4[] = [];

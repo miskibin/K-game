@@ -11,7 +11,7 @@ export function shingles(g: Geo, color: string, rings: Ring[], closed = true, wi
     const lo = rings[row],
       hi = rings[row + 1],
       t = row / (rings.length - 1);
-    const shade = (0.79 + 0.56 * t) * (row % 2 ? 1.05 : 0.95);
+    const shade = (0.69 + 0.5 * t) * (row % 2 ? 1.025 : 0.975);
     for (let i = 0; i < lo.length - (closed ? 0 : 1); i++) {
       const j = (i + 1) % lo.length;
       const a = lo[i].slice(),
@@ -27,10 +27,14 @@ export function shingles(g: Geo, color: string, rings: Ring[], closed = true, wi
           cut = end - 0.066 / n;
         const p = lerp(a, b, cut),
           q = lerp(hi[i], hi[j], cut);
-        g.quad(left, p, q, top, color, shade * (0.77 + 0.46 * rand()));
+        // Shade each lap towards the course above. Work in vertex colours
+        // so the same relief survives a live change of the heraldry.
+        const start = g.pos.length;
+        g.quad(left, p, q, top, color, shade * (0.94 + 0.28 * rand()));
+        g.underLedge(start, q[1], q[1] - p[1], .38);
         left = lerp(a, b, end);
         top = lerp(hi[i], hi[j], end);
-        g.quad(p, left, top, q, color, 0.54 * shade);
+        g.quad(p, left, top, q, color, 0.37 * shade);
       }
     }
   }

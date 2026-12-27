@@ -63,6 +63,15 @@ test('kneading reaches the dough without putting the torso across the front of t
       const torso = worker['hull'];
       pos.set(0, 1.1, 0.47).applyMatrix4(torso.matrixWorld);
       assert.ok(pos.z < 2.92, 'apron entered the trough');
+      if (kind === 1) {
+        const skirt = worker['skirt']!;
+        pos.set(0, 1, 0).transformDirection(skirt.matrixWorld);
+        assert.ok(pos.y > .99, 'the skirt tipped into the bench with the torso');
+        for (const { shin } of worker['legs']) {
+          skirt.worldToLocal(shin.getWorldPosition(pos));
+          assert.ok(Math.hypot(pos.x, pos.z) < .47, 'knee pushed through the apron');
+        }
+      }
       worker['tool']!.getWorldPosition(pos);
       assert.ok(pos.y > 1.2, 'hand went through the worktop');
       if (pos.z > 3 && pos.y < 1.54) touch = true;

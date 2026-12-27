@@ -1,4 +1,5 @@
 import type { P } from '../../../shared/types.ts';
+import { landscape, turf } from './turf.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
@@ -20,18 +21,44 @@ import { noise2, shore } from './coast.ts';
  * A crown of overlapping lumps [radius, x, y, z]. Faces buried inside a neighbour are left out, the light falls off towards
  * the bottom of the whole crown, and loose leaves break the outline.
  */
-/** While this is set, crowns are built from fewer faces, for trees seen from far away. */
-let coarse = false;
-export function crown(g: Geo, r: () => number, balls: number[][], tone: string, o: { squash?: number; rough?: number; leaves?: number; low?: number } = {}) {
+interface Canopy { distant?: boolean; soft?: boolean }
+export function crown(g: Geo, r: () => number, balls: number[][], tone: string, o: Canopy & { squash?: number; rough?: number; leaves?: number; low?: number } = {}) {
   const sq = o.squash ?? 0.88, y0 = Math.min(...balls.map((b) => b[2] - b[0] * sq)), y1 = Math.max(...balls.map((b) => b[2] + b[0] * sq)), light = (y: number, k = 1) => { const t = (y - y0) / (y1 - y0); return ((o.low ?? 0.56) + 0.56 * t) * k; };
+  const lobes: { start: number; end: number; x: number; y: number; z: number; sq: number }[] = [];
   balls.forEach(([R, x, y, z], n) => {
-    const t = new Geo(Math.floor(r() * 1e6)); t.lump(R, '#ffffff', x, y, z, o.rough ?? 0.1, (R > 0.95 ? 2 : 1) - (coarse ? 1 : 0), sq, 0); const p = t.pos;
+    // Keep the large lobes on the skyline. A second subdivision on every
+    // overlapping lobe just fills the interior and breaks up the light.
+    const t = new Geo(Math.floor(r() * 1e6));
+    const fine = R > (o.soft ? 1.4 : .95);
+    const detail = o.distant ? Number(R > (o.soft ? 1.08 : .95)) : fine ? 2 : 1;
+    t.lump(R, '#ffffff', x, y, z, (o.rough ?? .1) * (o.soft ? .78 : 1), detail, sq, 0);
+    const p = t.pos, start = g.pos.length / 3;
     for (let i = 0; i < p.length; i += 9) {
-      const c = [0, 1, 2].map((k) => (p[i + k] + p[i + 3 + k] + p[i + 6 + k]) / 3); if (balls.some((b, m) => m !== n && Math.hypot(c[0] - b[1], (c[1] - b[2]) / sq, c[2] - b[3]) < b[0] * 0.86)) continue;
-      const v = [p.slice(i, i + 3), p.slice(i + 3, i + 6), p.slice(i + 6, i + 9)], k = light(c[1], 0.92 + r() * 0.16); g.tri(v[0], v[1], v[2], tone, k);
-      if (R > 0.6 && r() < (o.leaves ?? 0.16) && !coarse) { const d = [c[0] - x, (c[1] - y) * 0.6, c[2] - z], L = Math.hypot(d[0], d[1], d[2]) || 1, e = 0.26 + r() * 0.2; g.tri(v[0].map((q, a) => c[a] + (q - c[a]) * 0.62), v[1].map((q, a) => c[a] + (q - c[a]) * 0.62), c.map((q, a) => q + (d[a] / L) * e), tone, k * 1.1); }
+      const c = [0, 1, 2].map((k) => (p[i + k] + p[i + 3 + k] + p[i + 6 + k]) / 3); if (balls.some((b, m) => m !== n && Math.hypot(c[0] - b[1], (c[1] - b[2]) / sq, c[2] - b[3]) < b[0] * (o.soft && !o.distant ? .79 : .86))) continue;
+      const v = [p.slice(i, i + 3), p.slice(i + 3, i + 6), p.slice(i + 6, i + 9)];
+      const variation = o.soft ? .94 + r() * .12 : .92 + r() * .16;
+      const k = light(c[1], variation);
+      g.tri(v[0], v[1], v[2], tone, k);
+      if (R > .6 && r() < (o.leaves ?? .16) * (o.soft ? .54 : 1) && !o.distant) { const d = [c[0] - x, (c[1] - y) * 0.6, c[2] - z], L = Math.hypot(d[0], d[1], d[2]) || 1, e = (0.26 + r() * 0.2) * (o.soft ? .68 : 1); g.tri(v[0].map((q, a) => c[a] + (q - c[a]) * 0.62), v[1].map((q, a) => c[a] + (q - c[a]) * 0.62), c.map((q, a) => q + (d[a] / L) * e), tone, k * 1.1); }
     }
+    if (o.soft) lobes.push({ start, end: g.pos.length / 3, x, y, z, sq });
   });
+  return lobes;
+}
+
+/** Blend each facet with its own ellipsoid normal. A whole crown can have
+ * several layers above the same patch of ground, each lit independently. */
+function finishTree(g: Geo, lobes: ReturnType<typeof crown>) {
+  const geo = g.build(), { position, normal } = geo.attributes;
+  const n = new THREE.Vector3(), radial = new THREE.Vector3();
+  for (const {start, end, x, y, z, sq} of lobes) {
+    for (let i = start; i < end; i++) {
+      radial.set(position.getX(i)-x, (position.getY(i)-y)/(sq*sq), position.getZ(i)-z).normalize();
+      n.fromBufferAttribute(normal, i).lerp(radial, .52).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+  }
+  return geo;
 }
 /** Trunk with spreading roots. */
 function trunk(g: Geo, r: () => number, path: number[][], bark: string, roots = 5) { g.loft(path, 7, bark, undefined, 0.1); const w = path[0][3]; for (let i = 0; i < roots; i++) { const a = (i / roots) * 6.283 + r() * 0.6, c = Math.cos(a), s = Math.sin(a); g.loft([[c * w * 0.4, 0.55, s * w * 0.4, w * 0.4], [c * w * 1.15, 0.16, s * w * 1.15, w * 0.3], [c * w * 1.9, -0.06, s * w * 1.9, w * 0.12]], 5, bark, undefined, 0.1); } }
@@ -47,18 +74,18 @@ function pine(seed: number, tall: number) {
   g.cone(0.1, 0.5, 4, '#5f9478', 0, 1.15 + tall * 0.68 + tall * 0.28 + 0.12, 0); for (let i = 0; i < 5; i++) { const a = r() * 6.28; g.cone(0.09, 0.3, 5, '#7a5a40', Math.cos(a) * 0.95, 2 + r() * tall * 0.3, Math.sin(a) * 0.95, [Math.PI, 0, 0]); }
   return g.build();
 }
-function oak(seed: number, tone: string, bark = C.timber) {
+function oak(canopy: Canopy, seed: number, tone: string, bark = C.timber) {
   const g = new Geo(seed), r = rng(seed), j = () => (r() - 0.5) * 0.5; trunk(g, r, [[0, -0.1, 0, 0.44], [0.04, 0.7, 0, 0.33], [-0.03, 1.7, 0.03, 0.28], [0.05, 3, 0, 0.24], [0, 3.9, 0, 0.12]], bark);
   for (const [x, z] of [[1.05, 0.25], [-1.05, 0.15], [0.1, -0.95], [-0.05, 0.95]]) g.loft([[0, 1.95 + r() * 0.3, 0, 0.17], [x * 0.55, 2.65, z * 0.55, 0.13], [x * 1.1, 3.4, z * 1.1, 0.08]], 5, bark, undefined, 0.1);
-  crown(g, r, [[1.75, 0, 4.4, 0], [1.25, 1.4 + j() * 0.4, 3.65, 0.4 + j()], [1.2, -1.35, 3.7 + j() * 0.5, 0.3 + j()], [1.1, 0.15, 3.5, 1.25], [1.1, 0.75, 5.3 + j(), -0.35], [1.0, -0.75, 5.15 + j(), 0.2], [1.12, 0, 3.75, -1.3], [0.8, 1.35, 4.75, -0.55], [0.7, -1.5, 4.65, -0.6], [0.62, 0.05, 6.05 + j() * 0.4, 0.1]], tone);
-  return g.build();
+  const lobes = crown(g, r, [[1.75, 0, 4.4, 0], [1.25, 1.4 + j() * 0.4, 3.65, 0.4 + j()], [1.2, -1.35, 3.7 + j() * 0.5, 0.3 + j()], [1.1, 0.15, 3.5, 1.25], [1.1, 0.75, 5.3 + j(), -0.35], [1.0, -0.75, 5.15 + j(), 0.2], [1.12, 0, 3.75, -1.3], [0.8, 1.35, 4.75, -0.55], [0.7, -1.5, 4.65, -0.6], [0.62, 0.05, 6.05 + j() * 0.4, 0.1]], tone, canopy);
+  return finishTree(g, lobes);
 }
 /** Slim, light and golden. */
-function birch(seed: number, tone: string) {
+function birch(canopy: Canopy, seed: number, tone: string) {
   const g = new Geo(seed), r = rng(seed); g.loft([[0, -0.1, 0, 0.27], [0.03, 0.5, 0, 0.2], [-0.04, 2.2, 0.03, 0.16], [0.05, 4.2, 0, 0.12], [0.08, 6, 0, 0.05]], 7, '#ece6dc', undefined, 0.05); g.cyl(0.24, 0.31, 0.3, 7, '#4a4244', 0, 0.05, 0);
   for (let i = 0; i < 13; i++) { const a = r() * 6.283, y = 0.45 + i * 0.29; g.at(0, y, 0, a, () => g.box(0.16 + r() * 0.14, 0.06 + r() * 0.05, 0.05, '#38323a', 0, 0, 0.175 - y * 0.012)); } for (const [x, z, y] of [[0.75, 0.2, 2.9], [-0.7, 0.1, 3.3], [0.1, -0.7, 3.6]]) g.loft([[0, y, 0, 0.08], [x, y + 0.85, z, 0.04]], 5, '#d9d2c6');
-  crown(g, r, [[1.12, 0, 4.2, 0], [1.0, 0.6, 5.1, 0.25], [0.92, -0.5, 5.4, -0.1], [0.8, 0.1, 6.35, 0], [0.7, -0.75, 4.25, 0.5], [0.62, 0.75, 4, -0.45], [0.5, 0.05, 7.05, 0], [0.55, -0.1, 3.5, -0.6]], tone, { squash: 1.1, leaves: 0.3, low: 0.66 });
-  return g.build();
+  const lobes = crown(g, r, [[1.12, 0, 4.2, 0], [1.0, 0.6, 5.1, 0.25], [0.92, -0.5, 5.4, -0.1], [0.8, 0.1, 6.35, 0], [0.7, -0.75, 4.25, 0.5], [0.62, 0.75, 4, -0.45], [0.5, 0.05, 7.05, 0], [0.55, -0.1, 3.5, -0.6]], tone, { ...canopy, squash: 1.1, leaves: 0.3, low: 0.66 });
+  return finishTree(g, lobes);
 }
 /** Fir under heavy snow. */
 function firn(seed: number, tall: number) {
@@ -88,27 +115,34 @@ function deadTree(seed: number) {
   for (let i = 0; i < 7; i++) { const a = i * 0.95 + r() * 0.5, y = 1.6 + i * 0.27, l = 1.5 - i * 0.12 + r() * 0.4, c = Math.cos(a), s = Math.sin(a), w = 0.13 - i * 0.009, e = [c * l, y + l * 0.62, s * l]; g.loft([[0, y, 0, w], [c * l * 0.55, y + l * 0.2, s * l * 0.55, w * 0.7], [...e, 0.02]], 5, b, undefined, 0.12); g.loft([[c * l * 0.5, y + l * 0.2, s * l * 0.5, w * 0.5], [c * l * 0.75 - s * 0.35, y + l * 0.72, s * l * 0.75 + c * 0.35, 0.015]], 4, b); if (i % 2) for (let k = 0; k < 3; k++) { const t = 0.35 + k * 0.22, h = 0.45 + r() * 0.6; g.tri([c * l * t - 0.09, y + l * t * 0.45, s * l * t], [c * l * t, y + l * t * 0.45 - h, s * l * t], [c * l * t + 0.09, y + l * t * 0.45, s * l * t], '#8a9c66', 0.85 + r() * 0.3); } }
   g.lump(0.42, '#74905a', 0.3, 0.3, 0.25, 0.2, 1, 0.5); for (let i = 0; i < 3; i++) g.cyl(0.17, 0.1, 0.07, 6, '#c98a5a', 0.33, 0.9 + i * 0.24, 0.08 - i * 0.05); g.ball(0.12, '#1b171a', 0.02, 1.75, 0.27, 1, 1.4); return g.build();
 }
-function willow(seed: number) {
-  const g = new Geo(seed), r = rng(seed); trunk(g, r, [[0, -0.1, 0, 0.58], [0.1, 0.8, 0, 0.42], [-0.05, 1.8, 0.04, 0.36], [0.05, 3, 0, 0.26], [0, 4, 0, 0.1]], '#5d4e42', 6); crown(g, r, [[1.55, 0, 4.1, 0], [1.05, 1.15, 3.85, 0.25], [1.05, -1.1, 3.9, -0.2], [0.95, 0.1, 3.8, 1.15], [0.95, -0.1, 3.85, -1.15]], '#718f56', { squash: 0.78 });
+function willow(canopy: Canopy, seed: number) {
+  const g = new Geo(seed), r = rng(seed); trunk(g, r, [[0, -0.1, 0, 0.58], [0.1, 0.8, 0, 0.42], [-0.05, 1.8, 0.04, 0.36], [0.05, 3, 0, 0.26], [0, 4, 0, 0.1]], '#5d4e42', 6); const lobes = crown(g, r, [[1.55, 0, 4.1, 0], [1.05, 1.15, 3.85, 0.25], [1.05, -1.1, 3.9, -0.2], [0.95, 0.1, 3.8, 1.15], [0.95, -0.1, 3.85, -1.15]], '#718f56', { ...canopy, squash: 0.78 });
   // Curtains of thin hanging boughs.
   for (let i = 0; i < 38; i++) { const a = i * 0.62 + r() * 0.3, d = 1.35 + r() * 0.75, c = Math.cos(a), s = Math.sin(a), y = 3.95 - (d - 1.35) * 0.7, h = 1.7 + r() * 1.5, w = 0.13 + r() * 0.08, o = 0.1 + r() * 0.12, tone = ['#5f8049', '#6b8d50', '#7b9b5b'][i % 3], p = (t: number, k: number) => [c * (d + Math.sin(t * 2.4) * o * 2) - s * w * k, y - h * t, s * (d + Math.sin(t * 2.4) * o * 2) + c * w * k]; g.quad(p(0, -1), p(0, 1), p(0.5, 1.15), p(0.5, -1.15), tone, 1.06); g.tri(p(0.5, -1.15), p(0.5, 1.15), p(1, 0), tone, 0.8); }
-  return g.build();
+  return finishTree(g, lobes);
 }
 /** Scots pine of the heath: a tall red trunk with flat cushions of needles. */
-function scots(seed: number) {
+function scots(canopy: Canopy, seed: number) {
   const g = new Geo(seed), r = rng(seed); trunk(g, r, [[0, -0.1, 0, 0.4], [0.08, 1, 0, 0.29], [-0.08, 2.6, 0.04, 0.23], [0.12, 4.4, 0, 0.17], [0.02, 6, 0, 0.07]], '#8a5f48', 5); for (let i = 0; i < 4; i++) g.loft([[0, 1.3 + i * 0.5, 0, 0.07], [Math.cos(i * 2) * 0.5, 1.4 + i * 0.5, Math.sin(i * 2) * 0.5, 0.02]], 4, '#6d5148');
-  const pads: number[][] = [[1.15, 1.1, 4.2, 0.3], [1.05, -1.15, 4.7, -0.1], [0.95, 0.2, 5, -1.05], [0.9, -0.2, 4.35, 1.1], [1.2, 0.1, 6, 0.05], [0.75, 0.8, 5.5, 0.4]]; for (const [, x, y, z] of pads) g.loft([[0, y - 0.75, 0, 0.1], [x * 0.6, y - 0.3, z * 0.6, 0.07], [x, y, z, 0.04]], 5, '#9a6a4e'); crown(g, r, pads, '#4f7a62', { squash: 0.46, leaves: 0.45, rough: 0.13 }); return g.build();
+  const pads: number[][] = [[1.15, 1.1, 4.2, 0.3], [1.05, -1.15, 4.7, -0.1], [0.95, 0.2, 5, -1.05], [0.9, -0.2, 4.35, 1.1], [1.2, 0.1, 6, 0.05], [0.75, 0.8, 5.5, 0.4]]; for (const [, x, y, z] of pads) g.loft([[0, y - 0.75, 0, 0.1], [x * 0.6, y - 0.3, z * 0.6, 0.07], [x, y, z, 0.04]], 5, '#9a6a4e'); const lobes = crown(g, r, pads, '#4f7a62', { ...canopy, squash: 0.46, leaves: 0.45, rough: 0.13 }); return finishTree(g, lobes);
 }
 
 /** Every kind of tree, by the number used in `theme.ts`. */
-const plant = () => [pine(1, 6.4), pine(2, 7.4), pine(3, 5.6), oak(4, '#66894c'), oak(5, '#547f4c'), oak(6, '#7b9250'), oak(12, '#bd8446'), oak(13, '#a9643e'), birch(14, '#cfae4c'), birch(15, '#c8c455'), oak(16, '#d498b0', '#6b4a46'), oak(17, '#dcb9c6', '#6b4a46'), firn(18, 6.6), firn(19, 5.2), palm(20), cactus(21), deadTree(22), willow(23), scots(24)];
-export const TREES = plant(); coarse = true;
-const FAR = plant(); coarse = false;
-/**
- * The very same shapes for the light: only places, each corner once instead of once for every face. They must not be any simpler,
- * or a tree would throw dark spots on its own crown.
- */
-const casts = new Map([...TREES, ...FAR].map((g) => [g, simple(g, 0.004, true)]));
+const plant = (style: Canopy) => [pine(1, 6.4), pine(2, 7.4), pine(3, 5.6), oak(style, 4, '#66894c'), oak(style, 5, '#547f4c'), oak(style, 6, '#7b9250'), oak(style, 12, '#bd8446'), oak(style, 13, '#a9643e'), birch(style, 14, '#cfae4c'), birch(style, 15, '#c8c455'), oak(style, 16, '#d498b0', '#6b4a46'), oak(style, 17, '#dcb9c6', '#6b4a46'), firn(18, 6.6), firn(19, 5.2), palm(20), cactus(21), deadTree(22), willow(style, 23), scots(style, 24)];
+// The gallery can switch between modes. Never reuse a Siege crown in Sim.
+const forests = new Map<number, THREE.BufferGeometry[]>();
+const casts = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+export function treeModels(soft: boolean, distant = false) {
+  const key = Number(soft) * 2 + Number(distant);
+  let models = forests.get(key);
+  if (!models) {
+    models = plant({ soft, distant });
+    forests.set(key, models);
+    // The light needs the same silhouette as the colour pass.
+    for (const g of models) casts.set(g, simple(g, .004, true));
+  }
+  return models;
+}
 
 interface Loose { x: number; z: number; m: THREE.InstancedMesh; i: number; r: number }
 const PATCH = 16;
@@ -223,6 +257,31 @@ function windy<T extends THREE.Material>(mat: T, k: number): T {
   mat.onBeforeCompile = (s, r) => { base.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{ float gust = smoothstep(0.15, 1.0, sin(uTime * 1.5 - root.x * 0.10 - root.z * 0.05 + sin(root.z * 0.06) * 2.0)), lean = (gust * 0.34 + sin(uTime * 2.6 + root.x * 1.3 + root.z) * 0.05) * min(position.y * position.y, 1.4) * ${k.toFixed(2)}; transformed.x += lean; transformed.z += lean * 0.45; }\n#include <project_vertex>`); };
   mat.customProgramCacheKey = () => `${key}w${k}`; return mat;
 }
+/** Paint the crown in object space so leaves move with branches even when a tree falls. */
+function foliage(mat: THREE.MeshLambertMaterial) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => key + 'foliage';
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.uniforms.uLandscape = landscape;
+    s.uniforms.uTurf = turf;
+    s.vertexShader = 'flat varying vec3 vAxis; varying vec3 vBranch;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      // Choose one texture plane per triangle so the UVs cannot stretch
+      // between axes on a rounded edge. The lookup stays in object space.
+      vAxis = abs(normal);
+      vBranch = position;`);
+    s.fragmentShader = 'flat varying vec3 vAxis; varying vec3 vBranch; uniform bool uLandscape; uniform sampler2D uTurf;\n' +
+      s.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        if (uLandscape) {
+          vec2 uvLeaf = vAxis.y > max(vAxis.x, vAxis.z) ? vBranch.xz : (vAxis.x > vAxis.z ? vBranch.zy : vBranch.xy);
+          float dab = texture2D(uTurf, uvLeaf / 8.5).g - 0.5;
+          float crown = smoothstep(1.7, 3.2, vBranch.y);
+          diffuseColor.rgb *= 1.0 + crown * (vec3(1.27, 1.09, .83) * dab + vec3(0.035, 0.0, -0.055));
+        }`);
+  };
+}
 /** Still water with slow pale glints. */
 function pool() {
   const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true })), base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
@@ -270,20 +329,32 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   woods.all.push(...spots.map((p) => ({ x: p.x, z: p.z })));
 
   // Some trees of the swamp stand on roots as wide as a hut.
-  const foot = wide ? TREES.map((g) => { const p = g.attributes.position; let R = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.9) R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); return R * 1.2; }) : [];
+  const kinds = treeModels(wide), farTrees = treeModels(wide, true);
+  const foot = wide ? kinds.map((g) => { const p = g.attributes.position; let R = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.9) R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); return R * 1.2; }) : [];
   if (wide) for (let i = spots.length - 1; i >= 0; i--) if (!clearOf(footprints, spots[i], foot[spots[i].kind] - 0.4)) spots.splice(i, 1);
   if (!wide) paintGround(spots.map((p) => ({ x: p.x, z: p.z, s: 1 }))); const shade: Shade[] = [], still = (x: number, z: number, pad = 0.4) => ponds().every((q) => dist(q, { x, z }) > q.r + pad);
   const grassMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, grass: true, rooted: { ground: groundTexture, top: 0.5, keep: 0.72 } }), stoneMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { rooted: { ground: groundTexture, top: 0.55, keep: 0.72 } });
   const leafMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014 }), cropMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, crop: true });
   if (wide) {
+    foliage(leafMat);
     windy(grassMat, 1);
     const base = grassMat.onBeforeCompile;
     grassMat.onBeforeCompile = (s, r) => {
       base.call(grassMat, s, r);
       s.uniforms.uWear = wearMap;
-      s.vertexShader = 'uniform sampler2D uWear; uniform vec2 uLand;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      s.uniforms.uLandscape = landscape;
+      s.fragmentShader = 'uniform bool uLandscape;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+        if (uLandscape) {
+          float tip = smoothstep(0.02, 0.52, vUp);
+          outgoingLight *= mix(vec3(0.65, 0.73, 0.61), vec3(0.95, 1.05, 0.96), tip);
+        }
+        #include <opaque_fragment>`);
+      s.vertexShader = 'uniform sampler2D uWear; uniform bool uLandscape; uniform vec2 uLand;\n' + s.vertexShader.replace('#include <project_vertex>', `
         vec2 trail = texture2D(uWear, root.xz / uLand + 0.5).rg;
-        transformed.y *= 1.0 - smoothstep(0.02, 0.65, max(trail.x, trail.y));
+        // Flatten the tallest blades into the painted field as the camera
+        // pulls back. This keeps isolated tips from sparkling at distance.
+        if (uLandscape) transformed.y *= 1.0 - 0.34 * smoothstep(26.0, 94.0, away);
+        transformed.y *= 1.0 - smoothstep(0.02, uLandscape ? 0.49 : 0.65, max(trail.x, trail.y));
         #include <project_vertex>`);
     };
   }
@@ -301,10 +372,10 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     }
     return seats;
   };
-  const kinds = TREES, lists: { x: number; z: number; s: number }[][] = kinds.map(() => []);
+  const lists: { x: number; z: number; s: number }[][] = kinds.map(() => []);
   for (const p of spots) lists[p.kind].push({ x: p.x, z: p.z, s: sizes.get(p) ?? 0.95 + r() * 0.42 });
   if (wide) kinds.forEach((_, i) => { for (const p of lists[i]) shade.push({ x: p.x, z: p.z, s: p.s, drop: i === 10 || i === 11 ? '#f0b8cc' : i === 6 ? '#dd9540' : i === 7 ? '#c4603a' : i === 8 || i === 9 ? '#dcc452' : undefined }); });
-  kinds.forEach((g, i) => { if (lists[i].length) place(g, leafMat, lists[i], true, true, group, 1e9, FAR[i]); });
+  kinds.forEach((g, i) => { if (lists[i].length) place(g, leafMat, lists[i], true, true, group, 1e9, farTrees[i]); });
   for (const p of spots) if (FORESTS.some((f) => dist(f, p) < f.r)) stumps.push({ x: p.x, z: p.z, s: 1 });
 
   const scatter = (n: number, ok: (x: number, z: number) => boolean, s: () => number, c?: (x: number, z: number) => string) => { const o: { x: number; z: number; s: number; c?: string }[] = []; for (let i = 0; i < n * 6 && o.length < n; i++) { const x = (r() - 0.5) * (W + 8), z = (r() - 0.5) * (H + 6); if (ok(x, z)) o.push({ x, z, s: s(), ...(c ? { c: c(x, z) } : {}) }); } return o; };
@@ -358,9 +429,9 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   { const all: { x: number; z: number; s: number }[][] = [[], []]; for (const q of ROCKS) for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 6.4 * Math.sqrt(i / 26); all[i % 2].push({ x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: (0.7 + r() * 0.8) * (1.25 - d / 14) }); } if (ROCKS.length) { place(new Geo(36).box(1.3, 1.5, 1.1, '#b4b7c3', 0, 0.6, 0, [0.12, 0, 0.1], 0.06).box(0.8, 0.9, 0.9, '#8f93a2', 0.8, 0.35, 0.3, [0, 0.5, 0.1], 0.06).build(), mat, all[0]); place(new Geo(37).box(1.1, 1, 1.3, '#a2a6b4', 0, 0.35, 0, [0, 0, -0.14], 0.06).box(0.6, 0.6, 0.7, '#cdd0da', -0.6, 0.25, 0.5, [0.1, 0.8, 0], 0.06).build(), mat, all[1]); } }
   if (wide) {
     // Bushes are small crowns, cut like those of the trees. Half of them grow at the rim of a grove.
-    const g = new Geo(50); crown(g, rng(50), [[0.8, 0, 0.5, 0], [0.6, 0.78, 0.34, 0.2], [0.52, -0.62, 0.32, 0.34], [0.46, 0.1, 0.4, -0.66]], '#ffffff', { squash: 0.86, leaves: 0.22 }); const list: { x: number; z: number; s: number; c: string }[] = [], tint = (x: number, z: number) => LAND[biomeAt({ x, z })].bush, put = (x: number, z: number, s: number) => { const c = tint(x, z); if (c && free(x, z, -0.6) && still(x, z, 1.4) && far(x, z, 1.1 + s * 0.8) && offTrees(x, z, 1.1 * s) && room(x, z, 1.1 * s, 0.2)) { list.push({ x, z, s, c }); claim(x, z, 1.1 * s); } };
+    const g = new Geo(50); const lobes = crown(g, rng(50), [[0.8, 0, 0.5, 0], [0.6, 0.78, 0.34, 0.2], [0.52, -0.62, 0.32, 0.34], [0.46, 0.1, 0.4, -0.66]], '#ffffff', { soft: true, squash: 0.86, leaves: 0.22 }); const list: { x: number; z: number; s: number; c: string }[] = [], tint = (x: number, z: number) => LAND[biomeAt({ x, z })].bush, put = (x: number, z: number, s: number) => { const c = tint(x, z); if (c && free(x, z, -0.6) && still(x, z, 1.4) && far(x, z, 1.1 + s * 0.8) && offTrees(x, z, 1.1 * s) && room(x, z, 1.1 * s, 0.2)) { list.push({ x, z, s, c }); claim(x, z, 1.1 * s); } };
     for (const q of groves) for (let k = 0; k < 7; k++) { const a = r() * 6.283, d = q.r * (0.85 + r() * 0.4); put(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d * 0.8, 0.55 + r() * 0.6); } for (let i = 0; i < 90 * AREA; i++) put((r() - 0.5) * (W - 10), (r() - 0.5) * (H - 10), 0.6 + r() * 0.7);
-    shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(g.build(), leafMat, list);
+    shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(finishTree(g, lobes), leafMat, list);
   } else {
     const bush = new Geo(50).lump(0.85, '#e4e8dc', 0, 0.45, 0, 0.1, 2, 0.8, 0.08, true).lump(0.6, '#ffffff', 0.8, 0.3, 0.2, 0.1, 2, 0.8, 0.08, true).build(); place(bush, leafMat, scatter(330 * AREA * (wide ? 0.4 : 1), (x, z) => LAND[biomeAt({ x, z })].bush !== null && free(x, z, -0.6), () => 0.6 + r() * 0.7, (x, z) => LAND[biomeAt({ x, z })].bush!));
   }

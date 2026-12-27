@@ -4,7 +4,7 @@ import '@fontsource/cinzel/latin-ext-600.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './style.css';
 import type { Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
-import { HAMLETS, HOMES, NEAR_WOOD, SITES, dist, type MapId } from '../../shared/map.ts';
+import { HAMLETS, NEAR_WOOD, SITES, dist, type MapId } from '../../shared/map.ts';
 import { el } from './dom.ts';
 import { Game, soundscape } from './game.ts';
 import { APP } from './home.ts';
@@ -20,8 +20,6 @@ import { Sfx } from './sfx.ts';
 import { SKINS, dress as tailor, type Skin } from './skins.ts';
 import { LEVEL, LORDS, STEPS, beaten, crown, fell } from './text.ts';
 import { CORNER } from './world/geo.ts';
-import { Figure } from './world/figure.ts';
-import { standY } from './world/terrain.ts';
 import { Stage } from './world/stage.ts';
 
 document.documentElement.lang = LANG;
@@ -58,7 +56,7 @@ const screens = new Screens(ui, prefs, {
   solo(k) { leave(); kind = k; link = new Local(k, prefs.name || tr('Ty'), receive, k === 'tutorial' ? 'hoods' : prefs.game, prefs.lord); }, tell(msg) { link?.send(msg); },
   host() { connect(null); }, join(code) { connect(code); }, quit() { home(); },
   ready(on) { link?.send({ m: 'ready', on }); }, surrender() { link?.send({ m: 'surrender' }); screens.close(); },
-  look(l) { dress(); link?.send({ m: 'look', look: l }); }, show: parade, table() { if (room) screens.room(room, kind === 'solo', note); else home(); },
+  look(l) { crown(l.queen); link?.send({ m: 'look', look: l }); }, table() { if (room) screens.room(room, kind === 'solo', note); else home(); },
   resume, prefs: apply, save: () => save('manual'),
   load(record) {
     try {
@@ -73,13 +71,6 @@ const screens = new Screens(ui, prefs, {
 function paint(skins: Skin[], mine: Side = 0) { stage.wear(skins, mine); const st = document.documentElement.style; skins.forEach((s, i) => { st.setProperty(`--${CORNER[i]}`, s.ui); st.setProperty(`--${CORNER[i]}-bg`, `color-mix(in srgb, ${s.cloak} 58%, #14102a)`); }); }
 /** Before a match: our colours, and three others for the rest. */
 const wardrobe = () => [tailor(prefs.look), ...[1, 2, 3].map((k) => SKINS[(prefs.look.skin + k) % SKINS.length])];
-let line: Figure[] = [];
-/** Shows the whole team in front of the castle. */
-function parade(on: boolean) { for (const f of line) f.hide(); line = []; stage.goal.yaw = stage.cam.yaw = 0; if (on) { stage.orbit = null; stage.look(HOMES[0].x - 3.2, HOMES[0].z + 0.5, 27); dress(); } else { stage.orbit = 0; stage.look(0, 2, 215); } }
-function dress() {
-  if (game) return; crown(prefs.look.queen); paint(wardrobe()); if (screens.open !== 'skins' && !line.length && stage.orbit !== null) return; for (const f of line) f.hide();
-  line = ([null, 'king', 'knight', 'witch', 'thief', 'peasant'] as const).map((role, i) => { const f = new Figure(0), x = HOMES[0].x - 1.9 + (i % 3) * 3.4 + Math.floor(i / 3) * 1.7, z = HOMES[0].z - 2.2 + Math.floor(i / 3) * 4; f.role = role; f.own = !!role; f.ring = null; f.root.position.set(x, standY(x, z), z); f.heading = -0.15 + (1 - (i % 3)) * 0.16; f.root.rotation.y = f.heading; f.show(); return f; });
-}
 hud.modal = () => screens.open !== '';
 
 /** Something to say above the table. */
@@ -126,7 +117,7 @@ function receive(m: ServerMsg) {
       if (screens.open !== 'skins' && (m.phase === 'lobby' || (m.phase === 'end' && screens.open === 'room'))) screens.room(room, kind === 'solo', note); if (m.phase === 'end') screens.rematch(m); break;
     }
     case 'start':
-      note = ''; screens.close(); parade(false); stage.orbit = null; stage.goal.yaw = stage.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
+      note = ''; screens.close(); stage.orbit = null; stage.goal.yaw = stage.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
       game = new Game(m.game, m.side, realms, stage, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
       hud.pauseButton.hidden = !link?.solo;
       nextSave = (restoring?.data.sim.time ?? 0) + 60;
@@ -206,5 +197,6 @@ stage.look(0, 2, 215, true); stage.setTime(0.3); stage.orbit = 0; stage.setVisio
 { const c = invite(); let seat: string | null = null; try { seat = c && sessionStorage.getItem(`seat:${c}`); } catch { /* private mode */ } if (c && seat) connect(c); }
 const debug = new Debug(ui, stage, () => link);
 let last = performance.now(), heard = 0;
-stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; if (link?.solo && link.paused) return; game?.update(dt); for (const f of line) f.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
+stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now; if (link?.solo && link.paused) return; if (screens.open === 'skins') { screens.drawPreview(); return; }
+  game?.update(dt); stage.update(dt); if (game) { hud.labels(game); hud.places(game); } stage.render(); if (now - heard > 400) { heard = now; sound.ambience(soundscape(stage.cam, stage.cam.d, stage.tune.weather ?? stage.weather, stage.time, game?.dawn ?? 0)); } });
 if (import.meta.env.DEV) Object.assign(window, { dbg: { stage, hud, screens, sound, sfx, get game() { return game; }, get link() { return link; } } });

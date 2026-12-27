@@ -1,3 +1,4 @@
+import { practiceDummy, trainingYard } from './training.ts';
 import { joinedWidth, type FieldStyle } from './fields.ts';
 import { militaryMotion } from './military.ts';
 import { civicMotion, crate } from './civic.ts';
@@ -74,8 +75,8 @@ export const leafGeo = (level: number) => { const g = new Geo(34); for (let i = 
 export function barracksGeo(side: Side, yard = false, land: Biome = 'meadow', academy = false) {
   const g = new Geo(51), r = rng(14), s = WORN[side], W = 9.4, D = 5.4, H = 3.7, Z = yard ? -4.4 : 0;
   g.at(0, 0, Z - 0.4, 0, () => {
-    g.box(W + 0.5, 1, D + 0.5, C.stoneDark, 0, 0.4, 0); g.box(W, H, D, C.stone, 0, 0.7 + H / 2, 0); masonry(g, r, W + 0.05, D + 0.05, 1, H + 0.5, 30); g.box(W + 0.2, 0.26, D + 0.2, C.timber, 0, H + 0.65, 0);
-    for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-D / 2, H + 0.7, W / 2], [D / 2, H + 0.7, W / 2], [0, H + 3.1, W / 2], C.plaster); g.box(0.2, 2.2, 0.16, C.timber, 0, H + 1.7, W / 2 + 0.05); for (const o of [-1, 1]) g.box(0.17, 2.1, 0.15, C.timber, o * 1.1, H + 1.4, W / 2 + 0.05, [0, 0, o * -0.8]); });
+    g.box(W + 0.5, 1, D + 0.5, C.stoneDark, 0, 0.4, 0); g.box(W, H, D, '#66616e', 0, 0.7 + H / 2, 0); masonry(g, r, W + 0.05, D + 0.05, 1, H + 0.5, 30); g.box(W + 0.2, 0.26, D + 0.2, C.timber, 0, H + 0.65, 0);
+    for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => { g.tri([-D / 2, H + 0.7, W / 2], [D / 2, H + 0.7, W / 2], [0, H + 3.1, W / 2], C.plaster); g.box(0.2, 2.2, 0.16, C.timber, 0, H + 1.7, W / 2 + 0.05); for (const o of [-1, 1]) g.box(0.17, 2.05, 0.15, C.timber, o * 1.1, H + 1.45, W / 2 + 0.05, [0, 0, o * 0.8]); });
     gable(g, r, W / 2, D / 2, H + 0.7, 2.4, [s.roof, s.roof, s.roof], false); g.at(0, 0.55, D / 2 + 0.05, 0, () => door(g, 2, 2.7, '#6a4234')); for (let i = 0; i < 2; i++) g.box(3 + i * 0.4, 0.24, 0.6, C.stoneLight, 0, 0.42 - i * 0.24, D / 2 + 0.6 + i * 0.5);
     for (const x of [-3.3, 3.3]) { g.at(0, 0, 0, 0, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); g.at(0, 0, 0, Math.PI, () => slit(g, g, x, 2.7, D / 2 + 0.02, 0.7, 1.2)); } g.at(0, H + 2.15, D / 2 + 0.55, 0, () => { g.cyl(1.02, 1.02, 0.16, 14, s.trim, 0, 0, 0.06, [Math.PI / 2, 0, 0]); g.cyl(0.88, 0.88, 0.2, 14, s.main, 0, 0, 0.08, [Math.PI / 2, 0, 0]); for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6;
@@ -127,13 +128,8 @@ export function barracksGeo(side: Side, yard = false, land: Biome = 'meadow', ac
       g.at(0,3.62,.12,0,()=>cloth(g,s,1.25,2.06));
     });
   }
-  // Trodden sand, with a low rail around it and a way in at the front.
-  g.at(0, 0, 3.2, 0, () => soil(g, r, 11.6, 9.4, ['#b3946a', '#bd9e73', '#a98a62', '#b89a70'], LAND[land].ground, 0.16));
-  const post = (x: number, z: number) => { g.box(0.2, 1.05, 0.2, C.timberDark, x, 0.55, z, [0, r() * 0.3, 0]); g.box(0.27, 0.09, 0.27, C.timber, x, 1.1, z); }, rail = (x0: number, z0: number, x1: number, z1: number) => g.box(Math.hypot(x1 - x0, z1 - z0), 0.11, 0.09, r() > 0.5 ? '#9a744c' : '#8f6b47', (x0 + x1) / 2, 0.82, (z0 + z1) / 2, [0, Math.atan2(z0 - z1, x1 - x0), 0]);
-  for (const k of [-1, 1]) { const zs = [0.4, 2.8, 5.2, 7.6]; zs.forEach((z, i) => { post(k * 5.7, z); if (i) rail(k * 5.7, zs[i - 1], k * 5.7, z); }); for (const x of [3.6, 1.5]) post(k * x, 7.6); rail(k * 5.7, 7.6, k * 3.6, 7.6); rail(k * 3.6, 7.6, k * 1.5, 7.6); g.at(k * 1.5, 0, 7.6, 0, () => { g.cyl(0.04, 0.05, 1.6, 5, C.timberDark, 0, 1.7, 0); g.tri([0, 2.45, 0.02], [0, 1.9, 0.02], [k * 0.75, 2.17, 0.02], s.main); g.tri([0, 1.9, 0], [0, 2.45, 0], [k * 0.75, 2.17, 0], s.main); }); }
-  // The butt for the archers: a round of straw on a stand.
-  g.at(4, 0, 0.55, 0, () => { for (const k of [-1, 1]) g.box(0.13, 2.1, 0.13, C.timberDark, k * 0.5, 1, -0.2, [0.12, 0, k * 0.12]); g.box(0.12, 1.9, 0.12, C.timberDark, 0, 0.9, -0.75, [-0.5, 0, 0]); g.cyl(0.95, 0.95, 0.34, 14, '#d2b06a', 0, 1.55, 0, [Math.PI / 2, 0, 0]); for (const [q, c] of [[0.78, '#f1e8d2'], [0.56, s.main], [0.34, '#f1e8d2'], [0.16, '#c8463a']] as const) g.cyl(q, q, 0.03, 14, c, 0, 1.55, 0.19 + (0.8 - q) * 0.03, [Math.PI / 2, 0, 0]); });
-  g.cyl(0.32, 0.27, 0.6, 9, '#8f6b47', 5.1, 0.4, 6.4); for (let i = 0; i < 6; i++) g.box(0.03, 0.8, 0.03, '#d2b184', 5.1 + Math.cos(i) * 0.15, 0.95, 6.4 + Math.sin(i) * 0.15, [Math.sin(i) * 0.15, 0, Math.cos(i) * 0.15]); return g;
+  trainingYard(g, side, LAND[land], academy);
+  return g;
 }
 /** Homes differ in walls, roofs, size and in what stands in the yard. */
 /** Tops of the chimneys, one for each look of a cottage. */
@@ -336,19 +332,27 @@ export function farmGeo(side: Side, v = 0, part: 'all' | 'yard' | number = 'all'
     g.box(.26,.17,.035,'#b9713b',-.07,1.1,.254,[0,0,.23]); }); return g;
 }
 /** A stone pit with a wooden crane. */
+// Weathered beds narrow towards the top, with a split band and a fresh cut.
+// The final blocks stacked for transport keep their square edges.
+function outcrop(g: Geo, r: () => number, w: number, h: number, d: number, stone: string, top: string) {
+  const rim = [[-.65,1],[.71,1],[1,.59],[1,-.74],[.54,-1],[-.67,-1],[-1,-.53],[-1,.66]];
+  const cleft = .34 + r()*.25;
+  let last: number[][] = [];
+  for (const [y, scale, shade] of [[-.08,1,.6],[cleft,.97,.85],[cleft+.045,.92,.61],[.9,.86,1],[1,.71,1.12]]) {
+    const ring = rim.map(([x,z]) => [x*w*(scale+r()*.09)*.5, (y+r()*.042)*h, z*d*(scale+r()*.09)*.5]);
+    if (last.length) for (let i=0;i<8;i++) {
+      const j=(i+1)%8;
+      g.quad(last[i],last[j],ring[j],ring[i],y===1?top:stone,shade*(.86+r()*.24));
+    }
+    last=ring;
+  }
+  for(let i=0;i<8;i++)g.tri(last[i], last[(i+1)%8], [0,h*1.04,0], top, .92+r()*.14);
+}
 export function quarryGeo(side: Side, land: Biome = 'meadow') {
   const g = new Geo(57), r = rng(21), s = WORN[side], tone = ['#a8abb8', '#8f93a2', '#bcbec9', '#7c8090']; soil(g, r, 7.6, 7.4, ['#8f897f', '#98928a', '#868076'], LAND[land].ground, 0.13);
   for (const [x, z, h, w] of [[-2.2, -2.6, 2.3, 1.7], [-0.4, -3, 3, 1.9], [1.5, -2.7, 2.1, 1.6], [-3.1, -1, 1.5, 1.4], [2.9, -1.4, 1.3, 1.3]] as const) {
-    g.box(w, h, w * 0.95, tone[Math.floor(r() * 4)], x, h / 2, z, [0, (r() - 0.5) * 0.4, 0], 0.07);
-    g.box(w * 0.8, 0.35, w * 0.8, '#c9cbd4', x + 0.1, h + 0.12, z, [0, r(), 0], 0.06);
-    // Weathered bedding planes with fresh chisel marks where the stone breaks away.
-    g.at(x, 0, z, 0, () => {
-      for (let i = 0; i < 3; i++) {
-        const y = h * (i + 1) / 4;
-        g.box(w * (0.75 + 0.1 * (i % 2)), 0.065, w * 0.98, '#74747d', 0, y, 0, [0, 0, 0.065]);
-        g.box(w * 0.61, 0.19, 0.12, tone[i], w * (i % 2 ? 0.16 : -0.17), y + 0.12, w * 0.47, [0, 0, 0.065]);
-      }
-    });
+    const colour = tone[Math.floor(r()*4)];
+    g.at(x,0,z,(r()-.5)*.4,()=>outcrop(g,r,w,h+.28,w*.95,colour,'#c9cbd4'));
   }
   for (let y = 0; y < 2; y++) for (let i = 0; i < 3 - y; i++) for (let k = 0; k < 2; k++) g.box(0.82, 0.6, 0.72, tone[(i + k + y) % 3], 1.75 + i * 0.88 + y * 0.44, 0.35 + y * 0.62, 1.7 + k * 0.78, undefined, 0.06);
   g.at(-2.01, 0, 0.6, -0.26, () => { for (const k of [-1, 1]) { g.box(0.22, 4.4, 0.22, C.timber, k * 0.7, 2.1, 0, [0, 0, k * 0.16]); g.box(0.18, 3.6, 0.18, C.timberDark, k * 0.5, 1.8, -1, [0.55, 0, 0]); } g.box(1.7, 0.2, 0.2, C.timberDark, 0, 1.3, 0); g.box(0.26, 0.26, 4.4, C.timber, 0, 4.3, 0.9, [-0.24, 0, 0]); g.cyl(0.4, 0.4, 0.18, 10, C.timberDark, 0, 4.85, 2.9, [0, 0, Math.PI / 2]); g.at(0, 3.9, 0.15, 0, () => cloth(g, s, 0.7, 0.9)); });
@@ -507,7 +511,8 @@ const oreLump = (g: Geo, r: () => number, x: number, y: number, z: number, s: nu
 export function shaftGeo(side: Side, land: Biome = 'meadow') {
   const g = new Geo(61), r = rng(31), s = WORN[side], T = ['#7d5a40', '#8a6448', '#6f4e3a']; soil(g, r, 7.6, 7.4, ['#8b6f62', '#947869', '#7e6459'], LAND[land].ground, 0.13);
   // The hill, broken off steeply where people dig.
-  for (const [x, z, w, h, d, k] of [[-2.5, -1.9, 2.3, 2.3, 2.6, 0], [2.5, -1.9, 2.3, 2.1, 2.6, 1], [-1.3, -2.7, 2.3, 3.5, 1.9, 2], [1.35, -2.7, 2.4, 3.3, 1.9, 0], [0, -2.4, 1.9, 3.7, 2.2, 1], [-3.2, -0.6, 1.2, 1.3, 1.6, 3], [3.2, -0.5, 1.2, 1.15, 1.6, 0], [0, -1, 2.9, 3, 1.4, 2]] as const) { g.box(w, h, d, ORE.rock[k], x, h / 2 - 0.05, z, [0, (r() - 0.5) * 0.24, (r() - 0.5) * 0.06], 0.07); g.box(w * 0.78, 0.4, d * 0.76, k % 2 ? '#978f9a' : '#877f8c', x + (r() - 0.5) * 0.2, h + 0.08, z, [0, r(), 0], 0.06); }
+  for (const [x, z, w, h, d, k] of [[-2.5, -1.9, 2.3, 2.3, 2.6, 0], [2.5, -1.9, 2.3, 2.1, 2.6, 1], [-1.3, -2.7, 2.3, 3.5, 1.9, 2], [1.35, -2.7, 2.4, 3.3, 1.9, 0], [0, -2.4, 1.9, 3.7, 2.2, 1], [-3.2, -0.6, 1.2, 1.3, 1.6, 3], [3.2, -0.5, 1.2, 1.15, 1.6, 0], [0, -1, 2.9, 3, 1.4, 2]] as const)
+    g.at(x,0,z,(r()-.5)*.24,()=>outcrop(g,r,w,h+.22,d,ORE.rock[k],k%2?'#978f9a':'#877f8c'));
   // Rusty seams across the faces, with bright metal in them.
   for (const [x, y, z, w, a] of [[-2.35, 0.75, -0.56, 1.5, 0.3], [-2.6, 1.55, -0.6, 1.2, 0.2], [2.35, 0.7, -0.56, 1.5, -0.32], [2.6, 1.45, -0.6, 1.2, -0.2], [-1.15, 2.75, -0.3, 0.7, -0.5], [1.1, 2.7, -0.3, 0.8, 0.5]] as const) { g.box(w, 0.32, 0.3, ORE.rust[Math.floor(r() * 4)], x, y, z, [0, 0, a], 0.08); for (let i = 0; i < 4; i++) { const q = (i - 1.5) * w * 0.24; g.box(0.17, 0.1, 0.1, ORE.seam, x + q * Math.cos(a), y + q * Math.sin(a) + (r() - 0.5) * 0.16, z + 0.16, [0, 0, r() * 3]); } }
   for (const [x, z, q] of [[-3.2, 0.7, 0.34], [-2.9, 1.15, 0.22], [3.3, 0.65, 0.3], [2.8, 0.45, 0.22], [-1.75, -0.05, 0.28], [1.8, -0.05, 0.26]] as const) oreLump(g, r, x, q * 0.6 + 0.08, z, q);
@@ -613,7 +618,7 @@ export const MOVING: Partial<Record<string, Moving[]>> = {
   ],
   barracks: [{ geo: (side) => { const g = new Geo(73), s = WORN[side], n = 5; for (let i = 0; i < n; i++) { const x = i * 0.48, z = Math.sin(i * 1.3) * 0.1, z2 = Math.sin((i + 1) * 1.3) * 0.1, h = 0.62 - i * 0.03; for (const f of [1, -1]) { const a = [x, h, z], b = [x, -h, z], c = [x + 0.48, -h + 0.03, z2], d = [x + 0.48, h - 0.03, z2]; if (f > 0) g.quad(b, c, d, a, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); else g.quad(a, d, c, b, i === 1 ? s.trim : s.main, i % 2 ? 0.94 : 1.05); } } return g; }, at: [5.5, 4.75, -1], turn: 0, move: (o, t) => { const g = gustAt(o.matrixWorld.elements[12], o.matrixWorld.elements[14]); o.rotation.y = (Math.sin(t * 1.7) * 0.22 + Math.sin(t * 3.9) * 0.08) * (1 - g * 0.75) + Math.sin(t * 19) * 0.05 * g; o.scale.x = 1 + Math.sin(t * 5.2) * 0.035 * (1 - g) + g * 0.06; } },
     // Two men of straw on a post. A blow knocks them back, and they swing until they are still.
-    ...[1.7, 5.5].map((z): Moving => ({ geo: (side) => { const g = new Geo(82), s = WORN[side]; g.box(0.17, 2.1, 0.17, C.timberDark, 0, 0.95, 0); g.box(0.14, 0.14, 1.7, C.timberDark, 0, 1.45, 0); g.loft([[0, 0.6, 0, 0.27, 0.3], [0, 1.15, 0, 0.34, 0.42], [0, 1.65, 0, 0.24, 0.32]], 8, '#d2b06a'); for (const y of [0.85, 1.4]) g.cyl(0.36, 0.36, 0.07, 8, '#8a5a34', 0, y, 0); g.ball(0.27, '#dcbf7e', 0, 1.98, 0, 1); g.cone(0.34, 0.3, 8, '#8f93a2', 0, 2.25, 0); g.cyl(0.42, 0.42, 0.1, 11, s.main, 0.32, 1.2, -0.62, [0, 0, Math.PI / 2]); g.ball(0.1, C.gold, 0.4, 1.2, -0.62, 1); for (let i = 0; i < 6; i++) g.box(0.03, 0.3, 0.03, '#e0c27c', Math.cos(i) * 0.2, 0.5, Math.sin(i) * 0.24, [Math.sin(i) * 0.4, 0, Math.cos(i) * 0.4]); return g; }, at: [-4.1, 0.1, z], turn: 0, move: (o, t, _b, kick) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; if (kick > 0.95 && !d.hit) { d.v = (d.v ?? 0) + 3.4; d.hit = true; } if (kick < 0.5) d.hit = false; d.v = ((d.v ?? 0) - (d.a ?? 0) * 120 * k) * Math.exp(-3.4 * k); d.a = (d.a ?? 0) + d.v * k; o.scale.setScalar(1.18); o.rotation.z = d.a; } })),
+    ...[1.7, 5.5].map((z): Moving => ({ geo: practiceDummy, at: [-4.1, 0.1, z], turn: 0, move: (o, t, _b, kick) => { const d = o.userData, k = Math.min(0.1, Math.max(0, t - (d.t ?? t))); d.t = t; if (kick > 0.95 && !d.hit) { d.v = (d.v ?? 0) + 3.4; d.hit = true; } if (kick < 0.5) d.hit = false; d.v = ((d.v ?? 0) - (d.a ?? 0) * 120 * k) * Math.exp(-3.4 * k); d.a = (d.a ?? 0) + d.v * k; o.scale.setScalar(1.18); o.rotation.z = d.a; } })),
     // The arrow in flight. It stays in the butt until the next one leaves the string.
     { geo: () => { const g = new Geo(83); g.cyl(0.02, 0.02, 1.1, 5, '#d2b184', 0, 0, 0, [Math.PI / 2, 0, 0]); for (const a of [0, 1.57]) g.box(0.15, 0.02, 0.22, '#efe6d2', 0, 0, 0.45, [0, 0, a]); return g; }, at: [4, 1.6, 1.2], turn: 0, move: (o, t, _b, kick) => { const d = o.userData; if (kick > 0.95 && !d.hit) { d.t0 = t; d.hit = true; d.x = Math.sin(t * 7.1) * 0.32; d.y = Math.cos(t * 5.3) * 0.32; } if (kick < 0.5) d.hit = false; const k = Math.min(1, (t - (d.t0 ?? -9)) / 0.24); o.visible = d.t0 !== undefined; o.position.set(4 + (d.x ?? 0) * k, 1.75 + ((d.y ?? 0) - 0.2) * k + Math.sin(k * Math.PI) * 0.22, 5.4 - 4.2 * k); } }],
   shaft: [

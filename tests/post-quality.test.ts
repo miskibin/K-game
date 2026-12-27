@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { landscape, setLandscape, turf } from '../client/src/world/turf.ts';
 import { qualityAt, type Quality } from '../client/src/world/quality.ts';
 
 test('Ultra drops expensive effects and lush detail before lowering resolution', () => {
@@ -20,4 +21,22 @@ test('each adaptive step can only reduce or maintain cost settings', () => {
     }
     assert.equal(qualityAt(q, 4).tier, 'plain');
   }
+});
+
+test('only full Ultra on open maps uses the meadow and reuses its mipmaps after fallback', () => {
+  const full = qualityAt('ultra', 0).tier;
+  setLandscape(false, full);
+  setLandscape(true, qualityAt('high', 0).tier);
+  assert.equal(landscape.value, false);
+  assert.equal(Boolean(turf.value), false);
+  setLandscape(true, full);
+  assert.equal(landscape.value, true);
+  const texture = turf.value;
+  assert.ok(texture && texture.generateMipmaps);
+  setLandscape(true, qualityAt('ultra', 1).tier);
+  assert.equal(landscape.value, false);
+  setLandscape(true, full);
+  assert.equal(turf.value, texture);
+  setLandscape(false, full);
+  assert.equal(landscape.value, false);
 });
