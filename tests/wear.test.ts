@@ -137,3 +137,23 @@ test('orchards wear at the entrance, hop beds keep their rows and civic yards fa
     }
   } finally { w.dispose(); }
 });
+
+test('rounded diagonal snapshots keep scaffolds, timber, stone and gates on the same span', () => {
+  useMap('realm');
+  for (const kind of ['wall', 'gate'] as const) for (const sign of [-1, 1]) {
+    const piece = new Piece(0, kind, 2, 0, 2, sign * 0.79);
+    try {
+      for (const [level, built] of [[0, 0.5], [0, 1], [1, 1]]) {
+        piece.set(level, built, false);
+        assert.equal(piece.root.rotation.y, sign * Math.PI / 4);
+        const child = piece.root.children.find(q => q.visible)!;
+        const geo: THREE.BufferGeometry = child.userData.geo;
+        geo.computeBoundingBox();
+        const scale = piece.root.scale.z * child.scale.z;
+        assert.ok(geo.boundingBox!.max.z * scale >= Math.sqrt(8));
+        assert.ok(geo.boundingBox!.min.z * scale <= -Math.sqrt(8));
+        if (kind === 'wall' && built === 1) assert.equal(scale, 1);
+      }
+    } finally { piece.dispose(); }
+  }
+});

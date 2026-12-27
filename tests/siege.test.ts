@@ -6,7 +6,7 @@ import { blocked, findPath } from '../shared/path.ts';
 import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
 import { lift } from '../shared/relief.ts';
-import { Siege, TOWN, beds, crowded, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill, worth } from '../shared/siege.ts';
+import { Siege, TOWN, beds, crowded, clash, course, diagonal, fits, onRock, siteOf, snap, standing, steep, uphill, worth } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
 import type { Land } from '../shared/types.ts';
@@ -292,6 +292,8 @@ test('the border of a land agrees with the land itself', () => {
 test('Countess Żałoba digs pits, mans her walls with archers and waits for guests', () => {
   let a = 5; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(4), bot = new Warlord(1, 'normal', rnd, [0, 1], 'hrabina'), run = (till: number, each?: () => void) => { while (!s.over && s.time < till) { s.step(); if (s.n % 2 === 0) for (const o of bot.think(s.view(1))) s.order(1, o); each?.(); } }, mine = (r: Role) => s.units.filter((u) => u.alive && u.side === 1 && u.role === r);
   run(660); assert.ok(mine('trap').filter((u) => u.built === 1).length >= 4, `${mine('trap').length} pits`); assert.ok(mine('archer').length >= 5, `${mine('archer').length} archers`); assert.equal(s.view(0).towers.filter((t) => t.kind === 'trap').length, 0, 'nobody is warned about them');
+  assert.ok(mine('wall').some(w => w.built === 1 && diagonal(w.rot)));
+  assert.ok(mine('gate').some(w => w.built === 1 && diagonal(w.rot)));
   assert.equal(mine('knight').filter((u) => dist(u, HOMES[0]) < 110).length, 0, 'she waits for guests');
 });
 test('the countess remarks on pits and failed assaults, from the snapshot alone', async () => {

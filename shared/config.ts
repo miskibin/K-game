@@ -127,7 +127,7 @@ export const CFG = {
     start: ['king', 'knight', 'knight', 'bomber', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50, arms: 3 },
     /** Everything is built on a grid of this many metres. */
     cell: 4,
-    cost: { wall: { wood: 3 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, playground: { wood: 45 } },
+    cost: { wall: { wood: 4 }, gate: { wood: 12 }, tower: { wood: 25 }, barracks: { wood: 30 }, cottage: { wood: 15 }, trap: { wood: 8 }, hut: { wood: 10 }, farm: { wood: 18 }, quarry: { wood: 20 }, mill: { wood: 20 }, bakery: { wood: 20 }, shaft: { wood: 20 }, smithy: { wood: 25 }, orchard: { wood: 32 }, hopyard: { wood: 38 }, brewery: { wood: 65 }, inn: { wood: 75 }, market: { wood: 90 }, bowyer: { wood: 36 }, shieldmaker: { wood: 32 }, armorer: { wood: 48 }, engineer: { wood: 55 }, playground: { wood: 45 } },
     /** Every further building of a kind costs this much more wood. */ dearer: { hut: 3 } as Partial<Record<string, number>>,
     /** Soldiers march on bread; siege gear takes timber or timber and stone. Knights and riders also need arms from the smithy, and a horse eats grain. */
     arsenal: {

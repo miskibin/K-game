@@ -19,18 +19,25 @@ import { LAND } from './theme.ts';
 /** How high people stand on each building. */
 export const WALK = { wall: [3.4, 4.6], gate: [5, 5], tower: [3.6, 4.6] } as const;
 /** Walls of the realm are thick enough to walk on: a palisade with a boardwalk, then a stone rampart. */
-export function rampartGeo(side: Side, level: number) {
+export function rampartGeo(side: Side, level: number, long = false) {
   const g = new Geo(35 + level), r = rng(8 + level), s = WORN[side];
+  // Add modules along the axis instead of stretching crests, posts and stonework.
+  const length = long ? 4 * Math.SQRT2 : 4;
   if (level === 0) {
     const wood = ['#714831', '#916045', '#77513a', '#a07953', '#895c3a'];
-    for (const k of [-1, 1]) for (let i = 0; i < 10; i++) {
-      const z = -1.98 + i * 0.44, h = 3.9 + r() * 0.72, x = k * (0.8 + r() * 0.09);
+    const posts = long ? 15 : 10, boards = long ? 13 : 9;
+    for (const k of [-1, 1]) for (let i = 0; i < posts; i++) {
+      const z = long ? (i - 7) * 0.42 : -1.98 + i * 0.44, h = 3.9 + r() * 0.72, x = k * (0.8 + r() * 0.09);
       const c = wood[Math.floor(r() * wood.length)];
       g.loft([[k * 0.86, -0.1, z, 0.24], [x, h, z, 0.2]], 6, c, undefined, 0.08);
       g.cone(0.2, 0.42, 6, i % 3 ? '#c29b6c' : '#dfb67c', x, h + 0.2, z);
     }
-    for (let i = 0; i < 9; i++) g.box(1.5, 0.12, 0.43, i % 2 ? '#a07a50' : '#8f6b47', 0, 3.34, -1.8 + i * 0.45, undefined, 0.08); for (const y of [1, 2.7]) for (const k of [-1, 1]) { g.cyl(0.09, 0.09, 4.3, 6, C.timberDark, k * 1.1, y, 0, [Math.PI / 2, 0, 0]); for (let i = 0; i < 5; i++) g.box(0.2, 0.32, 0.1, '#c9b07c', k * 1.08, y, -1.76 + i * 0.88, undefined, 0.08); }
-    for (let i = 0; i < 6; i++) for (const k of [-1, 1]) g.lump(0.42, i % 2 ? '#7d6a4c' : '#8a7755', k * 1.05, 0.02, -1.8 + i * 0.72, 0.2, 1, 0.5);
+    for (let i = 0; i < boards; i++) g.box(1.5, 0.12, 0.43, i % 2 ? '#a07a50' : '#8f6b47', 0, 3.34, long ? (i - 6) * 0.44 : -1.8 + i * 0.45, undefined, 0.08);
+    for (const y of [1, 2.7]) for (const k of [-1, 1]) {
+      g.cyl(0.09, 0.09, length + 0.3, 6, C.timberDark, k * 1.1, y, 0, [Math.PI / 2, 0, 0]);
+      for (let i = long ? -3 : -2; i <= (long ? 3 : 2); i++) g.box(0.2, 0.32, 0.1, '#c9b07c', k * 1.08, y, i * 0.88, undefined, 0.08);
+    }
+    for (let i = 0; i < (long ? 8 : 6); i++) for (const k of [-1, 1]) g.lump(0.42, i % 2 ? '#7d6a4c' : '#8a7755', k * 1.05, 0.02, (i - (long ? 3.5 : 2.5)) * 0.72, 0.2, 1, 0.5);
     // Keep the crest centred on both faces, even when the timbers are turned around.
     for (const k of [-1, 1]) g.at(k * 1.12, 1.95, 0, k * Math.PI / 2, () => {
       g.cyl(0.46, 0.46, 0.09, 12, s.trim, 0, 0, 0.06, [Math.PI / 2, 0, 0]);
@@ -39,11 +46,13 @@ export function rampartGeo(side: Side, level: number) {
       g.ball(0.1, C.gold, 0, 0, 0.15);
     });
   } else {
-    g.box(1.9, 4.4, 4.1, C.stone, 0, 2.2, 0); for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => {
-      g.quad([-2.1, 0, 1.4], [2.1, 0, 1.4], [2.05, 1.1, 1], [-2.05, 1.1, 1], C.stoneDark); g.box(4.12, 0.16, 0.22, C.stoneLight, 0, 1.14, 0.98); for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (r() > 0.26) g.box(0.78 - r() * 0.1, 0.36, 0.1, [C.stone, C.stoneLight, '#8a8ea0', C.stoneDark][Math.floor(r() * 4)], -1.62 + x * 0.81 + (y % 2) * 0.2 - 0.1, 1.5 + y * 0.42, 0.96, undefined, 0.08);
-      for (const x of [-1.5, -0.5, 0.5, 1.5]) g.box(0.3, 0.4, 0.4, C.stoneDark, x, 4.2, 1.02, [-0.4, 0, 0]); g.box(4.12, 0.95, 0.28, C.stone, 0, 4.95, 1.02); for (const x of [-1.55, -0.52, 0.52, 1.55]) { g.box(0.62, 0.62, 0.36, C.stoneLight, x, 5.65, 1.02, undefined, 0.07); g.box(0.72, 0.1, 0.46, '#b3b5c0', x, 6, 1.02); }
+    const half = length / 2, stones = long ? 7 : 5, first = long ? -2.43 : -1.62;
+    const merlons = long ? [-2.4, -1.44, -0.48, 0.48, 1.44, 2.4] : [-1.55, -0.52, 0.52, 1.55];
+    g.box(1.9, 4.4, length + 0.1, C.stone, 0, 2.2, 0); for (const k of [-1, 1]) g.at(0, 0, 0, (k * Math.PI) / 2, () => {
+      g.quad([-half - 0.1, 0, 1.4], [half + 0.1, 0, 1.4], [half + 0.05, 1.1, 1], [-half - 0.05, 1.1, 1], C.stoneDark); g.box(length + 0.12, 0.16, 0.22, C.stoneLight, 0, 1.14, 0.98); for (let y = 0; y < 7; y++) for (let x = 0; x < stones; x++) if (r() > 0.26) g.box(0.78 - r() * 0.1, 0.36, 0.1, [C.stone, C.stoneLight, '#8a8ea0', C.stoneDark][Math.floor(r() * 4)], first + x * 0.81 + (y % 2) * 0.2 - 0.1, 1.5 + y * 0.42, 0.96, undefined, 0.08);
+      for (const x of long ? merlons : [-1.5, -0.5, 0.5, 1.5]) g.box(0.3, 0.4, 0.4, C.stoneDark, x, 4.2, 1.02, [-0.4, 0, 0]); g.box(length + 0.12, 0.95, 0.28, C.stone, 0, 4.95, 1.02); for (const x of merlons) { g.box(0.62, 0.62, 0.36, C.stoneLight, x, 5.65, 1.02, undefined, 0.07); g.box(0.72, 0.1, 0.46, '#b3b5c0', x, 6, 1.02); }
       g.at(0, 4.05, 1.22, 0, () => cloth(g, s, 0.95, 1.9)); if (r() > 0.4) g.at(0, 0, 0, 0, () => ivy(g, r, (r() - 0.5) * 2.4, 0.4, 1.02, 1.6, 2.2)); });
-    for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) g.box(0.86, 0.12, 0.76, (i + k) % 2 ? '#9a9088' : '#8b837d', -0.44 + k * 0.88, 4.5, -1.62 + i * 0.81, undefined, 0.08);
+    for (let i = 0; i < stones; i++) for (let k = 0; k < 2; k++) g.box(0.86, 0.12, 0.76, (i + k) % 2 ? '#9a9088' : '#8b837d', -0.44 + k * 0.88, 4.5, first + i * 0.81, undefined, 0.08);
   }
   return g.ground(0.62, 2.2);
 }

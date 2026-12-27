@@ -20,7 +20,9 @@ Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest m
 
 **Naprawa w Twierdzy.** Mury, bramy i baszty zaczynają się naprawiać 15 sekund po ostatnim ciosie. Zużywają przy tym drewno, a wzmocnione także kamień: pełna naprawa kosztuje tyle co budowa z ulepszeniami. Bez zapasów naprawa stoi. Inne budynki naprawiają się za darmo. Odcięcie rywala od kamienia osłabia więc jego mury.
 
-**Mury w Twierdzy.** Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia za kawałek, ale wytrzymuje cztery razy więcej. Żołnierze bez taranów rozbijają mur kilofami, taran robi to jednak osiem razy szybciej.
+**Mury w Twierdzy.** Wybierz mur (N) i przeciągnij wzdłuż siatki lub po przekątnej (45°). Gra łączy prosty odcinek ze skosem. Przytrzymaj Ctrl, żeby wyznaczyć narożnik 90°, lub Shift, żeby kontynuować od końca muru. Brama (J) zastępuje wskazany segment, również ukośny. Każdy segment kosztuje 4 sztuki drewna. Boty również budują ukośne odcinki.
+
+Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia za kawałek, ale wytrzymuje cztery razy więcej. Żołnierze bez taranów rozbijają mur kilofami, taran robi to jednak osiem razy szybciej.
 
 **Łucznicy pod murem.** Łucznik z ziemi trafia ludzi na murach z 19 m, a zwykłe cele z 15 m. Z muru strzela się na 21 m.
 

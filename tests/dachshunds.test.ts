@@ -105,7 +105,7 @@ test('every castle of a bot keeps room for its playground, on every land', () =>
       useMap(land); for (let side = 0; side < n; side++) for (let style = 0; style < (n === 2 ? 1 : n); style++) for (const lord of ['baron', 'gromislaw', 'hrabina'] as const) {
         const c = CASTLES[side], to = (x: number, z: number) => ({ x: c.x + x * (c.x > 0 ? -1 : 1), z: c.z + z * (c.z > 0 ? -1 : 1) }), all: Thing[] = []; let yard: Thing | null = null;
         for (const p of buildingPlan(style as Side, lord, n)) {
-          if (p.kind === 'wall') all.push(...course(to(...p.a), to(...p.b))); else if (p.kind === 'playground') yard = snap(p.kind, to(p.x, p.z)); else if ('x' in p) all.push(snap(p.kind, to(p.x, p.z), all));
+          if (p.kind === 'wall') all.push(...course(to(...p.a), to(...p.b), true)); else if (p.kind === 'playground') yard = snap(p.kind, to(p.x, p.z)); else if ('x' in p) all.push(snap(p.kind, to(p.x, p.z), all));
         }
         const at = `${land}, seat ${side}, plan ${style}, ${lord}`; assert.ok(yard, at); assert.ok(fits(yard) && within(yard, side as Side), at); assert.ok(!all.some((t) => clash(yard, t)), at);
       }

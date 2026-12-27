@@ -4,7 +4,7 @@ import { garden, civicModels } from './civic.ts';
 import * as THREE from 'three';
 import { CASTLES, CASTLE_SCALE, MAP, OPEN, biomeAt, type Biome } from '../../../shared/map.ts';
 import type { Side, TowerView } from '../../../shared/types.ts';
-import { SIZE, extensionCost, cottageTier } from '../../../shared/siege.ts';
+import { SIZE, extensionCost, cottageTier, isWall, diagonal, wallScale } from '../../../shared/siege.ts';
 import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { KINDS, extendedMotion, type Moving, MOVING, shaftGeo, smithyGeo, PATCHES, patchAt, bakeryGeo, barracksGeo, cottageGeo, farmGeo, gateGeo, hutGeo, leafGeo, millGeo, quarryGeo, rampartGeo } from './strong.ts';
@@ -80,8 +80,14 @@ export class Piece {
   /** Somebody touched the building: it gives a little jump. */
   nudge() { this.pop = Math.max(this.pop, 0.8); }
   private motions: Moving[] = [];
+  private readonly longWall: boolean;
   private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
   constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number, crop?: TowerView['crop']) { this.land = biomeAt({ x, z }); this.owner = owner; this.kind = kind; this.kindOf = kind === 'orchard' && crop ? bedModel[crop] : look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
+    this.longWall = OPEN && kind === 'wall' && !!diagonal(rot);
+    if (OPEN && isWall(kind) && diagonal(rot)) {
+      this.root.rotation.y = diagonal(rot) * Math.PI / 4;
+      if (kind === 'gate') this.root.scale.z = wallScale(rot);
+    }
     if (OPEN && kind === 'hut') {
       const r = rng(x * 7919 + z * 101);
       this.root.rotation.y += (r() - 0.5) * 0.14;
@@ -99,13 +105,14 @@ export class Piece {
     const extended = level > 0 && !!extensionCost(this.kind);
     const v = isField(this.kind) || this.kind === 'cottage' ? this.kindOf : this.kindOf || level, { style, fence } = this.field;
     const beds = this.kind === 'farm' || (this.kind === 'orchard' && v !== 0);
-    const model = `${this.kind}${MAP}/${this.land}/${WORN[this.owner].name}${v}/${style}/${extended}`, key = model + '/' + fence;
+    const model = `${this.kind}${this.longWall ? '/long/' : ''}${MAP}/${this.land}/${WORN[this.owner].name}${v}/${style}/${extended}`, key = model + '/' + fence;
     if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); }
     if (key !== this.shown) {
       this.shown = key;
       this.root.clear();
       this.frame = [];
       const body = wildGeo(model, () => {
+        if (this.longWall) return rampartGeo(this.owner, level, true);
         if (beds) return farmGeo(this.owner, v, 'yard', this.land, style);
         if (this.kind === 'orchard' || this.kind === 'hopyard') return garden(this.owner, this.kind === 'hopyard', style);
         if (extended) {
@@ -136,7 +143,7 @@ export class Piece {
       this.damage = damage;
     }
     // First the scaffolding, storey by storey; the whole building appears when the work is done.
-    if (built < 1 && !this.frame.length) this.frame = (this.kind === 'orchard' || this.kind === 'hopyard' || this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}${this.land}`, () => scaffoldGeo(this.kind, i, this.land)), this.root, 0, 0, this.kind === 'barracks' ? -4.2 : 0)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;
+    if (built < 1 && !this.frame.length) this.frame = (this.kind === 'orchard' || this.kind === 'hopyard' || this.kind === 'farm' || this.kind === 'trap' ? [0] : this.kind === 'wall' ? [0, 1] : [0, 1, 2]).map((i) => wildPart(wildGeo(`sc${this.kind}${i}${this.land}`, () => scaffoldGeo(this.kind, i, this.land)), this.root, 0, 0, this.kind === 'barracks' ? -4.2 : 0)); if (built >= 1 && this.frame.length) { for (const f of this.frame) this.root.remove(f); this.frame = []; } this.frame.forEach((f, i) => { if (this.longWall) f.scale.z = Math.SQRT2; f.visible = built >= (i / this.frame.length) * 0.85; }); if (this.hull) this.hull.visible = built >= 1; void busy;
   }
   collapse() { this.fall = 0; this.litter?.dispose(); this.litter = null; }
   update(dt: number) {

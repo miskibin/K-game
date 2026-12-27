@@ -10,17 +10,26 @@ import { KINDS_OF_GOODS } from './types.ts';
 type Plan = { kind: Build; x: number; z: number } | { kind: 'wall'; a: [number, number]; b: [number, number] } | { kind: 'stone' } | /** A mine on the closest deposit, or on the closest rich one. */ { kind: 'ore'; rich: boolean } | /** A quarry on the closest free outcrop. */ { kind: 'rock' };
 /**
  * Three castles, in metres from the keep, as the blue side builds them. The rival comes from +x and +z.
- * Gates come before the walls around them, so that nobody is ever locked out.
+ * Build the main gates first to keep exits open. A diagonal gate replaces a planned span.
  */
 const at = (kind: Build, x: number, z: number): Plan => ({ kind, x, z }), wall = (ax: number, az: number, bx: number, bz: number): Plan => ({ kind: 'wall', a: [ax, az], b: [bx, bz] });
+const clippedFront = wall(-24, 32, 36, 20);
 export const LAYOUTS: Plan[][] = [
-  // A square with towers on the corners that face the rival.
-  [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), wall(-24, 32, 36, 32), at('gate', 36, 6), wall(36, 32, 36, -24), at('tower', 36, 32), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 32), { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12), at('tower', -24, 32), at('tower', 20, 32)],
+  // A clipped front corner with a second exit facing the rival.
+  [
+    at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32),
+    clippedFront, at('gate', 36, 6), wall(36, 20, 36, -24),
+    at('tower', 36, 20), at('cottage', -12, 8), at('tower', 36, 0), at('cottage', 4, 20),
+    at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24),
+    wall(-24, -24, 36, -24), at('cottage', 28, -16), at('tower', 4, 32),
+    { kind: 'stone' }, at('tower', 36, -24), at('cottage', -12, -12),
+    at('tower', -24, 32), at('tower', 20, 32),
+  ],
   // A recessed gate between two projecting wings. Keep the rear open for the lumber camps.
   [
     at('cottage', -12, 16), at('barracks', 18, 20), at('gate', 2, 32),
-    wall(-8, 32, 8, 32), at('tower', -8, 40), wall(-8, 32, -8, 40), wall(-8, 40, -24, 40),
-    at('tower', 8, 40), wall(8, 32, 8, 40), wall(8, 40, 36, 40), at('cottage', -12, 4),
+    wall(-8, 32, 8, 32), at('tower', -16, 40), wall(-8, 32, -16, 40), wall(-16, 40, -24, 40),
+    at('tower', 16, 40), wall(8, 32, 16, 40), wall(16, 40, 36, 40), at('cottage', -12, 4),
     at('gate', 36, 2), wall(36, 40, 36, -20), at('tower', 36, 40),
     { kind: 'stone' }, at('cottage', 28, 4), at('tower', 36, 8),
     at('gate', -24, 6), wall(-24, 40, -24, -20), at('cottage', 28, -16),
@@ -30,9 +39,9 @@ export const LAYOUTS: Plan[][] = [
   [
     at('barracks', 18, 20), at('cottage', -12, 8),
     at('gate', 2, 32), wall(-24, 32, 8, 32), at('tower', 8, 32),
-    wall(8, 32, 8, 40), wall(8, 40, 28, 40), at('tower', 28, 40),
-    at('cottage', -12, -12), wall(28, 40, 28, 24), wall(28, 24, 40, 24),
-    at('gate', 40, -2), wall(40, 24, 40, -24), at('tower', 40, 24),
+    wall(8, 32, 16, 40), wall(16, 40, 28, 40), at('tower', 28, 40),
+    at('cottage', -12, -12), wall(28, 40, 40, 28), at('gate', 34, 34),
+    at('gate', 40, -2), wall(40, 28, 40, -24), at('tower', 40, 28),
     { kind: 'stone' }, at('cottage', 28, 4), at('cottage', 28, -16),
     at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24),
     wall(-24, -24, 40, -24), at('cottage', 4, 20), at('tower', -24, 32),
@@ -42,12 +51,12 @@ export const LAYOUTS: Plan[][] = [
 const BOLD: Plan[] = [
   at('barracks', 18, 20), at('cottage', -12, 8),
   at('cottage', 28, 4), at('cottage', -12, -12), at('tower', 36, 32),
-  at('gate', 2, 32), wall(-20, 32, 20, 32), at('cottage', 28, -16),
+  at('gate', 2, 32), wall(-20, 32, 32, 24), at('cottage', 28, -16),
   at('tower', 20, 32), at('gate', 36, 2), wall(36, 16, 36, -16),
   at('cottage', 4, 20), at('tower', 36, 16),
 ];
 /** The castle of a hostess: the front is ready early, and pits wait on the lawn before both gates. */
-const TEA: Plan[] = [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), wall(-24, 32, 36, 32), at('tower', 36, 32), at('trap', 10, 40), at('gate', 36, 6), wall(36, 32, 36, -24), at('trap', 44, 6), at('cottage', -12, 8), at('trap', 42, 38), at('tower', 4, 32), at('trap', 4, 42), at('tower', 36, 0), at('trap', 46, 0), at('trap', 16, 42), at('cottage', 4, 20), at('trap', 46, 12), at('tower', 20, 32), at('trap', 26, 40), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), { kind: 'stone' }, at('cottage', 28, -16), at('tower', 36, 16), at('trap', 44, 24), at('tower', 36, -24), at('tower', -24, 32), at('cottage', -12, -12)];
+const TEA: Plan[] = [at('barracks', 18, 20), at('cottage', -12, 20), at('gate', 10, 32), clippedFront, at('tower', 36, 20), at('trap', 10, 40), at('gate', 36, 6), wall(36, 20, 36, -24), at('trap', 44, 6), at('cottage', -12, 8), at('trap', 42, 38), at('tower', 4, 32), at('trap', 4, 42), at('tower', 36, 0), at('trap', 46, 0), at('trap', 16, 42), at('cottage', 4, 20), at('trap', 46, 12), at('tower', 20, 32), at('trap', 26, 40), at('gate', -24, 6), wall(-24, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24), { kind: 'stone' }, at('cottage', 28, -16), at('tower', 36, 12), at('trap', 44, 24), at('tower', 36, -24), at('tower', -24, 32), at('cottage', -12, -12)];
 /** What feeds each castle, and after how many steps of the plan above it comes. */
 const FEED: [number, Plan][] = [[0, at('hut', 0, -40)], [0, at('hut', 12, -40)], [0, at('farm', -34, -10)], [1, at('cottage', -36, 28)], [1, at('hut', -12, -40)], [2, at('farm', -34, 6)], [2, { kind: 'rock' }], [3, at('mill', 20, -16)], [3, at('bakery', 20, 8)], [4, { kind: 'ore', rich: false }], [4, at('smithy', 0, -20)], [4, at('hut', 24, -40)], [5, { kind: 'ore', rich: true }], [5, at('farm', -50, -10)], [6, at('playground', 12, -20)], [7, at('farm', -34, -26)], [9, at('hut', -12, -52)], [9, at('mill', -44, -36)], [9, at('bakery', -28, -36)], [11, at('farm', -50, -26)], [12, at('smithy', -12, -20)], [12, { kind: 'rock' }]];
 /** Rotate the four plans together so no seat always gets the same defences. */
@@ -70,6 +79,8 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
   plan.forEach((p, i) => {
     while (todo.length && todo[0][0] <= i) out.push(todo.shift()![1]);
     out.push(p);
+    // Keep FEED's timing independent of the extra gate on the clipped corner.
+    if (p === clippedFront) out.push(at('gate', 30, 26));
   });
   return [...out, ...todo.map((q) => q[1]), ...pits];
 }
@@ -854,7 +865,7 @@ export class Warlord {
   private replacement(kind: Build, plot: P, s: Snapshot) {
     const step = CFG.siege.cell;
     const known: Thing[] = [...s.towers, ...standing().filter((_,i)=>!s.standing?.some(([k,hp])=>i===k && hp===0))];
-    const walls = this.plan.flatMap(p => p.kind === 'wall' ? course(this.to(...p.a),this.to(...p.b)) : []);
+    const walls = this.plan.flatMap(p => p.kind === 'wall' ? course(this.to(...p.a),this.to(...p.b),true) : []);
     const enemies = s.foes.filter(u => u.role !== 'wolf' && u.role !== 'troll' && u.role !== 'dog' && u.role !== 'peasant');
     const castles = this.foes.map(q=>HOMES[q]);
     // Search in the local orientation of the keep. Identical mirrored sites get the same tie-break.
@@ -1036,7 +1047,13 @@ export class Warlord {
     for (const i of indices) {
       const p = this.plan[i]; if ((this.tries.get(i) ?? 0) > 3 || (p.kind === 'farm' && s.stock.food > 260) || (p.kind === 'stone' && !skill.stone) || (p.kind === 'tower' && towers >= skill.towers)) continue; let need: number, order: Order | null = null;
       if (p.kind === 'stone') { const soft = own.find((t) => isWall(t.kind) && t.level === 0 && t.up === null); if (!soft || soft.id === null) continue; need = 0; if ((s.stock.stone ?? 0) < 60 || (s.castle<2 && s.time >= CFG.siege.civic.bot.start && (s.stock.stone ?? 0) < CFG.siege.civic.upgrades[s.castle].stone! + CFG.bots.workforce.stone)) continue; order = { t: 'upgrade', id: soft.id }; }
-      else if (p.kind === 'wall') { const a = this.to(...p.a), b = this.to(...p.b), miss = course(a, b).filter((t) => !things.some((q) => isWall(q.kind) && dist(q, t) < 0.5) && fits(t) && !things.some((q) => clash(t, q))); if (!miss.length) continue; need = Math.min(60, miss.length * cost.wall.wood); order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z }; }
+      else if (p.kind === 'wall') {
+        const a = this.to(...p.a), b = this.to(...p.b);
+        const miss = course(a, b, true).filter(t => fits(t) && !things.some(q => clash(t, q)));
+        if (!miss.length) continue;
+        need = miss.length * cost.wall.wood;
+        order = { t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z, diagonal: true };
+      }
       else if (p.kind === 'ore') {
         const yard = CASTLES[this.side], deposits = ORES.filter(v => v.rich === p.rich);
         if (deposits.some(v => own.some(t => t.kind === 'shaft' && dist(t,v) < 3))) continue;
@@ -1057,7 +1074,9 @@ export class Warlord {
       }
       else {
         if (p.kind === 'cottage' && crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage'))) continue;
-        const intended = snap(p.kind,this.to(p.x,p.z),things);
+        const target = this.to(p.x,p.z), intended = snap(p.kind,target,things);
+        // A missing diagonal cannot take a gate yet. Never snap it onto a nearby edge.
+        if (p.kind === 'gate' && dist(target, intended) > 0.5) continue;
         const have = own.filter(t=>t.kind===p.kind).length;
         if (things.some(t=>t.kind===p.kind && dist(t,intended)<3)) continue;
         let q = intended;
