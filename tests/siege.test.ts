@@ -332,3 +332,13 @@ test('cottages house more people by their own keep and respect the population ca
     assert.equal(s.limit(side), S.roomMax);
   }
 });
+
+test('three kingdoms can fill 100 beds while four retain the smaller limit', () => {
+  for (const n of [3, 4]) {
+    const teams = Array.from({ length: n }, (_, i) => i);
+    const s = new Siege(7, ['king'], teams.map(() => 'even'), teams, 'crown');
+    const { x, z } = CASTLES[0];
+    for (let i = 0; i < 9; i++) s.add(0, 'cottage', { x: x + i, z }).built = 1;
+    assert.equal(s.limit(0), n === 3 ? 100 : 88);
+  }
+});

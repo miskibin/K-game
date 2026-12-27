@@ -9,6 +9,7 @@ const Q = 12;
  */
 export class Sight {
   private n = 0; private at = new Float64Array(192);
+  private firstRadius = 0;
   private wide = 0; private high = 0;
   /** For each square: the first link of its circles, or `ALL` where one circle covers the whole square. */
   private head = new Int32Array(0); private next = new Int32Array(1024); private who = new Int32Array(1024); private links = 0;
@@ -22,6 +23,12 @@ export class Sight {
   }
   /** Adds a circle of radius `r`. */
   add(x: number, z: number, r: number) {
+    // Home is inserted first. Most town workers and buildings add no new sight.
+    if (!this.n) this.firstRadius = r;
+    else if (r >= 0 && r < this.firstRadius) {
+      const gap = this.firstRadius - r, dx = x - this.at[0], dz = z - this.at[1];
+      if (dx * dx + dz * dz < gap * gap) return;
+    }
     if (this.at.length < this.n + 3) { const a = new Float64Array(this.at.length * 2); a.set(this.at); this.at = a; }
     const i = this.n, r2 = r ** 2; this.at[i] = x; this.at[i + 1] = z; this.at[i + 2] = r2; this.n += 3;
     const a = this.col(x - r), b = this.col(x + r), c = this.row(z - r), d = this.row(z + r);

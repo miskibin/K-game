@@ -20,7 +20,7 @@ export function cottageTier(side: Side, at: P) {
   return d <= S.housing.inner ? 2 : d <= S.housing.outer ? 1 : 0;
 }
 export const beds = (side: Side, at: P) => S.housing.beds[cottageTier(side, at)];
-export const populationCap = (players: number) => players > 2 ? S.roomCrowd : S.roomMax;
+export const populationCap = (players: number) => players > 3 ? S.roomCrowd : S.roomMax;
 /** Whether these cottages, sites and storeys under way included, already hold everybody a kingdom may have. One more would be wasted. */
 export const crowded = (side: Side, players: number, cottages: readonly (P & { level: number; up: number | null })[]) =>
   cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(players);
