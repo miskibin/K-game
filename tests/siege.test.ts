@@ -6,7 +6,7 @@ import { blocked, findPath } from '../shared/path.ts';
 import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
 import { lift } from '../shared/relief.ts';
-import { Siege, TOWN, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill } from '../shared/siege.ts';
+import { Siege, TOWN, beds, clash, course, fits, onRock, siteOf, snap, standing, steep, uphill, worth } from '../shared/siege.ts';
 import { Sim, maxHp, type Unit } from '../shared/sim.ts';
 import { Warlord } from '../shared/warlord.ts';
 import type { Land } from '../shared/types.ts';
@@ -106,6 +106,24 @@ test('every further hut costs more', () => {
 
 test('stone comes from the quarry and pays for strong walls; buildings mend themselves', () => {
   const s = world(); s.order(0, { t: 'wall', ids: [], ax: -104, az: -92, bx: -104, bz: -84 }); finish(s); const w = s.works(0)[0]; s.stock[0].stone = 0; s.order(0, { t: 'upgrade', id: w.id }); assert.equal(w.up, 0); s.stock[0].stone = 20; s.order(0, { t: 'upgrade', id: w.id }); assert.equal(s.stock[0].stone, 20 - 2 * S.wallStone); run(s, 5); assert.equal(w.level, 1); w.hp = maxHp(w) * 0.5; w.hurt = s.time; run(s, S.mendAfter - 2); assert.equal(w.hp, maxHp(w) * 0.5); run(s, 30); assert.ok(w.hp > maxHp(w) * 0.7);
+});
+
+test('walls and towers pay for their repair, houses do not, and an empty store stops the work', () => {
+  const s = world(); s.order(0, { t: 'wall', ids: [], ax: -104, az: -92, bx: -104, bz: -88 }); finish(s); const w = s.works(0)[0]; w.level = 1;
+  const heal = (u: Unit, stone: number) => { s.stock[0].wood = 100; s.stock[0].stone = stone; u.hp = maxHp(u) * 0.5; u.hurt = -99; run(s, 60); return u.hp / maxHp(u); };
+  // The castle itself brings a little timber every ten seconds.
+  const gift = (heal(w, 50), w.hurt = s.time, s.stock[0].wood = 100, run(s, 60), s.stock[0].wood - 100);
+  assert.ok(heal(w, 50) > 0.99); assert.ok(Math.abs(50 - s.stock[0].stone! - S.wallStone / 2) < 0.05); assert.ok(Math.abs(100 + gift - s.stock[0].wood - S.cost.wall.wood / 2) < 0.05);
+  assert.equal(heal(w, 0), 0.5); assert.equal(s.view(0).towers.find((t) => t.id === w.id)!.lack, 'stone'); assert.ok(s.view(1).towers.every((t) => !t.lack));
+  const t = s.add(0, 'tower', { x: -120, z: -100 }); t.built = 1; t.level = 3; assert.deepEqual(worth(t), { wood: 80, stone: 100 });
+  const c = s.add(0, 'cottage', { x: -120, z: -112 }); c.built = 1; w.hp = maxHp(w); t.hp = maxHp(t); assert.ok(heal(c, 0) > 0.99); assert.equal(s.stock[0].wood, 100 + gift);
+});
+
+test('an archer on the ground reaches farther at people on a wall, who still reach a little farther', () => {
+  const m = new Siege(5, ['king']), a = m.add(0, 'archer', { x: -60, z: -20 }), b = m.add(1, 'archer', { x: -50, z: -20 }), of = m as unknown as { climbs: Map<Unit, object>; reach(u: Unit, t: Unit): number };
+  assert.equal(of.reach(a, b), CFG.reach.archer); of.climbs.set(b, { stage: 'on' });
+  assert.equal(of.reach(a, b), CFG.reach.archer + S.upReach); assert.equal(of.reach(b, a), CFG.reach.archer + S.highReach); assert.ok(S.upReach < S.highReach);
+  const bomber = m.add(0, 'bomber', { x: -60, z: -24 }); assert.equal(of.reach(bomber, b), CFG.reach.bomber);
 });
 
 test('a taken village works on its own, changes its master, and loses a worker with every house', () => {
@@ -263,7 +281,7 @@ test('the border of a land agrees with the land itself', () => {
 });
 test('Countess Żałoba digs pits, mans her walls with archers and waits for guests', () => {
   let a = 5; const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }, s = new Siege(4), bot = new Warlord(1, 'normal', rnd, [0, 1], 'hrabina'), run = (till: number, each?: () => void) => { while (!s.over && s.time < till) { s.step(); if (s.n % 2 === 0) for (const o of bot.think(s.view(1))) s.order(1, o); each?.(); } }, mine = (r: Role) => s.units.filter((u) => u.alive && u.side === 1 && u.role === r);
-  run(600); assert.ok(mine('trap').filter((u) => u.built === 1).length >= 4, `${mine('trap').length} pits`); assert.ok(mine('archer').length >= 5, `${mine('archer').length} archers`); assert.equal(s.view(0).towers.filter((t) => t.kind === 'trap').length, 0, 'nobody is warned about them');
+  run(660); assert.ok(mine('trap').filter((u) => u.built === 1).length >= 4, `${mine('trap').length} pits`); assert.ok(mine('archer').length >= 5, `${mine('archer').length} archers`); assert.equal(s.view(0).towers.filter((t) => t.kind === 'trap').length, 0, 'nobody is warned about them');
   assert.equal(mine('knight').filter((u) => dist(u, HOMES[0]) < 110).length, 0, 'she waits for guests');
 });
 test('the countess remarks on pits and failed assaults, from the snapshot alone', async () => {

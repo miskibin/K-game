@@ -155,6 +155,13 @@ export function neighbouringCrop(at: P, side: Side, plots: readonly (P & {side: 
   return best?.crop;
 }
 
+const guards = (t: { role: Role }) => isWall(t.role) || t.role === 'tower';
+/** All that has been paid for a piece of wall, a gate or a tower. */
+export function worth(t: { role: Role; level: number }): Bag {
+  const all = isWall(t.role) ? [{ stone: S.wallStone }] : S.towerUp, sum: Bag = { ...S.cost[t.role as 'wall'] };
+  for (const c of all.slice(0, t.level) as Bag[]) for (const k of Object.keys(c) as Goods[]) sum[k] = (sum[k] ?? 0) + c[k]!;
+  return sum;
+}
 export class Siege extends Sim {
   private improvements: Improvement[][] = HAMLETS.map(() => []);
   private completed(i: number, kind: VillageWork) {
@@ -415,7 +422,7 @@ export class Siege extends Sim {
   /** Whom somebody goes at unasked: the closest rival who still has room around him. `range` overrides how far he looks; workers are no reason to go farther or to leave the way back. */
   private pickFoe(u: Unit, prey: readonly Unit[], range?: number, busy = range !== undefined): Unit | null {
     const mood = this.mood(u), fury = mood === 'fury', bow = SHOOTS.has(u.role), t = this.temper(u), king = u.guard ? this.king(u.side) : null, shot = CFG.reach[u.role];
-    const far = range ?? (mood !== 'hold' && !u.guard && this.alert(u) ? Math.max(t.aggro, S.fray.join) : t.aggro), meek = busy ? 0 : fury || king ? far : Math.min(far, S.fray.hunt + 2), scan = bow ? Math.max(far, shot + S.hill.reach) : far;
+    const far = range ?? (mood !== 'hold' && !u.guard && this.alert(u) ? Math.max(t.aggro, S.fray.join) : t.aggro), meek = busy ? 0 : fury || king ? far : Math.min(far, S.fray.hunt + 2), scan = bow ? Math.max(far, shot + S.hill.reach + S.upReach) : far;
     let best: Unit | null = null, bd = Infinity;
     for (const f of prey) {
       if (fury && f.role === 'tower') continue; // ranked with the other buildings
@@ -626,7 +633,7 @@ export class Siege extends Sim {
     if (!t) { u.mode = 'idle'; return; } u.mode = 'fight'; if (u.swing <= 0) this.begin(u, t);
   }
   protected override reach(u: Unit, t: Unit) {
-    const far = SHOOTS.has(u.role), up = this.above(u); if (far) return CFG.reach[u.role] + (up ? S.highReach : 0) + S.hill.reach * Math.max(0, uphill(u, t));
+    const far = SHOOTS.has(u.role), up = this.above(u); if (far) return CFG.reach[u.role] + (up ? S.highReach : u.role === 'archer' && !BUILT.has(t.role) && this.above(t) ? S.upReach : 0) + S.hill.reach * Math.max(0, uphill(u, t));
     // Swords do not reach from the ground to the top of a wall, nor back.
     return !BUILT.has(t.role) && up !== this.above(t) ? 0 : CFG.reach[u.role];
   }
@@ -658,9 +665,20 @@ export class Siege extends Sim {
     const k = Math.min(1, lead / Math.max(0.01, dist(target, p)));
     return { x: target.x + (p.x - target.x) * k, z: target.z + (p.z - target.z) * k };
   }
+  /** Houses mend for nothing. Whatever defends the castle takes timber and stone, little by little. */
+  private mend(t: Unit, dt: number) {
+    const full = maxHp(t), k = Math.min(1 - t.hp / full, S.mend * dt), st = this.stock[t.side];
+    if (guards(t)) {
+      if (this.wants(t)) return;
+      for (const [g, n] of Object.entries(worth(t)) as [Goods, number][]) st[g] = Math.max(0, (st[g] ?? 0) - n * k * S.mendPrice);
+    }
+    t.hp = Math.min(full, t.hp + full * k);
+  }
+  /** What a damaged wall or tower waits for. */
+  private wants(t: Unit): Goods | undefined { return (Object.entries(worth(t)) as [Goods, number][]).find(([g, n]) => n && (this.stock[t.side][g] ?? 0) < 1)?.[0]; }
   protected override stand(t: Unit, dt: number) {
     if (t.built < 1) { let n = 0; for (const [u, b] of this.helps) if (b === t && u.alive && u.mode === 'work') n++; if (!n || (t.built === 0 && !this.start(t))) return; const d = Math.min(1 - t.built, (dt * (1 + S.hand * (n - 1))) / S.sec[t.role as Work]); t.built += d; t.hp += maxHp(t) * 0.85 * d; if (t.built > 0.9999) { t.built = 1; this.emit(t.side, { e: 'built', x: round(t.x), z: round(t.z), level: 0, kind: t.role as Work }); } return; }
-    if (t.side !== WILD && t.hp < maxHp(t) && this.time - t.hurt > S.mendAfter) t.hp = Math.min(maxHp(t), t.hp + maxHp(t) * S.mend * dt);
+    if (t.side !== WILD && t.hp < maxHp(t) && this.time - t.hurt > S.mendAfter) this.mend(t, dt);
     super.stand(t, dt);
   }
   override limit(side: Side) {
@@ -1284,6 +1302,9 @@ export class Siege extends Sim {
     if (this.fires.size) for (const t of v.towers) {
       for (const u of this.fires.keys()) if (u.side === t.side && u.role === t.kind && dist(t,u) < 0.1) t.burning = true;
     }
+    // Own walls and towers whose repair waits for goods.
+    const torn = new Map<number, Goods>(); for (const b of this.works(side)) if (guards(b) && b.built >= 1 && b.hp < maxHp(b)) { const g = this.wants(b); if (g) torn.set(b.id, g); }
+    if (torn.size) for (const t of v.towers) if (t.id !== null && torn.has(t.id)) t.lack = torn.get(t.id)!;
     const paused = new Set(this.works(side).filter(b => b.paused).map(b => b.id));
     const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { t.crew = [n.get(t.id) ?? 0, crewSize(t.kind, t.level)]; if (paused.has(t.id)) { t.paused = true; continue; } if(isArsenal(t.kind) && !t.crew[0]){
       const reason=arsenalBlock(t.kind,v.stock);

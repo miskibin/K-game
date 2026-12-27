@@ -16,6 +16,10 @@ Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest m
 
 **Dowodzenie w Twierdzy.** Prawy przycisk na minimapie wydaje rozkaz marszu. Przytrzymaj Shift i klikaj prawym, aby dodać do ośmiu kolejnych punktów trasy. Alt i prawy przycisk wyznaczają patrol dla żołnierzy między obecną pozycją a wskazanym miejscem. X lub zwykły rozkaz kończy trasę. Ctrl i prawy przycisk oznaczają miejsce dla sojuszników. Spacja przenosi kamerę do ostatniego zgłoszenia. Zaznacz gotowe koszary i kliknij prawym na ziemi, aby ustawić miejsce zbiórki dla wszystkich nowych rekrutów. X przy zaznaczonych koszarach usuwa zbiórkę.
 
+**Naprawa w Twierdzy.** Mury, bramy i baszty zaczynają się naprawiać 15 sekund po ostatnim ciosie. Zużywają przy tym drewno, a wzmocnione także kamień: pełna naprawa kosztuje tyle co budowa z ulepszeniami. Bez zapasów naprawa stoi. Inne budynki naprawiają się za darmo. Odcięcie rywala od kamienia osłabia więc jego mury.
+
+**Łucznicy pod murem.** Łucznik z ziemi trafia ludzi na murach z 19 m, a zwykłe cele z 15 m. Z muru strzela się na 21 m.
+
 **Statek w Twierdzy.** Od piątej minuty wokół mapy krąży statek kupiecki, jedno okrążenie zajmuje mu cztery minuty. Widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda.
 
 **Żądania w Twierdzy.** W dyplomacji (`V`) wybierz „Żądaj”. Potrzebujesz trzech żołnierzy w promieniu 30 m od cudzej wsi, w tym jednego przy fladze. Przez 18 sekund twój postęp przy tej fladze stoi. Rywal może oddać wieś, zapłacić 30 drewna lub odmówić. Po ustępstwie przez 90 sekund nie przejmiesz pozostałych mu wsi objętych umową. Oddanej wsi nie może w tym czasie odbić. Walka i ataki innych królestw trwają. Maszyny oblężnicze same nie zajmują wsi i nie blokują flagi.

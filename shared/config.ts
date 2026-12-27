@@ -170,7 +170,7 @@ export const CFG = {
     /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
     regrow: 45,
     /** Buildings mend themselves some time after the last blow: share of full strength a second. Nobody builds this close to rival soldiers. */
-    mendAfter: 15, mend: 0.012, foeGap: 18,
+    mendAfter: 15, mend: 0.012, /** Walls, gates and towers cost this part of their whole price for a full repair, and wait while there is nothing to pay with. */ mendPrice: 1, foeGap: 18,
     /** A share of the price comes back when an own building is taken down. */
     back: 0.5,
     /** Walls are this many times as strong as in the valley. */
@@ -178,7 +178,7 @@ export const CFG = {
     /** How much of a blow a building feels: from a ram, from a bomb, from everyone else. */
     catapult: { min: 12, limit: 2 },
     fire: { threshold: 0.55, seconds: 6, damage: 4 },
-    onWall: { ram: 1, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
+    onWall: { ram: 1.6, bomb: 0.45, other: 0.2 }, onHouse: { ram: 1.6, bomb: 1.2, other: 0.7 }, /** A scaffold feels this many times as much. */ frail: 2.5,
     /** A bomb hurts everybody this close. When whoever carried them falls, the rest go off after `fuse` seconds and reach `last` metres. */
     bomb: { radius: 2.7, last: 3.8, fuse: 0.9 },
     /** A damaging hit briefly checks a soldier's stride. Further hits refresh the same penalty. */
@@ -193,8 +193,8 @@ export const CFG = {
     charge: { run: 9, dmg: 1.9, push: 2.4 },
     /** Arrows bounce off the roof of a ram, and it strikes buildings only. */
     arrowOnRam: 0.2,
-    /** Up on a wall one shoots farther, and arrows from below do half the harm. Climbing takes a moment; a falling wall hurts. */
-    highReach: 6, highShield: 0.65, climb: 0.55, drop: 35, stand: 2,
+    /** Up on a wall one shoots farther, and arrows from below do a little less harm. Climbing takes a moment; a falling wall hurts. */
+    highReach: 6, highShield: 0.8, /** Archers on the ground reach so much farther at people on a wall. */ upReach: 4, climb: 0.55, drop: 35, stand: 2,
     room: 16, housing: { inner: 22, outer: 40, beds: [6, 8, 10] as const }, roomMax: 80, /** With three or four kingdoms each is a little smaller. */ roomCrowd: 68, keepOut: 52, /** Everything but quarries and mines stands within this many metres of the own keep. */ land: 72,
     /** Workers of a village: how much each carries, and how long until a lost one is replaced. */
     haul: 6, /** Fewer villages for each when there are three or four kingdoms, so each gives more. */ haulCrowd: 11, folkBack: 25,
