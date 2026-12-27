@@ -108,6 +108,7 @@ export function trainingYard(g: Geo, side: Side, land: Land, academy: boolean) {
       g.tri(a,b,tip,s.main); g.tri(tip,b,a,s.main);
       g.box(.11,.49,.044,s.trim,.19,2.13,0);
     });
+    g.lantern(k*3.6,1.28,7.6);
     // Academy standards already occupy the outer corners.
     if(!academy)g.box(.29,.17,.29,s.main,k*5.7,.95,7.6);
   }

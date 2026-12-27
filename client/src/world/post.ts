@@ -1,4 +1,5 @@
-import { landscape } from './turf.ts';
+import { NightLights, type NightSources } from './night.ts';
+import { landscape, nightfall } from './turf.ts';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -166,7 +167,9 @@ export class Post {
           // Deepen contact at feet and eaves using the existing occlusion and
           // shadow samples. Leave reflections and dusk light alone.
           float daylight = uLandscape ? (1.0 - wet) * (1.0 - uDusk) * (1.0 - uGloom) : 0.0;
+          float moon = uLandscape ? smoothstep(.47, 1., uDusk) : 0.;
           float surface = uLandscape ? (1.0 - wet) * (1.0 - smoothstep(1.0, 2.5, max(c.r, c.g))) : 0.0;
+          c *= mix(vec3(1.), vec3(.79,1.04,1.19), moon * surface);
           c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * (0.20 + 0.20 * daylight);
           float occlusion = 1.0 - s.r;
           s.r = max(.035, s.r * (1.0 - occlusion * surface * (1.21 + .89 * daylight)));
@@ -182,6 +185,7 @@ export class Post {
           float veil = smoothstep(1.12, 2.14, z / uFar) * daylight;
           if (z < uClip.y * 0.97) c = mix(c, vec3(.60,.58,.55), .152 * veil);
           vec3 warm = mix(vec3(1.0, 0.86, 0.67), vec3(0.98, 0.66, 0.52), uDusk);
+          warm = mix(warm, vec3(.035,.078,.16), moon);
           if (z < uClip.y * 0.97) c = mix(c, warm * 0.65, s.b * 0.20);
         #endif
         // Moving units and animated water need more current-frame weight.
@@ -332,13 +336,20 @@ export class Post {
     }
     this.tier = tier;
   }
-  render(o: Air) {
+  private lights?: NightLights;
+  render(o: Air, sources?: NightSources) {
     const c = this.c, t = Math.tan((c.fov * Math.PI) / 360), r = this.r, u = (this.mix.material as THREE.ShaderMaterial).uniforms, top = this.tier === 'ultra';
     this.clip.value.set(c.near, c.far); this.tan.value.set(t * c.aspect, t); u.uHaze.value.copy(o.haze); this.thick.value = o.thick; u.uFar.value = Math.max(75, o.focus); this.dusk.value = o.dusk; this.focus.value = o.focus; this.gloom.value = o.gloom; this.time.value = o.time % 600; this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * this.soften;
     if (this.sun.castShadow && !this.sun.shadow.map) r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
     if (this.tier !== 'plain') { r.setRenderTarget(this.shade); this.ao.render(r); } r.setRenderTarget(this.mixed); this.mix.render(r);
+    const night = nightfall(o.dusk);
+    if (top && sources && night > 0) {
+      this.lights ??= new NightLights(DEPTH, { uClip: this.clip, uTan: this.tan, uPx: this.px,
+        tDepth: { value: this.scene.depthTexture }, tScene: { value: this.scene.texture } });
+      this.lights.render(r, c, sources, night, o.time);
+    }
     const [from, to] = this.past; (this.steady.material as THREE.ShaderMaterial).uniforms.tPast.value = from.texture; r.setRenderTarget(to); this.steady.render(r);
     // Both targets are RGBA16F at the same size. Keep history free of bloom without a full-screen shading pass.
     r.copyFramebufferToTexture(this.mixed.texture);

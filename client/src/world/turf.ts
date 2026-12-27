@@ -5,6 +5,7 @@ import { rng } from '../../../shared/relief.ts';
 // Shared by the ground, contact shadows and lens. A lower adaptive tier must
 // immediately go back to the same picture as High, even without a map change.
 export const landscape = { value: false };
+export const nightfall = (dusk: number) => landscape.value ? THREE.MathUtils.smoothstep(dusk, .47, 1) : 0;
 export const turf = { value: null as THREE.DataTexture | null };
 
 export function setLandscape(open: boolean, tier: Tier) {
