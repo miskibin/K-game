@@ -262,7 +262,7 @@ export class Fauna {
     const r = rng(404), homes: P[] = [];
     for (let i = 0; i < 1600 && homes.length < 34; i++) {
       const p = { x: (r() - 0.5) * (W - 24), z: (r() - 0.5) * (H - 24) }; if (!open(p) || homes.some((q) => dist(q, p) < 36)) continue; homes.push(p);
-      const bm = biomeAt(p), list = MAP === 'wells' && bm === 'meadow' ? ['camel', 'rabbit', 'deer'] : LIVES[bm], kind = list[Math.floor(r() * list.length)], sep = SEP[kind] ?? 0.9;
+      const bm = biomeAt(p), list = MAP === 'wells' && bm !== 'desert' ? ['camel', 'rabbit', 'deer'] : LIVES[bm], kind = list[Math.floor(r() * list.length)], sep = SEP[kind] ?? 0.9;
       const count = kind === 'fox' || kind === 'boar' || kind === 'turtle' ? 1 : 2 + Math.floor(r() * 2);
       for (let n = 0; n < count; n++) {
         let q: P | null = null;

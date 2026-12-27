@@ -13,6 +13,7 @@ export interface Drift { x: number; z: number; r: number; seed: number; bloom: B
 const SOWS: Partial<Record<MapId, { most: number; on: Partial<Record<Biome, Bloom[]>> }>> = {
   balk: { most: 30, on: { meadow: ['sunflower', 'poppy', 'lupin', 'sunflower', 'daisy', 'flax'] } },
   gorge: { most: 40, on: { heath: ['heather', 'heather', 'lupin', 'heather'], autumn: ['bracken'] } },
+  market: { most: 14, on: { heath: ['lupin', 'heather', 'lupin'] } },
   wells: { most: 16, on: { meadow: ['papyrus', 'poppy', 'papyrus', 'flax'] } },
 };
 /** Metres between two plants, and size. */
