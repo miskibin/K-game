@@ -186,7 +186,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
   --oak:linear-gradient(#3d2a20,#2f2019); --gilt:inset 0 0 0 1px #b98b4c80,0 2px 7px #160c0952;
   --garnet: linear-gradient(#ac4332,#752319);
 }
-.stronghold :is(.top,.forge,.map,.menus .icon,.goal:not(.urgent),.keep,.pick.panel) {
+.stronghold :is(.top,.forge,.map,.menus .icon,.plan,.goal:not(.urgent),.keep,.pick.panel) {
   background:var(--oak); color:#ffedc8; border:2px solid #2e1d15; border-radius:7px; box-shadow:var(--gilt);
   --line:#cfa96c62; --soft:#e1c49d;
 }
@@ -196,7 +196,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .tab { font:600 12px/1.3 var(--head); letter-spacing:.25px; padding-block:5px; }
 .stronghold .tab+.tab { border-left:1px solid #bd8f525e; }
 .stronghold .tab.on { background:var(--garnet); color:#fff1b9; box-shadow:inset 0 -2px #f4c368; }
-.stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .goal:hover { filter:brightness(1.19); }
+.stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .plan:hover,.stronghold .goal:hover { filter:brightness(1.19); }
 .stronghold .card { border-radius:4px; background:#ffdf970f; box-shadow:inset 0 0 0 1px #cea96845; }
 .stronghold .card:hover,.stronghold .card.on { background:#ffc26535; }
 .stronghold .card:hover:not(.off) > i { transform:translateY(-1px); }
@@ -398,18 +398,10 @@ bdi { display:inline-flex; align-items:center; }
 .stronghold .tip { max-width:270px; padding:8px 12px; line-height:1.4; } .stronghold .tip p { margin:0; } .stronghold .tip .title { display:flex; justify-content:space-between; gap:14px; font-size:15px; margin-bottom:2px; }
 .stronghold .tip kbd { position:static; font-size:12px; padding:0 6px; color:#ffedc8; border:1px solid #cfa96c80; border-radius:4px; } .stronghold .tip .why { margin-top:5px; font-weight:700; }
 
-.stronghold .tab.planning { color:#97eaff; box-shadow:inset 0 -2px #69dbff; }
+.stronghold .base .plan { flex:none; margin:0 10px 10px 0; width:34px; height:34px; padding:6px; pointer-events:auto; }
+.stronghold .base .plan[aria-pressed="true"] { color:#b4edff; background:#1b4657; box-shadow:inset 0 0 0 1px #74daf4,0 2px 6px #160c0952; }
 .stronghold .card .cancel-hire { pointer-events:auto; top:1px; right:1px; background:#742b19; color:#ffedc8; padding:2px 5px; border-radius:4px; cursor:pointer; }
-.stronghold .order-page { justify-content:flex-start; color:#ffe4ae; font-size:12px; }
-.order-actions { display:grid; gap:4px; flex:none; }
-.order-page button { background:var(--leaf); border:1px solid #6f4a27; color:var(--sepia); border-radius:4px; font-size:12px; font-weight:750; padding:6px 9px; white-space:nowrap; }
-.order-page button:hover { filter:brightness(1.1); }
-.order-list { display:flex; flex:1; min-width:0; max-height:100%; overflow:auto; flex-wrap:wrap; align-items:center; gap:4px; scrollbar-width:thin; }
-.order-list > span { padding-inline:10px; }
-.order-list .job { display:flex; align-items:center; gap:3px; border-radius:5px; background:#213d49; padding-left:5px; border:1px solid #78bbd1; font-weight:700; }
-.order-list .job.ruin { background:#65391d; border-color:#eda452; }
-.order-list .job.train { background:#343d24; border-color:#9bb876; }
-.order-list .job i { width:21px; height:21px; }
-.order-list .job button { color:#fff1cf; background:transparent; padding:5px; border:0; }
-.order-list .job button:last-child { padding:2px 7px; font-size:17px; }
-.order-list .job button:hover { background:#ffffff22; }
+.keep .recruits { display:flex; gap:4px; max-width:min(240px,22vw); overflow-x:auto; scrollbar-width:thin; }
+.keep .recruits .better { position:relative; flex:none; padding:4px; }
+.keep .recruits i { width:32px; height:32px; }
+.keep .recruits span { position:absolute; top:0; right:0; color:#ffedc8; background:#742b19; border-radius:4px; padding:0 3px; }

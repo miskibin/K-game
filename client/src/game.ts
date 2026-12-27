@@ -25,7 +25,7 @@ import { bedModel, isField } from './world/fields.ts';
 import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Rider } from './world/rider.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo, rampartGeo } from './world/strong.ts';
-import { neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, diagonal, footprint, localOffset, sameSpan, wallScale, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
+import { gap, neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, diagonal, footprint, localOffset, sameSpan, wallScale, isWall, priceOf, snap, standing, within, type Thing } from '../../shared/siege.ts';
 import { duty, toolOf, type Duty } from './world/trades.ts';
 import { Tension } from './tension.ts';
 import type { Loan } from './world/skits.ts';
@@ -83,6 +83,7 @@ export class Game {
   snap: Snapshot | null = null;
   selected = new Set<number>();
   planning = false;
+  siteId: number | null = null;
   private orders?: OrderMarks;
   onHoverPrint: ((king: boolean) => void) | null = null;
   /** Placing a tower: follows the cursor until a click. */
@@ -136,6 +137,7 @@ export class Game {
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
     if (!this.snap) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
     this.orders?.sites(s.sites);
+    if (this.siteId !== null && !s.sites?.some(q => q.id === this.siteId)) this.siteId = null;
     if (this.siege) this.stage.stores?.set(this.side, s.stock); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
     const seen = new Set<string>();
     const put = (key: string, side: Side, u: { x: number; z: number; mode: MyUnit['mode']; masked: boolean }, role: Role | null) => {
@@ -715,8 +717,15 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (e.button === 0 && this.placing === 'wall' && this.anchor && this.pressed) { const far = Math.hypot(e.clientX - this.pressed.x, e.clientY - this.pressed.y) > 14; this.pressed = null; if (far) this.plant(e.clientX, e.clientY, e.shiftKey, e.ctrlKey); return; }
       if (e.button !== 0 || !this.drag) return;
       const d = this.drag; this.drag = null; this.hud.box(0, 0, 0, 0); if (d.turn) document.body.classList.remove('panning'); if (d.on && d.turn) return;
+      this.siteId = null;
       if (d.on) { const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY); if (!e.shiftKey) this.selected.clear(); this.tower = null; for (const a of this.actors.values()) if (a.mine) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.4, a.z); if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) this.selected.add(a.mine.id); } this.refresh(); return; }
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
+      const site = !a && this.siteAt(e.clientX, e.clientY);
+      if (site) {
+        this.siteId = site.id;
+        this.selected.clear(); this.tower = null; this.hud.villages.close();
+        this.sfx.click(); this.refresh(); return;
+      }
       // Workers take no orders, but they do have opinions. What stands behind them is picked all the same.
       if (hit && !a) { this.poke('peasant'); this.sfx.voices.reply(this.mood(hit)); }
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), whose = q && this.stage.dogs.near(q)?.side, pet = q && this.stage.dogs.pet(q); if (pet) { if (whose === this.side) this.remark('pet', 40); this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
@@ -831,6 +840,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.previews.clear();
   }
   /** Everything that stands, as the rules of building see it. */
+  private siteAt(x: number, y: number) {
+    if (!this.snap?.sites?.length) return;
+    const p = this.stage.pick(x, y);
+    // A gate may be planned over the same span as its supporting wall.
+    if (p) return this.snap.sites.findLast(q => gap(q, p) < 0.15);
+  }
   private reserved() { return this.snap?.sites?.filter(q => !q.ruin) ?? []; }
   private plots() { return [...this.snap!.towers.filter(q => q.side === this.side),...this.reserved()]; }
   private things(): Thing[] { return [...this.reserved(),...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; }
@@ -993,7 +1008,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Can anybody of the selection stand on a wall? */
   private climbers() { return [...this.selected].some((id) => { const r = this.unit(id)?.role; return r && r !== 'ram' && r !== 'catapult' && r !== 'rider'; }); }
-  cancel() { if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null) { this.tower = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
+  cancel() { if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   /** Somebody from the selection answers. The king speaks only for himself. */
   /** Who of these answers. The witch keeps silent. */
   private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }
@@ -1066,7 +1081,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible) { v.world('life-village', this.siege ? 0.32 * this.near(HAMLETS[i]) : 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
     const kind = this.stage.fauna.nearest(c, 26); if (kind) v.world(voiceOf(kind), 0.34 * Math.max(0.35, 1 - c.d / 170), 4, 0.95 + Math.random() * 0.1);
   }
-  refresh() { this.greet(); if (this.snap) this.hud.update(this.snap, this); }
+  refresh() { if (this.tower !== null || this.selected.size || this.placing) this.siteId = null; this.greet(); if (this.snap) this.hud.update(this.snap, this); }
   private cycle(d: number) { const us = this.snap?.units ?? []; if (!us.length) return; const i = us.findIndex((u) => this.selected.has(u.id)); this.focus(us[(i + d + us.length) % us.length].id); }
   focus(id: number) { const u = this.snap?.units.find((q) => q.id === id); if (!u) return; this.selected = new Set([id]); this.stage.look(u.x, u.z, Math.min(this.stage.goal.d, 70)); this.refresh(); }
   private steer(dt: number) {
@@ -1202,6 +1217,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (a?.foe) { const r = a.foe.role; return this.hud.tip(`<b>${isBeast(r) ? T.ROLE[r!] : r ? `${r === 'king' ? T.ruler(this.realms[a.foe.side]?.look.queen) : T.ROLE[r]}: ${this.label(a.foe.side)}` : tr('Kto to?')}</b>${isBeast(r) || r === 'dog' ? T.SKILL[r!] : ''}${act(tr('atakuj'))}`, m); }
     if (a?.mate?.side === this.side) return this.hud.tip(`<b>${T.ROLE.dog}</b>${this.queen ? tr('Broni królowej') : tr('Broni króla')}`, m); if (a?.mate) return this.hud.tip(`<b>${T.ROLE[a.mate.role!]}: ${this.label(a.mate.side)}</b>${tr('Sojusznik')}`, m);
     if (this.placing) return this.hud.tip(null);
+    const site = this.siteAt(m.x, m.y);
+    if (site) return this.hud.tip(`<b>${T.ROLE[site.kind]}</b>${site.ruin ? tr('Odbuduj') : tr('Anuluj plan')}`, m);
     const ramp = u && this.climbers() ? this.rampart(m.x, m.y) : null; this.edge = ramp; if (ramp) return this.hud.tip(`<b>${T.ROLE[ramp.kind]}</b>${act(tr('wskocz na górę'))}`, m);
     const keep = this.towerAt(m.x, m.y); if (keep) { const own = keep.side === this.side; return this.hud.tip(own && this.siege ? `<b>${T.ROLE[keep.kind]}</b>${keep.kind === 'cottage' ? tr('Miejsca: {n}', { n: beds(this.side, keep) + (keep.level ? S.extraBeds : 0) }) : ''}${keep.paused ? tr('Produkcja wstrzymana') : keep.crew ? tr('Pracuje {n} z {all}', { n: keep.crew[0], all: keep.crew[1] }) : ''}${keep.pups && keep.built === 1 ? this.pupsAt(keep.pups) : ''}${keep.lack ? `<em>${keep.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}', { what: T.GOODS[keep.lack][0].toLowerCase() })}</em>` : keep.full ? `<em>${tr('Zapas pełny, praca stoi')}</em>` : ''}` : own ? (keep.built < 1 ? act(tr('buduj')) : keep.hp < 1 ? act(tr('napraw')) : null) : `<b>${T.ROLE[keep.kind]}: ${this.label(keep.side)}</b>${this.friend(keep.side) ? tr('Sojusznik') : act(tr('zburz'))}`, m); }
     const p = this.stage.pick(m.x, m.y); if (!p) return this.hud.tip(null);

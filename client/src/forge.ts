@@ -8,7 +8,7 @@ import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
 import * as T from './text.ts';
 
-const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army' | 'orders';
+const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
 const KEY: Record<Place, string> = { bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
@@ -17,8 +17,8 @@ const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
   town: [['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
   guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground']]],
 };
-const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Zbrojownia')], ['army', tr('Wojsko')], ['orders',tr('Zlecenia')]];
-const TAB_ICON: Record<Tab, string> = { orders: ICON.hut, arsenal: ICON.arms, town: ICON.inn, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
+const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Zbrojownia')], ['army', tr('Wojsko')]];
+const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.inn, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
 export const nameOf = (k: Place) => (k === 'tower' ? tr('Baszta') : T.ROLE[k]);
 /** Everything that something may cost, in the order of the price. */
 const COINS = ['gold','bread', 'arms', 'food', 'wood', 'stone'] as const;
@@ -37,8 +37,6 @@ export class Forge {
   readonly root = el('div', { class: 'panel forge' }); private tabs = new Map<Tab, HTMLButtonElement>(); private pages = new Map<Tab, HTMLElement>(); private head = el('div', { class: 'tabs' });
   private cards = new Map<string, Card>(); private game: Game | null = null; private hint = '';
   private supply = new Map<Equipment,HTMLElement>();
-  private orderPage = el('div',{class:'page order-page'});
-  private orderKey = '';
   private training = tr('Sprzęt pobierany przy rekrutacji. Szkolenie krótsze o {n}%.',{n:Math.round(100*(1-S.arsenal.training))});
   /** One workshop for each kind of equipment, under its name and how much of it is in store. */
   private arsenal() {
@@ -50,7 +48,7 @@ export class Forge {
     for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
     for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
     this.pages.set('arsenal', this.arsenal());
-    this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.pages.set('orders',this.orderPage); this.root.append(this.head, ...this.pages.values()); this.open('work');
+    this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.root.append(this.head, ...this.pages.values()); this.open('work');
   }
   private chain([out, name, way]: Chain) {
     return el('div', { class: 'prod-line', style: `--n:${way.filter((q) => q in S.cost).length}` }, el('div', { class: 'prod-name' }, el('i', { html: ICON[out] }), name),
@@ -87,51 +85,13 @@ export class Forge {
   show(k: string) { this.open(this.pageOf(k)); }
   private pageOf(k: string): Tab { const on = (p: 'town' | 'guard') => PAGES[p].some(([, , way]) => (way as string[]).includes(k)); return isArsenal(k) ? 'arsenal' : on('town') ? 'town' : k === 'barracks' ? 'army' : on('guard') ? 'guard' : 'work'; }
   bind(g: Game | null) {
-    this.game = g; this.orderKey=''; if (!g) return; this.head.hidden = !g.siege; this.open(g.siege ? 'work' : 'army'); this.hint = ''; const army = this.pages.get('army')!; (army.children[0] as HTMLElement).hidden = (army.children[1] as HTMLElement).hidden = !g.siege;
+    this.game = g; if (!g) return; this.head.hidden = !g.siege; this.open(g.siege ? 'work' : 'army'); this.hint = ''; const army = this.pages.get('army')!; (army.children[0] as HTMLElement).hidden = (army.children[1] as HTMLElement).hidden = !g.siege;
     for (const r of BUY) { const c = this.cards.get(r)!, em = price(wage(r, g.siege)); c.kit=undefined; c.b.classList.remove("fitted"); c.em.replaceWith(em); c.em = em; c.b.hidden = g.siege ? r === 'peasant' || r === 'witch' || r === 'thief' : r === 'catapult' || r === 'bomber' || r === 'templar' || r === 'spear' || r === 'rider' || r === 'archer' || r === 'ram'; }
   }
   /** Goods under the pointer light up everything that makes or needs them. */
   glow(k: string | null) { for (const [q, c] of this.cards) { const j = isShop(q) ? S.jobs[q] : null; c.b.classList.toggle('glow', !!k && (!!j && (j.makes === k || j.from === k || k in (j.also ?? {})) || (k === 'people' && q === 'cottage'))); } }
 
-  private orders(s:Snapshot,g:Game) {
-    const sites=s.sites ?? [], n=sites.length+s.queue.length;
-    const tab=this.tabs.get('orders')!;
-    const label= (g.planning ? tr('Planowanie') : tr('Zlecenia')) + (n ? ' · '+n : '');
-    if (tab.textContent!==label) tab.textContent=label;
-    tab.classList.toggle('planning',g.planning);
-    if (this.orderPage.hidden) return;
-    const key=[g.planning,...sites.map(q=>(q.ruin?'r':'p')+q.id+'/'+q.wood),...s.queue.map(q=>'q'+q.id)].join();
-    if (key===this.orderKey) return;
-    this.orderKey=key;
-    const ruins=sites.filter(q=>q.ruin);
-    const total=ruins.reduce((sum,q)=>sum+q.wood,0);
-    const button=(text:string,action:()=>void,title=text)=>el('button',{type:'button',onclick:action,title,'aria-label':title},text);
-    const controls=el('div',{class:'order-actions'},
-      button(g.planning ? tr('Wyłącz planowanie') : tr('Włącz planowanie'),()=>{
-        g.togglePlans();
-        if (g.planning) this.open('work');
-      },tr('Shift+B · Buduj automatycznie, gdy wystarczy drewna')),
-      button(tr('Cofnij budowę'),()=>g.send({t:'undo'}),'Ctrl+Z'));
-    const list=el('div',{class:'order-list'});
-    if (ruins.length) list.append(button(tr('Odbuduj wszystko · {n} drewna',{n:total}),()=>g.send({t:'rebuild'})));
-    for (const q of s.queue) if (q.id) {
-      const id=q.id, name=T.ROLE[q.role];
-      list.append(el('div',{class:'job train'},el('i',{html:ICON[q.role as Buyable]}),name,
-        button('×',()=>g.send({t:'unqueue',id}),tr('Anuluj szkolenie · {name}',{name}))));
-    }
-    for (const q of sites) {
-      const name=nameOf(q.kind);
-      const focus=button(name+' · '+q.wood,()=>g.lookAt(q.x,q.z),tr('Pokaż na mapie · {name}',{name}));
-      list.append(el('div',{class:q.ruin?'job ruin':'job'},el('i',{html:ICON[q.kind]}),focus,
-        q.ruin ? button(tr('Odbuduj'),()=>g.send({t:'rebuild',id:q.id})) : null,
-        button('×',()=>g.send({t:'dismiss',id:q.id}),q.ruin?tr('Usuń ślad zniszczenia'):tr('Anuluj plan'))));
-    }
-    if (!n) list.append(el('span',{},tr('Zaplanuj budowę bez drewna. Prace ruszą po dostawie.')));
-    this.orderPage.replaceChildren(controls,list);
-  }
-
   update(s: Snapshot, g: Game) {
-    if (g.siege) this.orders(s,g);
     const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length, set = (c: Card, why: string | null) => { c.why = why; c.b.classList.toggle('off', !!why); };
     const locked = (k:string) => {
       const need = S.civic.requires[k as Buyable] ?? 0;
