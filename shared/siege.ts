@@ -5,7 +5,7 @@ import { CFG } from './config.ts';
 import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
-import { shipAt, spotted } from './ship.ts';
+import { sailing, shipAt, spotted } from './ship.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { ArsenalShop, Equipment, Storehouse, Council, Standing, Commodity, Bag, Build, Buyable, Card, Fate, FateNews, Foe, Folk, Goods, Level, Offer, Order, P, Role, Side, SitePlan, Snapshot, Stock, Terms } from './types.ts';
@@ -2062,13 +2062,17 @@ export class Siege extends Sim {
   private rung: number[] = [];
   /** A king who hides by the sea, away from his own land, is given away by the ship that passes. */
   private lookout() {
-    if (this.time < S.ship.start) return;
+    if (!sailing(this.time)) return;
     const ship = shipAt(this.time);
     for (const s of this.sides) {
       const k = this.out[s] ? null : this.king(s);
-      if (!k?.alive || this.time < (this.rung[s] ?? -Infinity) + S.ship.rest || dist(k, CASTLES[s]) <= S.land || !spotted(ship, k)) continue;
+      if (!k?.alive || this.time < (this.rung[s] ?? -Infinity) + S.ship.rest || dist(k, CASTLES[s]) <= S.land || !spotted(ship, k) || this.escorted(k)) continue;
       this.rung[s] = this.time; this.emit('both', { e: 'bell', side: s, x: round(k.x), z: round(k.z) });
     }
+  }
+  /** Has this king an army around him? Then he hides from nobody. */
+  private escorted(k: Unit) {
+    let n = 0; for (const u of this.units) if (u.alive && isFighter(u.role) && u !== k && this.friend(u.side, k.side) && dist(u, k) <= S.ship.cover && ++n >= S.ship.escort) return true; return false;
   }
   protected override more(side: Side) {
     const folk: Folk[] = []; for (const u of this.units) if (u.alive && u.side === side && u.folk >= 0) folk.push({ id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load, ...(this.wagon(u)?{wagon:true as const}:{}) });

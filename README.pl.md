@@ -76,7 +76,7 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 <details>
 <summary>Handel, dyplomacja i uzbrojenie</summary>
 
-**Statek w Twierdzy.** Od piątej minuty wokół mapy krąży statek kupiecki, jedno okrążenie zajmuje mu cztery minuty. Widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda.
+**Statek w Twierdzy.** Od piątej minuty statek kupiecki opływa mapę w cztery minuty, a potem przez pięć stoi na kotwicy. Gdy płynie, widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda, ani wtedy, gdy ma przy sobie co najmniej pięciu żołnierzy: dzwon jest na uciekających.
 
 **Żądania w Twierdzy.** W dyplomacji (`V`) wybierz „Żądaj”. Potrzebujesz trzech żołnierzy w promieniu 30 m od cudzej wsi, w tym jednego przy fladze. Przez 18 sekund twój postęp przy tej fladze stoi. Rywal może oddać wieś, zapłacić 30 drewna lub odmówić. Po ustępstwie przez 90 sekund nie przejmiesz pozostałych mu wsi objętych umową. Oddanej wsi nie może w tym czasie odbić. Walka i ataki innych królestw trwają. Maszyny oblężnicze same nie zajmują wsi i nie blokują flagi.
 

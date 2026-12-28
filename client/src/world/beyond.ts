@@ -3,7 +3,7 @@ import { boundScenery } from './bounds.ts';
 import { GROUND, Geo, duskify, rng, solidMat } from './geo.ts';
 import { noise2 as noise, shore, steepness } from './coast.ts';
 import { CFG } from '../../../shared/config.ts';
-import { shipAt } from '../../../shared/ship.ts';
+import { sailing, shipAt } from '../../../shared/ship.ts';
 import { treeModels } from './nature.ts';
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -66,7 +66,7 @@ export class Sea {
       if (this.clock !== null && s === this.ships[0]) {
         // Snapshots come ten times a second; the ship glides between them.
         this.sailed = Math.abs(this.clock - this.sailed) > 3 ? this.clock : this.sailed + (this.clock - this.sailed) * Math.min(1, dt * 4);
-        const p = shipAt(this.sailed), q = shipAt(Math.max(this.sailed, CFG.siege.ship.start) + 1); s.m.scale.setScalar(1.7);
+        const p = shipAt(this.sailed), q = shipAt((sailing(this.sailed + 1) && this.sailed >= CFG.siege.ship.start ? this.sailed : CFG.siege.ship.start) + 1); s.m.scale.setScalar(1.7);
         s.m.position.set(p.x, -1.1 + Math.sin(t * 0.9) * 0.14, p.z); s.m.rotation.set(Math.sin(t * 0.8) * 0.03, Math.atan2(q.x - p.x, q.z - p.z), Math.sin(t * 0.6) * 0.05); continue;
       }
       s.a += s.v * dt; const X = GROUND.x + s.r, Z = (GROUND.n + GROUND.s) / 2 + s.r, z0 = (GROUND.s - GROUND.n) / 2, p = (a: number) => { const c = Math.cos(a), q = Math.sin(a), k = 1 / (Math.abs(c) ** 6 + Math.abs(q) ** 6) ** (1 / 6); return [c * k * X, q * k * Z + z0]; }, [x, z] = p(s.a), [x1, z1] = p(s.a + 0.01); s.m.position.set(x, -1.1 + Math.sin(t * 0.9 + s.r) * 0.14, z); s.m.rotation.set(Math.sin(t * 0.8 + s.r) * 0.03, Math.atan2(x1 - x, z1 - z), Math.sin(t * 0.6 + s.r) * 0.05); }

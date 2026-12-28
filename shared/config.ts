@@ -267,10 +267,10 @@ export const CFG = {
      * they roll behind the ranks, `gear` metres from each other. While a third of the people fight, the others nearly stop (`busy`). On the way home nobody waits for anybody: that is where the column is `home` metres or closer to the castle.
      */
     /**
-     * A merchant ship sails around the land, once in `lap` seconds, from `start` on, `off` metres beyond the edge. It rings its bell for a king closer than `shore` metres
-     * to the edge and `sight` metres to the ship, unless he is on his own land. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
+     * A merchant ship sails around the land, one round in `lap` seconds, from `start` on, `off` metres beyond the edge, and then lies at anchor for `pause`. It rings its bell for a king closer than `shore` metres
+     * to the edge and `sight` metres to the ship, unless he is on his own land or `escort` soldiers of his team stand within `cover` metres of him: it gives away who runs, not who leads an army. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
      */
-    ship: { start: 300, lap: 240, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
+    ship: { start: 300, lap: 240, pause: 300, escort: 5, cover: 22, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
     defence: { radius: 15, follow: 8, aid: 13, breach: 24, refuge: 10, panic: 3, town: 33, stepBack: 7 },
     commands: { sites: 200, waypoints: 8, pingEvery: 3, minPatrol: 6, stopSeconds: 1.5, repeatSeconds: 0.4, repeatRadius: 1.5 },
     march: { men: 5, far: 30, files: 9, maxFiles: 36, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },

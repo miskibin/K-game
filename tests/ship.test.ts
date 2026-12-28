@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, H, W, choice, dist, useMap, type MapId } from '../shared/map.ts';
-import { shipAt, spotted } from '../shared/ship.ts';
+import { sailing, shipAt, spotted } from '../shared/ship.ts';
 import { Siege } from '../shared/siege.ts';
 import type { Side } from '../shared/types.ts';
 import { Warlord } from '../shared/warlord.ts';
@@ -46,4 +46,16 @@ test('a lord sends a small troop where the bell rang, but not into a crowd', () 
     const sent = bot.think(v).filter((o) => o.t === 'move' && dist(o, p) < 1); assert.equal(sent.length, crowd ? 0 : 1);
     if (!crowd) assert.ok(sent[0].t === 'move' && sent[0].ids.length >= CFG.bots.hunt.least && sent[0].ids.length <= CFG.bots.hunt.most);
   }
+});
+
+test('a king with an army around him is not rung for, a king with a few guards is', () => {
+  for (const [men, times] of [[C.escort, 0], [C.escort - 1, 1]]) {
+    const s = at(C.start), p = cove(), k = put(s, 1, p.x, p.z); for (let i = 0; i < men; i++) s.add(1, i % 2 ? 'knight' : 'archer', { x: k.x + i - 2, z: k.z + Math.sign(-k.z) * 3 });
+    let n = 0; run(s, C.lap, () => { n += bells(s, 0).length; }); assert.equal(n, times, `${men} soldiers`);
+  }
+});
+
+test('the ship rests between its rounds and rings for nobody meanwhile', () => {
+  const end = C.start + C.lap; assert.ok(sailing(C.start) && sailing(end - 1) && !sailing(end) && !sailing(end + C.pause - 1) && sailing(end + C.pause));
+  assert.deepEqual(shipAt(end + 5), shipAt(C.start)); useMap('realm'); const q = shipAt(C.start), s = at(end + 2), k = put(s, 1, 0, -H / 2 + 20); assert.ok(spotted(q, k)); let n = 0; run(s, 30, () => { n += bells(s, 0).length; }); assert.equal(n, 0);
 });

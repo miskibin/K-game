@@ -15,7 +15,7 @@ import { CASTLE, FIGHTERS, type Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { Forge, deficitRow, showDeficit, missingLabel, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
-import { shipAt } from '../../shared/ship.ts';
+import { sailing, shipAt } from '../../shared/ship.ts';
 import { drawHut, drawKeep, drawValley } from './minimap.ts';
 import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
@@ -307,11 +307,13 @@ export class Hud {
     if (g.kingSeen && s.time - g.kingSeen.time < 60) { const q = g.kingSeen.at; x.strokeStyle = '#ffd15c'; x.lineWidth = 4; x.beginPath(); x.arc(X(q.x), Z(q.z), 15 + Math.sin(now / 200) * 3, 0, 7); x.stroke(); }
     if (g.siege) {
       for (const q of g.bells) if (s.time - q.time < CFG.siege.ship.mark) { x.strokeStyle = uiOf(q.side); x.lineWidth = 4; x.beginPath(); x.arc(X(q.x), Z(q.z), 15 + Math.sin(now / 200) * 3, 0, 7); x.stroke(); x.fillStyle = '#ffd15c'; x.beginPath(); x.arc(X(q.x), Z(q.z), 6, 0, 7); x.fill(); }
-      // The ship sails beyond the edge of the map, so it is drawn along the rim.
+      // The ship sails beyond the edge of the map, so it is drawn along the rim. At anchor it matters to nobody.
+      if (sailing(s.time)) {
       const q = shipAt(s.time), a = Math.max(24, Math.min(this.map.width - 24, X(q.x))), b = Math.max(26, Math.min(this.map.height - 20, Z(q.z)));
       x.strokeStyle = '#17142a'; x.lineWidth = 3; x.fillStyle = '#f3ead6'; x.beginPath(); x.moveTo(a - 2, b - 23); x.lineTo(a + 16, b + 1); x.lineTo(a - 2, b + 1); x.closePath(); x.fill(); x.stroke();
       x.fillStyle = '#d2584e'; x.beginPath(); x.moveTo(a - 5, b - 16); x.lineTo(a - 5, b + 1); x.lineTo(a - 16, b + 1); x.closePath(); x.fill(); x.stroke();
       x.fillStyle = '#8a5a38'; x.beginPath(); x.moveTo(a - 21, b + 4); x.lineTo(a + 21, b + 4); x.lineTo(a + 13, b + 17); x.lineTo(a - 13, b + 17); x.closePath(); x.fill(); x.stroke();
+      }
     }
     const v = g.viewBox(); const frame = () => { x.beginPath(); v.forEach((p, i) => (i ? x.lineTo(X(p.x), Z(p.z)) : x.moveTo(X(p.x), Z(p.z)))); x.closePath(); x.stroke(); };
     if (g.siege) { x.strokeStyle = 'rgba(29,23,40,.6)'; x.lineWidth = 7; frame(); x.strokeStyle = '#fff'; x.lineWidth = 3; frame(); } else { x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; frame(); }
