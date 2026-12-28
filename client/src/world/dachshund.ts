@@ -88,7 +88,7 @@ const TRICKS: Record<Trick, (t: number, s: Stance) => void> = {
   lie: (t, s) => { s.y = -0.21; s.front = 0.05; s.fl = -1.35; s.fr = -1.25; s.hl = s.hr = 1.2; s.nod = 0.3 + Math.sin(t * 0.7) * 0.05; s.turn = Math.sin(t * 0.4) * 0.4; s.wag = 0.25; s.beat = 4; },
   sleep: (t, s) => { s.y = -0.215 + Math.sin(t * 1.6) * 0.012; s.front = 0.14; s.bend = 0.5; s.fl = -1.3; s.fr = -1.5; s.hl = 1.2; s.hr = -1.1; s.nod = 0.42; s.turn = 0.5; s.tilt = 0.12; s.wag = 0; s.tail = -0.5; s.ear = -0.1; },
   belly: (t, s) => { s.roll = Math.PI; s.y = -0.25; s.front = -0.1 + Math.sin(t * 2.2) * 0.05; s.bend = Math.sin(t * 2.6) * 0.3; s.nod = -0.5; s.turn = Math.sin(t * 2.6) * 0.2; s.wag = 0.8; s.beat = 14; s.jaw = 0.35; const k = (o: number) => Math.sin(t * 7 + o) * 0.5; s.fl = -0.4 + k(0); s.fr = -0.4 + k(2.4); s.hl = 0.4 + k(4); s.hr = 0.4 + k(1.2); s.ear = 0.6; },
-  dig: (t, s) => { s.front = 0.5; s.pitch = 0.1; s.y = -0.02; s.nod = 0.35 + Math.sin(t * 15) * 0.08; s.tail = 0.5; s.wag = 0.7; s.beat = 17; s.fl = -0.2 + Math.sin(t * 15) * 0.95; s.fr = -0.2 - Math.sin(t * 15) * 0.95; s.z = Math.sin(t * 15) * 0.03; },
+  dig: (t, s) => { s.front = 0.25; s.pitch = 0.04; s.y = 0; s.nod = 0.57 + Math.sin(t * 15) * 0.08; s.tail = 0.5; s.wag = 0.7; s.beat = 17; s.fl = -0.2 + Math.sin(t * 15) * 0.95; s.fr = -0.2 - Math.sin(t * 15) * 0.95; s.z = Math.sin(t * 15) * 0.03; },
   bark: (t, s) => { const k = (t * 1.9) % 1, u = k < 0.3 ? Math.sin((k / 0.3) * Math.PI) : 0; s.front = -0.08 - u * 0.26; s.nod = -0.12 - u * 0.3; s.jaw = u * 0.75; s.fl = s.fr = -u * 0.5; s.tail = 0.55; s.wag = 0.2; s.beat = 20; s.ear = u * 0.5; s.z = u * 0.09; },
   bow: (t, s) => { s.front = 0.4; s.pitch = 0.08; s.y = -0.02; s.fl = -1.3; s.fr = -1.2; s.nod = -0.62 + Math.sin(t * 5) * 0.06; s.tail = 0.6; s.wag = 0.95; s.beat = 19; s.jaw = 0.3; s.ear = 0.15; },
   sniff: (t, s) => { s.front = 0.16; s.nod = 0.62 + Math.sin(t * 9) * 0.05; s.turn = Math.sin(t * 1.5) * 0.4; s.tail = 0.3; s.wag = 0.3; s.beat = 11; },
@@ -131,6 +131,32 @@ export class Dachshund {
   strike(_: Blow, wind: number) { this.blow = { wind: Math.max(0.12, wind), t: 0 }; }
   /** Leaps in the way of a blow and tumbles back from it. */
   flinch(fx: number, fz: number, hard: number) { this.hurt = 1; const dx = this.root.position.x - fx, dz = this.root.position.z - fz, d = Math.hypot(dx, dz) || 1; this.shove.set((dx / d) * hard, (dz / d) * hard); if (this.tumble <= 0) { this.tumble = 0.55; this.spin = Math.random() < 0.5 ? 1 : -1; } }
+  // Measure the underside of each moving paw in the dog's own frame. Keep the
+  // gallop's airborne phase, and let deliberate burrowing bypass the correction.
+  private sole = new THREE.Vector3();
+  private paw(leg: THREE.Object3D, end: number) {
+    const body = leg.parent!;
+    return this.sole.set(0, -0.247, 0.041 + end * 0.108).applyQuaternion(leg.quaternion).add(leg.position)
+      .multiply(body.scale).applyQuaternion(body.quaternion).applyQuaternion(this.hull.quaternion);
+  }
+  /** Extra lift where the surface bends under the dog, relative to its root. */
+  clearSurface(surface: (dx: number, dz: number) => number) {
+    let lift = 0;
+    for (const leg of this.legs) for (let end = -1; end <= 1; end += 2) {
+      const p = this.paw(leg, end).add(this.hull.position).multiplyScalar(this.size).applyQuaternion(this.root.quaternion);
+      lift = Math.max(lift, surface(p.x, p.z) - p.y);
+    }
+    this.root.position.y += lift;
+  }
+  private plantPaws() {
+    let low = 0;
+    // As the ankle swings the toe or heel touches first.
+    for (const leg of this.legs) for (let end = -1; end <= 1; end += 2)
+      low = Math.min(low, this.hull.position.y + this.paw(leg, end).y);
+    // While begging or sitting, the rump can be lower than either hind paw.
+    const rump = this.sole.set(0, 0.04, -0.66).applyQuaternion(this.back.quaternion).applyQuaternion(this.hull.quaternion);
+    this.hull.position.y -= Math.min(low, this.hull.position.y + rump.y - 0.22);
+  }
   /** It has just turned up in another place, still under the ground there. */
   surface() { this.hole = { t: 0, up: true, earth: 0 }; }
   get under() { return !!this.hole; }
@@ -178,6 +204,7 @@ export class Dachshund {
     if ((this.blink -= dt) < -0.13) this.blink = Math.random() < 0.2 ? 0.16 : 1.6 + Math.random() * 4.2; this.eyelids.visible = this.fall < 0 && (this.blink < 0 || (calm && (trick === 'sleep' || (trick === 'stretch' && s.jaw > 0.3))));
     this.fore.rotation.set(s.front, s.bend + lean * 0.5, 0); this.back.rotation.set(s.hind, -s.bend - lean * 0.5, 0); this.head.rotation.set(s.nod, s.turn, s.tilt); this.chin.rotation.x = s.jaw * 0.55; this.ears.forEach((q, i) => { const k = i ? 1 : -1; q.rotation.z = k * Math.max(0.02, 0.05 + s.ear * 1.25 + l.ear * 0.55 + k * l.turn * 0.035); q.rotation.x = -s.ear * 0.3 - l.ear * 0.35; });
     this.tail.rotation.set(s.tail * 0.8 + l.ear * 0.2, Math.sin(t * s.beat) * s.wag + l.tail, 0); [s.fl, s.fr, s.hl, s.hr].forEach((r, i) => { this.legs[i].rotation.x = r + (i === 0 || i === 3 ? tread : -tread); });
+    if (!this.hole && this.fall < 0 && this.tumble <= 0) this.plantPaws();
     if (this.hurt > 0 && this.fall < 0) { this.root.position.x += this.shove.x * this.hurt * 0.6; this.root.position.z += this.shove.y * this.hurt * 0.6; }
   }
 }

@@ -112,3 +112,26 @@ test('every castle of a bot keeps room for its playground, on every land', () =>
     }
   } finally { useMap('realm'); }
 });
+
+test('the course speeds recovery of the existing litter only after the fighting stops', () => {
+  const s = world(), yard = s.works(0)[0];
+  s.stock[0].gold = 200;
+  s.order(0, { t: 'fort' });
+  const attackers = raid(s, 'peasant', 2);
+  run(s, 5);
+  const pack = dogs(s);
+  assert.equal(pack.length, D.dogs);
+  pack[0].hp = 1;
+  for (const u of attackers) u.alive = false;
+  run(s, D.calm + D.run * 3 + 4);
+  const counts = () => s.view(0).towers.find(t => t.id === yard.id)!.pups!;
+  assert.ok(counts()[1] > 0);
+  s.order(0, { t: 'upgrade', id: yard.id });
+  run(s, CFG.tower.upgradeTime + 1);
+  assert.equal(yard.level, 1);
+  assert.ok(counts()[1] > 0, 'upgrading must not refill the pack');
+  run(s, D.heal / D.recoveryRate - 50);
+  assert.ok(counts()[1] > 0);
+  run(s, 50);
+  assert.deepEqual(counts(), [D.dogs, 0]);
+});

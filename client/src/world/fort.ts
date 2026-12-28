@@ -114,6 +114,8 @@ export class Piece {
     const model = `${this.kind}${this.longWall ? '/long/' : ''}${MAP}/${this.land}/${WORN[this.owner].name}${v}/${style}/${extended}`, key = model + '/' + fence;
     if (this.built < 1 && built === 1) { this.pop = 1; this.onDone?.(); }
     if (key !== this.shown) {
+      this.litter?.dispose();
+      this.litter = null;
       this.shown = key;
       this.root.clear();
       this.frame = [];
@@ -144,7 +146,7 @@ export class Piece {
       }
       if (isStore(this.kind)) { const kind = this.kind; this.roof = wildPart(wildGeo(`${model}roof`, () => storeRoof(this.owner, kind)), this.hull); this.roof.userData.geo.userData.structure = true; }
       this.motions = extended ? extendedMotion(this.kind,v) : MOVING[this.kind] ?? [];
-      this.parts = this.motions.map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}/${extended}/${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built; if (this.kind === 'playground' && built >= 1 && !this.litter) this.litter = new Litter(this.owner, this.root.position, this.parts[0], this.root.rotation.y);
+      this.parts = this.motions.map((mv, i) => { const o = wildPart(wildGeo(`mv${this.kind}/${extended}/${i}${WORN[this.owner].name}`, () => mv.geo(this.owner)), this.hull!, ...mv.at); o.rotation.y = mv.turn; return o; }); this.crops = beds ? Array.from({ length: PATCHES }, (_, i) => wildPart(wildGeo(`crop${v}/${i}/${style}`, () => farmGeo(this.owner, v, i, this.land, style)), this.hull!)) : []; this.leaf = this.kind === 'gate' ? wildPart(wildGeo(`leaf${level}`, () => leafGeo(level)), this.hull) : null; } this.built = built; if (this.kind === 'playground' && built >= 1 && !this.litter) this.litter = new Litter(this.owner, this.root.position, this.parts[0], this.root.rotation.y, extended);
     if (OPEN && this.hull && this.kind !== 'trap') {
       this.hull.userData.geo.userData.structure = true;
       this.damage = damage;
@@ -161,7 +163,7 @@ export class Piece {
       const mark = motion.mark ?? ((this.kind === 'barracks' || this.kind === 'smithy') && i < 4 ? i : 0);
       motion.move(o, this.t, this.busy, mark ? this.marks[mark] : this.kick, this.given);
     });
-    for (let i = 1; i < 4; i++) this.marks[i] = Math.max(0, this.marks[i] - dt * 3); this.kick = Math.max(0, this.kick - dt * 3); if (this.hull) { const p = this.pop, b = Math.sin(p * Math.PI * 2) * p * 0.09; this.hull.scale.set(1 - b * 0.6, 1 + b, 1 - b * 0.6); if (this.leaf) this.leaf.position.y = this.gate * 3.1; else this.hull.position.y = -this.gate * 2.75; } this.litter?.update(dt, this.near); return true;
+    for (let i = 1; i < 4; i++) this.marks[i] = Math.max(0, this.marks[i] - dt * 3); this.kick = Math.max(0, this.kick - dt * 3); if (this.hull) { const p = this.litter ? 0 : this.pop, b = Math.sin(p * Math.PI * 2) * p * 0.09; this.hull.scale.set(1 - b * 0.6, 1 + b, 1 - b * 0.6); if (this.leaf) this.leaf.position.y = this.gate * 3.1; else this.hull.position.y = -this.gate * 2.75; } this.litter?.update(dt, this.near); return true;
   }
   dispose() { crowd.people.delete(this); this.litter?.dispose(); this.litter = null; }
 }

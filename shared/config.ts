@@ -104,7 +104,7 @@ export const CFG = {
     },
     extensions: {
       mill: { wood: 50, stone: 15 }, bakery: { wood: 55, stone: 15 }, smithy: { wood: 65, stone: 15 },
-      barracks: { wood: 75, stone: 20 }, cottage: { wood: 30, stone: 8 },
+      barracks: { wood: 75, stone: 20 }, cottage: { wood: 30, stone: 8 }, playground: { wood: 30, stone: 8 },
     },
     extraBeds: 5, extraFlour: 4, extraBakers: 1, tempered: 1.15,
     investment: { distant: 145, first: 220, interval: 35, reserve: 35, stone: 5, crowd: 6, ready: 4 },
@@ -248,7 +248,7 @@ export const CFG = {
      * They bite rivals within `bite` metres of him and throw themselves in the way from `near`. One that is not beside him after `run` seconds digs a tunnel, `dig` seconds each way.
      * After `calm` quiet seconds they go home. A beaten one needs `heal` seconds in bed, new ones settle in for `fresh`, and only peace counts: nobody comes back during a siege.
      */
-    pack: { dogs: 4, bite: 16, near: 9, run: 5, dig: 0.8, calm: 12, heal: 300, fresh: 6, speed: 1.35 },
+    pack: { dogs: 4, bite: 16, near: 9, run: 5, dig: 0.8, calm: 12, heal: 300, recoveryRate: 1.25, fresh: 6, speed: 1.35 },
     /** How far one sees: from the keep, a person, a village, a tower, any other building. */
     eyes: { home: 95, unit: 42, hamlet: 40, tower: 50, house: 18 },
     /** Buildings are seen from this much farther away than people. */ sightHouse: 26,

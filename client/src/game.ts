@@ -1,3 +1,4 @@
+import { yardHeight } from './world/playground.ts';
 import { availableSoldier } from './recruitment.ts';
 import { deployment, OrderMarks } from './world/orders.ts';
 import { damageStage } from './world/fractures.ts';
@@ -167,7 +168,7 @@ export class Game {
       }
       if (a.fig.masked && !u.masked) this.sfx.hood(this.near(u));
       // A dachshund that has dug its way elsewhere comes up there: it must not be seen sliding over the grass.
-      { const last = a.buf[a.buf.length - 1]; if (a.fig instanceof Dachshund && last && Math.hypot(last.x - u.x, last.z - u.z) > 2.5) { a.buf = []; a.x = u.x; a.z = u.z; a.fig.surface(); } }
+      { const last = a.buf[a.buf.length - 1]; if (a.fig instanceof Dachshund && last && Math.hypot(last.x - u.x, last.z - u.z) > 2.5) { a.buf = []; a.x = u.x; a.z = u.z; a.ground = standY(u.x, u.z); a.fig.surface(); } }
       a.buf.push({ t: s.time, x: u.x, z: u.z }); if (a.buf.length > 8) a.buf.shift();
       a.fig.mode = u.mode; a.fig.masked = u.masked; if (role) a.fig.role = role;
       return a;
@@ -214,7 +215,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         const wasBuilt = !!key && this.keeps.get(key)!.v.built === 1;
         if (wasBuilt !== (v.built === 1)) fieldsChanged = true;
       }
-      if (!key) { key = v.key; const t = v.kind === 'tower' ? new Tower(v.side, v.x, standY(v.x, v.z), v.z) : new Piece(v.side, v.kind, v.x, standY(v.x, v.z), v.z, v.rot, v.crop); this.keeps.set(key, { t, v, seen: true }); spots.set(place(v), key); if (v.built < 1) t.onDone = () => { const q = isWall(v.kind) ? [1.8, 1.8] : v.kind === 'trap' ? [1.5, 1.5] : half(v).map((k) => k + 0.4); if (this.near(v) > 0.05) this.stage.fx.puff(v.x, v.z, q[0], q[1], isWall(v.kind) ? 5 : 20, 1.8, isWall(v.kind) ? 0.8 : 1.25); }; if (t instanceof Tower) this.stage.scene.add(t.root); if (this.siege) { const w = isWall(v.kind) ? (diagonal(v.rot) ? [2.7, 2.7] : Math.abs(Math.sin(v.rot)) > 0.5 ? [2.2, 1] : [1, 2.2]) : half(v).map((q) => q + 0.3); this.stage.woods.tidy(v.x, v.z, w[0], w[1]); } }
+      if (!key) { key = v.key; const t = v.kind === 'tower' ? new Tower(v.side, v.x, standY(v.x, v.z), v.z) : new Piece(v.side, v.kind, v.x, v.kind === 'playground' ? yardHeight(v.x, v.z) : standY(v.x, v.z), v.z, v.rot, v.crop); this.keeps.set(key, { t, v, seen: true }); spots.set(place(v), key); if (v.built < 1) t.onDone = () => { const q = isWall(v.kind) ? [1.8, 1.8] : v.kind === 'trap' ? [1.5, 1.5] : half(v).map((k) => k + 0.4); if (this.near(v) > 0.05) this.stage.fx.puff(v.x, v.z, q[0], q[1], isWall(v.kind) ? 5 : 20, 1.8, isWall(v.kind) ? 0.8 : 1.25); }; if (t instanceof Tower) this.stage.scene.add(t.root); if (this.siege) { const w = isWall(v.kind) ? (diagonal(v.rot) ? [2.7, 2.7] : Math.abs(Math.sin(v.rot)) > 0.5 ? [2.2, 1] : [1, 2.2]) : half(v).map((q) => q + 0.3); this.stage.woods.tidy(v.x, v.z, w[0], w[1]); } }
       const k = this.keeps.get(key)!; k.v = v; k.seen = true; this.wear?.finish(k.t, v); k.t.set(v.level, v.built, v.up !== null, damageStage(v.hp, v.built)); if (k.t instanceof Piece) { if (v.pups) k.t.litter?.set(v.pups); k.t.busy = v.built === 1 && (v.crew ? v.crew[0] > 0 && !v.full && !v.lack && !v.paused : true); }
     }
     if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
@@ -996,7 +997,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         this.shape.renderOrder = 7;
         this.stage.scene.add(this.shape);
       } else this.shape.geometry = geometry;
-      paint(this.shape, t, ok); this.reach.visible = true; this.ringAt(t, what === 'tower' ? S.towerReach[0] : what === 'gate' ? 3 : Math.max(...SIZE[what]) * 0.62, !ok ? '#ff6a70' : this.poor() ? '#ffd23f' : '#8ff0a4'); return;
+      paint(this.shape, t, ok);
+      if (what === 'playground') {
+        const cache = this.shape.userData;
+        if (cache.x !== t.x || cache.z !== t.z) {
+          cache.x = t.x; cache.z = t.z;
+          cache.yard = yardHeight(t.x, t.z) - 0.08;
+        }
+        this.shape.position.y = cache.yard;
+      }
+      this.reach.visible = true; this.ringAt(t, what === 'tower' ? S.towerReach[0] : what === 'gate' ? 3 : Math.max(...SIZE[what]) * 0.62, !ok ? '#ff6a70' : this.poor() ? '#ffd23f' : '#8ff0a4'); return;
     }
     if (this.placing === 'wall') {
       const p = this.snapEnd(m), at = this.anchor ? this.pieces(this.anchor, p) : [{ ...p, rot: 0 }]; let left = Math.floor(this.snap!.stock.wood / CFG.wall.cost), good = 0;

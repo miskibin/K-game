@@ -1265,7 +1265,7 @@ export class Siege extends Sim {
   private kennel(u: Unit, q: Hound) { q.pup.out = null; q.pup.rest = (1 - share(u)) * D.heal; this.leave(u); }
   private litter() {
     for (const b of this.units) if (b.alive && b.role === 'playground' && b.built >= 1 && !this.litters.has(b)) this.litters.set(b, Array.from({ length: D.dogs }, () => ({ out: null, rest: D.fresh })));
-    for (const [b, all] of this.litters) { if (!b.alive) { this.litters.delete(b); continue; } for (const p of all) { if (p.out && !p.out.alive) { p.out = null; p.rest = D.heal; } if (p.rest > 0 && this.peace(b.side)) p.rest = Math.max(0, p.rest - 5 / CFG.tick); } }
+    for (const [b, all] of this.litters) { if (!b.alive) { this.litters.delete(b); continue; } for (const p of all) { if (p.out && !p.out.alive) { p.out = null; p.rest = D.heal; } if (p.rest > 0 && this.peace(b.side)) p.rest = Math.max(0, p.rest - (b.level ? D.recoveryRate : 1) * 5 / CFG.tick); } }
     for (const s of this.sides) if (this.abroad[s] && !this.pack(s).length) { this.abroad[s] = false; if (!this.out[s]) this.bark(s, this.peace(s) ? 'home' : 'down'); }
     for (const u of this.hounds.keys()) if (!u.alive) this.hounds.delete(u);
   }

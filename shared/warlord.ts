@@ -994,6 +994,7 @@ export class Warlord {
     if (!hungry && (stock.arms ?? 0) && expand('smithy')) return true;
     if (!crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage')) && (s.people ?? 0) + plan.crowd >= s.limit && expand('cottage')) return true;
     if (!hungry && (stock.bread ?? 0) < civic.bot.bread && expand((stock.flour ?? 0) ? 'bakery' : 'mill')) return true;
+    if (!hungry && (stock.bread ?? 0) >= civic.bot.bread && expand('playground')) return true;
     for (const {h,i,d} of villages) {
       const works = h.works ?? [];
       if (h.flag || works.length >= villageRules.slots || works.some(w=>w.left)) continue;

@@ -20,6 +20,7 @@ const benefits = {
   post: tr('Obrońcy przy fladze tracą o {n}% mniej zdrowia', {n:Math.round((1-V.shelter)*100)}),
 };
 export const upgrades: Record<string,string> = {
+  playground: tr('Tor przeszkód. W czasie pokoju jamniki leczą się o {n}% szybciej', {n:Math.round((S.pack.recoveryRate-1)*100)}),
   mill: tr('Drugie żarna. +{n} mąki z porcji zboża', {n:S.extraFlour}),
   cottage: tr('Dodatkowe piętro. +{n} miejsc', {n:S.extraBeds}),
   bakery: tr('Drugi piec i dodatkowy piekarz'),
