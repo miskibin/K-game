@@ -1,3 +1,4 @@
+import { sails } from './windmill.ts';
 import { practiceDummy, trainingYard } from './training.ts';
 import { joinedWidth, type FieldStyle } from './fields.ts';
 import { militaryMotion } from './military.ts';
@@ -401,37 +402,6 @@ export function millGeo(side: Side, great=false) {
   g.loft([[-0.95, 0, 4.05, 0.32], [-0.95, 0.4, 4.05, 0.38], [-0.95, 0.72, 4.05, 0.34]], 8, '#d8c9a4'); g.cyl(0.31, 0.31, 0.05, 8, '#f6f1e6', -0.95, 0.71, 4.05); for (const [x, z, h] of [[-3.05, 1.5, 1], [-3.2, 2.15, 0.9], [-2.55, 1.75, 0.95]] as const) { g.loft([[x, 0, z, 0.34], [x, 0.45 * h, z, 0.4], [x, 0.88 * h, z, 0.24], [x, 1.02 * h, z, 0.15]], 8, '#f2ece0'); g.cyl(0.16, 0.2, 0.1, 6, '#a0713f', x, 0.92 * h, z); }
   return g.ground(0.62, 2.2);
 }
-const sails = () => {
-  const g = new Geo(74);
-  g.cyl(.32,.32,.4,10,C.timberDark,0,0,0,[Math.PI/2,0,0]);
-  g.cyl(.25,.25,.085,10,'#53525a',0,0,.24,[Math.PI/2,0,0]);
-  g.ball(.15,C.gold,0,0,.3);
-  for (let k=0;k<4;k++) {
-    const a=k*Math.PI/2, c=Math.cos(a), n=Math.sin(a);
-    const at=(x:number,y:number,z:number)=>[x*c-y*n,x*n+y*c,z];
-    const put=(w:number,h:number,d:number,col:string,x:number,y:number,z:number)=>
-      g.box(w,h,d,col,x*c-y*n,x*n+y*c,z,[0,0,a]);
-    put(.16,3.7,.14,C.timber,0,1.85,.05);
-    put(.075,2.82,.095,C.timberDark,.86,2.25,.05);
-    for (let j=0;j<=5;j++) {
-      const y=.92+j*.54;
-      put(.91,.065,.09,C.timberDark,.44,y,.06);
-      if (j===5) break;
-      // Sewn linen bows out between spars. Give the back the same folds.
-      const tone=j%2 ? '#f5e3bf' : '#f8edda';
-      for (const line of [0,1]) {
-        const lo=y+line*.27, hi=lo+.27, z0=line?.124:.025, z1=line?.025:.124;
-        const A=at(.06,lo,z0), B=at(.84,lo,z0), D=at(.06,hi,z1), E=at(.84,hi,z1);
-        g.quad(A,B,E,D,tone,line?1:.86);
-        g.quad(D,E,B,A,tone,.78);
-      }
-      g.quad(at(.66,y,.04),at(.775,y,.04),at(.775,y+.27,.14),at(.66,y+.27,.14),'#b95635');
-      g.quad(at(.66,y+.27,.14),at(.775,y+.27,.14),at(.775,y+.54,.04),at(.66,y+.54,.04),'#c66441');
-    }
-    put(.205,.19,.175,'#c79a57',0,.59,.05);
-  }
-  return g;
-};
 /** Top of the oven's chimney, for the smoke, and the mouth of the oven. */
 export const OVENS = [1.32,3.09];
 export const OVEN = [2, 6.6, -1.1] as const;
