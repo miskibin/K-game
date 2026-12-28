@@ -349,3 +349,28 @@ test('a visible sentry never reveals an escort id or a defence point',()=>{
   assert.ok(foes.length);
   assert.ok(foes.every(q=>!('duty' in q)));
 });
+
+test('enemy charters, roads, exact victories and wagon loads stay private',()=>{
+  const s=new Siege(12,['king']), {x,z}=CASTLES[0];
+  s.stock[0].wood=100;
+  s.order(0,{t:'road',x,z,bx:x+12,bz:z});
+  s.order(0,{t:'charter',kind:'forge'});
+  const u=s.add(0,'knight',{x,z});u.kills=6;
+  s.add(1,'archer',{x:x+4,z});
+  s.step();
+  const a=s.view(0),b=s.view(1);
+  assert.equal(a.roads?.length,1);
+  assert.equal(a.units.find(q=>q.id===u.id)?.victories,6);
+  assert.equal(b.kingdom,undefined);
+  assert.deepEqual(b.roads,[]);
+  assert.ok(b.foes.length);
+  assert.ok(b.foes.every(q=>!('victories' in q || 'wagon' in q)));
+});
+
+test('camp type is public but an unseen expedition and its progress are private',()=>{
+  const s=new Siege(3,['king']), p=s.view(0).camps![0];
+  for(let i=0;i<CFG.siege.logistics.party;i++)s.add(0,'spear',p);
+  for(let i=0;i<3*CFG.tick;i++)s.step();
+  assert.ok(s.view(0).camps![0].progress);
+  assert.deepEqual(s.view(1).camps![0],{x:p.x,z:p.z,kind:p.kind});
+});

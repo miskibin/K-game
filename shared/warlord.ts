@@ -1,3 +1,4 @@
+import { distanceToRoad, roadLength, roadSite } from './frontier.ts';
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
@@ -139,6 +140,51 @@ export class Warlord {
   }
 
   due(time: number) { return time >= this.next; }
+  private survey=0;
+  private outing?: { ids:number[]; at:P; until:number };
+  private expeditionAt=0;
+
+  private logistics(s:Snapshot,out:Order[]) {
+    const L=CFG.siege.logistics, home=CASTLES[this.side];
+    if(!s.kingdom && s.roads) out.push({t:'charter',kind:this.lord==='baron'?'forge':this.lord==='hrabina'?'grove':'march'});
+    if(!s.roads || this.level==='easy' || this.war || s.foes.some(f=>dist(f,home)<CFG.bots.campaign.relief)) {
+      this.outing=undefined;
+      return s;
+    }
+    if(s.time>=this.survey && s.stock.food>=CFG.siege.civic.bot.low) {
+      this.survey=s.time+L.survey;
+      const store=s.towers.find(t=>t.side===this.side && t.kind==='depot' && t.built===1);
+      const roads=s.roads;
+      if(store && s.stock.wood>=L.roadReserve && roads.length<3) {
+        const destinations=[...s.towers.filter(t=>t.side===this.side && t.built===1 && (t.kind==='quarry'||t.kind==='shaft'||t.kind==='hut')),
+          ...HAMLETS.filter((_,i)=>s.hamlets[i]?.owner===this.side)].sort((a,b)=>dist(b,store)-dist(a,store));
+        for(const p of destinations) {
+          const d=dist(store,p); if(d<12) continue;
+          const k=Math.min(d-3,L.max)/d, r={x:store.x,z:store.z,bx:store.x+(p.x-store.x)*k,bz:store.z+(p.z-store.z)*k,paved:false};
+          if(!roadSite(r,this.side,s.hamlets) || roads.some(q=>distanceToRoad({x:r.bx,z:r.bz},q)<L.width)) continue;
+          out.push({t:'road',x:r.x,z:r.z,bx:r.bx,bz:r.bz});break;
+        }
+      }
+      if((s.stock.stone??0)>=L.pavingReserve && s.castle>=1) {
+        const best=roads.filter(r=>!r.paved).sort((a,b)=>roadLength(b)-roadLength(a))[0];
+        if(best) out.push({t:'pave',index:roads.indexOf(best),x:best.x,z:best.z,bx:best.bx,bz:best.bz});
+      }
+    }
+    const camps=s.camps?.filter(c=>!c.taken).sort((a,b)=>dist(a,home)-dist(b,home)) ?? [];
+    if(this.outing && (this.outing.until<s.time || !camps.some(c=>dist(c,this.outing!.at)<1) ||
+      s.units.filter(u=>this.outing!.ids.includes(u.id)).length<L.party)) this.outing=undefined;
+    if(!this.outing && !this.raid && !this.hunt && s.towers.some(t=>t.side===this.side && t.kind==='barracks' && t.built===1) && s.towers.some(t=>t.side===this.side && t.kind==='depot' && t.built===1) && camps.length && s.time>=this.expeditionAt && s.time>this.calm && s.units.filter(u=>FALLS.has(u.role)).length>=L.expedition) {
+      const idle=s.units.filter(u=>FIGHT.includes(u.role) && !u.guard && (this.busy.get(u.id)??0)<=s.time && !u.high && !u.duty && u.mode!=='fight' && dist(u,home)<CFG.bots.campaign.relief);
+      if(idle.length>=L.party) {
+        const ids=idle.slice(0,L.party+1).map(u=>u.id), at=camps[0];
+        this.expeditionAt=s.time+L.retry;
+        this.outing={ids,at,until:s.time+L.retry/2};
+        out.push({t:'move',ids,x:at.x,z:at.z});
+      }
+    }
+    const party=this.outing;
+    return party ? {...s,units:s.units.filter(u=>!party.ids.includes(u.id))} : s;
+  }
   think(s: Snapshot): Order[] {
     if (s.time < this.next) return []; useMap(this.map); if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
     // No rival is left, yet the match goes on: the pact has served its purpose, and somebody has to end it.
@@ -159,7 +205,7 @@ export class Warlord {
     const pending=s.offers?.find(o=>o.from===this.side && o.terms)?.terms;
     const accepting=talk.find(o=>o.t==='answer' && o.yes && s.offers?.some(p=>p.id===o.id && p.kind==='joint'));
     const terms=proposal?.terms ?? pending;
-    const commands=this.rule(s,terms?.kind==='joint' || !!accepting,terms?.kind==='demand' ? terms.hamlet : undefined);
+    const commands=this.rule(this.logistics(s,talk),terms?.kind==='joint' || !!accepting,terms?.kind==='demand' ? terms.hamlet : undefined);
     return [...talk,...commands];
   }
   /** Sides played by other bots. Only allied marches can be proposed to another bot. */

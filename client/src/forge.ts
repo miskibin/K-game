@@ -1,3 +1,5 @@
+import { charters } from '../../shared/frontier.ts';
+import { houses, keys } from './kingdoms.ts';
 import { CFG } from '../../shared/config.ts';
 import { isYardSection, ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
 import { enlist, isArsenal, isShop, priceOf, roomFor } from '../../shared/siege.ts';
@@ -68,6 +70,9 @@ export class Forge {
   constructor() {
     for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
     for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
+    const road=el('button',{type:'button',class:'card','data-tip':tr('2 drewna za 6 m · Przeciągnij, aby zbudować. Kliknij drogę, aby położyć bruk.'),onclick:()=>this.game?.layRoad()},
+      el('i',{html:'<svg viewBox="0 0 40 40"><path fill="#81502e" d="M3 36L15 4H26L37 36Z"/><path fill="#ddaf69" d="M7 34L16 5H25L33 34Z"/><path d="M19 6L14 34M22 6L26 34" stroke="#996333" stroke-width="2"/></svg>'}),el('span',{},tr('Drogi')),price({wood:S.logistics.wood}));
+    this.pages.get('town')!.append(el('div',{class:'prod-line',style:'--n:1'},el('div',{class:'prod-name'},tr('Transport')),el('div',{class:'prod-houses'},road)));
     this.pages.set('arsenal', this.arsenal());
     this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.root.append(this.head, ...this.pages.values()); this.open('work');
   }
@@ -129,6 +134,14 @@ export class Forge {
   glow(k: string | null) { for (const [q, c] of this.cards) { const j = isShop(q) ? S.jobs[q] : null; c.b.classList.toggle('glow', !!k && (!!j && (j.makes === k || j.from === k || k in (j.also ?? {})) || (k === 'people' && q === 'cottage'))); } }
 
   update(s: Snapshot, g: Game) {
+    for(const k of keys) for(const key of ['shop','soldier'] as const){
+      const b=this.cards.get(charters[k][key])?.b;
+      if(!b || b.classList.contains('special')===(s.kingdom===k))continue;
+      const label=b.querySelector(':scope > span')!;
+      b.dataset.standard ??= label.textContent ?? '';
+      label.textContent=s.kingdom===k ? houses[k][key] : b.dataset.standard;
+      b.classList.toggle('special',s.kingdom===k);
+    }
     const own = s.towers.filter((t) => t.side === s.side), count = (k: string) => own.filter((t) => t.kind === k).length;
     const set = (c: Card, why: string | Bag | null) => {
       c.why = why;

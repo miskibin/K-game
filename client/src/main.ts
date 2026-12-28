@@ -42,8 +42,9 @@ const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? 
 function apply(p: Prefs) {
   savePrefs(p);
   const gain = p.mute ? 0 : 1;
-  sound.setVolume(gain * p.music, gain * p.world);
-  sfx.volume(gain * p.sfx, gain * p.world, gain * p.voices);
+  const world = gain * p.world * 1.15;
+  sound.setVolume(gain * p.music, world);
+  sfx.volume(gain * p.sfx, world, gain * p.voices * 0.9);
   if (p.quality !== quality) { quality = p.quality; stage?.setQuality(quality); } if (game) game.edgePan = p.edge;
 }
 let quality: Prefs['quality'] = 'medium';

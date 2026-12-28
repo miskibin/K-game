@@ -1,3 +1,4 @@
+import { Charter } from './kingdoms.ts';
 import { arrivalRate } from '../../shared/siege.ts';
 import { CFG } from '../../shared/config.ts';
 import { shortfall, type Bag, type Commodity, type Order, type Rate, type Snapshot } from '../../shared/types.ts';
@@ -60,6 +61,7 @@ export class CouncilPanel {
     el('button', { type: 'button', onclick: () => this.page(false) }, crest(), tr('Rada')),
     el('button', { type: 'button', onclick: () => this.page(true) }, image('market'), tr('Handel')),
   ];
+  private charter=new Charter(kind=>this.gameSend?.({t:'charter',kind}));
   private orders = el('div', { class: 'decrees' });
   private ledger = el('div', { class: 'ledger' });
   private stores = el('div', { class: 'civic-stock' });
@@ -146,7 +148,7 @@ export class CouncilPanel {
     }
     const stat = (icon: keyof typeof ICON, label: string, value: HTMLElement) => el('span', {}, image(icon), label, value);
     this.stores.append(...(['apples', 'hops', 'ale'] as const).map((k) => stat(k, GOODS[k][0], el('b'))));
-    this.orders.append(
+    this.orders.append(this.charter.root,
       el('div', { class: 'mood-line' }, el('strong', {}, tr('Zadowolenie')), this.mood, this.target),
       this.bar,
       el(
@@ -215,7 +217,7 @@ export class CouncilPanel {
   }
   bind(send: ((o: Order, cost?: Bag) => void) | null) {
     this.latest = undefined; this.held = undefined; this.wish.clear();
-    this.gameSend = send;
+    this.charter.reset(); this.gameSend = send;
     this.toggle.hidden = !send;
     this.open(false);
   }
@@ -230,7 +232,7 @@ export class CouncilPanel {
   update(s: Snapshot) {
     const m = s.council;
     if (!m) return;
-    this.latest = s;
+    this.latest = s; this.charter.update(s.kingdom);
     write(this.status, String(m.mood));
     const cheer = m.mood < c.base ? 'bad' : m.mood < c.base + 15 ? 'fair' : 'good';
     if (cheer !== this.cheer) {
