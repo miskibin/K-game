@@ -1,3 +1,4 @@
+import type { Trek } from './trail.ts';
 import type { MapId } from './map.ts';
 /** A kingdom: its corner of the map, up to four of them. Who plays with whom is a matter of teams. */
 export type Side = 0 | 1 | 2 | 3;
@@ -255,7 +256,7 @@ export type Reckon = 'server' | 'host';
 export interface Plan { seed: number; map: MapId; levels: Level[]; teams: number[]; bots: { side: Side; skill: Skill; lord: Lord }[]; people: Side[]; mine: Side }
 
 export type ServerMsg =
-  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; /** Whose computer runs the match. */ reckon: Reckon; phase: 'lobby' | 'play' | 'end' }
+  | { m: 'room'; code: string; seat: number; token: string; chairs: Chair[]; game: GameMode; /** The land the host has picked, or `any`. */ land: Land; /** Whose computer runs the match. */ reckon: Reckon; phase: 'lobby' | 'play' | 'end'; /** A skirmish of the trail, whose terms are fixed. */ trek?: Trek }
   | { m: 'start'; game: GameMode; map: MapId; side: Side; realms: Realm[] }
   | { m: 'snap'; s: Snapshot }
   /** For the player whose computer is to run the match. Without a plan: the one that should be running there already. */

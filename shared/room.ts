@@ -3,6 +3,8 @@ import { Far, minds, think, type Ask, type Mind, type Say } from './engine.ts';
 import { choice, HOMES, type MapId } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
+import { Warlord } from './warlord.ts';
+import { TRAIL, isTrek, type Trek } from './trail.ts';
 import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Plan, Realm, Reckon, ServerMsg, Side, Skill } from './types.ts';
 
 /** `table`: people over the network. `solo`: one person and bots, inside the page. */
@@ -32,6 +34,8 @@ export class Room {
   /** Where the stronghold mode is played. What does not fit the number of kingdoms gives way to the usual land. */
   land: Land = 'realm';
   private chosen(n: number): MapId { const all = choice(n); return this.land === 'any' ? all[Math.floor(Math.random() * all.length)] : all.includes(this.land) ? this.land : all[0]; }
+  /** This room exists for one skirmish of the trail: no lobby, no other places, no other lords. */
+  trek: Trek | null = null;
   private pausedLeft: number | null = null; private realms: Realm[] = [];
   emptySince = 0;
   readonly code: string;
@@ -48,6 +52,11 @@ export class Room {
   private empty(i: number, kind: 'open' | 'closed'): Seat { return { kind, lord: LORDS[i], name: '', look: plain(i), ready: false, level: 'even', team: i, token: '', send: null, goneAt: 0 }; }
   /** A bot has its own strength, and the page shows no handicap for it, so none may linger from whoever sat here before. */
   private sit(i: number, kind: Skill) { const s = this.seats[i]; Object.assign(s, { kind, name: NAMES[i], look: { skin: (i * 2 + 1) % 8, trim: 0, hair: i, extra: 0, queen: i === 3 }, level: 'even', ready: true, token: '', send: null }); }
+  /** Everybody sits down as the skirmish says, and only the player is awaited. */
+  march(trek: Trek) {
+    const stage = TRAIL[trek.stage]; this.trek = trek; this.game = 'siege'; this.land = stage.map;
+    for (let i = 1; i < 4; i++) { const foe = stage.foes[i - 1]; if (foe) { this.sit(i, foe.skill[trek.grade]); Object.assign(this.seats[i], { lord: foe.lord, team: 1 }); } else this.seats[i] = this.empty(i, 'closed'); }
+  }
   /** The first person at the table. */
   private get host() { return this.seats.findIndex((s) => s.kind === 'human'); }
   get used() { return this.seats.some((s) => s.send); }
@@ -88,6 +97,7 @@ export class Room {
     const s = this.seats[i], idle = this.phase !== 'play', host = i === this.host;
     if (!s || s.kind !== 'human') return;
     if (msg.m === 'look') { if (idle) { s.look = msg.look; this.tellRoom(); } }
+    else if (this.trek && ['level', 'team', 'chair', 'lord', 'game', 'land', 'reckon'].includes(msg.m)) return;
     else if (msg.m === 'level') { if (idle && (host || msg.seat === i) && this.seats[msg.seat].level !== msg.level) this.deal(() => { this.seats[msg.seat].level = msg.level; }); }
     else if (msg.m === 'team') { if (idle && (host || msg.seat === i) && this.seats[msg.seat].team !== msg.team) this.deal(() => { this.seats[msg.seat].team = msg.team; }); }
     else if (msg.m === 'chair') { const q = this.seats[msg.seat]; if (idle && host && q.kind !== 'human' && q.kind !== msg.kind) this.deal(() => { if (isSkill(msg.kind)) this.sit(msg.seat, msg.kind); else this.seats[msg.seat] = { ...this.empty(msg.seat, msg.kind), team: q.team, level: q.level, lord: q.lord }; }); }
@@ -149,7 +159,7 @@ export class Room {
   }
   private maybeStart() {
     if (this.phase === 'play' || this.wait()) return;
-    if (this.phase === 'end' && this.kind !== 'tutorial') this.rounds++;
+    if (this.phase === 'end' && this.kind !== 'tutorial' && !this.trek) this.rounds++;
     // Allies sit in neighbouring corners.
     const at = [0, 1, 2, 3].filter((i) => this.seats[i].kind !== 'closed').sort((a, b) => this.seats[a].team - this.seats[b].team || a - b), n = at.length, order = at.map((_, k) => at[(k + this.rounds) % n]);
     this.sideOf = [0, 1, 2, 3].map((i) => order.indexOf(i)); const taken = new Set<number>();
@@ -168,6 +178,7 @@ export class Room {
       const seat = this.host, plan: Plan = { seed, map: this.chosen(levels.length), levels, teams, bots: this.botList(order), people: order.flatMap((i, side) => (isBot(this.seats[i]) ? [] : [side as Side])), mine: this.sideOf[seat] as Side };
       this.far = new Far(plan, seat, crypto.randomUUID(), this.now());
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
+    if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((_, s) => Object.assign(this.sim!.stock[s], (s ? theirs : mine)?.[g])); }
     this.botSeed = seed;
     if (this.sim) this.makeBots(order, teams); else this.bots = [];
     this.phase = 'play'; this.pausedLeft = null;
@@ -185,6 +196,7 @@ export class Room {
       return this.botSeed / 4294967296;
     } : Math.random;
     this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random, this.botSeed);
+    if (this.trek) for (const { mind } of this.bots) if (mind instanceof Warlord) mind.calm = TRAIL[this.trek.stage].calm[this.trek.grade];
   }
 
   /** Only local matches can be persisted. Never send this unfiltered state over the wire. */
@@ -192,7 +204,7 @@ export class Room {
     if (this.kind !== 'solo' || this.phase !== 'play' || !this.sim || this.sim.over) throw new Error('No active solo match');
     const seats = this.seats.map(({ kind, lord, name, look, ready, level, team }) => ({ kind, lord, name, look, ready, level, team }));
     return { version: 1, game: this.game, seats, sideOf: this.sideOf, rounds: this.rounds, realms: this.realms,
-      sim: this.sim.checkpoint(), botSeed: this.botSeed, bots: this.bots.map(b => b.mind.checkpoint()) };
+      sim: this.sim.checkpoint(), botSeed: this.botSeed, trek: this.trek, bots: this.bots.map(b => b.mind.checkpoint()) };
   }
 
   static restore(data: ReturnType<Room['checkpoint']>) {
@@ -201,6 +213,7 @@ export class Room {
       data.bots.length !== data.realms.length - 1 || !Array.isArray(data.sim.units) || !Number.isFinite(data.sim.time))
       throw new Error('Invalid solo save');
     const room = new Room('solo', 'solo');
+    if (isTrek(data.trek)) room.trek = data.trek; // Saves from before the trail have none.
     room.game = data.game; room.rounds = data.rounds; room.realms = data.realms; room.sideOf = data.sideOf;
     room.seats = data.seats.map((s, i) => ({ ...s, token: i === 0 ? 'me' : '', send: null, goneAt: 0 }));
     const levels = data.realms.map(r => r.level), teams = data.realms.map(r => r.team);
@@ -226,6 +239,6 @@ export class Room {
   }
   private tellRoom() {
     const chairs = this.seats.map(({ kind, lord, name, look, ready, level, team, send }): Chair => ({ kind, lord, name, look, ready, level, team, online: kind !== 'human' || !!send }));
-    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game, land: this.land, reckon: this.reckon }));
+    this.seats.forEach((s, i) => s.send?.({ m: 'room', code: this.code, seat: i, token: s.token, phase: this.phase, chairs, game: this.game, land: this.land, reckon: this.reckon, ...(this.trek ? { trek: this.trek } : {}) }));
   }
 }

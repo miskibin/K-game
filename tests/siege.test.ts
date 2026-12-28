@@ -2,7 +2,7 @@ import { stores } from './houses.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../shared/config.ts';
-import { BRIDGES, CASTLES, FORESTS, bank, FIELDS, GRANARIES, ORES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, crag, dist, useMap, type Biome } from '../shared/map.ts';
+import { choice, BRIDGES, CASTLES, FORESTS, bank, FIELDS, GRANARIES, ORES, ROCKS, HAMLETS, HOMES, HOUSES, MAP, PACKS, SITES, VILLAGE_R, HOUSE_OF, roadDist, H, W, biomeAt, borderAt, crag, dist, useMap, type Biome } from '../shared/map.ts';
 import { blocked, findPath } from '../shared/path.ts';
 import { parse } from '../shared/validate.ts';
 import { Room } from '../shared/room.ts';
@@ -213,7 +213,7 @@ test('the gorge gives one lord stone and the other room and timber', () => {
 
 test('the host picks the land, and one that does not fit gives way', () => {
   const play = (land: Land, bots: number) => { const r = new Room('l', 'solo'), got: ServerMsg[] = []; r.join('A', (m) => got.push(m), 'a'); r.handle(0, { m: 'game', game: 'siege' }); r.handle(0, { m: 'land', land }); for (let i = 1; i <= bots; i++) r.handle(0, { m: 'chair', seat: i, kind: 'normal' }); r.handle(0, { m: 'ready', on: true }); const m = got.findLast((q) => q.m === 'start'); assert.equal(r.sim!.map, m!.m === 'start' && m!.map); return r.sim!.map; };
-  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'mire'); assert.equal(play('mire', 3), 'crown'); assert.equal(play('market', 3), 'market'); assert.equal(play('market', 2), 'mire'); assert.ok(['realm', 'pass', 'balk', 'gorge'].includes(play('any', 1))); assert.equal(play('wells', 2), 'wells'); assert.equal(play('gorge', 1), 'gorge'); assert.equal(play('gorge', 2), 'mire');
+  assert.equal(play('pass', 1), 'pass'); assert.equal(play('crown', 1), 'realm'); assert.equal(play('pass', 2), 'mire'); assert.equal(play('mire', 3), 'crown'); assert.equal(play('market', 3), 'market'); assert.equal(play('market', 2), 'mire'); assert.ok(choice(2).includes(play('any', 1))); assert.equal(play('wells', 2), 'wells'); assert.equal(play('gorge', 1), 'gorge'); assert.equal(play('gorge', 2), 'mire');
   assert.deepEqual(parse('{"m":"land","land":"balk"}'), { m: 'land', land: 'balk' }); assert.equal(parse('{"m":"land","land":"valley"}'), null); assert.equal(parse('{"m":"land"}'), null);
 });
 

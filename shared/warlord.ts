@@ -306,6 +306,8 @@ export class Warlord {
   private raid: { ids:number[]; foe:Side; point:P; until:number } | null = null;
   private scoutAt = 0;
   private raidAt = 0;
+  /** Seconds for which this lord leaves everybody in peace. Skirmishes of the trail begin with some. */
+  calm = 0;
   /** The bell of the ship gave a rival king away. A small troop looks for him there. */
   private hunt: { ids: number[]; side: Side; point: P; until: number } | null = null;
   private chase(s: Snapshot, men: MyUnit[], out: Order[]) {
@@ -338,7 +340,7 @@ export class Warlord {
     const close=(p:P)=>s.foes.filter(u=>u.role && FALLS.has(u.role) && dist(u,p)<c.observe);
 
     // Reconnaissance never postpones a siege or empties the reserve.
-    if(!this.scout && s.time>=Math.max(style.scout,this.scoutAt) && men.length>=c.minimum && !tight()) {
+    if(!this.scout && s.time>=Math.max(style.scout,this.scoutAt,this.calm) && men.length>=c.minimum && !tight()) {
       const rider=available.find(u=>u.role==='rider' && !this.raid?.ids.includes(u.id));
       if(rider) {
         const post=approachPoint(yard,keep,c.scoutRange,this.lord==='gromislaw'?-1:1);
@@ -361,7 +363,7 @@ export class Warlord {
       }
     }
     const target=exposed(s,this.foe,this.reports);
-    if(!this.raid && target && s.time>=Math.max(style.raid,this.raidAt) && men.length-assigned.size>=c.minimum) {
+    if(!this.raid && target && s.time>=Math.max(style.raid,this.raidAt,this.calm) && men.length-assigned.size>=c.minimum) {
       const team=available.filter(u=>!assigned.has(u.id) && u.role!=='archer')
         .sort((a,b)=>dist(a,target)-dist(b,target)).slice(0,c.detachment);
       if(team.length>=c.guard) {
@@ -550,7 +552,7 @@ export class Warlord {
 
     // March when strong enough, go home when beaten.
     const broken = !easy && this.toll.reduce((n, q) => n + q.n, 0) >= C.fell, full = !easy && s.people >= s.limit - 2 && s.limit > 60;
-    const many = way.crowd, slow = easy ? 160 : 0, want = (broken || full ? C.part : 1) * (this.duo ? Math.min(easy ? Math.min(12, way.top) : way.top, way.base + (easy ? 1 : 0) + s.time / (easy ? Math.max(90, way.per) : way.per)) : Math.min(easy ? Math.min(12, many.top) : many.top, many.base + s.time / many.per)) + (clever && !broken && !full ? Math.min(3, this.failed) * CFG.bots.tactics.lesson : 0), ready = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.6);
+    const many = way.crowd, slow = (easy ? 160 : 0) + this.calm, want = (broken || full ? C.part : 1) * (this.duo ? Math.min(easy ? Math.min(12, way.top) : way.top, way.base + (easy ? 1 : 0) + s.time / (easy ? Math.max(90, way.per) : way.per)) : Math.min(easy ? Math.min(12, many.top) : many.top, many.base + s.time / many.per)) + (clever && !broken && !full ? Math.min(3, this.failed) * CFG.bots.tactics.lesson : 0), ready = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.6);
     // Beaten, or stuck so long that recruits only trickle to their death one by one: go home and gather again.
     if (this.war && (men.length < this.war.force * way.quit || (s.time - this.war.since > policy.stalled && (!this.duo || !men.some(u => u.mode === 'fight' && dist(u, HOMES[this.foe]) < policy.outer))))) { this.failed++; this.war = null; this.rest = s.time + (clever ? Math.max(CFG.bots.tactics.pause, way.rest) : way.rest * (easy ? 2 : 1)); this.send(s, [...men.filter(u => !vanguard.has(u)), ...rams], out, { t: 'move', ids: [], ...this.to(10, 38) }, 0); return out; }
     // Step up the next assault after a failed push, unless a counterattack or lack of beds calls for an earlier march.
@@ -558,9 +560,9 @@ export class Warlord {
     const allIn = !easy && (this.duo || lastDuel) && s.time > policy.siege;
     const threshold = allIn && this.duo && !broken && !full ? Math.min(policy.force, want + this.failed * CFG.bots.tactics.lesson) : want;
     const joint=s.accords?.find(a=>a.terms.kind==='joint' && a.terms.target===this.foe);
-    const coordinated=joint && !joint.marchIn && this.mobilised(s) && s.time>=this.rest;
+    const coordinated=joint && s.time>=this.calm && !joint.marchIn && this.mobilised(s) && s.time>=this.rest;
     if (!this.war && (awaitingAlly || joint?.marchIn)) { this.scout=this.raid=null; return out; }
-    if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0, all: broken };
+    if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow - this.calm) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0, all: broken };
     if (this.war) {
       this.scout=this.raid=this.hunt=null;
       // Use the nearest part of the existing reserve as the royal escort.

@@ -109,7 +109,7 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   // The market town is worn bare in the middle and green again before its walls would stand.
   if (MAP === 'market') cover(x, r, { x: 0, z: 0 }, 70, (p) => Math.hypot(p.x, p.z) - 46, shades(blend('#b3a294', LAND.blossom.ground, 0.25)), 18);
   if (MAP === 'wells') for (const q of WONDERS) if (q.kind === 'well') cover(x, r, q, 16, (p) => dist(q, p) - 7, shades(blend('#c09a68', LAND.meadow.ground, 0.15)), 5);
-  for (const q of ORES) cover(x, r, q, 13, (p) => dist(q, p) - (q.rich ? 7.5 : 6), shades('#9c7565'), 4.5); for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades('#a3a198'), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
+  for (const q of ORES) cover(x, r, q, 13, (p) => dist(q, p) - (q.rich ? 7.5 : 6), shades(blend('#8d6a5a', LAND[biomeAt(q)].ground, 0.35)), 4.5); for (const q of ROCKS) cover(x, r, q, 14, (p) => dist(q, p) - 8, shades(blend('#a59a88', LAND[biomeAt(q)].ground, 0.4)), 4.5); for (const q of PACKS) cover(x, r, q, 11, (p) => dist(q, p) - 5, shades('#8c7556'), 4);
   for (const q of ponds()) cover(x, r, q, q.r + 5, (p) => Math.hypot(p.x - q.x, (p.z - q.z) / 0.86) - q.r - 1.2, shades('#66614a'), 2.6, 0.6);
   // Shade under everything, with what the trees let fall.
   for (const t of trees) { shard(t.x + 0.45 * t.s, t.z + 0.12 * t.s, 2.1 * t.s, 'rgba(30,44,40,.2)', 0.85); shard(t.x + 0.2 * t.s, t.z, 1.25 * t.s, 'rgba(30,44,40,.22)', 0.9); if (t.drop) for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = 0.8 + Math.sqrt(r()) * 3; shard(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 0.16 + r() * 0.2, t.drop, 0.6); } }

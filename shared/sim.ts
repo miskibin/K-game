@@ -335,7 +335,8 @@ export class Sim {
   protected drop(u: Unit) { if (u.directMove) u.directMove = false; if (u.haltUntil) u.haltUntil = 0; if (u.facing !== undefined) u.facing = undefined; u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
   /** The fight is over: back to whatever this unit was doing. */
   protected calm(u: Unit) {
-    const post = u.post, auto = u.auto; u.target = null; u.post = null; u.auto = false; u.path = []; u.mode = 'idle';
+    const post = u.post, auto = u.auto; u.target = null; if (u.side === WILD) { u.path = []; u.mode = 'idle'; return; } u.post = null; // A beast keeps its den.
+    u.auto = false; u.path = []; u.mode = 'idle';
     if (u.after?.alive) { u.target = u.after; u.after = null; u.repath = 0; return; } u.after = null;
     if (u.goal) { this.go(u, u.goal); return; }
     if (u.build) this.go(u, this.by(u, u.build)); else if (u.site !== null) { if (u.load) this.carry(u); else this.go(u, spot(SITES[u.site], u.id)); } else if (auto && post && !u.guard && dist(u, post) > 3) this.go(u, post);

@@ -24,6 +24,8 @@ function open() {
   void win.loadURL(HOME);
 }
 
+// The game used to be called Kaptury. Progress and saves stay in the folder of that name.
+app.setPath('userData', join(app.getPath('appData'), 'Kaptury'));
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

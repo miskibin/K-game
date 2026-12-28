@@ -1,7 +1,8 @@
 import { CFG } from '../../shared/config.ts';
 import { Engine, type Ask, type Say } from '../../shared/engine.ts';
 import { Room, type RoomKind } from '../../shared/room.ts';
-import type { ClientMsg, GameMode, Lord, Order, Plan } from '../../shared/types.ts';
+import type { Trek } from '../../shared/trail.ts';
+import type { ClientMsg, GameMode, Look, Lord, Order, Plan } from '../../shared/types.ts';
 import { Packer, type WireMsg } from '../../shared/wire.ts';
 
 /*
@@ -10,7 +11,7 @@ import { Packer, type WireMsg } from '../../shared/wire.ts';
  */
 export type Told =
   | { t: 'solo'; kind: Exclude<RoomKind, 'table'>; name: string; game: GameMode; lord: Lord } | { t: 'load'; data: ReturnType<Room['checkpoint']> }
-  | { t: 'say'; m: ClientMsg } | { t: 'pace'; paused: boolean; speed: number } | { t: 'got' } | { t: 'save' } | { t: 'cheat'; what: 'stock' | 'sky' }
+  | { t: 'trek'; name: string; look: Look; trek: Trek } | { t: 'say'; m: ClientMsg } | { t: 'pace'; paused: boolean; speed: number } | { t: 'got' } | { t: 'save' } | { t: 'cheat'; what: 'stock' | 'sky' }
   | { t: 'host'; plan: Plan; code: string; key: string; url: string } | { t: 'order'; o: Order } | { t: 'whole' };
 export type Tells = { t: 'msg'; m: WireMsg } | { t: 'save'; data: ReturnType<Room['checkpoint']> | null };
 
@@ -42,6 +43,7 @@ export function desk(tell: (m: Tells) => void): { hear(m: Told): void; stop(): v
   function stop() { stopped = true; clearInterval(timer); ws?.close(); }
   return { stop, hear(m) {
     if (m.t === 'solo') { const r = new Room('solo', m.kind); r.game = m.game; r.seats[1].lord = m.lord; solo(r, (send) => r.join(m.name, send, 'me')); }
+    else if (m.t === 'trek') { const r = new Room('solo', 'solo'); r.march(m.trek); solo(r, (send) => { r.join(m.name, send, 'me'); r.handle(0, { m: 'look', look: m.look }); r.handle(0, { m: 'ready', on: true }); }); }
     else if (m.t === 'load') { const r = Room.restore(m.data); solo(r, (send) => r.reconnectSolo(send)); }
     else if (m.t === 'host') host(m);
     else if (m.t === 'say') { if (!paused || m.m.m !== 'order') room?.handle(0, m.m); }

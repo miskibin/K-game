@@ -127,6 +127,8 @@ export class Music {
     for (const id of Object.keys(TRACKS) as Id[]) if (!isAmbient(id)) this.loops[id].set(on[id] ?? 0, sec);
   }
   /** Sounds of the place the camera looks at, each from 0 to 1. */
+  /** No land around the listener: the menu is only a picture. */
+  indoors() { for (const id of AMBIENT) this.loops[id].set(0, 1.8); }
   ambience(a: Record<typeof AMBIENT[number], number>) {
     if (this.scene === 'match' && this.stronghold) {
       // The castle and river can both be directly under the camera.

@@ -1,9 +1,9 @@
 {
   "name": "kaptury-desktop",
-  "productName": "Kaptury",
+  "productName": "One Crown Left",
   "version": "1.0.0",
   "private": true,
-  "description": "Kaptury: gra strategiczna dla 1–4 graczy",
+  "description": "One Crown Left: gra strategiczna dla 1–4 graczy",
   "author": "miskibin",
   "main": "main.cjs",
   "scripts": {
@@ -22,9 +22,9 @@
     "directories": { "output": "out" },
     "files": ["main.cjs", "preload.cjs", "icon.png", { "from": "../dist", "to": "dist" }],
     "electronLanguages": ["pl", "en-US"],
-    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Kaptury-Setup-${version}.${ext}" },
+    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "One-Crown-Left-Setup-${version}.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false },
-    "linux": { "target": "AppImage", "icon": "icon.png", "category": "Game", "artifactName": "Kaptury-${version}.${ext}" },
+    "linux": { "target": "AppImage", "icon": "icon.png", "category": "Game", "artifactName": "One-Crown-Left-${version}.${ext}" },
     "publish": { "provider": "github", "owner": "miskibin", "repo": "k-game" }
   }
 }

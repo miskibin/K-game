@@ -1,4 +1,4 @@
-# Kaptury
+# One Crown Left
 
 Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://kaptury.onrender.com** (pierwsze wejście po przerwie trwa około minuty).
 
@@ -46,9 +46,11 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 
 **Katapulty i ogień.** W koszarach możesz zamówić do dwóch katapult, wliczając te w kolejce. Wskaż budynek przeciwnika prawym przyciskiem. Gdy budynek runie, katapulta sama celuje w następny, który ma w zasięgu, najpierw w baszty. Baszta trzeciego poziomu strzela dalej niż ona. Katapulta poniżej 12 metrów nie strzela i nie obroni się przed żołnierzami. Uszkodzone warsztaty, chaty i koszary mogą zapalić się po trafieniu kamieniem lub bombą. Ogień gaśnie po kilku sekundach albo z chwilą nadejścia deszczu.
 
-**Gra z botami.** Przycisk pauzy lub klawisz `Pause` zatrzymuje grę. W menu pauzy wybierz „Zapisz grę”. W menu głównym pod „Wczytaj grę” znajdziesz ostatni zapis ręczny i osobny autozapis wykonywany co minutę gry. Zapisy są lokalne dla tej przeglądarki. W Twierdzy chata mieści 6, 8 lub 10 osób. Im bliżej zamku, tym więcej miejsc. Liczbę zobaczysz przed budową.
+**Szlak potyczek.** Pierwszy rozdział to pięć potyczek z ustalonymi mapami, władcami i zapasami. Wygrana otwiera następną. Każdy z trzech poziomów trudności ma osobny postęp, zapisany w tej przeglądarce.
 
-**Kaptury.** Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
+**Gra z botami.** W menu głównym wybierz „Szybka potyczka”. Przycisk pauzy lub klawisz `Pause` zatrzymuje grę. W menu pauzy wybierz „Zapisz grę”. W menu głównym „Kontynuuj” wczytuje najnowszy zapis, a pod „Zapisy” znajdziesz ostatni zapis ręczny i osobny autozapis wykonywany co minutę gry. Zapisy są lokalne dla tej przeglądarki. W Twierdzy chata mieści 6, 8 lub 10 osób. Im bliżej zamku, tym więcej miejsc. Liczbę zobaczysz przed budową.
+
+**Kaptury (tryb eksperymentalny).** Włączysz go w Ustawieniach, potem wybierzesz przy stole. Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
 
 **Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i własny styl. Na poziomie normalnym i trudnym Gromisław wcześnie wysyła zwiad, napada na odsłonięte warsztaty i korzysta z okazji do ataku na króla. Hrabina obstawia przeprawy i ostrożniej wybiera drogę po stratach. Baron Lichwa wcześniej rozbudowuje produkcję chleba i szykuje katapultę, gdy zwiad doniesie o basztach.
 
@@ -116,7 +118,8 @@ U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start
 Przy porównywaniu władców sprawdzaj wyniki na tej samej mapie i pozycji (`bySeat`) dla wielu ziaren. Władcy mogą różnić się siłą, a pozycje startowe mogą dawać przewagę. W próbach z rotacją `withoutBarracksAt180` liczy żywe królestwa bez gotowych koszar po trzech minutach, również po zniszczeniu budynku. Opcja `--until=180` pozwala szybko sprawdzić otwarcia. Gry przerwane limitem trafiają do `unresolved`.
 
 - `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
-- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `balk` (Miedza) i nierówny `gorge` (Wąwóz, bez wiosek), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
+- `shared/trail.ts` – potyczki szlaku: mapa, władcy, zapasy i czas spokoju dla każdego poziomu
+- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `balk` (Miedza) , nierówny `gorge` (Wąwóz, bez wiosek) oraz dwie małe krainy: `cherry` (Wiśniowa rzeka, bez żelaza) i `fen` (Rudne bagno, bez kamienia), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
 - `shared/march.ts` – szyk wojska w marszu, także z taranami. Szyk w walce i zachowania żołnierzy są w `shared/siege.ts`.
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.

@@ -1,6 +1,6 @@
-import type { Room, RoomKind } from '../../shared/room.ts';
+import type { Room } from '../../shared/room.ts';
 import { Unpacker, type WireMsg } from '../../shared/wire.ts';
-import type { ClientMsg, GameMode, Lord, ServerMsg } from '../../shared/types.ts';
+import type { ClientMsg, ServerMsg } from '../../shared/types.ts';
 import { desk, type Tells, type Told } from './desk.ts';
 import { APP, site, socket } from './home.ts';
 
@@ -31,12 +31,12 @@ export class Local implements Link {
   readonly solo = true; readonly hosting = false;
   private desk: Desk; private wire = new Unpacker(); private stopped = false; private pace = 1; private saving: ((d: Data | null) => void)[] = [];
   private hidden = () => this.tempo();
-  constructor(kind: Exclude<RoomKind, 'table'>, name: string, get: Get, game: GameMode = 'hoods', lord: Lord = 'baron', saved?: Data) {
+  constructor(first: Extract<Told, { t: 'solo' | 'trek' | 'load' }>, get: Get) {
     this.desk = new Desk((m) => {
       if (m.t === 'save') { this.saving.shift()?.(m.data); return; }
       if (m.m.m === 'snap' || m.m.m === 'next') this.desk.tell({ t: 'got' }); const q = this.wire.open(m.m); if (q) get(q);
     });
-    this.desk.tell(saved ? { t: 'load', data: saved } : { t: 'solo', kind, name, game, lord }); document.addEventListener('visibilitychange', this.hidden); this.tempo();
+    this.desk.tell(first); document.addEventListener('visibilitychange', this.hidden); this.tempo();
   }
   private tempo() { this.desk.tell({ t: 'pace', paused: this.stopped || document.hidden, speed: this.pace }); }
   get paused() { return this.stopped; }

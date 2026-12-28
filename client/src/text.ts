@@ -35,6 +35,8 @@ const PASS = table(['Roztopiona Wioska', 'Zaspana Wioska', 'Brzozowa Wioska', 'Z
 const BALK = table(['Wrzosowa Wioska', 'Klonowa Wioska', 'Polna Wioska', 'Rdzawa Wioska', 'Sporna Wioska']);
 const MIRE = table(['Wyspa']);
 const WELLS = table(['Daktylowa Wioska', 'Gliniana Wioska', 'Palmowa Wioska', 'Wioska Karawan', 'Słona Wioska', 'Wioska pod Skałą']);
+const CHERRY = table(['Wioska pod Wiśnią', 'Wioska nad Brodem', 'Wyspa']);
+const FEN = table(['Torfowa Wioska', 'Wioska na Palach']);
 const MARKET = table(['Lipowa Wioska', 'Wiśniowa Wioska', 'Ogrodowa Wioska', 'Pszczela Wioska', 'Dzielnica Piekarzy', 'Dzielnica Tkaczy', 'Dzielnica Kowali', 'Dzielnica Rybaków', 'Morelowe Pole', 'Śliwkowe Pole', 'Różane Pole', 'Jabłoniowe Pole']);
 /** Lands of the stronghold mode and of the hoods, for the table. */
 export const LANDS: Record<Land, [string, string]> = table({
@@ -43,11 +45,13 @@ export const LANDS: Record<Land, [string, string]> = table({
   mire: ['Rozlewisko', 'Prawie sama woda. Każdy ma wyspę, a las, skały i wioska są za mostami.'],
   wells: ['Trzy studnie', 'Czerwona pustynia. Przy zamku rośnie garść palm, reszta drewna jest w oazach.'],
   gorge: ['Wąwóz', 'Nierówna: jeden zamek w wąwozie z kamieniem, drugi wysoko, z miejscem i lasem. Bez wiosek.'],
+  cherry: ['Wiśniowa rzeka', 'Mała dolina i jedna wioska na wyspie. Drewno i kamień są, żelaza nie ma wcale.'],
+  fen: ['Rudne bagno', 'Małe bagno z trzema suchymi przejściami. Pełno żelaza i ani jednej skały.'],
   market: ['Targowisko', 'Bogate miasto w środku. Dwa zamki mają kamień, dwa drewno.'],
   any: ['Losowa', 'Jedna z map, dowiesz się na miejscu.'],
 });
 const CROWN = table(['Lipowa Wioska', 'Śnieżna Wioska', 'Palmowa Wioska', 'Jesienna Wioska', 'Dębowe Pole', 'Lodowe Pole', 'Gliniane Pole', 'Klonowe Pole']);
-export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'wells' ? WELLS : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
+export const hamlet = (i: number) => (MAP === 'realm' ? REALM : MAP === 'pass' ? PASS : MAP === 'balk' ? BALK : MAP === 'crown' ? CROWN : MAP === 'mire' ? MIRE : MAP === 'market' ? MARKET : MAP === 'wells' ? WELLS : MAP === 'cherry' ? CHERRY : MAP === 'fen' ? FEN : MAP === 'glen' ? [...CROWN.slice(0, 4), 'Wyspa', ...CROWN.slice(4)] : HAMLET)[i];
 const HAMLET = table(['Lipowa Wioska', 'Wyspa', 'Gliniana Wioska', 'Śnieżna Wioska', 'Bagienna Wioska', 'Lodowy Przysiółek', 'Olchowy Przysiółek']);
 /** Questions of the advisor, read by him word for word, and the two ways to answer. */
 export const FATE: Record<Fate, [string, string, string]> = table({
@@ -145,6 +149,15 @@ export const RULERS = table({
   },
 });
 /** The lords behind the bot in the stronghold mode. The order of the lines is the order of the files `<lord>-<cue>-<n>.ogg`. */
+/** The skirmishes of the trail: the place, what it is about, what the lord says before, and what he says when he has lost. */
+export const TRAIL_TEXT = table({
+  ford: ['Bród pod wiśniami', 'Gromisław wypowiedział wojnę, bo twoja wiśnia zrzuciła płatek na jego brzeg. Żelaza tu nie ma, więc szykuj łuki i włócznie. Most jest wąski, a wzgórze z młynem widzi go w całości.', 'Ten płatek mnie zniewolił! To znaczy znieważył! Do broni!', 'Zwyciężyłem w odwrocie! Najszybszy odwrót w historii!'],
+  bog: ['Rudne bagno', 'Baron twierdzi, że bagno jest zastawem za dług twojego dziadka. Rudy starczy dla wszystkich, ale skał nie ma, więc mury będą z drewna. Najlepsze złoża leżą na dwóch pagórkach.', 'Pożyczył dwa jajka. Z odsetkami wyszło bagno.', 'Odpisuję bagno jako stratę. Ciebie jeszcze nie.'],
+  pass: ['Biała przełęcz', 'Gromisław wrócił, tym razem w futrze. Jedyne skały leżą na płaskowyżu między zamkami, a kto tam stoi, strzela w dół na obie drogi.', 'Zima jest po mojej stronie! Umawialiśmy się!', 'Nogi mi zmarzły! Tylko dlatego przestaję wygrywać!'],
+  wells: ['Trzy studnie', 'Gromisław i Baron podpisali sojusz. Jeden go nie przeczytał, drugi napisał go drobnym drukiem. Masz kamień i zapasy, ale drewno rośnie dopiero w oazach.', 'Dwóch na jednego. Koszty dzielimy, zyski nie.', 'Sojusz rozwiązany. Rachunek wysyłam wspólnikowi.'],
+  height: ['Dwór Hrabiny', 'Hrabina zaprasza na podwieczorek do zamku na wysokości. Ma dużo miejsca i las, ty masz kamień i ciasny wąwóz z trzema wejściami. Zatrzymaj jej gości, potem wejdź na górę.', 'Przyjdź, kochanie. Miejsce przy stole już wykopane.', 'Koniec podwieczorku? Szkoda. Dół był na wymiar.'],
+});
+export const GRADE = table({ easy: 'Łatwy', normal: 'Normalny', hard: 'Trudny' });
 export const LORDS = table({
   baron: {
     name: 'Baron Lichwa',

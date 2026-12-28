@@ -15,10 +15,14 @@ const near = (side: number, rich: boolean) => ORES.filter((q) => q.rich === rich
 const F = { x: -60, z: -20 };
 
 test('every land has iron: a poor deposit by each castle and richer ones that both sides can reach', () => {
-  for (const id of ['realm', 'pass', 'balk', 'crown', 'mire', 'market', 'wells', 'gorge'] as const) {
+  for (const id of ['realm', 'pass', 'balk', 'crown', 'mire', 'market', 'wells', 'gorge', 'fen'] as const) {
     useMap(id); assert.ok(ORES.some((q) => q.rich), id); const poor = CASTLES.map((c, i) => dist(c, near(i, false))); assert.ok(id === 'gorge' || Math.max(...poor) - Math.min(...poor) < 1, `${id}: ${poor}`); assert.ok(Math.max(...poor) < 80, `${id}: ${poor}`);
     for (const q of ORES) { assert.ok(fits(snap('shaft', q)), `${id}: ${q.x},${q.z}`); assert.ok(findPath(CASTLES[0], q).length, id); assert.ok(ROCKS.every((r) => dist(r, q) > 14), `${id}: ore on a pale rock`); }
   }
+});
+
+test('two small lands each lack one thing from the ground', () => {
+  useMap('cherry'); assert.equal(ORES.length, 0); assert.ok(ROCKS.length >= 4); useMap('fen'); assert.equal(ROCKS.length, 0); assert.ok(ORES.length >= 6); useMap('realm');
 });
 
 test('a mine stands only on ore, and a rich deposit gives more', () => {

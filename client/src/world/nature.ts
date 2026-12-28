@@ -7,7 +7,8 @@ import { boundScenery } from './bounds.ts';
 import { coarse as simple } from './coarse.ts';
 import { clear, plants, sow } from './drifts.ts';
 import { scenes } from './scenes.ts';
-import { MAP, OPEN, GRANARIES, ROCKS, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, ORES, OUTCROPS } from '../../../shared/map.ts';
+import { depositGeo, depositMat, deposits } from './deposits.ts';
+import { MAP, OPEN, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, OUTCROPS } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -418,16 +419,8 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (const { g, hive, list, top } of at.values()) { if (!list.length) continue; const low = top < 1.1 && !hive, seats = place(g, mat, list, true, false, group, 420, null, low ? 0.03 : 0.12, low); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.55 }))); if (hive) HIVES.push(...seats.map((q) => ({ x: q.x, z: q.z, y: height(q.x, q.z), live: () => woods.has(q.m, q.i) }))); }
   }
   for (let k = 0; k < 4; k++) { const g = new Geo(30 + k); g.lump(0.85, k % 2 ? '#c2b8ae' : '#cfc7bb', 0, 0.25, 0, 0.2, 1, 0.72, 0.08, true); if (k > 1) g.lump(0.45, '#b4b0b4', 0.9, 0.1, 0.3, 0.25, 0, 0.8); let size = 0; const wideOne = wide ? reach(g.build()).R : 0, list = scatter(98 * AREA * (wide ? 0.42 : 1), (x, z) => { if (!(bank({ x, z }) > -0.4 && roadDist({ x, z }) > 2 && free(x, z, -1.2))) return false; if (!wide) return true; size = 0.5 + r() * r() * 1.8; if (!fit(x, z, wideOne * size)) return false; claim(x, z, wideOne * size); return true; }, () => (wide ? size : 0.5 + r() * r() * 1.8), (x, z) => LAND[biomeAt({ x, z })].rock); if (wide) shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(g.build(), stoneMat, list); }
-  // Outcrops of stone, pale and angular, so that they stand out from afar. A quarry replaces the middle.
-  // Deposits of iron: dark rock with rusty faces and glitter in it. A rich one is wider, and its middle stands higher.
-  if (ORES.length) {
-    const all: { x: number; z: number; s: number }[][] = [[], [], []]; for (const q of ORES) { const n = q.rich ? 34 : 20, wide = q.rich ? 6.8 : 5; for (let i = 0; i < n; i++) { const a = i * 2.4 + 0.7, d = wide * Math.sqrt((i + 0.3) / n); all[i % 3].push({ x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: (0.7 + r() * 0.75) * (1.3 - d / 11) * (q.rich ? 1.12 : 0.95) }); } }
-    const glint = (g: Geo, list: number[][]) => { for (const [x, y, z, t] of list) g.box(0.2, 0.12, 0.09, '#e3e6f0', x, y, z, [0.2, t, 0.5], 0.02); return g; };
-    place(glint(new Geo(38).box(1.35, 1.4, 1.1, '#6f6a78', 0, 0.55, 0, [0.12, 0, 0.1], 0.06).box(1.2, 0.34, 1.16, '#a4553a', 0.05, 0.72, 0.02, [0.12, 0, 0.42], 0.06).box(0.8, 0.8, 0.9, '#5d5867', 0.8, 0.3, 0.3, [0, 0.5, 0.1], 0.06), [[-0.2, 0.62, 0.62, 0], [0.25, 0.84, 0.62, 0.3], [0.7, 0.72, 0.1, 1.4]]).build(), mat, all[0]);
-    place(glint(new Geo(39).box(1.1, 0.95, 1.25, '#827c88', 0, 0.32, 0, [0, 0, -0.14], 0.06).lump(0.55, '#b8694a', -0.55, 0.38, 0.45, 0.2, 1, 0.85).lump(0.4, '#8a4632', 0.5, 0.3, 0.55, 0.2, 1, 0.8), [[-0.6, 0.75, 0.75, 0], [-0.3, 0.55, 0.92, 0.4], [0.55, 0.52, 0.85, 0.2]]).build(), mat, all[1]);
-    place(glint(new Geo(40).lump(0.72, '#8a4632', 0, 0.32, 0, 0.22, 1, 0.9).lump(0.42, '#a4553a', 0.6, 0.18, 0.3, 0.22, 1, 0.8).box(0.6, 0.7, 0.55, '#5d5867', -0.55, 0.3, -0.2, [0.2, 0.6, 0.1], 0.06), [[0.1, 0.82, 0.38, 0], [-0.25, 0.6, 0.6, -0.4], [0.68, 0.46, 0.55, 0.3]]).build(), mat, all[2]);
-  }
-  { const all: { x: number; z: number; s: number }[][] = [[], []]; for (const q of ROCKS) for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 6.4 * Math.sqrt(i / 26); all[i % 2].push({ x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d, s: (0.7 + r() * 0.8) * (1.25 - d / 14) }); } if (ROCKS.length) { place(new Geo(36).box(1.3, 1.5, 1.1, '#b4b7c3', 0, 0.6, 0, [0.12, 0, 0.1], 0.06).box(0.8, 0.9, 0.9, '#8f93a2', 0.8, 0.35, 0.3, [0, 0.5, 0.1], 0.06).build(), mat, all[0]); place(new Geo(37).box(1.1, 1, 1.3, '#a2a6b4', 0, 0.35, 0, [0, 0, -0.14], 0.06).box(0.6, 0.6, 0.7, '#cdd0da', -0.6, 0.25, 0.5, [0.1, 0.8, 0], 0.06).build(), mat, all[1]); } }
+  // Stone and iron that come to the surface. Pieces of a quarry replace the ones it stands on.
+  { const rough = depositMat(); for (const k of ['stone', 'iron'] as const) deposits(k, r).forEach((list, part) => { if (list.length) place(depositGeo(k, part as 0 | 1 | 2), rough, list.map((q) => ({ x: q.x, z: q.z, s: q.s, rot: q.rot, r: [2.4, 1, 0.8][part] * q.s }))); }); }
   if (wide) {
     // Bushes are small crowns, cut like those of the trees. Half of them grow at the rim of a grove.
     const g = new Geo(50); const lobes = crown(g, rng(50), [[0.8, 0, 0.5, 0], [0.6, 0.78, 0.34, 0.2], [0.52, -0.62, 0.32, 0.34], [0.46, 0.1, 0.4, -0.66]], '#ffffff', { soft: true, squash: 0.86, leaves: 0.22 }); const list: { x: number; z: number; s: number; c: string }[] = [], tint = (x: number, z: number) => LAND[biomeAt({ x, z })].bush, put = (x: number, z: number, s: number) => { const c = tint(x, z); if (c && free(x, z, -0.6) && still(x, z, 1.4) && far(x, z, 1.1 + s * 0.8) && offTrees(x, z, 1.1 * s) && room(x, z, 1.1 * s, 0.2)) { list.push({ x, z, s, c }); claim(x, z, 1.1 * s); } };

@@ -1,7 +1,7 @@
 import { landscape, turf } from './turf.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
-import { MAP, OPEN, BRIDGES, H, W, bank, biomeAt, crag, onBridge } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, H, W, MOUNDS, bank, biomeAt, crag, mound, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -26,6 +26,34 @@ export function standY(x: number, z: number): number {
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
+/**
+ * Slopes and crags of the open lands. Rock is not a matter of whole triangles: every pixel decides, with a ragged edge. It is hewn into blocks that lie in
+ * layers, and whatever grows or falls on the land also settles on its ledges. Where a hill is only steep, the turf creeps down in steps and shows some earth.
+ */
+const CLIFF = /* glsl */ `
+        vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix), chip = vec3(0.0); float ragged = gn(vW.xz * 0.55 + vW.y * 0.6), stony = smoothstep(0.42, 0.56, vRock + (ragged - 0.5) * 0.5);
+        float lean = smoothstep(0.24, 0.62, length(wn.xz) / max(wn.y, 0.05)) * (1.0 - stony);
+        if (lean > 0.0) {
+          float steps = vW.y * 1.5 + ragged * 1.7, tread = abs(fract(steps) - 0.5) * 2.0, soft = fwidth(steps), bare = smoothstep(0.50, 0.74, gn(vW.xz * 0.33 + 5.0) * 0.6 + gn(vW.xz * 1.7) * 0.4);
+          paint *= mix(vec3(1.0), vec3(0.93, 0.89, 0.84), lean); paint *= 1.0 + (smoothstep(0.45, 0.95, tread) - 0.42) * 0.08 * lean * (1.0 - smoothstep(0.25, 0.8, soft));
+          paint = mix(paint, mix(paint, vColor.rgb, 0.45) * 0.86, lean * bare * 0.5);
+        }
+        diffuseColor.rgb = paint;
+        if (stony > 0.0) {
+          // Large broken faces, taller than wide, and smaller chips on them.
+          vec3 bend = vec3(ragged, gn(vW.zy * 0.4), gn(vW.zx * 0.45 + 7.0)) - 0.5, big = hewn(vW * vec3(0.34, 0.21, 0.34) + bend * 0.9), small = hewn(vW * vec3(0.85, 0.62, 0.85) + bend * 0.8 + 31.0);
+          float near4 = 1.0 - smoothstep(0.3, 0.9, length(fwidth(vW))), bed = vW.y * 0.42 + bend.x * 0.9 + bend.z * 0.7 + big.x * 0.35, layer = fract(bed), kind = gh(vec2(floor(bed), 4.0));
+          vec3 stone = vColor.rgb * (0.86 + big.y * 0.22) * (0.94 + small.x * 0.12 * near4) * mix(0.86, 1.12, kind) * mix(0.80, 1.06, smoothstep(0.0, 0.22, layer));
+          stone = mix(stone, stone * vec3(1.12, 0.99, 0.84), smoothstep(0.35, 0.8, gn(vW.xz * 0.12 + vW.y * 0.15)) * 0.8);
+          // Ledges carry whatever covers the land: wide ones where the rock lies back, thin ones on top of a layer.
+          float rest = wn.y + (gn(vW.xz * 0.9 + 3.0) - 0.5) * 0.34, ledge = max(smoothstep(0.60, 0.72, rest), smoothstep(0.80, 0.92, layer) * smoothstep(0.36, 0.56, rest + kind * 0.16 - 0.06) * 0.9) * smoothstep(0.0, 0.4, vW.y);
+          chip = (big - 0.5) * vec3(1.25, 0.6, 1.25) + (small - 0.5) * vec3(0.55, 0.45, 0.55) * near4; chip.y += 0.15; stony *= 1.0 - ledge; diffuseColor.rgb = mix(paint, stone, stony);
+        }`;
+const HEWN = /* glsl */ `vec3 hewn(vec3 q) {
+  vec3 base = floor(q - 0.5), who = vec3(0.0); float first = 9.0;
+  for (int i = 0; i < 8; i++) { vec3 c = base + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2)), h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453), o = c + 0.22 + h * 0.56 - q; float l = dot(o, o); if (l < first) { first = l; who = h; } }
+  return who; }
+`;
 /** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
 function mottled(mat: THREE.MeshLambertMaterial) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
@@ -34,7 +62,9 @@ function mottled(mat: THREE.MeshLambertMaterial) {
     s.uniforms.uWear = wearMap;
     s.uniforms.uLandscape = landscape;
     s.uniforms.uTurf = turf;
-    s.fragmentShader = 'uniform sampler2D uWear, uTurf; uniform bool uLandscape;\n' + s.fragmentShader.replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
+    s.fragmentShader = 'uniform sampler2D uWear, uTurf; uniform bool uLandscape;\n' + s.fragmentShader.replace('void main() {', `${HEWN}void main() {`).replace('diffuseColor.rgb = mix(paint, vColor.rgb * (0.88 + gn(vW.xz * 1.4 + vW.y) * 0.24), vRock);', CLIFF)
+      .replace('* 3.2 * (1.0 - vRock));', '* 3.2 * (1.0 - stony) + (viewMatrix * vec4(chip, 0.0)).xyz * stony);').replace('smoothstep(0.0, 0.08, paint.g - paint.b) * (1.0 - vRock)', 'smoothstep(0.0, 0.08, paint.g - paint.b) * (1.0 - stony)')
+      .replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
         float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
         float mot, fleck = 0.0;
@@ -73,10 +103,10 @@ function mottled(mat: THREE.MeshLambertMaterial) {
         paint = mix(paint, vec3(0.124, 0.143, 0.163) * (0.85 + grain * 0.3), puddle * 0.82);`)
       .replace('gl_FragColor.rgb = dusk(', `
         gl_FragColor.rgb += (vec3(0.63, 0.26, 0.058) * marks.a * uDusk * uDusk
-          + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
+          + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - stony);
         gl_FragColor.rgb = dusk(`);
   };
-  mat.customProgramCacheKey = () => `${key}f`; return mat;
+  mat.customProgramCacheKey = () => `${key}i`; return mat;
 }
 export function buildTerrain(): THREE.Object3D {
   const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
@@ -92,14 +122,22 @@ export function buildTerrain(): THREE.Object3D {
   const chunk = 68, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[] }>(), out = new THREE.Color();
   const tints = new Map(Object.entries(LAND).map(([n, l]) => [n, new THREE.Color(l.cliff)])), tint = (x: number, z: number) => tints.get(biomeAt({ x, z }))!;
   // One steep facet among gentle ones is a dark splinter, so open ground is lit smoothly. Banks and rocks keep their edges.
+  const own = new Float32Array(OPEN ? px.length * 4 : 0), blend = new THREE.Color(); if (OPEN) for (let n = 0; n < px.length; n++) own[n * 4] = -1;
   const slopeAt = (n: number) => { const i = n % (nx + 1), l = i ? n - 1 : n, e = i < nx ? n + 1 : n, u = n > nx ? n - nx - 1 : n, d = n + nx + 1 < py.length ? n + nx + 1 : n, a = (py[l] - py[e]) / (px[e] - px[l]), b = (py[u] - py[d]) / (pz[d] - pz[u]), L = Math.hypot(a, b, 1); return [a / L, 1 / L, b / L]; };
+  /** How much of a crag a corner is, and the colour of its stone. */
+  const stone = (n: number) => {
+    const at = n * 4; if (own[at] >= 0) return at; const x = px[n], z = pz[n], d = bank({ x, z }), s = slopeAt(n), g = Math.hypot(s[0], s[2]) / s[1], river = smooth(3, 1.5, d) * (Math.abs(x) < W / 2 ? 1 : 0), inside = Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4, e = 0.6; let k = 0;
+    if (MOUNDS.length) k = smooth(0.35, 1.15, Math.hypot(mound({ x: x + e, z }) - mound({ x: x - e, z }), mound({ x, z: z + e }) - mound({ x, z: z - e })) / (2 * e)); if (!inside) k = Math.max(k, smooth(0.7, 1.3, g)); if (d < 2.5) k = Math.max(k, smooth(0.4, 0.9, g), smooth(0.1, -0.5, d));
+    const v = noise(x * 0.05 + 40, z * 0.05) * 3, i = Math.min(2, Math.floor(v)); out.copy(rock[i]).lerp(rock[i + 1], v - i); blend.copy(soil[i]).lerp(soil[i + 1], v - i); out.lerp(blend, river).multiply(tint(x, z)); own.set([k, out.r, out.g, out.b], at); return at;
+  };
   const face = (a: number, b: number, c: number) => {
+    if (OPEN) { const key = `${Math.floor(((px[a] + px[b] + px[c]) / 3 + 500) / chunk)},${Math.floor(((pz[a] + pz[b] + pz[c]) / 3 + 500) / chunk)}`; let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [] })); for (const n of [a, b, c]) { const at = stone(n); q.p.push(px[n], py[n], pz[n]); q.c.push(own[at + 1], own[at + 2], own[at + 3]); q.k.push(own[at]); q.n.push(...slopeAt(n)); } return; }
     const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3, slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
     const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 || crag({ x, z }) ? 1 : 0;
     out.copy((river && Math.abs(x) < W / 2 ? soil : rock)[Math.floor(r() * 4)]).multiply(tint(x, z)).multiplyScalar(0.94 + r() * 0.12);
     const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
     let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [] }));
-    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); if (OPEN) { if (k) q.n.push(NaN, 0, 0); else q.n.push(...slopeAt(n)); } }
+    for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); }
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
@@ -108,8 +146,7 @@ export function buildTerrain(): THREE.Object3D {
   const base = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: groundTexture }), mat = OPEN ? mottled(base) : base;
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals();
-    if (OPEN) { const v = g.attributes.normal.array; for (let i = 0; i < v.length; i += 3) if (!Number.isNaN(q.n[i])) { v[i] = q.n[i]; v[i + 1] = q.n[i + 1]; v[i + 2] = q.n[i + 2]; } }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); if (OPEN) g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); else g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
   }
   group.add(water(), bridges());
@@ -163,6 +200,7 @@ function water() {
           s = mix(s, mix(vec3(0.62, 0.70, 0.70), vec3(0.34, 0.36, 0.46), uDusk), clamp(br * 0.75 + caps * 0.4 * near + wash * 0.8, 0.0, 0.9)); c = mix(c, s, vS);
         }
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
+        ${MAP === 'fen' ? '// Bog water, brown as tea, with a rusty skin near the rim.\n float skin = smoothstep(0.5, 0.75, noise(vW.xz * 0.12 + 5.0) * 0.7 + noise(vW.xz * 0.6 + uTime * 0.02) * 0.3) * smoothstep(-9.0, -1.0, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.50, 0.33, 0.13), 0.93 * (1.0 - vS)); c = mix(c, mix(vec3(0.30, 0.125, 0.035), vec3(0.11, 0.06, 0.035), uDusk), skin * 0.6 * (1.0 - vS));' : ''}
         ${MAP === 'wells' ? '// The still, clear water of an oasis: turquoise at the rim, deep in the middle, with slow glints.\n vec2 q = vW.xz; float slow = noise(q * 0.16 + vec2(uTime * 0.05, -uTime * 0.04)), web = abs(noise(q * 0.55 + slow * 1.6 + uTime * 0.06) - 0.5); vec3 pool = mix(mix(vec3(0.015, 0.15, 0.20), vec3(0.02, 0.07, 0.13), uDusk), mix(vec3(0.085, 0.40, 0.36), vec3(0.06, 0.16, 0.20), uDusk), smoothstep(-8.0, -0.6, vB + (slow - 0.5) * 3.0)); pool += vec3(0.10, 0.19, 0.17) * smoothstep(0.05, 0.0, web) * smoothstep(0.42, 0.7, slow) * (1.0 - uDusk * 0.7); pool += vec3(0.20, 0.26, 0.24) * smoothstep(-0.55, -0.2, vB + sin(uTime * 0.9 + slow * 9.0) * 0.12) * 0.6; c = mix(pool, c, vS);' : ''}
         vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.

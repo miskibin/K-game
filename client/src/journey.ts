@@ -1,0 +1,39 @@
+import { GRADES, TRAIL, type Grade, type Trek } from '../../shared/trail.ts';
+import type { MapId } from '../../shared/map.ts';
+import type { Goods, Lord } from '../../shared/types.ts';
+import { btn, el } from './dom.ts';
+import { ICON } from './icons.ts';
+import { tr } from './lang.ts';
+import * as T from './text.ts';
+
+/** What this player has already won: the best time of every skirmish in seconds, for each grade. Kept in this browser. */
+type Won = Record<Grade, Record<string, number>>;
+const read = (): Won => { const out: Won = { easy: {}, normal: {}, hard: {} }; try { const q = JSON.parse(localStorage.getItem('kaptury-trail') ?? '{}'); for (const g of GRADES) for (const s of TRAIL) { const t = q?.[g]?.[s.id]; if (typeof t === 'number' && t > 0) out[g][s.id] = t; } } catch { /* nothing has been won yet */ } return out; };
+export function victory(t: Trek, time: number) { const all = read(), id = TRAIL[t.stage].id, was = all[t.grade][id]; all[t.grade][id] = was ? Math.min(was, time) : time; try { localStorage.setItem('kaptury-trail', JSON.stringify(all)); } catch { /* private mode */ } }
+/** How many skirmishes in a row are behind us. The next one is open. */
+export const reached = (g: Grade): number => { const all = read()[g], n = TRAIL.findIndex((s) => !all[s.id]); return n < 0 ? TRAIL.length : n; };
+
+/** The face of a lord, without a frame of its own. */
+export const face = (lord: Lord) => { const c = el('canvas', { width: 200, height: 200, class: 'face', role: 'img', 'aria-label': T.LORDS[lord].name }), i = new Image(); i.onload = () => c.getContext('2d')?.drawImage(i, 0, 0, 480, 480, 0, 0, 200, 200); i.src = `${import.meta.env.BASE_URL}lords/${lord}.webp`; return c; };
+const goods = (label: string, all: Goods[], cls: string) => el('span', { class: `goodies ${cls}` }, el('small', {}, label), ...all.map((g) => el('u', {}, el('i', { html: ICON[g] }), T.GOODS[g][0])));
+
+/** Where the five places lie on the drawing, in hundredths. */
+const SPOT = [[9, 66], [29.5, 32], [50, 64], [70.5, 30], [91, 60]] as const;
+/** The road through a chapter. One place is picked, and below it stands who waits there. */
+export function journey(at: Trek, view: (m: MapId) => HTMLCanvasElement, go: (t: Trek) => void, back: () => void): HTMLElement {
+  const box = el('div', { class: 'panel sheet trail' }); let { grade, stage } = at;
+  const draw = () => {
+    const best = read()[grade], open = reached(grade); stage = Math.min(stage, open, TRAIL.length - 1); const q = TRAIL[stage], [name, tale, dare] = T.TRAIL_TEXT[q.id as keyof typeof T.TRAIL_TEXT];
+    const line = SPOT.map(([x, z], i) => { if (!i) return `M${x * 10} ${z * 2.6}`; const [a, b] = SPOT[i - 1], m = ((a + x) / 2) * 10; return `C${m} ${b * 2.6} ${m} ${z * 2.6} ${x * 10} ${z * 2.6}`; });
+    const road = el('div', { class: 'road', html: `<svg viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><path d="${line.join('')}"/><path class="done" d="${line.slice(0, Math.min(open, TRAIL.length - 1) + 1).join('')}"/></svg>` });
+    const places = el('div', { class: 'places', role: 'radiogroup', 'aria-label': tr('Potyczka') }, ...TRAIL.map((s, i) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(i === stage), class: `${i === stage ? 'on' : ''} ${best[s.id] ? 'won' : i > open ? 'shut' : 'next'}`, style: `left:${SPOT[i][0]}%;top:${SPOT[i][1]}%`, ...(i > open ? { disabled: '' } : { onclick: () => { stage = i; draw(); } }) },
+      el('span', { class: 'disc' }, view(s.map), el('em', {}, best[s.id] ? '✓' : String(i + 1))), el('b', {}, T.TRAIL_TEXT[s.id as keyof typeof T.TRAIL_TEXT][0]))));
+    box.replaceChildren(el('header', {}, el('div', {}, el('h2', {}, tr('Szlak potyczek')), el('p', { class: 'fine' }, tr('Rozdział I: Uciążliwi sąsiedzi'))),
+      el('div', { class: 'grades', role: 'radiogroup', 'aria-label': tr('Trudność') }, ...GRADES.map((g) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(g === grade), class: `pill ${g === grade ? 'on' : ''}`, onclick: () => { grade = g; stage = Math.min(reached(g), TRAIL.length - 1); draw(); } }, T.GRADE[g], el('small', {}, `${Object.keys(read()[g]).length}/${TRAIL.length}`))))),
+    el('div', { class: 'chart' }, road, places),
+    el('div', { class: 'brief' }, el('div', { class: 'faces' }, ...q.foes.map((f) => face(f.lord))),
+      el('div', { class: 'tale' }, el('h3', {}, name), el('p', {}, tale), el('blockquote', {}, `„${dare}”`, el('cite', {}, q.foes.map((f) => T.LORDS[f.lord].name).join(` ${tr('i')} `))), el('div', { class: 'land' }, goods(tr('Pod dostatkiem'), q.rich, 'rich'), goods(tr('Brakuje'), q.poor, 'poor')))),
+    el('div', { class: 'row' }, best[q.id] ? el('span', { class: 'record' }, tr('Twój najlepszy czas: {time}', { time: T.time(best[q.id]) })) : null, btn(tr('Wróć'), back), btn(best[q.id] ? tr('Zagraj jeszcze raz') : tr('Do boju'), () => go({ stage, grade }), 'main')));
+  };
+  draw(); return box;
+}

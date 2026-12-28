@@ -112,4 +112,4 @@ setInterval(() => {
   for (const [code, r] of rooms) if (!r.used && now - r.emptySince > 180) rooms.delete(code);
 }, 20000);
 
-http.listen(PORT, () => console.log(`Kaptury: http://localhost:${PORT}`));
+http.listen(PORT, () => console.log(`One Crown Left: http://localhost:${PORT}`));
