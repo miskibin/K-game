@@ -20,7 +20,7 @@ function drawOpen(x: Pen, X: (v: number) => number, Z: (v: number) => number, k:
   const c = x.canvas, S = 4, tone = new Map<string, string>();
   const calm = (hex: string) => { let t = tone.get(hex); if (!t) { const n = parseInt(hex.slice(1), 16), mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * 0.5 + [158, 158, 122][i] * 0.5)); tone.set(hex, (t = `rgb(${mix})`)); } return t; };
   for (let j = 0; j < H / S; j++) for (let i = 0; i < W / S; i++) { x.fillStyle = calm(LAND[biomeAt({ x: (i + 0.5) * S - W / 2, z: (j + 0.5) * S - H / 2 })].ground); x.fillRect(i * S * k, j * S * k, S * k + 1, S * k + 1); }
-  if(MAP==='eagles'){
+  if (MAP === 'eagles' || MAP === 'bells') {
     for(let z=-H/2;z<H/2;z+=2)for(let a=-W/2;a<W/2;a+=2){
       const p={x:a+1,z:z+1},h=mound(p);
       if(h<.2)continue;
@@ -33,6 +33,17 @@ function drawOpen(x: Pen, X: (v: number) => number, Z: (v: number) => number, k:
   x.fillStyle = '#4e6f48'; for (const f of FORESTS) for (const [a, b, r] of [[0, -0.35, 0.62], [-0.5, 0.3, 0.58], [0.5, 0.3, 0.58]]) { x.beginPath(); x.arc(X(f.x + a * f.r), Z(f.z + b * f.r), r * f.r * k, 0, 7); x.fill(); }
   x.fillStyle = '#d9bd62'; for (const q of FIELDS) { x.save(); x.translate(X(q.x), Z(q.z)); x.rotate(-q.rot); x.fillRect((-q.w / 2) * k, (-q.d / 2) * k, q.w * k, q.d * k); x.restore(); }
   water(x, k);
+  if (MAP === 'bells') {
+    // The gilded compass rose from the four bridge decks marks the drowned clock.
+    x.save(); x.translate(X(0), Z(0)); x.scale(12*k, 12*k);
+    outlined(x, '#fada8b', '#16495d', .38, () => {
+      for (let i=0; i<16; i++) {
+        const a = i * Math.PI / 8, r = i%2 ? .4 : i%4 ? .8 : 1.24;
+        x.lineTo(r * Math.cos(a), r * Math.sin(a));
+      }
+    });
+    x.restore();
+  }
   const s = Math.max(2.5, c.width / 75);
   for (const q of ROCKS) outlined(x, '#e4e5ea', '#5d6068', s * 0.35, () => { x.moveTo(X(q.x) - s, Z(q.z) + s * 0.7); x.lineTo(X(q.x), Z(q.z) - s * 0.8); x.lineTo(X(q.x) + s, Z(q.z) + s * 0.7); });
   // Iron is a rusty diamond, larger where there is much of it.

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { Geo } from '../client/src/world/geo.ts';
 import { mill, rotor } from '../client/src/world/windmill.ts';
 import { scenes } from '../client/src/world/scenes.ts';
-import { useMap } from '../shared/map.ts';
+import { sunkenCity } from '../client/src/world/sunken.ts';
+import { InstancedMesh, Matrix4, Vector3 } from 'three';
+import { bank, useMap } from '../shared/map.ts';
 import { TRAIL } from '../shared/trail.ts';
 
 test('the field mill sails clear the gallery and the ground through a full turn', () => {
@@ -40,6 +42,26 @@ test('each trail map and the balk have scenery of their own with finite geometry
       geometry.computeBoundingSphere();
       const radius = geometry.boundingSphere!.radius;
       assert.ok(Number.isFinite(radius) && radius > 0, map + ' ' + make.name);
+    }
+  }
+});
+
+test('the lights around the drowned cloister ride the waves clear of the ruins and shores', () => {
+  useMap('bells');
+  const city = sunkenCity();
+  const bowls = city.root.children.find(child => child instanceof InstancedMesh);
+  assert.ok(bowls instanceof InstancedMesh);
+  const pose = new Matrix4();
+  for (let t = 0; t <= 36; t += .25) {
+    city.update(t, t / 36);
+    const points: Vector3[] = [];
+    for (let i = 0; i < bowls.count; i++) {
+      bowls.getMatrixAt(i, pose);
+      const p = new Vector3().setFromMatrixPosition(pose);
+      assert.ok(Math.abs(p.y) < .051 && bank(p) < -1);
+      assert.ok(Math.hypot(p.x, p.z) > 25);
+      assert.ok(points.every(q => q.distanceTo(p) > 1.5));
+      points.push(p);
     }
   }
 });
