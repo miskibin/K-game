@@ -154,7 +154,9 @@ export class Sim {
   add(side: Side, role: Role, p: P): Unit {
     const u: Unit = {
       ...nearestFree(p), id: this.nextId++, side, role, alive: true, lostAt: null, hp: CFG.hp[role], path: [], mode: 'idle', masked: this.hoods, unseen: 0, still: 0,
-      target: null, auto: false, post: null, swing: 0.2, repath: 0, hurt: -99, guard: false, site: null, work: 0, load: null, amount: 0, crown: 0, stride: 0, outside: 0, blows: 0, push: { x: 0, z: 0 }, level: 0, built: 1, up: 0, build: null, goal: null, after: null, rot: 0, kills: 0, den: -1, tough: 1, folk: -1,
+      // Keep the same object layout as troops receive orders and take hits.
+      target: null, auto: false, post: null, passed: undefined, directMove: false, haltUntil: undefined, struckAt: undefined, stance: undefined, turnedAt: undefined,
+      swing: 0.2, repath: 0, hurt: -99, guard: false, site: null, work: 0, load: null, amount: 0, crown: 0, stride: 0, outside: 0, blows: 0, push: { x: 0, z: 0 }, level: 0, built: 1, up: 0, build: null, goal: null, after: null, rot: 0, kills: 0, den: -1, tough: 1, folk: -1,
     };
     if (!isPerson(role)) u.masked = false;
     this.units.push(u); this.blink();

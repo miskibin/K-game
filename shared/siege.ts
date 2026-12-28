@@ -998,7 +998,8 @@ export class Siege extends Sim {
           best = f; nearest = d;
         }
       }
-      if (best && best.id !== u.passed) this.begin(u, best, true);
+      if (best?.id === u.passed) continue;
+      if (best) this.begin(u, best, true);
       u.passed = best?.id;
     }
     super.land();

@@ -324,3 +324,16 @@ test('only the buyer receives the amounts still needed for a purchase', () => {
   assert.deepEqual(s.stock[0], before);
   assert.ok(!s.view(1).events.some(e => e.e === 'denied'));
 });
+
+test('the last opponent met on a march stays private to the simulation', () => {
+  const s = new Siege(2, ['king']);
+  const a = s.add(0, 'knight', { x: -4, z: -90 }), b = s.add(1, 'knight', { x: 4, z: -90 });
+  for (const u of [a, b]) s.order(u.side, { t: 'move', ids: [u.id], x: -u.x, z: u.z });
+  for (let i = 0; i < 2 * CFG.tick && !a.passed; i++) s.step();
+  assert.equal(a.passed, b.id);
+  for (const side of [0, 1] as const) {
+    const view = s.view(side);
+    assert.ok(view.foes.some(u => u.role === 'knight'));
+    for (const u of [...view.units, ...view.foes]) assert.ok(!('passed' in u));
+  }
+});
