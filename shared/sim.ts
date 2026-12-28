@@ -927,13 +927,26 @@ export class Sim {
   }
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
   view(side: Side): Snapshot {
-    useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
-      id: u.id, role: u.role, ...(!this.hoods && isFighter(u.role) ? {victories:u.kills} : {}), ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
-      ...(u.facing !== undefined ? { facing: u.facing } : {}),
-      ...(u.stance ? { stance: u.stance } : {}),
-      crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,
-      aim: u.target ? { x: round(u.target.x), z: round(u.target.z), foe: true } : u.path.length ? { x: round(u.path[u.path.length - 1].x), z: round(u.path[u.path.length - 1].z), foe: false } : null,
-    }));
+    useMap(this.map);
+    const rivals = this.foesOf(side).filter(s => !this.gone[s]);
+    const units: MyUnit[] = [];
+    for (const u of this.alive(side)) {
+      let told = false;
+      for (const s of rivals) if (this.names[s].has(u) && this.knows(s, u)) { told = true; break; }
+      // Build the owner's row in wire order without allocating spread objects per soldier.
+      const q = { id: u.id, role: u.role } as MyUnit;
+      if (!this.hoods && isFighter(u.role)) q.victories = u.kills;
+      if (u.kit) q.kit = u.kit;
+      q.x = round(u.x); q.z = round(u.z); q.mode = u.mode; q.hp = share(u);
+      q.masked = !told; q.guard = u.guard; q.shield = this.shielded(u); q.vet = u.kills >= CFG.vetKills;
+      if (u.facing !== undefined) q.facing = u.facing;
+      if (u.stance) q.stance = u.stance;
+      q.crown = Math.ceil(u.crown); q.hidden = this.hidden(u); q.outside = round(u.outside);
+      q.seen = told || this.spotted(u); q.site = u.site; q.load = u.load;
+      const aim = u.target ?? u.path[u.path.length - 1];
+      q.aim = aim ? { x: round(aim.x), z: round(aim.z), foe: !!u.target } : null;
+      units.push(q);
+    }
     const foes: Foe[] = [];
     for (const [u, id] of this.names[side]) if (u.alive && !BUILT.has(u.role)) {
       const known = this.knows(side, u), f: Foe = { id, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: !known, load: u.load };
