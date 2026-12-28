@@ -1018,13 +1018,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       const crop = what === 'orchard' ? neighbouringCrop(t, this.side, this.snap!.towers) ?? this.snap!.nextCrop : undefined;
       const variant = crop ? bedModel[crop] : what === 'tower' ? 0 : look(what, t.x, t.z, this.side);
       const beds = what === 'farm' || (what === 'orchard' && variant !== 0);
-      const land = beds ? biomeAt(t) : 'meadow';
+      const land = beds || what === 'playground' || isYardSection(what) ? biomeAt(t) : 'meadow';
       const key = `${what}/${variant}/${land}`;
       let geometry = this.previews.get(key);
       if (!geometry) {
         geometry = what === 'tower' ? towerShape(this.side, 0).body
           : beds ? farmGeo(this.side, variant, 'all', land).build()
-          : MODEL[what](this.side, variant).build();
+          : MODEL[what](this.side, variant, land).build();
         this.previews.set(key, geometry);
       }
       if (!this.shape) {

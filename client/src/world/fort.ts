@@ -68,8 +68,8 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, barn: (s) => storeGeo(s, 'barn'), depot: (s) => storeGeo(s, 'depot'), armory: (s) => storeGeo(s, 'armory'), wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: (s,v) => playgroundGeo(s,v),
-  dogrun: s => sectionGeo(s,'dogrun'), dogpond: s => sectionGeo(s,'dogpond') };
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, barn: (s) => storeGeo(s, 'barn'), depot: (s) => storeGeo(s, 'depot'), armory: (s) => storeGeo(s, 'armory'), wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: (s,v,land) => playgroundGeo(s,v,0,land),
+  dogrun: (s,_,land) => sectionGeo(s,'dogrun',0,land), dogpond: (s,_,land) => sectionGeo(s,'dogpond',0,land) };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
   damage = 0;
@@ -139,8 +139,8 @@ export class Piece {
       this.root.clear();
       this.frame = [];
       const body = wildGeo(model, () => {
-        if (this.kind === 'playground') return playgroundGeo(this.owner, level, this.openings);
-        if (isYardSection(this.kind)) return sectionGeo(this.owner, this.kind, this.openings);
+        if (this.kind === 'playground') return playgroundGeo(this.owner, level, this.openings, this.land);
+        if (isYardSection(this.kind)) return sectionGeo(this.owner, this.kind, this.openings, this.land);
         if (this.longWall) return rampartGeo(this.owner, level, true);
         if (beds) return farmGeo(this.owner, v, 'yard', this.land, style);
         if (this.kind === 'orchard' || this.kind === 'hopyard') return garden(this.owner, this.kind === 'hopyard', style);

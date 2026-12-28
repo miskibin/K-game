@@ -51,7 +51,7 @@ test('the uphill edge of a buildable yard on the pass clears the terrain', () =>
     assert.ok(floor >= height(x + i, z + j));
 });
 
-test('annex pups jump the rails, circle outside the water and leave with their section', () => {
+test('annex pups clear both obstacles, run outside the water and leave with their toys', () => {
   const before = crowd.people.size;
   for (const kind of ['dogrun','dogpond'] as const) {
     const section = new Piece(0, kind, 12, 1.08, 16, Math.PI / 2);
@@ -60,16 +60,34 @@ test('annex pups jump the rails, circle outside the water and leave with their s
       section.set(0,1,false);
       const pups = [...crowd.people].filter((q): q is Pet => q instanceof Pet);
       assert.equal(pups.length, 2);
+      const toys = [...crowd.people].filter(q => q !== section && !(q instanceof Pet));
+      assert.equal(toys.length, kind === 'dogpond' ? 2 : 0);
+      let jumps = 0, taps = 0;
+      const nose = pups[0].root.position.clone();
       for (let i = 0; i < 360; i++) {
         section.update(1/30);
         for (const pup of pups) {
           const {x,y,z} = pup.root.position;
           assert.ok(Math.abs(Math.hypot(x-12,z-16) - 2.48) < 0.001);
           assert.ok(y >= 1.089);
-          if (kind === 'dogrun' && Math.abs(z-16) < 0.6) assert.ok(y > 1.7);
+          // After the quarter turn, local +x points along world -z.
+          if (kind === 'dogrun' && Math.abs((x-12)*Math.cos(0.69) + (z-16)*Math.sin(0.69)) < 0.6) {
+            assert.ok(y > 1.7);
+            jumps++;
+          }
           if (kind === 'dogpond') assert.ok(y < 1.1);
         }
+        if (kind === 'dogpond') {
+          const ball = toys.find(q => Math.hypot(q.root.position.x-12, q.root.position.z-16) > 2);
+          assert.ok(ball && ball.root.position.y >= 1.32);
+          pups[0].mouth.getWorldPosition(nose);
+          if (nose.distanceTo(ball.root.position) < 0.30) taps++;
+        }
       }
+      assert.ok(kind === 'dogrun' ? jumps > 0 : taps > 0);
+      section.near = false;
+      section.update(1/30);
+      assert.ok(toys.every(q => !q.root.visible));
       section.joinYard([]);
       section.set(0,1,false);
       section.update(1/30);
