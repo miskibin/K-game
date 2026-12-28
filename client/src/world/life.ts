@@ -7,14 +7,14 @@ import { crowd } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
 import { HOMESPUN, henParts } from './extras.ts';
 import { Pelt } from './pelt.ts';
-import { STEPS, footfalls, pause, singer } from './noises.ts';
+import { STEPS, footfalls, pause, singer, type Slot } from './noises.ts';
 import { height } from './terrain.ts';
 
 interface Hen { root: THREE.Group; hull: THREE.Object3D; head: THREE.Object3D; legs: THREE.Object3D[]; home: P; to: P; wait: number; v: number; step: number; peck: number; fear: number; fly?: number; side: typeof WILD; tint: number; ring: null; plain: true }
 
 /** The cat of the granary: it sleeps on the grass by the steps, and there is always one mouse that takes the risk. */
 const FURS = [['#d98a3f', '#b5692a', '#f6e6cc'], ['#4a4650', '#2f2c36', '#e8e4ea'], ['#e9e2d6', '#c9a06a', '#ffffff'], ['#8b8792', '#67636f', '#e6e2ea']];
-const catBody = (c: string[]) => { const g = new Pelt(31); g.loft([[0, 0.2, -0.42, 0.1, 0.12], [0, 0.24, -0.28, 0.19, 0.2], [0, 0.24, 0, 0.18, 0.19], [0, 0.26, 0.26, 0.15, 0.18], [0, 0.32, 0.38, 0.09, 0.1]], 9, c[0], c[2]); g.swell(0.13, 0.2, -0.24, 0.16, 0.03); for (let i = 0; i < 5; i++) for (const x of [-0.13, 0, 0.13]) g.dab(c[1], x, x ? 0.38 : 0.45, -0.34 + i * 0.13, 0.055, 0.5); for (const k of [-1, 1]) { g.loft([[k * 0.14, 0.2, -0.26, 0.07, 0.12], [k * 0.16, 0.06, -0.2, 0.05, 0.09], [k * 0.16, 0.03, -0.08, 0.05, 0.035]], 6, c[0]); } return g; };
+const catBody = (c: string[]) => { const g = new Pelt(31); g.loft([[0, 0.2, -0.42, 0.1, 0.12], [0, 0.24, -0.28, 0.19, 0.2], [0, 0.24, 0, 0.18, 0.19], [0, 0.26, 0.26, 0.15, 0.18], [0, 0.32, 0.38, 0.09, 0.1]], 9, c[0], c[2]); g.swell(0.13, 0.2, -0.24, 0.16, 0.03); for (let i = 0; i < 5; i++) for (const x of [-0.13, 0, 0.13]) g.dab(c[1], x, x ? 0.38 : 0.45, -0.34 + i * 0.13, 0.055); for (const k of [-1, 1]) { g.loft([[k * 0.14, 0.2, -0.26, 0.07, 0.12], [k * 0.16, 0.06, -0.2, 0.05, 0.09], [k * 0.16, 0.03, -0.08, 0.05, 0.035]], 6, c[0]); } return g; };
 /** The front paws stay on the ground while the rest of it sits up. */
 const catPaws = (c: string[]) => { const g = new Pelt(35); for (const k of [-1, 1]) { g.loft([[k * 0.08, 0.4, 0, 0.045, 0.05], [k * 0.09, 0.24, 0.03, 0.06, 0.065], [k * 0.09, 0.14, 0.05, 0.048, 0.052], [k * 0.09, 0.05, 0.07, 0.05, 0.05]], 6, c[0]); g.ball(0.055, c[2], k * 0.09, 0.035, 0.11, 0); } return g; };
 const catHead = (c: string[]) => { const g = new Pelt(32); g.loft([[0, 0, -0.12, 0.1, 0.1], [0, 0.03, 0.02, 0.17, 0.15], [0, 0, 0.14, 0.11, 0.1]], 8, c[0]); g.ball(0.07, c[2], 0, -0.04, 0.14, 1); g.ball(0.022, '#d87a7a', 0, 0, 0.21, 0); for (const k of [-1, 1]) { g.cone(0.06, 0.15, 4, c[1], k * 0.1, 0.18, 0, [0, 0, -k * 0.16]); g.cone(0.032, 0.09, 4, '#e8a8a0', k * 0.1, 0.17, 0.03, [0, 0, -k * 0.16]); g.ball(0.033, '#8fd060', k * 0.082, 0.055, 0.128); g.box(0.014, 0.042, 0.012, '#17141c', k * 0.09, 0.056, 0.158); for (const y of [-0.05, -0.02]) g.box(0.16, 0.007, 0.007, '#f6f2ea', k * 0.14, y, 0.15, [0, 0, k * (y + 0.03) * 6]); } return g; };
@@ -68,7 +68,7 @@ export class Life {
     } });
   }
   /** Told when a hen or a cat makes itself heard, and when a hen puts a foot down. */
-  onCall: ((kind: string, at: P) => void) | null = null; onStep: ((kind: string, at: P, run: boolean) => void) | null = null;
+  onCall: ((kind: string, at: P, young?: boolean) => void) | null = null; onStep: ((kind: string, at: P, run: boolean) => void) | null = null; /** A hen pecks or flutters up. */ onNoise: ((name: Slot, kind: string, at: P) => void) | null = null;
   private quiet = 5;
   private cluck(dt: number, view: { x: number; z: number; d: number }) {
     if ((this.quiet -= dt) > 0) return; this.quiet = 2 + pause(view.d) * 1.3; if (!this.onCall) return;
@@ -79,7 +79,7 @@ export class Life {
   poke(p: P): { kind: 'hen' | 'cat'; x: number; z: number } | null {
     for (const c of this.cats) if (c.root.visible && dist(c.home, p) < 1.5) { c.awake = 9; c.joy = 1.8; return { kind: 'cat', ...c.home }; }
     const near = this.hens.filter((h) => h.root.visible && dist({ x: h.root.position.x, z: h.root.position.z }, p) < 1.4); if (!near.length) return null;
-    for (const h of this.hens) { const q = { x: h.root.position.x, z: h.root.position.z }, d = dist(q, p); if (d > 5) continue; const a = Math.atan2(q.x - p.x, q.z - p.z) + (Math.random() - 0.5), to = { x: q.x + Math.sin(a) * 4.5, z: q.z + Math.cos(a) * 4.5 }; if (!blocked(to)) h.to = to; h.fear = 1.5; h.fly = d < 1.4 ? 0.7 : 0; }
+    for (const h of this.hens) { const q = { x: h.root.position.x, z: h.root.position.z }, d = dist(q, p); if (d > 5) continue; const a = Math.atan2(q.x - p.x, q.z - p.z) + (Math.random() - 0.5), to = { x: q.x + Math.sin(a) * 4.5, z: q.z + Math.cos(a) * 4.5 }; if (!blocked(to)) h.to = to; h.fear = 1.5; h.fly = d < 1.4 ? 0.7 : 0; if (h.fly) this.onNoise?.('flap', 'hen', q); }
     return { kind: 'hen', x: near[0].root.position.x, z: near[0].root.position.z };
   }
   near(p: P): 'hen' | 'cat' | null { return this.cats.some((c) => c.root.visible && dist(c.home, p) < 1.5) ? 'cat' : this.hens.some((h) => h.root.visible && dist({ x: h.root.position.x, z: h.root.position.z }, p) < 1.2) ? 'hen' : null; }
@@ -103,7 +103,7 @@ export class Life {
       if (f && h.fear <= 0) { const a = Math.atan2(p.x - f.x, p.z - f.z) + (Math.random() - 0.5) * 1.4, q = { x: p.x + Math.sin(a) * 4, z: p.z + Math.cos(a) * 4 }; if (!blocked(q) && dist(q, h.home) < 14) { h.to = q; h.fear = 1.3; } } h.fear = Math.max(0, h.fear - dt);
       const dx = h.to.x - p.x, dz = h.to.z - p.z, d = Math.hypot(dx, dz), want = d < 0.15 ? 0 : h.fear > 0 ? 4.6 : 0.9; h.v += (want - h.v) * Math.min(1, dt * 8);
       if (d > 0.15) { let e = Math.atan2(dx, dz) - h.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); h.root.rotation.y += e * Math.min(1, dt * 9); const m = Math.min(d, h.v * dt); p.x += (dx / d) * m; p.z += (dz / d) * m; const was = h.step; h.step += m * 9; if (view.d < STEPS && footfalls(was, h.step, 2)) this.onStep?.('hen', { x: p.x, z: p.z }, h.fear > 0); } else if ((h.wait -= dt) < 0) { const a = Math.random() * 6.28, r = Math.random() * 4.5, q = { x: h.home.x + Math.cos(a) * r, z: h.home.z + Math.sin(a) * r }; if (!blocked(q)) h.to = q; h.wait = 1.5 + Math.random() * 5; }
-      p.y = height(p.x, p.z); h.peck += dt; const on = Math.min(1, h.v), eat = on < 0.2 && Math.sin(h.peck * 0.9) > 0 ? Math.max(0, Math.sin(h.peck * 7)) : 0; h.hull.rotation.x = eat * 0.55; h.head.rotation.x = eat * 0.8; h.head.position.z = 0.27 + Math.sin(h.step * 2) * 0.05 * on; h.legs.forEach((l, i) => { l.rotation.x = Math.sin(h.step + i * Math.PI) * 0.7 * on - eat * 0.55; }); h.hull.position.y = h.fear > 0 ? Math.abs(Math.sin(h.step)) * 0.1 : 0; if (h.fly && h.fly > 0) { h.fly -= dt; h.hull.position.y += Math.sin((1 - Math.max(0, h.fly) / 0.7) * Math.PI) * 0.75; h.hull.rotation.z = Math.sin(h.fly * 45) * 0.25; } else h.hull.rotation.z = 0;
+      p.y = height(p.x, p.z); const hit = Math.floor((h.peck * 7 - 1.57) / 6.283); h.peck += dt; const on = Math.min(1, h.v), eat = on < 0.2 && Math.sin(h.peck * 0.9) > 0 ? Math.max(0, Math.sin(h.peck * 7)) : 0; if (eat > 0.5 && view.d < STEPS && Math.floor((h.peck * 7 - 1.57) / 6.283) > hit) this.onNoise?.('peck', 'hen', { x: p.x, z: p.z }); h.hull.rotation.x = eat * 0.55; h.head.rotation.x = eat * 0.8; h.head.position.z = 0.27 + Math.sin(h.step * 2) * 0.05 * on; h.legs.forEach((l, i) => { l.rotation.x = Math.sin(h.step + i * Math.PI) * 0.7 * on - eat * 0.55; }); h.hull.position.y = h.fear > 0 ? Math.abs(Math.sin(h.step)) * 0.1 : 0; if (h.fly && h.fly > 0) { h.fly -= dt; h.hull.position.y += Math.sin((1 - Math.max(0, h.fly) / 0.7) * Math.PI) * 0.75; h.hull.rotation.z = Math.sin(h.fly * 45) * 0.25; } else h.hull.rotation.z = 0;
     }
     // Keep hens from stacking on the same spot.
     for (let i = 0; i < this.hens.length; i++) {

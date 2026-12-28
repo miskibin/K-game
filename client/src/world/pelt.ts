@@ -4,9 +4,10 @@ import { Geo, type Rot } from './geo.ts';
 /*
  * Bodies of animals. The same calls as in `Geo`, but rings are joined by a curve instead of straight planks, ends are round, and
  * light flows over the edges. Muscles are pushed out of the skin and spots are painted on it, so nothing sticks out as a lump of its own.
+ * Paint never fades into its neighbour: the skin is cut along the edge of a patch. Together with a rest of the facets in the light
+ * this keeps animals as crisp as the rocks and trees around them.
  */
 type V3 = [number, number, number];
-const clamp = (x: number) => Math.max(0, Math.min(1, x)), soft = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 /** Slow waves between -1 and 1: uneven wool and hair without a pattern. */
 const wave = (x: number, y: number, z: number, s: number) => (Math.sin(x * 7.1 + s + Math.sin(z * 5.3 + s * 2)) + Math.sin(y * 8.3 - s * 1.7 + Math.sin(x * 6.1)) + Math.sin(z * 6.7 + s * 0.6 + Math.sin(y * 5.9))) / 3;
 /** A curve through the rings, which never swings past them: thin places stay thin. */
@@ -16,6 +17,9 @@ function curve(p: number[][], steps: number[]): number[][] {
   for (let i = 1; i < n; i++) for (let s = 1; s <= steps[i - 1]; s++) { const t = s / steps[i - 1], t2 = t * t, t3 = t2 * t; out.push(p[i].map((_, k) => (2 * t3 - 3 * t2 + 1) * p[i - 1][k] + (t3 - 2 * t2 + t) * slope[i - 1][k] + (3 * t2 - 2 * t3) * p[i][k] + (t3 - t2) * slope[i][k])); }
   return out;
 }
+
+/** How much of its own facet a face shows, and how much darker it is from below. */
+const FACET = 0.42, SHADE = 0.2;
 
 export class Pelt extends Geo {
   /** Stretches of corners [from, to) that share light, each with its own welded corners. */
@@ -40,11 +44,22 @@ export class Pelt extends Geo {
     const from = this.pos.length, top = new THREE.Color(color), low = new THREE.Color(belly ?? color), seed = this.r() * 9, c = new THREE.Color();
     const t = new THREE.Vector3(), s = new THREE.Vector3(), u = new THREE.Vector3(); const net = rings.map((q, i) => {
       const a = rings[Math.max(0, i - 1)], b = rings[Math.min(rings.length - 1, i + 1)]; t.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); s.set(1, 0, 0); if (Math.abs(t.x) > 0.8) s.set(0, 0, 1); s.addScaledVector(t, -s.dot(t)).normalize(); u.crossVectors(t, s);
-      return Array.from({ length: round }, (_, k) => { const g = ((k + 0.5) / round) * Math.PI * 2, x = Math.cos(g) * q[3], y = Math.sin(g) * q[4], p: V3 = [q[0] + s.x * x + u.x * y, q[1] + s.y * x + u.y * y, q[2] + s.z * x + u.z * y], k1 = belly ? soft((-Math.sin(g) - 0.28) / 0.4) : 0; c.copy(top).lerp(low, k1).multiplyScalar(1 + wave(p[0], p[1], p[2], seed) * vary); return { p, c: c.clone() }; });
+      return Array.from({ length: round }, (_, k) => { const g = ((k + 0.5) / round) * Math.PI * 2, x = Math.cos(g) * q[3], y = Math.sin(g) * q[4], p: V3 = [q[0] + s.x * x + u.x * y, q[1] + s.y * x + u.y * y, q[2] + s.z * x + u.z * y], side = Math.sin(g) + 0.48 + wave(p[0] * 1.6, p[1] * 1.6, p[2] * 1.6, seed + 3) * 0.12; c.copy(top).multiplyScalar(1 + wave(p[0], p[1], p[2], seed) * vary); return { p, c: c.clone(), side }; });
     });
-    const put = (...v: { p: V3; c: THREE.Color }[]) => this.face(v), cap = (i: number, flip: boolean) => { const q = rings[i], mid = { p: q.slice(0, 3) as V3, c: net[i].reduce((a, b) => a.add(b.c), new THREE.Color(0, 0, 0)).multiplyScalar(1 / round) }; for (let k = 0; k < round; k++) { const j = (k + 1) % round; if (flip) put(mid, net[i][j], net[i][k]); else put(mid, net[i][k], net[i][j]); } };
+    const sides: number[] = [], put = (...v: { p: V3; c: THREE.Color; side: number }[]) => { this.face(v); sides.push(...v.map((q) => q.side)); }, cap = (i: number, flip: boolean) => { const q = rings[i], mid = { p: q.slice(0, 3) as V3, c: net[i].reduce((a, b) => a.add(b.c), new THREE.Color(0, 0, 0)).multiplyScalar(1 / round), side: net[i].reduce((a, b) => a + b.side, 0) / round }; for (let k = 0; k < round; k++) { const j = (k + 1) % round; if (flip) put(mid, net[i][j], net[i][k]); else put(mid, net[i][k], net[i][j]); } };
     for (let i = 1; i < net.length; i++) for (let k = 0; k < round; k++) { const j = (k + 1) % round; put(net[i - 1][k], net[i - 1][j], net[i][j]); put(net[i - 1][k], net[i][j], net[i][k]); }
-    if (flat) this.skin(from); const ends = this.pos.length; cap(0, true); cap(net.length - 1, false); return this.skin(flat ? ends : from);
+    if (flat) { this.skin(from); if (belly) this.cut(sides, low, 1); sides.length = 0; } const ends = this.pos.length; cap(0, true); cap(net.length - 1, false); this.skin(flat ? ends : from); return belly ? this.cut(sides, low, 1) : this;
+  }
+  /** Paints the last piece where `f`, one number for every corner, is below zero, and cuts the faces that the edge runs through. */
+  private cut(f: ArrayLike<number>, c: THREE.Color, strength: number) {
+    const { from } = this.skins.pop()!, pos = this.pos.splice(from), col = this.col.splice(from), ink = [c.r, c.g, c.b];
+    const at = (i: number) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], col[i * 3], col[i * 3 + 1], col[i * 3 + 2]], put = (on: boolean, ...v: number[][]) => { for (const q of v) { this.pos.push(q[0], q[1], q[2]); for (let k = 0; k < 3; k++) this.col.push(on ? q[k + 3] + (ink[k] - q[k + 3]) * strength : q[k + 3]); } };
+    for (let i = 0; i < f.length; i += 3) {
+      const on = [f[i] < 0, f[i + 1] < 0, f[i + 2] < 0]; if (on[0] === on[1] && on[1] === on[2]) { put(on[0], at(i), at(i + 1), at(i + 2)); continue; }
+      const k = on[0] === on[1] ? 2 : on[0] === on[2] ? 1 : 0, a = i + k, b = i + (k + 1) % 3, d = i + (k + 2) % 3, A = at(a), B = at(b), D = at(d), mid = (P: number[], Q: number[], p: number, q: number) => P.map((v, n) => v + (Q[n] - v) * (p / (p - q))), x = mid(A, B, f[a], f[b]), y = mid(A, D, f[a], f[d]);
+      put(on[k], A, x, y); put(!on[k], x, B, D); put(!on[k], x, D, y);
+    }
+    return this.skin(from);
   }
   private face(v: { p: V3; c: THREE.Color }[]) { const at = this.col.length; this.tri(v[0].p, v[1].p, v[2].p, '#ffffff'); v.forEach((q, i) => q.c.toArray(this.col, at + i * 3)); }
   /** A round piece of any proportions. `square` above 1 makes it bulge towards the corners of its box. */
@@ -54,7 +69,7 @@ export class Pelt extends Geo {
     this.add(g, color, x, y, z, rot, 0); const c = new THREE.Color(color), n = (this.pos.length - from) / 3; for (let i = 0; i < n; i++) { const k = 1 + wave(this.pos[from + i * 3], this.pos[from + i * 3 + 1], this.pos[from + i * 3 + 2], seed) * vary; this.col[from + i * 3] = c.r * k; this.col[from + i * 3 + 1] = c.g * k; this.col[from + i * 3 + 2] = c.b * k; }
     return this.skin(from);
   }
-  override ball(r: number, color: string, x = 0, y = 0, z = 0, _detail = 0, squash = 1, vary = 0.02) { return this.blob(r, r * squash, r, r < 0.03 ? 0 : r < 0.08 ? 1 : 2, color, x, y, z, undefined, 1, 0, vary); }
+  override ball(r: number, color: string, x = 0, y = 0, z = 0, _detail = 0, squash = 1, vary = 0.02) { return this.blob(r, r * squash, r, r < 0.02 ? 0 : r < 0.08 ? 1 : 2, color, x, y, z, undefined, 1, 0, vary); }
   override lump(r: number, color: string, x: number, y: number, z: number, rough = 0.1, _detail = 1, squash = 0.9, vary = 0.05) { return this.blob(r, r * squash, r, r < 0.1 ? 1 : r < 0.25 ? 3 : 4, color, x, y, z, undefined, 1, rough, vary); }
   /** Pads, toes, stripes and noses: a box with everything sharp rubbed off. For things made by people there is `crate`. */
   override box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0, rot?: Rot, vary = 0.02) { return this.blob(w / 2, h / 2, d / 2, Math.max(w, h, d) < 0.12 ? 1 : 2, color, x, y, z, rot, 1.55, 0, vary); }
@@ -72,15 +87,15 @@ export class Pelt extends Geo {
   swell(x: number, y: number, z: number, r: number, by: number) {
     const q = this.skins[this.skins.length - 1], n = this.light(q, this.pos), old = this.pos.slice(q.from); for (let i = 0; i < q.ids.length; i++) { const a = i * 3, k = q.ids[i] * 3; let f = 0; for (const s of x ? [-1, 1] : [1]) f += Math.exp(-2.2 * ((old[a] - s * x) ** 2 + (old[a + 1] - y) ** 2 + (old[a + 2] - z) ** 2) / (r * r)); f *= by; this.pos[q.from + a] += n[k] * f; this.pos[q.from + a + 1] += n[k + 1] * f; this.pos[q.from + a + 2] += n[k + 2] * f; } return this;
   }
-  /** Paints the last piece around a place; the edge is ragged like hair. */
-  dab(color: string, x: number, y: number, z: number, r: number, edge = 0.25, strength = 1) {
-    const q = this.skins[this.skins.length - 1], c = new THREE.Color(color), seed = this.r() * 9; for (let i = 0; i < q.ids.length; i++) { const a = q.from + i * 3, X = this.pos[a], Y = this.pos[a + 1], Z = this.pos[a + 2], d = Math.hypot(X - x, Y - y, Z - z) / r + wave(X * 1.4, Y * 1.4, Z * 1.4, seed) * 0.16, k = soft((1 + edge / 2 - d) / edge) * strength; this.col[a] += (c.r - this.col[a]) * k; this.col[a + 1] += (c.g - this.col[a + 1]) * k; this.col[a + 2] += (c.b - this.col[a + 2]) * k; } return this;
+  /** Paints the last piece around a place. The edge is sharp and a little uneven, like that of a patch in a coat. */
+  dab(color: string, x: number, y: number, z: number, r: number, strength = 1) {
+    const q = this.skins[this.skins.length - 1], seed = this.r() * 9, f = new Float32Array(q.ids.length); for (let i = 0; i < f.length; i++) { const a = q.from + i * 3, X = this.pos[a], Y = this.pos[a + 1], Z = this.pos[a + 2]; f[i] = Math.hypot(X - x, Y - y, Z - z) / r - 1 + wave(X * 1.4, Y * 1.4, Z * 1.4, seed) * 0.16; } return f.some((v) => v < 0) ? this.cut(f, new THREE.Color(color), strength) : this;
   }
   /** Curls and folds on the last piece. */
   curl(size: number, by: number) {
     const q = this.skins[this.skins.length - 1], n = this.light(q, this.pos); for (let i = 0; i < q.ids.length; i++) { const a = q.from + i * 3, k = q.ids[i] * 3, x = this.pos[a] / size, y = this.pos[a + 1] / size, z = this.pos[a + 2] / size, f = Math.abs(Math.sin(x * 3.1 + Math.sin(z * 2.3)) * Math.sin(y * 3.1 + Math.sin(x * 2.1)) + Math.sin(z * 3.1 + Math.sin(y * 1.9)) * 0.5), g = 0.8 + f * 0.24; this.col[a] *= g; this.col[a + 1] *= g; this.col[a + 2] *= g; this.pos[a] += n[k] * f * by; this.pos[a + 1] += n[k + 1] * f * by; this.pos[a + 2] += n[k + 2] * f * by; } return this;
   }
   override build() {
-    const g = super.build(), n = g.attributes.normal.array, p = g.attributes.position.array; for (const q of this.skins) { const s = this.light(q, p); for (let i = 0; i < q.ids.length; i++) { const a = q.from + i * 3, k = q.ids[i] * 3; n[a] = s[k]; n[a + 1] = s[k + 1]; n[a + 2] = s[k + 2]; } } return g;
+    const g = super.build(), n = g.attributes.normal.array, p = g.attributes.position.array, c = g.attributes.color.array; for (const q of this.skins) { const s = this.light(q, p); for (let i = 0; i < q.ids.length; i++) { const a = q.from + i * 3, k = q.ids[i] * 3; const x = s[k] + n[a] * FACET, y = s[k + 1] + n[a + 1] * FACET, z = s[k + 2] + n[a + 2] * FACET, l = Math.hypot(x, y, z) || 1; n[a] = x / l; n[a + 1] = y / l; n[a + 2] = z / l; const dim = 1 - SHADE * Math.max(0, 0.25 - s[k + 1]) / 1.25; c[a] *= dim; c[a + 1] *= dim; c[a + 2] *= dim; } } return g;
   }
 }

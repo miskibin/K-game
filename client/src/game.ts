@@ -1,7 +1,7 @@
 import { isYardSection } from '../../shared/types.ts';
 import { yardHeight } from './world/playground.ts';
 import { availableSoldier } from './recruitment.ts';
-import { CALLS, FEET, STEPS, belled, voiceOf } from './world/noises.ts';
+import { CALLS, FEET, STEPS, belled, voiceOf, type Slot } from './world/noises.ts';
 import { deployment, OrderMarks } from './world/orders.ts';
 import { damageStage } from './world/fractures.ts';
 import { Wear } from './world/wear.ts';
@@ -124,7 +124,7 @@ export class Game {
     stage.fx.clear(); stage.fx.lift = (x, z) => this.actorNear(x, z)?.lift ?? 0; stage.dogs.master = (k) => { if (!this.siege) return null; for (const a of this.actors.values()) if (a.fig.role === 'king' && a.fig.side === k && a.lift < 0.5) return a; return null; }; stage.dogs.alarm = (k) => { for (const a of this.actors.values()) if (a.fig.role === 'dog' && a.fig.side === k) return true; return false; }; stage.brawl = () => { const c = stage.cam, r = 26 + c.d * 0.7; for (const a of this.actors.values()) if (a.fig.mode === 'fight' && Math.abs(a.x - c.x) < r && Math.abs(a.z - c.z) < r) return true; return false; }; stage.birds.onFlight = (p) => this.sfx.flutter(this.near(p)); stage.traces.clear(); stage.scenes.clear();
     stage.hooks = { built: (p, r = 0) => this.snap !== null && this.snap.towers.some((t) => Math.abs(t.x - p.x) < 5.2 + r && Math.abs(t.z - p.z) < 5.2 + r && Math.hypot(t.x - p.x, t.z - p.z) < (isWall(t.kind) ? 1.6 : 4.2) + r), cursor: () => (this.placing || !this.mouse.in ? null : stage.pick(this.mouse.x, this.mouse.y)), knight: () => this.lend(),
       noise: (n, p) => { const v = this.near(p); if (v <= 0) return; if (n === 'bark') this.sfx.voices.world('beast-dog', 0.3 * v, 0.3, 1.25 + Math.random() * 0.2); else if (n === 'sheep') this.sfx.voices.world('beast-sheep', 0.4 * v, 1); else if (n === 'flap') this.sfx.flutter(v); else if (n === 'bonk') this.sfx.nail(v * 2.4); else if (n === 'thud') this.sfx.chop(v * 0.8); else if (n === 'splash') this.sfx.pluck(v * 2); else this.sfx.mow(v); } };
-    stage.danger = (i) => { const h = HAMLETS[i]; for (const a of this.actors.values()) if (a.fig.mode === 'fight' && Math.abs(a.x - h.x) < 22 && Math.abs(a.z - h.z) < 22) return true; return false; }; stage.woods.reset(); stage.wonders.clear(); realms.forEach((_, s) => stage.setFort(s as Side, 0)); stage.dogs.onBark = (p) => this.sfx.voices.world('dachshund', 0.2 * Math.max(0.3, this.near(p)), 5, 0.96 + Math.random() * 0.1); stage.fauna.onCall = stage.life.onCall = (kind, p) => this.called(kind, p); stage.fauna.onStep = stage.life.onStep = (kind, p, run) => this.trod(kind, p, run); stage.folk = { [Symbol.iterator]: () => this.actors.values() }; stage.fx.setFoe(this.rivals()[0]); stage.orbit = null; stage.look(HOMES[side].x * 0.97, HOMES[side].z * 0.97, this.siege ? 96 : 74, false); stage.setTime(0);
+    stage.danger = (i) => { const h = HAMLETS[i]; for (const a of this.actors.values()) if (a.fig.mode === 'fight' && Math.abs(a.x - h.x) < 22 && Math.abs(a.z - h.z) < 22) return true; return false; }; stage.woods.reset(); stage.wonders.clear(); realms.forEach((_, s) => stage.setFort(s as Side, 0)); stage.dogs.onBark = (p) => this.sfx.voices.world('dachshund', 0.2 * Math.max(0.3, this.near(p)), 5, 0.96 + Math.random() * 0.1); stage.fauna.onCall = stage.life.onCall = (kind, p, young) => this.called(kind, p, young); stage.fauna.onNoise = stage.life.onNoise = (name, kind, p) => this.fidgets(name, kind, p); stage.fauna.onStep = stage.life.onStep = (kind, p, run) => this.trod(kind, p, run); stage.folk = { [Symbol.iterator]: () => this.actors.values() }; stage.fx.setFoe(this.rivals()[0]); stage.orbit = null; stage.look(HOMES[side].x * 0.97, HOMES[side].z * 0.97, this.siege ? 96 : 74, false); stage.setTime(0);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, depthTest: false, toneMapped: false })); this.marker.visible = false; this.marker.renderOrder = 9; stage.scene.add(this.marker);
     this.reach = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 90).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.85, depthTest: false, toneMapped: false })); this.reach.visible = false; this.reach.renderOrder = 9; stage.scene.add(this.seams.root, this.reach); { this.border = new THREE.Mesh(borderGeo(CASTLES[side], border(side)), new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.border.visible = false; this.border.renderOrder = 8; stage.scene.add(this.border); } stage.sky2.onThunder = () => sfx.thunder();
     this.listen();
@@ -140,7 +140,7 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.stage.scene.remove(this.seams.root); this.orders?.dispose(); if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.dogs.alarm = () => false; this.stage.dogs.master = () => null; this.stage.brawl = () => false; this.stage.birds.onFlight = null; this.stage.hooks = { ...QUIET }; this.stage.scenes.clear(); this.stage.fauna.onCall = this.stage.life.onCall = null; this.stage.fauna.onStep = this.stage.life.onStep = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.stage.scene.remove(this.seams.root); this.orders?.dispose(); if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.dogs.alarm = () => false; this.stage.dogs.master = () => null; this.stage.brawl = () => false; this.stage.birds.onFlight = null; this.stage.hooks = { ...QUIET }; this.stage.scenes.clear(); this.stage.fauna.onCall = this.stage.life.onCall = null; this.stage.fauna.onStep = this.stage.life.onStep = null; this.stage.fauna.onNoise = this.stage.life.onNoise = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
@@ -263,14 +263,18 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Left or right in the picture, for one ear or the other. */
   private ear(p: P) { return Math.max(-0.8, Math.min(0.8, this.stage.aside(p) / (18 + this.stage.cam.d * 0.4))); }
   /** An animal calls. It keeps quiet while swords are drawn or somebody speaks. */
-  private called(kind: string, p: P) {
+  private called(kind: string, p: P, young = false) {
     const n = this.near(p), v = this.sfx.voices; if (n < 0.15 || this.stage.cam.d > CALLS || this.battle() || (this.siege && v.talking)) return;
-    if (belled(kind)) this.sfx.cowbell(n * 1.5, this.ear(p)); else v.world(voiceOf(kind), (kind === 'horns' ? 0.34 : kind === 'hen' || kind === 'cat' ? 0.2 : 0.26) * n, 2.5, 0.94 + Math.random() * 0.12, this.ear(p));
+    if (belled(kind)) this.sfx.cowbell(n * 1.5, this.ear(p)); const line = voiceOf(kind, young), high = young && line === voiceOf(kind) ? 1.28 : 1; v.world(line, (kind === 'horns' ? 0.34 : kind === 'hen' || kind === 'cat' ? 0.2 : 0.26) * n, 2.5, (0.94 + Math.random() * 0.12) * high, this.ear(p));
   }
   /** Feet of animals rustle when one looks from close by. */
   private trod(kind: string, p: P, run: boolean) {
     const f = FEET[kind], n = this.near(p) ** 2 * Math.min(1, (STEPS - this.stage.cam.d) / 35) * (run ? 1.3 : 1); if (n < 0.3) return;
-    this.sfx.paw(n, f.weight, !!f.hoofed, this.ear(p), () => surface(p)); if (belled(kind) && Math.random() < 0.08) this.sfx.cowbell(n, this.ear(p));
+    this.sfx.paw(kind, n, f.weight, !!f.hoofed, this.ear(p), () => surface(p)); if (belled(kind) && Math.random() < 0.08) this.sfx.cowbell(n, this.ear(p));
+  }
+  /** An animal shakes itself, digs, tears grass: heard from as close as its feet. */
+  private fidgets(name: Slot, kind: string, p: P) {
+    const n = this.near(p) ** 2 * Math.min(1, (STEPS - this.stage.cam.d) / 35); if (n > 0.2) this.sfx.fidget(name, n, FEET[kind]?.weight ?? 0.3, this.ear(p), () => surface(p));
   }
   private towerShot(x: number, z: number, fire: boolean) {
     const cam = this.stage.cam;
@@ -480,9 +484,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   private fondle(px: number, py: number): boolean {
     const p = this.stage.pick(px, py); if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
-    const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(`beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
+    const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(pet.kind === 'cat' && v.has('beast-purr') ? 'beast-purr' : `beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
     // Somebody who is giving orders is not looking for hedgehogs.
-    const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { if (belled(wild.kind)) this.sfx.cowbell(2); else v.world(voiceOf(wild.kind), 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
+    const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { if (belled(wild.kind)) this.sfx.cowbell(2); v.world(voiceOf(wild.kind), 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
     return false;
   }
   private drills = new Map<Piece, Drill>(); private creak = 4;

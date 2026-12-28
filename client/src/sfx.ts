@@ -3,6 +3,7 @@ import type { Lord, MyUnit } from '../../shared/types.ts';
 import { level } from './levels.ts';
 import { armyMix, type Listener } from './armyAudio.ts';
 import { Voices } from './voices.ts';
+import { SLOTS, takesOf, treadOf, type Slot } from './world/noises.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
 const TAKES = {
   horse: ['horse-blow', 'horse-tack'],
@@ -22,6 +23,7 @@ const TAKES = {
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
 const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6, cowbell: 1.2 };
 const STEP_GAP = 0.17;
+const SLOT_NAMES = Object.keys(SLOTS) as Slot[];
 const FIELD = ['battle-line', 'battle-crowd', 'army-gear', 'army-march', 'army-talk'] as const;
 type Name = keyof typeof TAKES;
 export type Surface = 'grass' | 'dirt' | 'mud' | 'wood' | 'stone';
@@ -47,7 +49,7 @@ export class Sfx {
         if (r.ok) this.bank.set(name, await this.ctx.decodeAudioData(await r.arrayBuffer()));
       } catch { /* Individual impacts still play. */ }
     }));
-    await Promise.all([...new Set(Object.values(TAKES).flat())].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await Promise.all([voices, beds]);
+    await Promise.all([...new Set([...Object.values(TAKES).flat(), ...SLOT_NAMES.flatMap(takesOf)])].map(async (f) => { try { const r = await fetch(`${this.base}sfx/${f}.ogg`); if (r.ok) this.bank.set(f, await this.ctx.decodeAudioData(await r.arrayBuffer())); } catch { /* one missing sound is no reason to stop */ } })); await Promise.all([voices, beds]);
   }
   volume(effects: number, world: number, voices: number) {
     const now = this.ctx.currentTime;
@@ -86,14 +88,25 @@ export class Sfx {
   trick() { this.play('hood', 0.24); }
   /** Every role steps alike: only the ground makes a difference. */
   step(vol: number, on: Surface) { if (vol > 0.15 && this.free('step', STEP_GAP)) this.ambient(on, vol * 0.045, 1, 0.08); }
+  /** A small noise of an animal. False when nobody has recorded it yet. Small ones sound higher. */
+  critter(name: Slot, vol: number, weight = 0.5, pan = 0) {
+    const all = takesOf(name); if (!all.length) return false; const q = SLOTS[name], v = vol * q.vol * (0.5 + 0.5 * weight); if (v < 0.008 || (q.gap && !this.free(`animal-${name}`, q.gap))) return true;
+    const f = all[Math.floor(Math.random() * all.length)], b = this.bank.get(f); if (!b) return true; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+    s.buffer = b; s.playbackRate.value = (1.12 - weight * 0.2) * (0.93 + Math.random() * 0.14); g.gain.value = v * 1.4 * level(`sfx/${f}`); p.pan.value = pan; s.connect(g).connect(p).connect(this.world); s.start(); return true;
+  }
   /** An animal puts a foot down: heavy ones low, small ones high and hardly heard. Hooves ring only on hard ground, elsewhere the grass rustles. */
-  paw(vol: number, weight: number, hoofed: boolean, pan: number, on: () => Surface) {
+  paw(kind: string, vol: number, weight: number, hoofed: boolean, pan: number, on: () => Surface) {
     const v = vol * 0.052 * (0.35 + 0.65 * weight); if (v < 0.01 || !this.free('paw', 0.17)) return;
-    const ground = on(), hard = ground === 'stone' || ground === 'wood' || ground === 'dirt';
+    const ground = on(), hard = ground === 'stone' || ground === 'wood' || ground === 'dirt'; if (this.critter(treadOf(kind, hard), vol, weight, pan)) return;
     if (hoofed && hard) this.play('hoof', v * 0.8, 1.3 - weight * 0.3, 0.1, 0, pan, this.world); else this.play(ground, v, 1.42 - weight * 0.55, 0.1, 0, pan, this.world);
   }
-  /** The great bell, small and far away: it hangs from the neck of a cow. */
-  cowbell(vol: number, pan = 0) { this.play('cowbell', vol * 0.035, 2.6, 0.05, 0, pan, this.world); }
+  /** Until somebody records a small one, it is the great bell played fast. */
+  cowbell(vol: number, pan = 0) { if (!this.critter('bell', vol, 1, pan)) this.play('cowbell', vol * 0.035, 2.6, 0.05, 0, pan, this.world); }
+  /** What animals do is borrowed from people where that fits, and silent where it does not. */
+  fidget(name: Slot, vol: number, weight: number, pan: number, on: () => Surface) {
+    if (this.critter(name, vol, weight, pan)) return;
+    if (name === 'stamp') { const g = on(); this.play(g === 'grass' || g === 'mud' ? g : 'hoof', vol * 0.05, 0.85, 0.08, 0, pan, this.world); } else if (name === 'dig' || name === 'root') this.play('dirt', vol * 0.04, 0.9, 0.12, 0, pan, this.world); else if (name === 'dabble') this.play('pluck', vol * 0.045, 1, 0.1, 0, pan, this.world);
+  }
   hood(vol: number) { this.play('hood', vol * 0.2); }
   /** Share the impact budget between metal and wood. A volley or a sweep can hit many targets on one tick. */
   hit(vol: number, pan = 0, sweep = false) {

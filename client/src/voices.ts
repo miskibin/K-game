@@ -15,6 +15,8 @@ const LINES = [
   'hrabina-start', 'hrabina-took', 'hrabina-lost', 'hrabina-hurt', 'hrabina-bleed', 'hrabina-pit', 'hrabina-routed', 'hrabina-bored', 'hrabina-chat', 'hrabina-deal', 'hrabina-refused', 'hrabina-win', 'hrabina-lose', 'troll-spot', 'troll-roar', 'troll-die',
   'cry-hurt', 'cry-die', 'beast-dog', 'dachshund', 'pack-bark', 'pack-yelp', 'beast-wolf', 'beast-sheep', 'beast-deer', 'beast-boar', 'beast-camel', 'beast-frog', 'beast-hen', 'beast-cat', 'beast-goose', 'beast-crow',
   'beast-rabbit', 'beast-stork', 'beast-heron', 'beast-turtle', 'beast-ibex', 'beast-horns', 'beast-donkey', 'beast-penguin', 'beast-fox', 'beast-duck', 'beast-hedgehog',
+  // Waiting for a recording, see reference/dubbing.md.
+  'beast-cow', 'beast-calf', 'beast-lamb', 'beast-meerkat', 'beast-eagle', 'beast-purr',
 ] as const;
 export interface Speech {
   take: string;
