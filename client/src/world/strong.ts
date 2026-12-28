@@ -10,7 +10,7 @@ import { campfire, house, type Built } from './buildings.ts';
 import { crowd } from './crowd.ts';
 import { gustAt } from './breeze.ts';
 import { PLANK_AT, plankGeo } from './playground.ts';
-import { C, Geo, WORN, lights, rng, facadeMat } from './geo.ts';
+import { C, Geo, WORN, lights, rng, facadeMat, stoneMat } from './geo.ts';
 import { flag, cloth, door, gable, ivy, furrow, masonry, pane, slit, soil } from './parts.ts';
 import { height } from './terrain.ts';
 import { LAND } from './theme.ts';
@@ -666,11 +666,11 @@ const rubble = (seed: number, tones: string[]) => { const g = new Geo(seed), r =
 export class Stands {
   group = new THREE.Group(); private all: { whole: THREE.Group; ruin: THREE.Mesh; smoke: THREE.Vector3[]; high: number[]; down: boolean; t: number; hp: number }[] = [];
   constructor(out: Built) {
-    const mat = facadeMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: Geo | null, smoke: THREE.Vector3[], tones: string[], i: number) => {
-      const whole = new THREE.Group(), m = new THREE.Mesh(body, mat), ruin = new THREE.Mesh(rubble(90 + i, tones).build(), mat); m.castShadow = m.receiveShadow = ruin.castShadow = ruin.receiveShadow = true; whole.add(m); if (light) whole.add(lights(light)); ruin.position.set(x, height(x, z), z); ruin.visible = false; this.group.add(whole, ruin); this.all.push({ whole, ruin, smoke, high: smoke.map((p) => p.y), down: false, t: 9, hp: 1 });
+    const mat = facadeMat(), cave = stoneMat(), add = (x: number, z: number, body: THREE.BufferGeometry, light: Geo | null, smoke: THREE.Vector3[], tones: string[], i: number, surface = mat) => {
+      const whole = new THREE.Group(), m = new THREE.Mesh(body, surface), ruin = new THREE.Mesh(rubble(90 + i, tones).build(), mat); m.castShadow = m.receiveShadow = ruin.castShadow = ruin.receiveShadow = true; whole.add(m); if (light) whole.add(lights(light)); ruin.position.set(x, height(x, z), z); ruin.visible = false; this.group.add(whole, ruin); this.all.push({ whole, ruin, smoke, high: smoke.map((p) => p.y), down: false, t: 9, hp: 1 });
     };
     HOUSES.forEach((h, i) => { const g = new Geo(40 + i), l = new Geo(2), own: Built = { ...out, chimneys: [], glows: [] }; house(own, g, l, h, i); out.chimneys.push(...own.chimneys); add(h.x, h.z, g.ground(0.62, 2.6).build(), l, own.chimneys, [C.stone, C.stoneDark, '#8a6a50'], i); });
-    PACKS.forEach((p, i) => { const g = new Geo(1), rock = LAND[biomeAt(p)].rock; void g; const b = lairGeo(rock).build(); b.translate(p.x, height(p.x, p.z) - 0.1, p.z); add(p.x, p.z, b, null, [], [rock, C.stoneDark], 40 + i); });
+    PACKS.forEach((p, i) => { const rock = LAND[biomeAt(p)].rock; const b = lairGeo(rock).build(); b.translate(p.x, height(p.x, p.z) - 0.1, p.z); add(p.x, p.z, b, null, [], [rock, C.stoneDark], 40 + i, cave); });
     // The fire where people without work meet.
     HOMES.forEach((p) => this.group.add(campfire(out, { x: p.x, z: p.z + 3 })));
   }

@@ -334,7 +334,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   const foot = wide ? kinds.map((g) => { const p = g.attributes.position; let R = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.9) R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); return R * 1.2; }) : [];
   if (wide) for (let i = spots.length - 1; i >= 0; i--) if (!clearOf(footprints, spots[i], foot[spots[i].kind] - 0.4)) spots.splice(i, 1);
   if (!wide) paintGround(spots.map((p) => ({ x: p.x, z: p.z, s: 1 }))); const shade: Shade[] = [], still = (x: number, z: number, pad = 0.4) => ponds().every((q) => dist(q, { x, z }) > q.r + pad);
-  const grassMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, grass: true, rooted: { ground: groundTexture, top: 0.5, keep: 0.72 } }), stoneMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { rooted: { ground: groundTexture, top: 0.55, keep: 0.72 } });
+  const grassMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, grass: true, rooted: { ground: groundTexture, top: 0.5, keep: 0.72 } }), stoneMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { stone: OPEN, rooted: { ground: groundTexture, top: 0.55, keep: 0.72 } });
   const leafMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014 }), cropMat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014, crop: true });
   if (wide) {
     foliage(leafMat);
