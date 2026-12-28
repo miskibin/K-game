@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boat } from './boats.ts';
 import { belfry } from './belfry.ts';
 import { Geo, duskify, rng, stoneMat } from './geo.ts';
 
@@ -86,6 +87,10 @@ export function sunkenCity() {
   const lights = new THREE.InstancedMesh(votive(),duskify(new THREE.MeshLambertMaterial({vertexColors:true}),{alive:true}),24);
   lights.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   root.add(lights);
+  const barque = boat(true), skiff = boat(false);
+  barque.root.position.set(0,0,26); barque.root.rotation.y=1.1;
+  skiff.root.position.set(25,0,-3); skiff.root.rotation.y=-.63;
+  root.add(barque.root,skiff.root);
   const pose = new THREE.Object3D(), rand = rng(230);
   // Fixed groups in the current outside the arcades. Keep their full drift inside open water.
   const sites = Array.from({length:lights.count},(_,i)=>{
@@ -95,6 +100,7 @@ export function sunkenCity() {
   lights.boundingSphere = new THREE.Sphere(new THREE.Vector3(),38);
   function update(time:number, dusk:number) {
     tower.update(time,dusk);
+    barque.update(time); skiff.update(time);
     for (let i=0;i<sites.length;i++) {
       const p=sites[i], a=time*.18+p.phase;
       const x=p.x+.87*Math.cos(a), z=p.z+.73*Math.sin(a);

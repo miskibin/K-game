@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { beside } from './drifts.ts';
+import { pastureSites } from './pastureSites.ts';
 import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, onBridge, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
@@ -291,7 +292,7 @@ export function animal(kind: string) {
   const wings = k.wing ? pair('w', k.wing, body, k.pin!) : [], ears = k.ear ? pair('e', k.ear, head, k.lobe!) : [], tail = k.tail ? part(geo(`a${kind}t`, k.tail), body, ...k.dock!) : null; for (const w of wings) w.rotation.order = 'ZYX'; head.rotation.order = 'YXZ';
   return { k, root, hull, body, head, legs, shins, ears, wings, tail };
 }
-type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Seconds left of a call with the head held high. */ cry?: number; /** What it does while it stands, for how long already, and seconds until the next time. */ way?: HabitName; since?: number; itch?: number; /** The angle it still has to turn, and how hard it speeds up. */ steer?: number; lean?: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean; /** Metres of the nest above the ground, and seconds of a round flight. */ perch?: number; live?: () => boolean; trip?: number; /** Its own trick: seconds since it began, and until the next one. */ act?: number; next?: number; rival?: Creature; /** Places a caravan walks through, over and over. */ route?: P[] };
+type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Seconds left of a call with the head held high. */ cry?: number; /** What it does while it stands, for how long already, and seconds until the next time. */ way?: HabitName; since?: number; itch?: number; /** The angle it still has to turn, and how hard it speeds up. */ steer?: number; lean?: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean; /** Metres of the nest above the ground, and seconds of a round flight. */ perch?: number; live?: () => boolean; trip?: number; /** Its own trick: seconds since it began, and until the next one. */ act?: number; next?: number; rival?: Creature; /** Places a caravan walks through, over and over. */ route?: P[]; /** A cow’s patch of grass in a fenced pasture. */ patch?: P };
 /** Seconds each trick takes: a stork clatters, a heron strikes, a donkey brays and kicks, a fox pounces, a penguin flaps, meerkats stand up to look out, an eagle spreads its wings. */
 const TRICK: Record<string, number> = { stork: 2.4, heron: 1.3, donkey: 2.1, fox: 1, penguin: 1.6, meerkat: 4.2, eagle: 2.2 };
 const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], autumn: ['boar', 'fox', 'deer'], blossom: ['rabbit', 'deer', 'sheep'], snow: ['penguin', 'penguin', 'fox', 'hare'], desert: ['camel', 'camel'], swamp: ['frog', 'turtle', 'turtle', 'boar'], heath: ['deer', 'sheep', 'rabbit', 'fox'] };
@@ -299,7 +300,7 @@ const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], au
 export class Fauna {
   private all: Creature[] = [];
   private woods: readonly { x: number; z: number; r: number }[];
-  constructor(woods: readonly { x: number; z: number; r: number }[] = []) {
+  constructor(woods: readonly { x: number; z: number; r: number }[] = [], pastureVisible?: (site: number) => boolean) {
     this.woods = woods;
     const r = rng(404), homes: P[] = [];
     for (let i = 0; i < 1600 && homes.length < 34; i++) {
@@ -322,6 +323,18 @@ export class Fauna {
       }
     }
     if (OPEN) this.guests(rng(717));
+    // Keep each calf beside its mother. Independent patches leave space for
+    // a lowered muzzle and a swinging tail, even when both turn towards one another.
+    for (const [site, home] of pastureSites().entries()) {
+      const turn = r() * Math.PI * 2;
+      for (let i = 0; i < 4; i++) {
+        const angle = turn + i * Math.PI / 2 + (r() - .5) * .1;
+        const patch = { x: home.x + 5 * Math.cos(angle), z: home.z + 5 * Math.sin(angle) };
+        const cow = this.add(i < 2 ? 'cow' : 'cowred', home, grass(patch, r), i % 2 ? .58 : .94 + r() * .06, r);
+        cow.patch = patch;
+        if (pastureVisible) cow.live = () => pastureVisible(site);
+      }
+    }
   }
   /** Storks move into their nests: one stays at home, its mate looks for frogs below. */
   settle(nests: readonly { kind: string; x: number; z: number; y: number; live: () => boolean }[]) {
@@ -476,6 +489,8 @@ export class Fauna {
 }
 /** Somebody is too close: whoever is not walking away from him already does so now. `nx`, `nz` point away from the other one. */
 function giveWay(a: Creature, nx: number, nz: number, by: number) {
+  // A visitor can go around a grazing cow. A target outside its patch would strand it at the edge.
+  if (a.patch) return;
   const p = a.root.position, x = a.to.x - p.x, z = a.to.z - p.z, l = Math.hypot(x, z); if (l > 0.35 && x * nx + z * nz > l * 0.3) return;
   const far = by + 0.7; for (const turn of [0, 0.7, -0.7, 1.2, -1.2]) { const c = Math.cos(turn), s = Math.sin(turn), q = { x: p.x + (nx * c - nz * s) * far, z: p.z + (nz * c + nx * s) * far }; if (open(q)) { a.to = q; return; } }
   a.to = { x: p.x, z: p.z };
@@ -549,17 +564,42 @@ function flourish(a: Creature, dt: number, t: number) {
   // Folded wings rest along the body; spread ones reach out to the side and beat.
   if (wader) { const glide = a.kind !== 'heron' && (a.trip ?? 0) > 1.6 && (a.trip ?? 0) < 9 ? 0.12 : 1, to = a.fly ? 1 : (a.act ?? -1) > 0 && (a.act ?? 0) < TRICK[a.kind] - 0.4 ? (a.kind === 'eagle' ? 0.8 : a.kind === 'stork' ? 0.16 : 0) : 0; a.down = a.fly ? 0 : a.down; const u = a.hull.userData as { on?: number }, on = (u.on = (u.on ?? 0) + (to - (u.on ?? 0)) * Math.min(1, dt * 6)), beat = Math.sin(t * 7) * glide; a.wings.forEach((w, i) => { const e = i ? -1 : 1; w.rotation.set(0, e * on * -1.45, e * on * (0.12 + beat * 0.55)); w.scale.set(1 + on * 0.5, 1 + on * 0.5, 1 + on * 1.1); }); if (a.fly) { a.legs.forEach((l) => { l.rotation.x = 1.35; l.scale.y = 1; }); a.hull.rotation.x = 0.12; a.head.rotation.set(a.kind === 'heron' ? 0.2 : 0.62, 0, 0); a.hull.rotation.z = a.perch !== undefined ? 0.28 : 0; a.root.position.y += 0; } else if (on > 0.02 && a.perch !== undefined) a.hull.rotation.set(0, 0, 0); } else if (a.wings.length) { const on = a.fly ? 1 : a.scare > 0.4 || hop > 0 ? 0.8 : Math.max(0, Math.sin(t * 0.37) - 0.985) * 50, beat = Math.sin(t * (a.fly ? 17 : 22)); a.wings.forEach((w, i) => { const e = i ? -1 : 1; w.rotation.set(0, e * on * -1.35, e * on * (0.25 + beat * 0.75)); const g = 1 + on * (a.kind === 'crow' ? 1.1 : 0.5); w.scale.set(1 + on * 0.4, 1, g); }); if (a.fly) for (const l of a.legs) l.rotation.x = 1.1; }
 }
+// A few steps between mouthfuls. The path curves slightly outside the targets.
+function grass(patch: P, r: () => number, from?: P): P {
+  const angle = from ? Math.atan2(patch.z - from.z, patch.x - from.x) + (r() - .5) * 2.4 : r() * Math.PI * 2;
+  const d = .9 + .5 * r();
+  return { x: patch.x + d * Math.cos(angle), z: patch.z + d * Math.sin(angle) };
+}
+
 /** Turns towards the goal and moves on. Those that hop cover ground only while they are in the air. */
 function step(a: Creature, dt: number) {
   const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz), k = a.k, fast = a.scare > 0, was = a.v;
-  if (d < 0.35 && a.air < 0) { a.v = Math.max(0, a.v - dt * 4); if ((a.wait -= dt) <= 0) { const g = Math.random() * 6.28, l = Math.random() * 8, q = a.pond ? (a.kind === 'frog' && Math.random() < 0.3 ? { x: a.pond.x + Math.cos(g) * a.pond.r * 0.4, z: a.pond.z + Math.sin(g) * a.pond.r * 0.4 } : rimOf(a.pond, a.kind !== 'frog' ? Math.atan2(p.z - a.pond.z, p.x - a.pond.x) + (Math.random() - 0.5) * 1.6 : g, a.kind === 'frog' ? 0.5 + Math.random() * 1.2 : a.kind === 'heron' ? 0.45 : 1.7)) : { x: a.home.x + Math.cos(g) * l * (a.swims ? 1.6 : 1), z: a.home.z + Math.sin(g) * l * (a.swims ? 1.6 : 1) }; if (a.pond || (a.swims ? afloat(q) : open(q) && biomeAt(q) === biomeAt(a.home))) a.to = q; a.wait = (a.swims ? 0.5 : 3) + Math.random() * 8; } if (a.pond && a.kind !== 'frog') { let e = Math.atan2(a.pond.x - p.x, a.pond.z - p.z) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.root.rotation.y += e * Math.min(1, dt * 2.5); } return; }
+  if (d < 0.35 && a.air < 0) {
+    a.v = Math.max(0, a.v - dt * 4);
+    if ((a.wait -= dt) <= 0) {
+      if (a.patch) {
+        a.to = grass(a.patch, Math.random, p);
+        a.wait = 3 + Math.random() * 6;
+        return;
+      }
+      const g = Math.random() * 6.28, l = Math.random() * 8, q = a.pond ? (a.kind === 'frog' && Math.random() < 0.3 ? { x: a.pond.x + Math.cos(g) * a.pond.r * 0.4, z: a.pond.z + Math.sin(g) * a.pond.r * 0.4 } : rimOf(a.pond, a.kind !== 'frog' ? Math.atan2(p.z - a.pond.z, p.x - a.pond.x) + (Math.random() - 0.5) * 1.6 : g, a.kind === 'frog' ? 0.5 + Math.random() * 1.2 : a.kind === 'heron' ? 0.45 : 1.7)) : { x: a.home.x + Math.cos(g) * l * (a.swims ? 1.6 : 1), z: a.home.z + Math.sin(g) * l * (a.swims ? 1.6 : 1) }; if (a.pond || (a.swims ? afloat(q) : open(q) && biomeAt(q) === biomeAt(a.home))) a.to = q; a.wait = (a.swims ? 0.5 : 3) + Math.random() * 8;
+    }
+    if (a.pond && a.kind !== 'frog') { let e = Math.atan2(a.pond.x - p.x, a.pond.z - p.z) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.root.rotation.y += e * Math.min(1, dt * 2.5); }
+    return;
+  }
   let e = Math.atan2(dx, dz) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.steer = e; let m = 0;
   if (k.gait === 'hop') {
     if (a.air < 0) { a.calm -= dt; a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e) * Math.min(1, dt * 7), dt * 8); if (a.calm <= 0 && Math.abs(e) < 0.3) a.air = 0; a.v = 0; }
     else { a.air += dt / k.stride; m = Math.min(d, ((fast ? k.flee : k.pace) / k.stride) * dt); a.v = 1; if (a.air >= 1) { a.air = -1; a.calm = fast ? 0.12 : 0.5 + Math.random() * 1.6; } }
   } else { // It goes where it looks, so a turn is a tight curve and nobody moves sideways or backwards.
     const want = (fast ? k.flee : k.pace) * Math.min(1, 0.25 + d / 2) * Math.max(0.2, Math.cos(e)); a.v = was + (want - was) * Math.min(1, dt * (want < was ? 6 : 2.5)); m = Math.min(d, a.v * dt); a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e), Math.max(Math.abs(e) * (fast ? 5 : 2.6), 0.9) * dt); }
-  if (m > 0) { const h = a.root.rotation.y, q = { x: p.x + Math.sin(h) * m, z: p.z + Math.cos(h) * m }; p.set(q.x, height(q.x, q.z), q.z); a.phase += (m / k.stride) * Math.PI * 2 * (k.gait === 'walk' && a.v > k.pace * 1.6 ? 0.62 : 1) * (k.shin ? k.s / a.root.scale.x : 1); }
+  if (m > 0) {
+    const h = a.root.rotation.y, q = { x: p.x + Math.sin(h) * m, z: p.z + Math.cos(h) * m };
+    // Finish turning before stepping out of the patch. Never slide cattle sideways.
+    if (a.patch && dist(q, a.patch) > 1.65) { a.v = 0; return; }
+    p.set(q.x, height(q.x, q.z), q.z);
+    a.phase += (m / k.stride) * Math.PI * 2 * (k.gait === 'walk' && a.v > k.pace * 1.6 ? 0.62 : 1) * (k.shin ? k.s / a.root.scale.x : 1);
+  }
 }
 function pose(a: Creature, dt: number, t: number) {
   const { k, hull, body, head, legs } = a, on = Math.min(1, a.v / (k.pace * 0.6)), s = Math.sin(a.phase), soft = Math.min(1, dt * 3);

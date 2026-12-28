@@ -1,3 +1,6 @@
+import { abbey } from './world/hermitage.ts';
+import { boat } from './world/boats.ts';
+import { orchard, pasture, vineyard } from './world/countryside.ts';
 import { lakeBridge } from './world/lakeBridge.ts';
 import { belfry } from './world/belfry.ts';
 import { cloister, sunkenCity, votive } from './world/sunken.ts';
@@ -106,6 +109,15 @@ function dogPark(...sections: ('dogrun' | 'dogpond')[]): [number,number,number] 
   }
   return [0.8, sections.length ? 38 : 19, 0.75];
 }
+function showBoat(sailing: boolean): [number,number,number] {
+  const vessel = boat(sailing);
+  vessel.root.rotation.y = 1.1;
+  stand.add(vessel.root);
+  let time = 0;
+  live.push({root:vessel.root,update(dt) { vessel.update(time += dt); }});
+  return sailing ? [3.4,19,.24] : [1,13,.4];
+}
+
 const VIEWS: Record<string, () => [number, number, number]> = {
   ...Object.fromEntries((['barn','depot','armory','bakery','bowyer','armorer','shieldmaker','engineer','brewery','inn','hut','market','cottage','orchard','hopyard','farm'] as const)
     .map(kind => [kind, () => shop(kind, ['barn','depot','armory','market','cottage'].includes(kind) ? 0 : 1, 0)])),
@@ -166,6 +178,21 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),
+  hillAbbey: () => { stand.add(abbey()); return [13,68,.33]; },
+  vineyard: () => { mesh(vineyard()); return [2,48,.56]; },
+  appleGrove: () => { mesh(orchard()); return [2.4,34,.45]; },
+  bellPasture: () => {
+    mesh(pasture());
+    row(['cow','cowred'], 8, (kind, x) => {
+      const a = stroll(kind); a.root.position.set(x,0,x/2); a.root.rotation.y = -Math.sign(x)*.9;
+      const p = {root:a.root,side:WILD,tint:0,ring:null,plain:true};
+      crowd.people.add(p);
+      live.push({root:a.root,update:a.update,hide:()=>{crowd.people.delete(p);}});
+    });
+    return [1.4,44,.61];
+  },
+  sailboat: () => showBoat(true),
+  rowboat: () => showBoat(false),
   sunkenCity: () => {
     const city = sunkenCity(); city.root.position.y = 0; stand.add(city.root);
     let time = 0; live.push({ root: city.root, update(dt) { city.update(time += dt, U.uDusk.value); } });
