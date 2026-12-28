@@ -189,7 +189,7 @@ const SCENES: Partial<Record<MapId, Lot>> = {
   eagles: [[eyrie, 'heath', 6, 2.4], [ruin, 'heath', 3, 3.6], [cairn, 'heath', 10, 1.8]],
   gorge: [[lookout, 'autumn', 3, 3], [lookout, 'heath', 3, 3], [eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9], [rolls, 'meadow', 3, 2.4], [cairn, 'meadow', 2, 1.2]],
   cherry: [[blossomShrine, 'blossom', 5, 3], [torii, 'blossom', 5, 3.2], [lamps, 'blossom', 12, 2.9], [nest, 'meadow', 2, 1.8], [crates, 'blossom', 4, 1.6], [cairn, 'heath', 3, 1.2], [ruin, 'heath', 1, 3.6], [rolls, 'meadow', 2, 2.4]],
-  fen: [[bloomery, 'heath', 6, 3], [stilts, 'swamp', 2, 3], [planks, 'swamp', 4, 2.6], [totem, 'swamp', 4, 1.2], [wisps, 'swamp', 12, 1.2], [cauldron, 'swamp', 2, 2.2], [kiln, 'heath', 2, 3], [logs, 'swamp', 3, 2.8], [crates, 'heath', 2, 1.6], [toadstools, 'swamp', 4, 1.9]],
+  fen: [[bloomery, 'heath', 4, 3], [stilts, 'swamp', 2, 3], [planks, 'swamp', 2, 2.6], [totem, 'swamp', 2, 1.2], [wisps, 'swamp', 5, 1.2], [cauldron, 'swamp', 1, 2.2], [kiln, 'heath', 2, 3], [logs, 'swamp', 2, 2.8]],
   balk: [[hayBarrack, 'meadow', 8, 3], [nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4], [cairn, 'heath', 3, 1.2], [crates, 'blossom', 3, 1.6]],
 };
 export const scenes = (of: MapId = MAP) => SCENES[of] ?? [];

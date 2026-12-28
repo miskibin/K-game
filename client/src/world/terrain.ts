@@ -130,7 +130,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         paint *= 1. + sand * (.19*ripples*close3 + .24*(gn(vW.xz*.056)-.5));` : ''}
         ${land === 'fen' ? `
         float rust = smoothstep(.59,.87,gn(vW.xz*.14)+.15*erosion);
-        paint = mix(paint, vec3(.26,.084,.031)*(.84+mot), rust*.58*(1.-smoothstep(-.4,.62,vW.y)));` : ''}
+        paint = mix(paint, vec3(.21,.115,.05)*(.84+mot), rust*.34*(1.-smoothstep(-.4,.62,vW.y)));` : ''}
         // Snow settles on ledges, earth climbs in sheltered pockets.
         vec3 hill = normalize(vSlope.xyz);
         float pitch = 1.0 - hill.y + scatter * 0.21, bank = (1.0 - smoothstep(-1.22, 0.01, vW.y)) * smoothstep(0.035, 0.16, 1.0 - hill.y);

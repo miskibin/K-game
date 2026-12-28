@@ -298,6 +298,8 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   HIVES = []; NESTS = []; GROVES = []; const woods = new Woods(), stumps: { x: number; z: number; s: number }[] = [];
   const group = new THREE.Group(), lush = new THREE.Group(), r = rng(77), dummy = new THREE.Object3D();
   const clearOf = (list: Footprint[], p: { x: number; z: number }, pad = 0) => list.every((f) => Math.hypot(p.x - f.x, p.z - f.z) > f.r + pad);
+  // How much small stuff lies about. The fen is dark and has bogs of its own to look at, so it keeps open ground between them.
+  const litter = MAP === 'fen' ? 0.35 : 1;
   // Nothing takes root on a crag or right at its foot.
   const firm = (p: { x: number; z: number }, d = 2.5) => ![[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([x, z]) => crag({ x: p.x + x, z: p.z + z }));
   const free = (x: number, z: number, pad = 0) => {
@@ -318,7 +320,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
       const two = [any(l.trees), any(l.trees)]; groves.push({ x, z, r: R }); GROVES.push(groves[groves.length - 1]);
       for (let k = 0; k < R * R * 0.9 + 6; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * R, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d * 0.8; if (!free(px, pz, 1) || !far(px, pz, 2.7)) continue; const p = { x: px, z: pz, kind: two[r() < 0.72 ? 0 : 1] }; sizes.set(p, d > R * 0.72 && r() < 0.6 ? 0.5 + r() * 0.25 : 1.12 - (d / R) * 0.25 + r() * 0.2); spots.push(p); }
     }
-    for (let i = 0, n = 0; i < 2000 && n < 16 * AREA; i++) { const x = (r() - 0.5) * (W - 20), z = (r() - 0.5) * (H - 20), l = LAND[biomeAt({ x, z })]; if (r() > l.clumps || !free(x, z, 2) || !far(x, z, 15) || ponds().some((q) => dist(q, { x, z }) < q.r + 4)) continue; n++; spots.push({ x, z, kind: any(l.trees) }); }
+    for (let i = 0, n = 0; i < 2000 && n < 16 * AREA * litter; i++) { const x = (r() - 0.5) * (W - 20), z = (r() - 0.5) * (H - 20), l = LAND[biomeAt({ x, z })]; if (r() > l.clumps || !free(x, z, 2) || !far(x, z, 15) || ponds().some((q) => dist(q, { x, z }) < q.r + 4)) continue; n++; spots.push({ x, z, kind: any(l.trees) }); }
   } else for (let i = 0; i < 380 * AREA; i++) {
     const cx = (r() - 0.5) * (W - 10), cz = (r() - 0.5) * (H - 10), l = LAND[biomeAt({ x: cx, z: cz })]; if (r() > l.clumps * few || !free(cx, cz, 2) || !far(cx, cz, 11)) continue;
     for (let k = 0; k < 1 + Math.floor(r() * 4); k++) { const x = cx + (r() - 0.5) * 8, z = cz + (r() - 0.5) * 8; if (free(x, z, 1) && far(x, z, 3.2)) spots.push({ x, z, kind: any(l.trees) }); }
@@ -429,19 +431,19 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     const skep = hives().build(), bees = groves.filter((g) => ['meadow', 'blossom', 'heath'].includes(biomeAt(g))).map((g) => ({ x: g.x + g.r * 0.5, z: g.z + g.r + 1.6, s: 1.05, rot: 0.3 })).filter((p) => free(p.x, p.z) && fit(p.x, p.z, reach(skep).R * 1.05) && spots.every((q) => Math.abs(q.x - p.x) > 4.5 || q.z < p.z || q.z > p.z + 11)).slice(0, 7); for (const p of bees) claim(p.x, p.z, 1.3); HIVES.push(...place(skep, mat, bees, true, false, group, 420).map((q) => ({ x: q.x, z: q.z, y: height(q.x, q.z), live: () => woods.has(q.m, q.i) })));
     // Small finds last, and never two in one look.
     const at = new Map<string, { g: THREE.BufferGeometry; hive: boolean; R: number; top: number; list: { x: number; z: number; s: number }[] }>(), all: { x: number; z: number }[] = [];
-    for (let i = 0; i < 6000 && all.length < 105 * AREA; i++) {
+    for (let i = 0; i < 6000 && all.length < 105 * AREA * litter; i++) {
       const x = (r() - 0.5) * (W - 16), z = (r() - 0.5) * (H - 16), p = { x, z }, b = biomeAt(p), kinds = CURIOS[b], k = Math.floor(r() * kinds.length), key = `${b}/${k}`, s = 0.9 + r() * 0.3; if (!keepOff(p) || all.some((q) => dist(q, p) < 19)) continue;
       let v = at.get(key); if (!v) { const g = kinds[k]().build(), { R, top } = reach(g); at.set(key, (v = { g, hive: kinds[k] === hives, R, top, list: [] })); } if (!level(x, z, v.R) || !fit(x, z, v.R * s, v.top, 1.6)) continue; v.list.push({ x, z, s }); all.push(p); claim(x, z, v.R * s);
     }
     for (const { g, hive, list, top } of at.values()) { if (!list.length) continue; const low = top < 1.1 && !hive, seats = place(g, mat, list, true, false, group, 420, null, low ? 0.03 : 0.12, low); shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: 0.55 }))); if (hive) HIVES.push(...seats.map((q) => ({ x: q.x, z: q.z, y: height(q.x, q.z), live: () => woods.has(q.m, q.i) }))); }
   }
-  for (let k = 0; k < 4; k++) { const g = new Geo(30 + k); g.lump(0.85, k % 2 ? '#c2b8ae' : '#cfc7bb', 0, 0.25, 0, 0.2, 1, 0.72, 0.08, true); if (k > 1) g.lump(0.45, '#b4b0b4', 0.9, 0.1, 0.3, 0.25, 0, 0.8); let size = 0; const wideOne = wide ? reach(g.build()).R : 0, list = scatter(98 * AREA * (wide ? 0.42 : 1), (x, z) => { if (!(bank({ x, z }) > -0.4 && roadDist({ x, z }) > 2 && free(x, z, -1.2))) return false; if (!wide) return true; size = 0.5 + r() * r() * 1.8; if (!fit(x, z, wideOne * size)) return false; claim(x, z, wideOne * size); return true; }, () => (wide ? size : 0.5 + r() * r() * 1.8), (x, z) => LAND[biomeAt({ x, z })].rock); if (wide) shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(g.build(), stoneMat, list); }
+  for (let k = 0; k < 4; k++) { const g = new Geo(30 + k); g.lump(0.85, k % 2 ? '#c2b8ae' : '#cfc7bb', 0, 0.25, 0, 0.2, 1, 0.72, 0.08, true); if (k > 1) g.lump(0.45, '#b4b0b4', 0.9, 0.1, 0.3, 0.25, 0, 0.8); let size = 0; const wideOne = wide ? reach(g.build()).R : 0, list = scatter(98 * AREA * litter * (wide ? 0.42 : 1), (x, z) => { if (!(bank({ x, z }) > -0.4 && roadDist({ x, z }) > 2 && free(x, z, -1.2))) return false; if (!wide) return true; size = 0.5 + r() * r() * 1.8; if (!fit(x, z, wideOne * size)) return false; claim(x, z, wideOne * size); return true; }, () => (wide ? size : 0.5 + r() * r() * 1.8), (x, z) => LAND[biomeAt({ x, z })].rock); if (wide) shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(g.build(), stoneMat, list); }
   // Stone and iron that come to the surface. Pieces of a quarry replace the ones it stands on.
   { const rough = depositMat(); for (const k of ['stone', 'iron'] as const) deposits(k, r).forEach((list, part) => { if (list.length) place(depositGeo(k, part as 0 | 1 | 2), rough, list.map((q) => ({ x: q.x, z: q.z, s: q.s, rot: q.rot, r: [2.4, 1, 0.8][part] * q.s }))); }); }
   if (wide) {
     // Bushes are small crowns, cut like those of the trees. Half of them grow at the rim of a grove.
     const g = new Geo(50); const lobes = crown(g, rng(50), [[0.8, 0, 0.5, 0], [0.6, 0.78, 0.34, 0.2], [0.52, -0.62, 0.32, 0.34], [0.46, 0.1, 0.4, -0.66]], '#ffffff', { soft: true, squash: 0.86, leaves: 0.22 }); const list: { x: number; z: number; s: number; c: string }[] = [], tint = (x: number, z: number) => LAND[biomeAt({ x, z })].bush, put = (x: number, z: number, s: number) => { const c = tint(x, z); if (c && free(x, z, -0.6) && still(x, z, 1.4) && far(x, z, 1.1 + s * 0.8) && offTrees(x, z, 1.1 * s) && room(x, z, 1.1 * s, 0.2)) { list.push({ x, z, s, c }); claim(x, z, 1.1 * s); } };
-    for (const q of groves) for (let k = 0; k < 7; k++) { const a = r() * 6.283, d = q.r * (0.85 + r() * 0.4); put(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d * 0.8, 0.55 + r() * 0.6); } for (let i = 0; i < 90 * AREA; i++) put((r() - 0.5) * (W - 10), (r() - 0.5) * (H - 10), 0.6 + r() * 0.7);
+    for (const q of groves) for (let k = 0; k < 7 * litter; k++) { const a = r() * 6.283, d = q.r * (0.85 + r() * 0.4); put(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d * 0.8, 0.55 + r() * 0.6); } for (let i = 0; i < 90 * AREA * litter; i++) put((r() - 0.5) * (W - 10), (r() - 0.5) * (H - 10), 0.6 + r() * 0.7);
     shade.push(...list.map((p) => ({ x: p.x, z: p.z, s: p.s * 0.6 }))); place(finishTree(g, lobes), leafMat, list);
   } else {
     const bush = new Geo(50).lump(0.85, '#e4e8dc', 0, 0.45, 0, 0.1, 2, 0.8, 0.08, true).lump(0.6, '#ffffff', 0.8, 0.3, 0.2, 0.1, 2, 0.8, 0.08, true).build(); place(bush, leafMat, scatter(330 * AREA * (wide ? 0.4 : 1), (x, z) => LAND[biomeAt({ x, z })].bush !== null && free(x, z, -0.6), () => 0.6 + r() * 0.7, (x, z) => LAND[biomeAt({ x, z })].bush!));
@@ -474,10 +476,10 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   place(clover.build(), bloom, scatter(1500 * AREA * (wide ? 0.5 : 1), (x, z) => lawn(x, z, 2, 0.5), () => 0.8 + r() * 0.7), false, false, group, 120, null, 0.01);
   // Burdock and dock: a rosette of broad leaves.
   const leaf = wide ? ['#54703f', '#5f7a48'] : ['#5f8b45', '#6f9b50'], dock = new Geo(58); for (let i = 0; i < 7; i++) { const a = i * 0.898, c = Math.cos(a), s1 = Math.sin(a), l = 0.5 + (i % 3) * 0.12, w = 0.13, p = (t: number, o: number, y: number) => [c * t - s1 * o, y, s1 * t + c * o]; dock.quad(p(0.04, -0.03, 0.02), p(0.04, 0.03, 0.02), p(l * 0.55, w, 0.26), p(l * 0.55, -w, 0.26), i % 2 ? leaf[0] : leaf[1], 0.95); dock.tri(p(l * 0.55, -w, 0.26), p(l * 0.55, w, 0.26), p(l, 0, 0.14), i % 2 ? leaf[0] : leaf[1], 1.05); }
-  place(dock.build(), leafMat, scatter(620 * AREA * (wide ? 0.6 : 1), (x, z) => lawn(x, z, 3, 0.1), () => (wide ? 0.55 + r() * 0.5 : 0.8 + r() * 0.8)), false, false, group, 170, null, 0.01);
+  place(dock.build(), leafMat, scatter(620 * AREA * litter * (wide ? 0.6 : 1), (x, z) => lawn(x, z, 3, 0.1), () => (wide ? 0.55 + r() * 0.5 : 0.8 + r() * 0.8)), false, false, group, 170, null, 0.01);
   // Dry things for dry lands, heather for the heath, frozen blades for the snow.
   const heather = new Geo(59); for (let i = 0; i < 8; i++) { const a = i * 2.4, d = 0.1 + (i / 8) * 0.34, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.34 + (i % 3) * 0.09; heather.box(0.025, h, 0.025, '#6a5a44', x, h / 2, z, [s2(a) * 0.25, 0, -Math.cos(a) * 0.25]); heather.loft([[x * 1.1, h * 0.45, z * 1.1, 0.05], [x * 1.3, h * 0.8, z * 1.3, 0.075], [x * 1.45, h * 1.2, z * 1.45, 0.012]], 5, ['#b06fa8', '#c48abc', '#9a5f9c'][i % 3]); }
-  place(heather.build(), bloom, scatter(1500 * AREA, (x, z) => landAt({ x, z }) === 'heath' && drift(x, z, 4) > -0.1 && open({ x, z }), () => 0.8 + r() * 0.8), false, false, group, 200, null, 0.04);
+  place(heather.build(), bloom, scatter(1500 * AREA * (MAP === 'fen' ? 0 : 1), (x, z) => landAt({ x, z }) === 'heath' && drift(x, z, 4) > -0.1 && open({ x, z }), () => 0.8 + r() * 0.8), false, false, group, 200, null, 0.04);
   const straw = sheaf(62, 8, 0.3, 0.9).build(); place(straw, cropMat, scatter(520 * AREA, (x, z) => landAt({ x, z }) === 'desert' && drift(x, z, 6) > 0.05 && open({ x, z }), () => 0.7 + r() * 0.7, () => (r() > 0.5 ? '#c9a662' : '#b8955a')), false, false, group, 200, null, 0.04);
   place(straw, cropMat, scatter(420 * AREA, (x, z) => landAt({ x, z }) === 'snow' && drift(x, z, 7) > 0.1 && open({ x, z }), () => 0.5 + r() * 0.5, () => (r() > 0.5 ? '#c9d8dc' : '#a8b4a8')), false, false, group, 200, null, 0.04);
   const reed = new Geo(52); for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.7, h = 1.2 + r() * 0.8; reed.box(0.05, h, 0.05, '#6f8560', x, h / 2, z, [(r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25]); if (i % 2) reed.cyl(0.08, 0.08, 0.4, 5, C.timber, x, h, z); }
@@ -490,7 +492,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   const clearForFlowers = (p: P) => open(p) && roadDist(p) >= 2.7 && bank(p) >= 1.2
     && (!wide || OUTCROPS.every(q => dist(q, p) >= 8.5))
     && HOUSES.every(h => dist(h, p) >= 5) && HAMLETS.every((h, k) => dist(h, p) >= VILLAGE_R[k] + 1);
-  for (let i = 0; i < 5800 * AREA; i++) {
+  for (let i = 0; i < 5800 * AREA * litter; i++) {
     const x = (r() - 0.5) * (W - 8), z = (r() - 0.5) * (H - 8), p = { x, z }, l = LAND[landAt(p)];
     if (!l.flowers.length || Math.sin(x * 0.11 + 2) * Math.cos(z * 0.13) + Math.sin((x - z) * 0.05) < 0.35 || !clearForFlowers(p)) continue;
     const c = l.flowers[Math.sin(x * 0.7 + z * 0.4) > 0.1 ? 0 : 1];
