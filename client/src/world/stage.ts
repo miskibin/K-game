@@ -64,6 +64,8 @@ export class Stage {
   /** `yaw` is how far the view is turned: 0 looks north. */
   goal = { x: 0, z: 0, d: 120, yaw: 0 }; cam = { x: 0, z: 0, d: 120, yaw: 0 };
   orbit: number | null = null;
+  /** The free camera, or null. `all` shows the whole land. */
+  photo: { x: number; y: number; z: number; yaw: number; pitch: number; all: boolean } | null = null;
   clock = 0;
   private lamps?: NightSources;
   private fill: THREE.DirectionalLight;
@@ -233,6 +235,14 @@ export class Stage {
   /** Places the camera and returns the point it looks at. */
   private aim() {
     const c = this.cam;
+    // The free camera comes close to the ground, which the usual one never does.
+    const near = this.photo ? 0.6 : 3; if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
+    if (this.photo) {
+      // Everything else asks how far the view is and what lies in the middle of it, so that follows the free camera.
+      const p = this.photo, s = -Math.sin(p.pitch), d = Math.max(15, Math.min(widest(), s > 0.05 ? p.y / s : widest())), run = Math.min(d, 200) * Math.cos(p.pitch);
+      Object.assign(c, { x: p.x - Math.sin(p.yaw) * run, z: p.z - Math.cos(p.yaw) * run, d, yaw: p.yaw }); Object.assign(this.goal, c);
+      this.camera.position.set(p.x, p.y, p.z); this.camera.lookAt(p.x - Math.sin(p.yaw) * Math.cos(p.pitch), p.y + Math.sin(p.pitch), p.z - Math.cos(p.yaw) * Math.cos(p.pitch)); this.camera.updateMatrixWorld(); return { x: c.x, z: c.z };
+    }
     const far = Math.min(1, (c.d - 20) / 110);
     let pitch = 0.6 + 0.3 * far, yaw = c.yaw; const x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
@@ -262,7 +272,7 @@ export class Stage {
       // A gust stretches the cloth and makes it flutter fast instead of rolling.
       const g = gustAt(fl.cloth.position.x, fl.cloth.position.z), p = fl.cloth.geometry.attributes.position; fl.phase += dt * (4 + g * 11); for (let n = 0; n < p.count; n++) { const px = p.getX(n); p.setZ(n, Math.sin(px * (1.9 + g * 0.9) - fl.phase + i) * 0.13 * (1 - g * 0.62) * px); } p.needsUpdate = true; fl.cloth.rotation.y = -Math.atan2(U.uGust.value.y, U.uGust.value.x) * g * 0.7; fl.cloth.rotation.z = -0.05 + g * 0.08; fl.cloth.scale.x = 1 + g * 0.05;
     });
-    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare) U.uFull.value = 1; const gl = U.uGloom.value;
+    const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare || this.photo?.all) U.uFull.value = 1; const gl = U.uGloom.value;
     // Keep skylight in the shade, but favour the sun on clear afternoons.
     const clear = landscape.value ? (1 - this.day) * (1 - gl) : 0;
     const night = nightfall(this.day);

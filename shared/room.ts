@@ -36,6 +36,8 @@ export class Room {
   private chosen(n: number): MapId { const all = choice(n); return this.land === 'any' ? all[Math.floor(Math.random() * all.length)] : all.includes(this.land) ? this.land : all[0]; }
   /** This room exists for one skirmish of the trail: no lobby, no other places, no other lords. */
   trek: Trek | null = null;
+  /** The only person here takes pictures and sees the whole land. Never at a table with other people. */
+  private bare = false;
   private pausedLeft: number | null = null; private realms: Realm[] = [];
   emptySince = 0;
   readonly code: string;
@@ -129,10 +131,13 @@ export class Room {
     }
     if (this.pausedLeft !== null) this.unpause();
     const sim = this.sim!; sim.step();
-    this.seats.forEach((s, i) => { if (s.send && this.sideOf[i] >= 0) s.send({ m: 'snap', s: sim.view(this.sideOf[i] as Side) }); });
+    this.seats.forEach((s, i) => { if (s.send && this.sideOf[i] >= 0) s.send({ m: 'snap', s: this.bare ? sim.panorama(this.sideOf[i] as Side) : sim.view(this.sideOf[i] as Side) }); });
     think(this.bots, sim);
     if (sim.over) this.finished();
   }
+
+  /** Lifts the fog for pictures, or lets it down. The answer comes at once, even while the match stands still. */
+  photo(on: boolean) { if (this.kind !== 'solo') return; this.bare = on; const s = this.seats[0], side = this.sideOf[0] as Side; if (this.phase === 'play' && this.sim && !this.sim.over && side >= 0) s.send?.({ m: 'snap', s: on ? this.sim.panorama(side) : this.sim.view(side) }); }
 
   /** Somebody who still plays has lost the connection. */
   private missing() { return this.seats.find((s, i) => s.kind === 'human' && !s.send && this.sideOf[i] >= 0 && !this.core?.out[this.sideOf[i]]); }
@@ -153,9 +158,11 @@ export class Room {
   /** Nobody can go on with this match. Those who are left sit at the table again, and the server runs the next one. */
   private abandon() { this.far?.stop(); this.far = null; this.phase = 'lobby'; this.pausedLeft = null; this.sideOf = [-1, -1, -1, -1]; this.reckon = 'server'; for (const s of this.seats) if (s.kind === 'human') s.ready = false; this.all({ m: 'off' }); this.tellRoom(); }
 
+  /** Alone with bots one may build in peace, with everybody in one team. Such a match has no end of its own. */
+  private get peaceful() { return this.kind === 'solo' && this.game === 'siege' && !this.trek; }
   /** Why the match cannot start yet, or null when it can. */
   private wait(): boolean {
-    const in2 = this.seats.filter((s) => s.kind !== 'closed'); return in2.length < 2 || in2.some((s) => s.kind === 'open' || !s.ready || (s.kind === 'human' && !s.send)) || new Set(in2.map((s) => s.team)).size < 2;
+    const in2 = this.seats.filter((s) => s.kind !== 'closed'); return in2.length < 2 || in2.some((s) => s.kind === 'open' || !s.ready || (s.kind === 'human' && !s.send)) || (!this.peaceful && new Set(in2.map((s) => s.team)).size < 2);
   }
   private maybeStart() {
     if (this.phase === 'play' || this.wait()) return;

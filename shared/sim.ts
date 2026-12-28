@@ -358,7 +358,7 @@ export class Sim {
   // ---------- perception ----------
   /** Is this place in the side's sight? With `more`, whoever sees farther than 20 m sees so much farther still. */
   sees(side: Side, p: P, more = 0): boolean {
-    if (this.gone[side]) return true;
+    if (this.gone[side] || this.bared === side) return true;
     const e = more ? this.far[side] : this.eyes[side]; if (!e.fresh || (more && this.farBy !== more)) this.look(side, e, more);
     return e.has(p);
   }
@@ -388,7 +388,7 @@ export class Sim {
   protected visibleTo(side: Side, u: Unit) {
     if (u.role === 'trap') return this.units.some((q) => q.alive && this.friend(q.side, side) && q.role === 'thief' && dist(q, u) < CFG.spy);
     if (isPerson(u.role) && this.blessed(side, 'sight')) return true;
-    return this.sees(side, u) && (!this.hidden(u) || this.gone[side] || this.sides.some((s) => this.friend(s, side) && this.near(s, u, CFG.ambushReveal)));
+    return this.sees(side, u) && (!this.hidden(u) || this.gone[side] || this.bared === side || this.sides.some((s) => this.friend(s, side) && this.near(s, u, CFG.ambushReveal)));
   }
   blessed(side: Side, kind: Boon) { const b = this.boons[side]; return !!b && b.kind === kind && b.until > this.time; }
   /** Does this side know who hides under the hood? */
@@ -896,7 +896,15 @@ export class Sim {
     };
   }
 
+  /** Whose view is being taken without any fog. Set only while `panorama` runs, so neither the rules nor the bots ever notice. */
+  private bared: Side | null = null;
   // ---------- the only way out ----------
+  /** The view of a player who takes pictures and wants the whole land in them. `Room` lets it out only in a match against bots alone. */
+  panorama(side: Side): Snapshot {
+    const own = this.names[side], all = new Map(own);
+    for (const u of this.units) if (u.alive && !all.has(u) && !this.friend(u.side, side) && u.role !== 'house' && u.role !== 'lair') all.set(u, `p${u.id}`);
+    this.bared = side; this.names[side] = all; try { return this.view(side); } finally { this.bared = null; this.names[side] = own; }
+  }
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
   view(side: Side): Snapshot {
     useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({

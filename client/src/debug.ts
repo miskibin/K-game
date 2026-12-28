@@ -25,7 +25,7 @@ export class Debug {
     this.box.append(this.row([[tr('Domyślne'), () => { Object.assign(t, DEFAULTS); stage.applyTune(); this.refresh(); }], [tr('Kopiuj ustawienia'), () => { const s = JSON.stringify(t); say.value = s; say.hidden = false; say.select(); navigator.clipboard?.writeText(s).catch(() => undefined); }], [tr('Ukryj interfejs'), () => root.classList.toggle('bare')]]), say);
     const gift = (what: 'stock' | 'sky') => () => { const q = this.link() as Local | null; if (q?.solo) q.cheat(what); }, speed = (v: number) => () => { const q = this.link() as Local | null; if (q?.solo) q.speed = v; };
     this.cheats.append(el('span', '', tr('Trening:')), ...this.row([[tr('Pauza'), speed(0)], ['1×', speed(1)], ['3×', speed(3)], [tr('+200 zapasów'), gift('stock')], [tr('Zmień pogodę'), gift('sky')], [tr('Odsłoń krajobraz'), () => { stage.bare = !stage.bare; }]]).children); this.box.append(this.cheats);
-    addEventListener('keydown', (e) => { if (e.code === 'F3' || (e.code === 'Backquote' && !(e.target instanceof HTMLInputElement && e.target.type === 'text'))) { e.preventDefault(); this.toggle(); } });
+    addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); this.toggle(); } });
   }
   toggle() { this.box.hidden = !this.box.hidden; this.refresh(); }
   private refresh() { for (const f of this.fill) f(); }

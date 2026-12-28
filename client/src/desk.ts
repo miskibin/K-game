@@ -11,7 +11,7 @@ import { Packer, type WireMsg } from '../../shared/wire.ts';
  */
 export type Told =
   | { t: 'solo'; kind: Exclude<RoomKind, 'table'>; name: string; game: GameMode; lord: Lord } | { t: 'load'; data: ReturnType<Room['checkpoint']> }
-  | { t: 'trek'; name: string; look: Look; trek: Trek } | { t: 'say'; m: ClientMsg } | { t: 'pace'; paused: boolean; speed: number } | { t: 'got' } | { t: 'save' } | { t: 'cheat'; what: 'stock' | 'sky' }
+  | { t: 'trek'; name: string; look: Look; trek: Trek } | { t: 'say'; m: ClientMsg } | { t: 'pace'; paused: boolean; speed: number } | { t: 'got' } | { t: 'save' } | { t: 'cheat'; what: 'stock' | 'sky' } | { t: 'photo'; on: boolean }
   | { t: 'host'; plan: Plan; code: string; key: string; url: string } | { t: 'order'; o: Order } | { t: 'whole' };
 export type Tells = { t: 'msg'; m: WireMsg } | { t: 'save'; data: ReturnType<Room['checkpoint']> | null };
 
@@ -51,6 +51,7 @@ export function desk(tell: (m: Tells) => void): { hear(m: Told): void; stop(): v
     else if (m.t === 'got') ahead = Math.max(0, ahead - 1);
     else if (m.t === 'order') engine?.order(m.o); else if (m.t === 'whole') engine?.whole();
     else if (m.t === 'save') { let data = null; try { data = room!.checkpoint(); } catch { /* the match has just ended */ } tell({ t: 'save', data }); }
+    else if (m.t === 'photo') room?.photo(m.on);
     else if (m.t === 'cheat') { const s = room?.sim; if (!s) return; if (m.what === 'sky') s.skyAt = s.time; else { s.stock[0].food += 200; s.stock[0].wood += 200; } }
   } };
 }

@@ -109,6 +109,8 @@ export class Warlord {
   private map: MapId;
   private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
+  /** Everybody was in one team from the start: a match to build in peace, so nobody ends the pact. */
+  private pals = true;
   private foes: Side[]; private duo = true; private foe: Side = 0; private ours = (o: Side | null) => o !== null && !this.foes.includes(o);
 
   checkpoint() {
@@ -124,7 +126,8 @@ export class Warlord {
   think(s: Snapshot): Order[] {
     if (s.time < this.next) return []; useMap(this.map); if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
     // No rival is left, yet the match goes on: the pact has served its purpose, and somebody has to end it.
-    if (s.teams && !this.foes.some(q => !s.out[q])) {
+    if (this.foes.length) this.pals = false;
+    if (s.teams && !this.pals && !this.foes.some(q => !s.out[q])) {
       this.scout=this.raid=null;
       this.reports=[];
       this.war=null;
@@ -410,6 +413,8 @@ export class Warlord {
   private reviewAt = 0;
   private chooseFront(s: Snapshot) {
     const live = this.foes.filter(q => !s.out[q]);
+    // With friends only the castle still faces somebody: the first of them.
+    if (this.pals) { this.foe = this.side ? 0 : 1; return true; }
     if (!live.length) return false;
     const joint=s.accords?.find(a=>a.terms.kind==='joint');
     if (joint?.terms.kind==='joint' && live.includes(joint.terms.target) && !this.war) {
@@ -464,6 +469,7 @@ export class Warlord {
     this.physicians(s, men, out);
     this.garrison(s, garrison.filter(u=>!guards.includes(u)), own, foes, out);
     if (dist(king, home) > 9 && king.mode !== 'fight' && this.free(king, s, 6)) out.push({ t: 'move', ids: [king.id], ...home });
+    if (this.pals) return out; // Nobody to march against.
 
     if (parleyAt!==undefined) {
       // Hold the flag during negotiations, rather than sending the envoys home.

@@ -584,7 +584,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (king && s.time - this.kingHurt < 6) return { icon: 'king', text: (this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), at: king, pick: ids(men), urgent: true };
     const fight = this.battle(); if (fight && fight.share < 0.35 && dist(fight.at, home) > 50) return { icon: 'shield', text: tr('Przegrywasz. Odwrót (R)'), at: fight.at, urgent: true };
     const raid = s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62); if (raid.length > 1) return { icon: 'fight', text: tr('Wróg pod zamkiem!'), at: raid[0], pick: ids(men), urgent: true };
-    return plan(s, (o) => this.friend(o), HOMES[this.rivals()[0]]);
+    const foe = this.rivals()[0], next = plan(s, (o) => this.friend(o), HOMES[foe ?? s.side]);
+    // With friends only there is no castle to storm.
+    return foe === undefined && next.at === HOMES[s.side] ? { icon: 'eye', text: tr('Buduj w spokoju, wrogów tu nie ma'), at: null } : next;
   }
   /** Inspect the workplace. Only the player can pause it in its own panel. */
   inspectWorkshop(t: TowerView) {

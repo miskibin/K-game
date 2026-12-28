@@ -15,6 +15,7 @@ import { Local, Online, type Link } from './net.ts';
 import { Room } from '../../shared/room.ts';
 import { writeSave, type Save } from './saves.ts';
 import { victory } from './journey.ts';
+import { Photo } from './photo.ts';
 import { Rival } from './rival.ts';
 import { Screens, called, loadPrefs, savePrefs, type Prefs } from './screens.ts';
 import { Sfx } from './sfx.ts';
@@ -34,6 +35,7 @@ const view = document.getElementById('view') as HTMLCanvasElement;
 const sound = new Music(`${import.meta.env.BASE_URL}audio/`), sfx = new Sfx(`${import.meta.env.BASE_URL}audio/`);
 const hud = new Hud(ui, () => menu());
 const veil = el('div', { class: 'veil' }); ui.append(veil);
+const photo = new Photo(ui, { stage: () => stage, link: () => link, ready: () => !!game?.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on'), refuse: (t) => hud.toast(t, 'bad') });
 const invite = () => { const c = new URLSearchParams(location.search).get('r'); return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null; };
 const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? `?r=${c}` : location.pathname); } catch { /* embedded page */ } };
 
@@ -93,6 +95,7 @@ function raise() {
   const debug = new Debug(ui, s, () => link); let last = performance.now(), heard = 0;
   s.renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now;
+    photo.frame(dt);
     if (!game || (link?.solo && link.paused) || screens.open === 'skins') return;
     game.update(dt);
     const playing = !!game.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
@@ -112,7 +115,7 @@ function connect(code: string | null) {
     if (s === 'failed') home(tr('Nie udało się połączyć z serwerem gry. Gra z botami działa bez niego.'));
   });
 }
-function leave() { note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; backdrop(true); veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
+function leave() { photo.close(); note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; backdrop(true); veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
 function home(note = '') { leave(); setUrl(null); play('menu'); screens.menu(null, note); }
 let offeredHigh = false;
 function menu() {
@@ -135,7 +138,7 @@ function menu() {
 }
 
 const odds = (all: Realm[], me: Side) => {
-  const mates = all.filter((r, s) => s !== me && r.team === all[me].team).map((r) => r.name), low = (l: Level) => LEVEL[l].toLowerCase(); if (mates.length) return tr('Grasz razem z: {names}', { names: mates.join(', ') });
+  const mates = all.filter((r, s) => s !== me && r.team === all[me].team).map((r) => r.name), low = (l: Level) => LEVEL[l].toLowerCase(); if (mates.length) return all.every((r) => r.team === all[me].team) ? tr('Sami sojusznicy: nikt tu nie wygra') : tr('Grasz razem z: {names}', { names: mates.join(', ') });
   if (all.length > 2) return tr('Każdy gra na siebie'); const foe = all[1 - me]; return foe.level === all[me].level ? tr('Macie równe szanse') : tr('Tobie: {me}, rywalowi: {foe}', { me: low(all[me].level), foe: low(foe.level) });
 };
 /** Messages wait while another land is being drawn. */
@@ -195,6 +198,7 @@ function receive(m: ServerMsg) {
       note = tr('Komputer, który liczył partię, rozłączył się i partia przepadła. Następną policzy serwer, chyba że wybierzecie inaczej.'); veil.classList.remove('on'); sound.hush(); game?.dispose(); game = null; hud.bind(null); hud.show(false); backdrop(true); music = ''; play('menu'); screens.open = ''; break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
+      photo.close();
       const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((_, i) => s.teams[i] !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
       hud.big(s.winner === null ? tr('Remis') : won ? beaten(!!foe?.look.queen) : fell(!!realms[m.side]?.look.queen), ''); if ((s.reason !== 'king' || realms.length > 2) && s.winner !== null) hud.big(won ? tr('Zwycięstwo') : tr('Koniec partii'), '');
       const trek = room?.trek ?? null; if (trek && won) victory(trek, s.time);

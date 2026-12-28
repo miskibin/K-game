@@ -45,6 +45,8 @@ export class Local implements Link {
   get speed() { return this.pace; }
   set speed(v: number) { this.pace = v; this.tempo(); }
   cheat(what: 'stock' | 'sky') { this.desk.tell({ t: 'cheat', what }); }
+  /** The whole land without fog, for pictures. */
+  photo(on: boolean) { this.desk.tell({ t: 'photo', on }); }
   async checkpoint(): Promise<Data> { const data = await new Promise<Data | null>((ok) => { this.saving.push(ok); this.desk.tell({ t: 'save' }); }); if (!data) throw new Error('No active solo match'); return data; }
   send(m: ClientMsg) { this.desk.tell({ t: 'say', m }); }
   close() { document.removeEventListener('visibilitychange', this.hidden); this.desk.close(); for (const f of this.saving.splice(0)) f(null); }
