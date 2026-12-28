@@ -1,10 +1,52 @@
-# One Crown Left
+<h1 align="center">One Crown Left</h1>
 
-Gra w przeglądarce dla 2–4 graczy, z dwoma trybami. **Zagraj teraz: https://kaptury.onrender.com** (pierwsze wejście po przerwie trwa około minuty).
+<p align="center">
+  <strong>Medieval real-time strategy for 2–4 players</strong><br>
+  Play in your browser with friends or bots. Polish and English available.
+</p>
+
+<p align="center">
+  <a href="https://kaptury.onrender.com/"><strong>Play now</strong></a> ·
+  <a href="#pierwsza-partia">Pierwsza partia</a> ·
+  <a href="#uruchomienie">Run locally</a> ·
+  <a href="#dla-programisty">Development</a>
+</p>
+
+[![One Crown Left — fortified town and army in the game](docs/images/stronghold.webp)](https://kaptury.onrender.com/)
+
+Your miller needs grain. Your baker needs flour. Recruiting a knight takes bread. Build a town that can feed an army, then decide who guards the gate when that army marches out.
+
+- **Build a working town.** Place workshops close to supplies, adjust rations and decide how much tax your people can bear.
+- **Fight for the crossings.** Send archers to the walls, screen them with spearmen and flank the enemy with winged hussars.
+- **Choose your allies.** Play a duel, team up against bots or fight a four-way battle. Teammates share vision and victory.
+
+| [![Hussars](docs/images/hussars.webp)](docs/images/hussars.webp) | [![Cherry River](docs/images/blossom.webp)](docs/images/blossom.webp) |
+|:---:|:---:|
+| *Hussars at the gate* | *Cherry River* |
+| [![Snowy settlement](docs/images/snowtown.webp)](docs/images/snowtown.webp) | [![The city at dusk](docs/images/night.webp)](docs/images/night.webp) |
+| *Winter settlement* | *Night watch* |
+| [![Battle outside the walls](docs/images/clash.webp)](docs/images/clash.webp) | [![Crossing the bridge](docs/images/bridge.webp)](docs/images/bridge.webp) |
+| *Battle outside the walls* | *The crossing* |
+
+These screenshots include staged scenes rendered in the game on Ultra. [Browse all screenshots](docs/images/).
+
+## Pierwsza partia
+
+[Zagraj w przeglądarce](https://kaptury.onrender.com/). Po dłuższej przerwie serwer może potrzebować około minuty na start. To switch languages, select **English** in the main menu.
+
+1. Wybierz **Szybką potyczkę** z botem albo **Zagraj z kimś** i wyślij znajomym link do pokoju.
+2. Postaw darmowy skład blisko lasu, a spichlerz blisko przyszłych pól. Pierwszą chatę drwala też dostajesz za darmo.
+3. Uruchom produkcję chleba. Zbuduj farmę, młyn i piekarnię. Pod klawiszem **H** sprawdzisz zapasy, racje i podatki.
+4. Zanim wyślesz armię pod obcy zamek, zostaw kogoś przy królu. Gdy zginie, tracisz królestwo.
+
+## Poradnik gracza
+
+<details>
+<summary>Stół, gospodarka i rozbudowa osady</summary>
 
 **Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Sojusz zawarty dopiero w trakcie partii nie daje wspólnego zwycięstwa: gdy zostaną sami sprzymierzeńcy, gra toczy się dalej, aż któryś go zerwie. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
 
-**Twierdza.** Zaczynasz z samą wieżą na otwartej mapie z siedmioma krainami. Spichlerz i skład stawiasz za darmo tam, gdzie chcesz: im bliżej farm i chat drwali, tym krótsza droga robotników. Pierwsza chata drwala też jest darmowa, tak samo każda, którą stawiasz, gdy nie masz żadnej. Skład jest dwa razy większy i ma wejścia z dwóch stron. Dach znika, gdy coś w nich leży, więc widać zapasy. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, kopalni, młynie, piekarni i kuźni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Kopalnia na złożu rudy daje żelazo, a kuźnia robi z niego i z drewna broń dla rycerzy i husarzy. Kamieniołom stoi tylko na jasnych skałach, a kopalnia tylko na rudzie. Małe złoże rudy leży przy każdym zamku, bogate między zamkami. Husarz z rozpędu rozbija łuczników, a tani włócznik zatrzymuje konnych. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. To pierwsza wersja, kolejne dodatki są w planie. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może je rozbić taranem albo katapultą. Przy każdym zamku mieszkają dwa jamniki, które można pogłaskać. Kto postawi plac zabaw (klawisz /), wychowa cztery następne: gdy ktoś uderzy króla, jamniki wyskakują, gryzą napastnika i biorą ciosy na siebie, więc najpierw trzeba pokonać je, a dopiero potem króla.
+**Twierdza.** Zaczynasz z samą wieżą na otwartej mapie. Spichlerz i skład stawiasz za darmo tam, gdzie chcesz: im bliżej farm i chat drwali, tym krótsza droga robotników. Pierwsza chata drwala też jest darmowa, tak samo każda, którą stawiasz, gdy nie masz żadnej. Skład jest dwa razy większy i ma wejścia z dwóch stron. Dach znika, gdy coś w nich leży, więc widać zapasy. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, kopalni, młynie, piekarni i kuźni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Kopalnia na złożu rudy daje żelazo, a kuźnia robi z niego i z drewna broń dla rycerzy i husarzy. Kamieniołom stoi tylko na jasnych skałach, a kopalnia tylko na rudzie. Małe złoże rudy leży przy każdym zamku, bogate między zamkami. Husarz z rozpędu rozbija łuczników, a tani włócznik zatrzymuje konnych. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może je rozbić taranem albo katapultą. Przy każdym zamku mieszkają dwa jamniki, które można pogłaskać. Kto postawi plac zabaw (klawisz /), wychowa cztery następne: gdy ktoś uderzy króla, jamniki wyskakują, gryzą napastnika i biorą ciosy na siebie, więc najpierw trzeba pokonać je, a dopiero potem króla.
 
 **Świat żyje obok Ciebie.** Ptaki zrywają się z drzew, wiatr kładzie zboże, a wieczorem okna zapalają się jedno po drugim. Po bitwie zostają strzały i udeptana trawa, a wieśniacy cieszą się z nowego pana, dopóki nie zmienia się on zbyt często. Kto patrzy uważnie, zobaczy też jamnika z pętem kiełbas albo owcę na dachu.
 
@@ -15,6 +57,11 @@ W zakładce „Osada” możesz od razu założyć sad. Rozbudowa Grodu do Warow
 **Produkcja w Twierdzy.** Kliknij gotowy zakład, żeby wstrzymać albo wznowić produkcję. Jeśli masz kilka takich budynków, przyciski w wierszu „Wszystkie” sterują wszystkimi ukończonymi zakładami tego typu. Nowe budynki ruszają normalnie. Załoga kończy opłaconą partię i odnosi towar, po czym może zmienić zajęcie.
 
 Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest mąka, mogą zacząć od piekarni. Młyn zostawia zboże na wyżywienie mieszkańców. Podczas niedoboru zboża nawet budowa murów zostawia na polu jednego rolnika, o ile jest dostępny. Wstrzymane zakłady czekają na Twój rozkaz wznowienia.
+
+</details>
+
+<details>
+<summary>Dowodzenie, szyki i fortyfikacje</summary>
 
 **Dowodzenie w Twierdzy.** Prawy przycisk na minimapie wydaje rozkaz marszu. Przytrzymaj Shift i klikaj prawym, aby dodać do ośmiu kolejnych punktów trasy. Alt i prawy przycisk wyznaczają patrol dla żołnierzy między obecną pozycją a wskazanym miejscem. X lub zwykły rozkaz kończy trasę. Ctrl i prawy przycisk oznaczają miejsce dla sojuszników. Spacja przenosi kamerę do ostatniego zgłoszenia. Zaznacz gotowe koszary i kliknij prawym na ziemi, aby ustawić miejsce zbiórki dla wszystkich nowych rekrutów. Po kliknięciu koszar widać flagę zbiórki, a przycisk z flagą przenosi do niej widok. X przy zaznaczonych koszarach usuwa zbiórkę.
 
@@ -36,6 +83,11 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 
 **Łucznicy pod murem.** Łucznik z ziemi trafia ludzi na murach z 19 m, a zwykłe cele z 15 m. Z muru strzela się na 21 m.
 
+</details>
+
+<details>
+<summary>Handel, dyplomacja i uzbrojenie</summary>
+
 **Statek w Twierdzy.** Od piątej minuty wokół mapy krąży statek kupiecki, jedno okrążenie zajmuje mu cztery minuty. Widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda.
 
 **Żądania w Twierdzy.** W dyplomacji (`V`) wybierz „Żądaj”. Potrzebujesz trzech żołnierzy w promieniu 30 m od cudzej wsi, w tym jednego przy fladze. Przez 18 sekund twój postęp przy tej fladze stoi. Rywal może oddać wieś, zapłacić 30 drewna lub odmówić. Po ustępstwie przez 90 sekund nie przejmiesz pozostałych mu wsi objętych umową. Oddanej wsi nie może w tym czasie odbić. Walka i ataki innych królestw trwają. Maszyny oblężnicze same nie zajmują wsi i nie blokują flagi.
@@ -45,6 +97,11 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 **Zbrojownia, medyk i templariusz.** Zapasową broń trzyma skład, ale mieści się w nim niewiele. Zbuduj zbrojownię, a rzemieślnicy będą odnosić broń do niej i zmieści się jej więcej. Medyk leczy rannych w pobliżu. Templariusz osłania sąsiadów, więc dostają mniej obrażeń, a po najechaniu na nich widać jego tarczę.
 
 **Katapulty i ogień.** W koszarach możesz zamówić do dwóch katapult, wliczając te w kolejce. Wskaż budynek przeciwnika prawym przyciskiem. Gdy budynek runie, katapulta sama celuje w następny, który ma w zasięgu, najpierw w baszty. Baszta trzeciego poziomu strzela dalej niż ona. Katapulta poniżej 12 metrów nie strzela i nie obroni się przed żołnierzami. Uszkodzone warsztaty, chaty i koszary mogą zapalić się po trafieniu kamieniem lub bombą. Ogień gaśnie po kilku sekundach albo z chwilą nadejścia deszczu.
+
+</details>
+
+<details>
+<summary>Potyczki, boty, Kaptury i ustawienia grafiki</summary>
 
 **Szlak potyczek.** Pierwszy rozdział to pięć potyczek z ustalonymi mapami, władcami i zapasami. Wygrana otwiera następną. Każdy z trzech poziomów trudności ma osobny postęp, zapisany w tej przeglądarce.
 
@@ -56,7 +113,7 @@ Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia z
 
 **Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Ultra zachowuje pełną jakość nawet przy spadku płynności. W trybie Twierdza gra może wtedy zaproponować przejście na „Wysoką”. Zmiana wymaga Twojej zgody.
 
-![Dolina](reference/gra.jpg)
+</details>
 
 ## Uruchomienie
 
@@ -86,7 +143,7 @@ Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie gr
 
 ## Aplikacja na Windows
 
-Instalator jest w [wydaniach](https://github.com/miskibin/k-game/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
+Instalator jest w [wydaniach](https://github.com/miskibin/one-crown-left/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
 
 Aplikacja, strona i serwer muszą mieć te same zasady (`shared/`), inaczej serwer odmówi wejścia do stołu. **Przy wydaniu wgraj więc na Render ten sam commit.** Wydanie tworzy tag:
 
@@ -97,6 +154,8 @@ git tag v1.0.1 && git push origin v1.0.1
 U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start`.
 
 ## Dla programisty
+
+Strona promocyjna jest w [docs/](docs/). Uruchom ją osobno przez `python3 -m http.server 8080 --directory docs` i otwórz http://localhost:8080. Nie wymaga budowania. Okładka strony to ilustracja wygenerowana na podstawie screenów, a galeria zawiera ujęcia z gry.
 
 | Polecenie | Działanie |
 | --- | --- |
