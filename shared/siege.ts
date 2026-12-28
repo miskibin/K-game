@@ -2183,7 +2183,7 @@ export class Siege extends Sim {
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
-    const v = super.view(side), rally = this.rallies.get(side);
+    const v = super.view(side), rally = this.rallies.get(side), works = this.works(side);
     v.kingdom=this.kingdoms[side] ?? undefined;
     v.roads=this.roads[side].map(r=>({...r}));
     v.camps=this.camps.map(c=>({x:c.x,z:c.z,kind:c.kind ?? 'guard',...(c.taken && (c.known.includes(side) || this.sees(side,c)) ? {taken:true as const} :
@@ -2191,7 +2191,7 @@ export class Siege extends Sim {
 
     if (this.sites[side].length) {
       const counts = new Map<Work, number>();
-      for (const w of this.works(side)) counts.set(w.role as Work, (counts.get(w.role as Work) ?? 0)+1);
+      for (const w of works) counts.set(w.role as Work, (counts.get(w.role as Work) ?? 0)+1);
       v.sites = this.sites[side].slice().sort((a,b)=>Number(!!a.ruin)-Number(!!b.ruin)).map(({id,kind,x,z,rot,ruin}) => {
         const n = counts.get(kind) ?? 0;
         counts.set(kind,n+1);
@@ -2206,7 +2206,7 @@ export class Siege extends Sim {
     const signed = this.agreements.filter(a=>a.from===side || a.to===side);
     if (signed.length) v.accords=signed.map(a=>({from:a.from,to:a.to,terms:{...a.terms},protected:[...a.protected],
       left:Math.ceil(a.until-this.time), marchIn:Math.max(0,Math.ceil(a.march-this.time))}));
-    if (rally && this.barracks(side)) v.rally = { ...rally };
+    if (rally && works.some(u => u.role === 'barracks' && u.built >= 1)) v.rally = { ...rally };
     const near = new Set<number>(); for (const u of this.units) if (u.side === side && u.alive && u.folk < 0 && this.warded(u)) near.add(u.id);
     if (near.size) for (const u of v.units) if (near.has(u.id)) u.ward = true;
     if (this.duties.size) {
@@ -2230,14 +2230,14 @@ export class Siege extends Sim {
       for (const u of this.fires.keys()) if (u.side === t.side && u.role === t.kind && dist(t,u) < 0.1) t.burning = true;
     }
     // Own walls and towers whose repair waits for goods.
-    const torn = new Map<number, Goods>(); for (const b of this.works(side)) if (guards(b) && b.built >= 1 && b.hp < maxHp(b)) { const g = this.wants(b); if (g) torn.set(b.id, g); }
+    const torn = new Map<number, Goods>(); for (const b of works) if (guards(b) && b.built >= 1 && b.hp < maxHp(b)) { const g = this.wants(b); if (g) torn.set(b.id, g); }
     if (torn.size) for (const t of v.towers) if (t.id !== null && torn.has(t.id)) t.lack = torn.get(t.id)!;
     // Whoever sees a playground sees how many are at play there.
     for (const t of v.towers) if (t.kind === 'playground') for (const [b, all] of this.litters) if (b.x === t.x && b.z === t.z) {
       const home = all.filter((q) => !q.out), up = home.filter((q) => q.rest <= 0).length;
       t.pups = [up, home.length - up];
     }
-    const paused = new Set(this.works(side).filter(b => b.paused).map(b => b.id));
+    const paused = new Set(works.filter(b => b.paused).map(b => b.id));
     const reports = this.report(side);
     const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { const report = reports.get(t.id); if (report) t.shift = report; t.crew = [n.get(t.id) ?? 0, crewSize(t.kind, t.level)]; if (paused.has(t.id)) { t.paused = true; continue; } if(isArsenal(t.kind) && !t.crew[0]){
       const reason=arsenalBlock(t.kind,v.stock,this.armed(side));

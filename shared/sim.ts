@@ -955,11 +955,16 @@ export class Sim {
     for (const t of this.works(side)) towers.push(tv(t, `t${t.id}`, t.id));
     for (const s of this.sides) if (s !== side && this.friend(s, side)) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
     for (const [u, id] of this.names[side]) if (u.alive && BUILT.has(u.role)) towers.push(tv(u, id, null));
-    const prints: Print[] = [], eyes: number[] = [], I2 = CFG.inspect ** 2; for (const u of this.units) if (u.alive && u.side === side && isPerson(u.role)) eyes.push(u.x, u.z);
-    // Most footprints are far from everybody: coarse squares near own people sort those out at once.
-    const C = CFG.inspect + 1, wide = Math.ceil(W / C) + 3, near = new Uint8Array(wide * (Math.ceil(H / C) + 3)), square = (x: number, z: number) => (Math.floor((z + H / 2) / C) + 1) * wide + Math.floor((x + W / 2) / C) + 1; for (let i = 0; i < eyes.length; i += 2) for (const d of [-wide, 0, wide]) { const c = square(eyes[i], eyes[i + 1]) + d; near[c - 1] = near[c] = near[c + 1] = 1; }
-    const close = (t: P) => { if (!near[square(t.x, t.z)]) return false; for (let i = 0; i < eyes.length; i += 2) { const x = eyes[i] - t.x, z = eyes[i + 1] - t.z; if (x * x + z * z < I2) return true; } return false; };
-    for (const t of this.traces) if (!(t.known & (1 << side)) && !this.friend(t.side, side) && close(t)) { t.known |= 1 << side; prints.push({ x: t.x, z: t.z, a: t.a, king: t.king, age: Math.round(this.time - t.born) }); }
+    const prints: Print[] = [];
+    // Strongholds leave no footprints. Skip the per-player grid and army scan
+    // whenever there are no tracks to discover in either mode.
+    if (this.traces.length) {
+      const eyes: number[] = [], I2 = CFG.inspect ** 2; for (const u of this.units) if (u.alive && u.side === side && isPerson(u.role)) eyes.push(u.x, u.z);
+      // Most footprints are far from everybody: coarse squares near own people sort those out at once.
+      const C = CFG.inspect + 1, wide = Math.ceil(W / C) + 3, near = new Uint8Array(wide * (Math.ceil(H / C) + 3)), square = (x: number, z: number) => (Math.floor((z + H / 2) / C) + 1) * wide + Math.floor((x + W / 2) / C) + 1; for (let i = 0; i < eyes.length; i += 2) for (const d of [-wide, 0, wide]) { const c = square(eyes[i], eyes[i + 1]) + d; near[c - 1] = near[c] = near[c + 1] = 1; }
+      const close = (t: P) => { if (!near[square(t.x, t.z)]) return false; for (let i = 0; i < eyes.length; i += 2) { const x = eyes[i] - t.x, z = eyes[i + 1] - t.z; if (x * x + z * z < I2) return true; } return false; };
+      for (const t of this.traces) if (!(t.known & (1 << side)) && !this.friend(t.side, side) && close(t)) { t.known |= 1 << side; prints.push({ x: t.x, z: t.z, a: t.a, king: t.king, age: Math.round(this.time - t.born) }); }
+    }
     const forests: [number, number][] = [];
     FORESTS.forEach((f, i) => { if (this.sees(side, f)) forests.push([i, this.felled[i]]); });
     const events = this.events[side]; this.events[side] = [];
