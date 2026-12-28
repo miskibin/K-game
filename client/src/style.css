@@ -416,6 +416,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .card.on { border-color:#fff1b9; background:linear-gradient(#fff6cf,#ffd873); box-shadow:0 0 0 2px #ffd15c, 0 0 12px #ffd15c99; } .stronghold .tab.next:not(.on)::after { animation:none; }
 .stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#613e21; }
 .stronghold .card.locked { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.locked > i { filter:grayscale(.85); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#b89a70; }
+.stronghold .card.owned { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.owned > i { filter:grayscale(1); opacity:.5; } .stronghold .card.owned > span { opacity:.8; } .stronghold .card.owned > em { visibility:hidden; } .stronghold .card.owned .n { color:#d3b88f; }
 .stronghold .card.fitted { box-shadow:inset 0 0 0 2px #4f9048; }
 bdi { display:inline-flex; align-items:center; }
 
@@ -607,10 +608,9 @@ bdi { display:inline-flex; align-items:center; }
 /* Council charters and road construction */
 .charter { padding-bottom:8px; margin-bottom:8px; border-bottom:var(--rule); }
 .council .charter button { width:100%; min-height:32px; border:1px solid #925f30; background:#fff0bf66; border-radius:4px; margin-top:3px; }
-.council .charter button:hover,.council .charter [aria-pressed=true] { background:#fff1b6; box-shadow:inset 0 0 0 2px #a36624; }
-.council .charter .seal { background:var(--vine); color:#ffefce; }
+.council .charter button:hover { background:#fff1b6; box-shadow:inset 0 0 0 2px #a36624; }
 .charter > span,.charter button > span { display:flex; align-items:center; gap:9px; text-align:left; width:100%; padding:5px 7px; }
-.charter small { display:block; line-height:1.4; font-size:11px; }
+.charter small { display:block; line-height:1.4; font-size:11px; padding:0; text-align:left; }
 .stronghold .card.special { border-color:#ffd578; }
 .stronghold .card.special > span { color:#ffda8b; }
 .service,.waybar.panel { padding:7px 12px; background:#291b12f5; color:#ffe3a2; border:1px solid #ab7941; border-radius:6px; font-size:13px; font-weight:700; }
@@ -634,3 +634,19 @@ bdi { display:inline-flex; align-items:center; }
 .score td div { background:#ffffff12; height:4px; border-radius:4px; margin-top:4px; }
 .score td span { display:block; background:var(--realm); height:100%; border-radius:4px; }
 @media(max-width:750px) { .score th,.score td { padding:7px; } .score th { width:135px; } .end .pages button { padding:6px 8px; } }
+
+/* The choice of a kingdom, once the castle has grown for the first time */
+.realm-ask { position:absolute; z-index:30; left:50%; top:50%; transform:translate(-50%,-54%); width:min(780px,100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; pointer-events:auto; padding:20px 20px 12px; text-align:center;
+  color:#42250f; background:linear-gradient(#f8e7c0,#e9cd97); border:3px solid #301b0c; border-radius:10px; box-shadow:inset 0 0 0 2px #cf9a4e,0 18px 60px #1a0a04b0; animation:realm-in .25s ease-out; }
+@keyframes realm-in { from { opacity:0; transform:translate(-50%,-51%); } }
+.realm-ask h2 { font:600 27px/1.2 var(--head); margin:0; } .realm-ask header p { margin:5px 0 15px; font-size:14px; font-weight:600; }
+.realm-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.realm-cards article { --cloth:#a5342a; display:flex; flex-direction:column; align-items:center; gap:8px; padding:0 10px 12px; background:#fffaeb; border:1px solid #94633280; border-radius:8px; overflow:hidden; }
+.realm-cards .of-forge { --cloth:#4b5a6b; } .realm-cards .of-grove { --cloth:#3d6f4a; }
+.realm-cards .arms { display:grid; place-items:center; align-self:stretch; margin:0 -10px; height:92px; background:var(--cloth); box-shadow:inset 0 -3px #d9a95b; } .realm-cards .arms svg { width:68px; height:68px; filter:drop-shadow(0 2px 2px #0006); }
+.realm-cards h3 { margin:4px 0 0; font:600 19px/1.2 var(--head); } .realm-cards p { margin:-4px 0 2px; font-size:13px; font-style:italic; }
+.realm-ask .gift { align-self:stretch; display:grid; grid-template-columns:38px auto 1fr; align-items:center; gap:7px; padding:5px 8px; text-align:left; border-radius:6px; background:#ecd6a5; font-size:13px; font-weight:650; line-height:1.2; }
+.realm-ask .gift svg { display:block; width:36px; height:36px; } .realm-ask .gift b { font-size:18px; color:#2f6b37; }
+.realm-ask .seal { align-self:stretch; min-height:40px; margin-top:auto; border:1px solid #45311a; border-radius:6px; background:linear-gradient(#437050,#234b38); color:#fff5ce; font-size:15px; font-weight:800; cursor:pointer; } .realm-ask .seal:hover { filter:brightness(1.15); }
+.realm-ask .later { margin-top:9px; min-height:32px; border:0; background:none; color:#6b4524; font-weight:700; text-decoration:underline; cursor:pointer; }
+@media (max-width:680px) { .realm-cards { grid-template-columns:1fr; } .realm-cards .arms { height:60px; } .realm-cards .arms svg { width:46px; height:46px; } .realm-ask { transform:translate(-50%,-50%); } }

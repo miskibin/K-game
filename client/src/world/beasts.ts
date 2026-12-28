@@ -339,7 +339,7 @@ export class Fauna {
   /** Now and then one of those in the picture lifts its head and calls. Those with a trick of their own do that instead. */
   private chorus(dt: number, view: { x: number; z: number; d: number }) {
     if ((this.quiet -= dt) > 0) return; this.quiet = pause(view.d); if (view.d > CALLS) return;
-    const near = this.all.flatMap((who) => { const p = who.root.position, d = Math.hypot(p.x - view.x, p.z - view.z); return who.root.visible && d < 14 + view.d * 0.45 && !who.fly && !who.rival && who.act === undefined && (belled(who.kind) || !mute(who.kind)) && (!TRICK[who.kind] || who.v < 0.1) ? [{ who, d }] : []; });
+    const near = this.all.flatMap((who) => { const p = who.root.position, d = Math.hypot(p.x - view.x, p.z - view.z); return who.root.visible && d < 14 + view.d * 0.45 && !who.fly && !who.rival && who.kind !== 'stork' && who.act === undefined && (belled(who.kind) || !mute(who.kind)) && (!TRICK[who.kind] || who.v < 0.1) ? [{ who, d }] : []; });
     const a = singer(near, this.last); if (!a) return; this.last = a.kind; if (TRICK[a.kind]) a.next = 0; else a.cry ??= 1.5;
   }
   /** The head goes up first, the voice follows. */
@@ -401,7 +401,7 @@ export class Fauna {
   /** Every now and then an animal at rest does what it is known for. */
   private trick(a: Creature, dt: number) {
     const long = TRICK[a.kind]; if (!long || a.scare > 0 || a.fly || (a.trip ?? -1) > 0) { a.act = undefined; return; } const p = a.root.position;
-    if (a.act === undefined) { a.next = (a.next ?? 3 + Math.random() * 14) - dt; if (a.next > 0 || a.way || a.v > 0.1 || a.air >= 0 || (a.pond && Math.hypot(p.x - a.to.x, p.z - a.to.z) > 0.5)) return; a.act = 0; a.next = 9 + Math.random() * 18; if (a.kind === 'meerkat') for (const q of this.all) if (q !== a && q.home === a.home && q.act === undefined) q.next = 0.1 + Math.random() * 0.7; if (a.kind !== 'heron') this.onCall?.(a.kind, { x: p.x, z: p.z }); return; }
+    if (a.act === undefined) { a.next = (a.next ?? 3 + Math.random() * 14) - dt; if (a.next > 0 || a.way || a.v > 0.1 || a.air >= 0 || (a.pond && Math.hypot(p.x - a.to.x, p.z - a.to.z) > 0.5)) return; a.act = 0; a.next = (9 + Math.random() * 18) * (a.kind === 'stork' ? 4 : 1); if (a.kind === 'meerkat') for (const q of this.all) if (q !== a && q.home === a.home && q.act === undefined) q.next = 0.1 + Math.random() * 0.7; if (a.kind !== 'heron') this.onCall?.(a.kind, { x: p.x, z: p.z }); return; }
     const was = a.act; a.act += dt; if (a.kind === 'heron' && was < 0.62 && a.act >= 0.62) { const h = a.root.rotation.y; this.plop(p.x + Math.sin(h) * 1.4, p.y - 0.25, p.z + Math.cos(h) * 1.4); this.onCall?.('heron', { x: p.x, z: p.z }); } if (a.act > long) a.act = undefined;
   }
   private fish: { root: THREE.Object3D; drop: THREE.Object3D[]; t: number; x: number; z: number; a: number }[] = []; private spray: { o: THREE.Object3D; t: number }[] = [];
@@ -425,20 +425,20 @@ export class Fauna {
   private startle(a: Creature, f: P) {
     const p = a.root.position; a.gape = 0;
     if (a.kind === 'frog' && a.pond && !a.wet && !a.pond.dry?.()) { const t = Math.random() * 6.28, d = a.pond.r * 0.45 * Math.random(); a.to = { x: a.pond.x + Math.cos(t) * d, z: a.pond.z + Math.sin(t) * d }; a.scare = 2; a.calm = 0; a.wait = 5 + Math.random() * 5; return; }
-    if (a.kind === 'crow') { this.onCall?.('crow', { x: p.x, z: p.z }); for (const q of this.all) if (q.kind === 'crow' && !q.fly && dist(q.root.position, p) < 7) { const g = Math.random() * 6.28, l = 9 + Math.random() * 9, to = { x: q.home.x + Math.cos(g) * l, z: q.home.z + Math.sin(g) * l }; q.to = open(to) ? to : { x: q.home.x + Math.random(), z: q.home.z + Math.random() }; if (!q.fly) this.onNoise?.('takeoff', 'crow', { x: p.x, z: p.z }); q.fly = true; q.up ??= 0; q.scare = 3; q.wait = 3 + Math.random() * 5; } return; }
+    if (a.kind === 'crow') { this.onCall?.('crow', { x: p.x, z: p.z }); for (const q of this.all) if (q.kind === 'crow' && !q.fly && dist(q.root.position, p) < 7) { let to: P = { x: q.home.x + Math.random(), z: q.home.z + Math.random() }; for (let n = 0; n < 8; n++) { const g = Math.random() * 6.28, l = 9 + Math.random() * 9, at = { x: q.home.x + Math.cos(g) * l, z: q.home.z + Math.sin(g) * l }; if (open(at) && dist(at, q.root.position) > 5) { to = at; break; } } q.to = to; if (!q.fly) this.onNoise?.('takeoff', 'crow', { x: p.x, z: p.z }); q.fly = true; q.up ??= 0; q.scare = 3; q.wait = 3 + Math.random() * 5; } return; }
     if (a.kind === 'heron' || a.kind === 'stork') { const g = Math.random() * 6.28; a.to = a.pond ? rimOf(a.pond, Math.atan2(p.z - a.pond.z, p.x - a.pond.x) + 2 + Math.random() * 2, 0.45) : { x: a.home.x + Math.cos(g) * 7, z: a.home.z + Math.sin(g) * 7 }; this.onNoise?.('takeoff', a.kind, { x: p.x, z: p.z }); a.fly = true; a.up ??= 0; a.scare = 2.5; a.act = undefined; a.wait = 6; return; }
     const fits = a.swims ? afloat : open; for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]) { const g = Math.atan2(p.x - f.x, p.z - f.z) + turn, l = a.swims ? 6 : 11, q = { x: p.x + Math.sin(g) * l, z: p.z + Math.cos(g) * l }; if (fits(q)) { a.to = q; a.scare = 2; if (!TRICK[a.kind] && !mute(a.kind) && Math.random() < 0.4) a.cry ??= 1.15; a.wait = 1.5 + Math.random() * 3; if (a.kind === 'goose') a.hop = 0.5; break; } }
   }
   dispose() { const own = new Set<THREE.Object3D>([...this.all.map((a) => a.root), ...this.fish.flatMap((f) => [f.root, ...f.drop]), ...this.spray.map((q) => q.o)]); for (const q of [...crowd.people]) if (own.has(q.root)) crowd.people.delete(q); }
   update(dt: number, folk: Iterable<P>, view: { x: number; z: number; d: number }, time = 0) {
     const near = [...folk]; this.chorus(dt, view);
-    // Nobody stands inside a neighbour.
+    // Swimmers drift apart. Those on land walk: see below.
     if (view.d < 150) {
-      const walking = this.all.filter((a) => a.root.visible && !a.fly && !a.lead && !a.route && a.perch === undefined && a.kind !== 'ibex');
+      const walking = this.all.filter((a) => a.root.visible && a.swims && !a.fly && !a.lead && !a.route && a.perch === undefined && a.kind !== 'ibex');
       for (let i = 0; i < walking.length; i++) {
         const a = walking[i], A = a.root.position, ra = girth(a);
         for (let j = i + 1; j < walking.length; j++) {
-          const b = walking[j]; if (a.swims !== b.swims) continue;
+          const b = walking[j];
           const B = b.root.position, x = A.x - B.x, z = A.z - B.z, R = ra + girth(b);
           if (Math.abs(x) > R || Math.abs(z) > R) continue;
           const d = Math.hypot(x, z) || 0.01, m = Math.min((R - d) / 2, dt * 1.5);
@@ -457,7 +457,7 @@ export class Fauna {
       if (view.d < STEPS) { this.tramp(a, phase, air); if (!a.way && a.down > 0.85 && a.v < 0.1 && GRAZERS.has(a.kind) && bites(t - dt, t)) this.onNoise?.('graze', a.kind, { x: p.x, z: p.z }); } pose(a, dt, t); flourish(a, dt, t); if (a.way && !habit(a, a.way, a.since!)) a.way = undefined;
     }
     this.leap(dt, view);
-    // Pairwise separation keeps grazing herd members from walking into each other.
+    // Herd members give each other room on their own feet: being pushed looked like sliding on ice.
     const herd = this.all.filter((a) => a.root.visible && !apart(a));
     for (let i = 0; i < herd.length; i++) {
       const a = herd[i], ra = SEP[a.kind] ?? 0.9, A = a.root.position;
@@ -468,15 +468,17 @@ export class Fauna {
         if (Math.abs(dx) > minD || Math.abs(dz) > minD) continue;
         const d = Math.hypot(dx, dz) || 0.01;
         if (d < minD) {
-          const push = Math.min((minD - d) * 0.5, dt * 1.8), nx = dx / d, nz = dz / d;
-          const ax = A.x + nx * push, az = A.z + nz * push, bx = B.x - nx * push, bz = B.z - nz * push;
-          A.set(ax, height(ax, az), az); B.set(bx, height(bx, bz), bz);
-          if (a.v < 0.2) a.to = { x: ax + nx * 0.6, z: az + nz * 0.6 };
-          if (b.v < 0.2) b.to = { x: bx - nx * 0.6, z: bz - nz * 0.6 };
+          const nx = dx / d, nz = dz / d; giveWay(a, nx, nz, minD - d); giveWay(b, -nx, -nz, minD - d);
         }
       }
     }
   }
+}
+/** Somebody is too close: whoever is not walking away from him already does so now. `nx`, `nz` point away from the other one. */
+function giveWay(a: Creature, nx: number, nz: number, by: number) {
+  const p = a.root.position, x = a.to.x - p.x, z = a.to.z - p.z, l = Math.hypot(x, z); if (l > 0.35 && x * nx + z * nz > l * 0.3) return;
+  const far = by + 0.7; for (const turn of [0, 0.7, -0.7, 1.2, -1.2]) { const c = Math.cos(turn), s = Math.sin(turn), q = { x: p.x + (nx * c - nz * s) * far, z: p.z + (nz * c + nx * s) * far }; if (open(q)) { a.to = q; return; } }
+  a.to = { x: p.x, z: p.z };
 }
 const cattle = (a: { kind: string }) => a.kind === 'cow' || a.kind === 'cowred';
 /** Room an animal takes up, as a radius. */
@@ -485,16 +487,20 @@ const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (
 const rimOf = (q: Pond, a: number, out: number): P => ({ x: q.x + Math.cos(a) * (q.r + out), z: q.z + Math.sin(a) * (q.r * 0.86 + out) });
 /** Level of the river, and open water away from bridges. */
 const POND = -1.2, afloat = (p: P) => bank(p) < -2.1 && Math.abs(p.x) < W / 2 - 8 && Math.abs(p.z) < H / 2 - 8 && BRIDGES.every((b) => dist(b, p) > 7);
-/** A bird on its way: up in a moment, straight across, and down again. */
+/** Turns bit by bit towards an angle, at `rate` a second, and returns what was missing. */
+const face = (o: THREE.Object3D, to: number, k: number) => { let e = to - o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); o.rotation.y += e * Math.min(1, k); return e; };
+/** A bird on its way: up in a moment, straight across, and down along a slope that ends where it lands. */
 function soar(a: Creature, dt: number) {
-  const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, 7 * dt); a.up = (a.up ?? 0) + (Math.min(4.2, d * 0.7) - (a.up ?? 0)) * Math.min(1, dt * 3.4); a.v = 0; if (d > 0.3) { p.x += (dx / d) * m; p.z += (dz / d) * m; a.root.rotation.y = Math.atan2(dx, dz); }
-  p.y = height(p.x, p.z) + a.up; if (d < 0.35 && a.up < 0.12) { a.fly = false; a.up = 0; a.air = -1; a.calm = 1; p.y = height(p.x, p.z); }
+  const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz); a.v = 0; a.up = (a.up ?? 0) + (Math.min(4.2, Math.max(0, d - 0.8) * 0.65) - (a.up ?? 0)) * Math.min(1, dt * 3.4);
+  if (d > 0.02) { const e = d > 0.4 ? face(a.root, Math.atan2(dx, dz), dt * 8) : 0, m = Math.min(d, Math.min(7, 2 + d * 1.3) * Math.max(0.2, Math.cos(e)) * dt); p.x += (dx / d) * m; p.z += (dz / d) * m; }
+  p.y = height(p.x, p.z) + a.up; if (d < 0.35 && a.up < 0.12) { a.fly = false; a.up = 0; a.air = -1; a.calm = 1; a.to = { x: p.x, z: p.z }; p.y = height(p.x, p.z); }
 }
 /** A stork at home, and its round above the fields: out of the nest, a wide circle on still wings, and back. */
 function roost(a: Creature, dt: number) {
   const p = a.root.position, h = a.home, top = height(h.x, h.z) + a.perch!, far = a.kind === 'eagle', long = far ? 17 : 11; a.v = 0; a.trip = (a.trip ?? -20) + dt; a.scare = 0; if (a.act !== undefined && a.trip > 0) a.trip = -3;
-  if (a.trip <= 0) { a.fly = false; p.set(h.x, top, h.z); return; } if (a.trip >= long) { a.trip = -25 - Math.random() * 30; a.fly = false; return; }
-  const k = a.trip / long, u = k * k * (3 - 2 * k), g = u * 6.283 * (far ? 2 : 1) + a.seed, R = far ? 17 : 13, cx = h.x - Math.cos(a.seed) * R, cz = h.z - Math.sin(a.seed) * R; a.fly = true; p.set(cx + Math.cos(g) * R, top + Math.sin(k * Math.PI) * (far ? 7 : 3.6), cz + Math.sin(g) * R); a.root.rotation.y = Math.atan2(-Math.sin(g), Math.cos(g)); a.hull.rotation.z = 0;
+  if (a.trip <= 0) { a.fly = false; p.set(h.x, top, h.z); if (a.trip > -1.2) face(a.root, Math.atan2(-Math.sin(a.seed), Math.cos(a.seed)), dt * 4); return; } if (a.trip >= long) { a.trip = -25 - Math.random() * 30; a.fly = false; return; }
+  // Off with a push and in at speed: slow ends would leave it beating its wings on the spot.
+  const k = a.trip / long, r = 0.07, u = (k < r ? (k * k) / (2 * r) : k > 1 - r ? 1 - r - ((1 - k) * (1 - k)) / (2 * r) : k - r / 2) / (1 - r), g = u * 6.283 * (far ? 2 : 1) + a.seed, R = far ? 17 : 13, cx = h.x - Math.cos(a.seed) * R, cz = h.z - Math.sin(a.seed) * R; a.fly = true; p.set(cx + Math.cos(g) * R, top + Math.sin(k * Math.PI) * (far ? 7 : 3.6), cz + Math.sin(g) * R); face(a.root, Math.atan2(-Math.sin(g), Math.cos(g)), dt * 10); a.hull.rotation.z = 0;
 }
 /** The first camel of a caravan. A place that has been built over is left out. */
 function march(a: Creature, dt: number) {
@@ -543,10 +549,11 @@ function step(a: Creature, dt: number) {
   if (d < 0.35 && a.air < 0) { a.v = Math.max(0, a.v - dt * 4); if ((a.wait -= dt) <= 0) { const g = Math.random() * 6.28, l = Math.random() * 8, q = a.pond ? (a.kind === 'frog' && Math.random() < 0.3 ? { x: a.pond.x + Math.cos(g) * a.pond.r * 0.4, z: a.pond.z + Math.sin(g) * a.pond.r * 0.4 } : rimOf(a.pond, a.kind !== 'frog' ? Math.atan2(p.z - a.pond.z, p.x - a.pond.x) + (Math.random() - 0.5) * 1.6 : g, a.kind === 'frog' ? 0.5 + Math.random() * 1.2 : a.kind === 'heron' ? 0.45 : 1.7)) : { x: a.home.x + Math.cos(g) * l * (a.swims ? 1.6 : 1), z: a.home.z + Math.sin(g) * l * (a.swims ? 1.6 : 1) }; if (a.pond || (a.swims ? afloat(q) : open(q) && biomeAt(q) === biomeAt(a.home))) a.to = q; a.wait = (a.swims ? 0.5 : 3) + Math.random() * 8; } if (a.pond && a.kind !== 'frog') { let e = Math.atan2(a.pond.x - p.x, a.pond.z - p.z) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.root.rotation.y += e * Math.min(1, dt * 2.5); } return; }
   let e = Math.atan2(dx, dz) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.steer = e; let m = 0;
   if (k.gait === 'hop') {
-    if (a.air < 0) { a.calm -= dt; a.root.rotation.y += e * Math.min(1, dt * 6); if (a.calm <= 0 && Math.abs(e) < 0.7) a.air = 0; a.v = 0; }
+    if (a.air < 0) { a.calm -= dt; a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e) * Math.min(1, dt * 7), dt * 8); if (a.calm <= 0 && Math.abs(e) < 0.3) a.air = 0; a.v = 0; }
     else { a.air += dt / k.stride; m = Math.min(d, ((fast ? k.flee : k.pace) / k.stride) * dt); a.v = 1; if (a.air >= 1) { a.air = -1; a.calm = fast ? 0.12 : 0.5 + Math.random() * 1.6; } }
-  } else { const want = (fast ? k.flee : k.pace) * Math.min(1, 0.25 + d / 2) * (Math.abs(e) > 1.2 ? 0.4 : 1); a.v = was + (want - was) * Math.min(1, dt * 2.5); m = Math.min(d, a.v * dt); a.root.rotation.y += e * Math.min(1, dt * (fast ? 5 : 2.6)); }
-  if (m > 0) { const q = { x: p.x + (dx / d) * m, z: p.z + (dz / d) * m }; p.set(q.x, height(q.x, q.z), q.z); a.phase += (m / k.stride) * Math.PI * 2 * (k.gait === 'walk' && a.v > k.pace * 1.6 ? 0.62 : 1) * (k.shin ? k.s / a.root.scale.x : 1); }
+  } else { // It goes where it looks, so a turn is a tight curve and nobody moves sideways or backwards.
+    const want = (fast ? k.flee : k.pace) * Math.min(1, 0.25 + d / 2) * Math.max(0.2, Math.cos(e)); a.v = was + (want - was) * Math.min(1, dt * (want < was ? 6 : 2.5)); m = Math.min(d, a.v * dt); a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e), Math.max(Math.abs(e) * (fast ? 5 : 2.6), 0.9) * dt); }
+  if (m > 0) { const h = a.root.rotation.y, q = { x: p.x + Math.sin(h) * m, z: p.z + Math.cos(h) * m }; p.set(q.x, height(q.x, q.z), q.z); a.phase += (m / k.stride) * Math.PI * 2 * (k.gait === 'walk' && a.v > k.pace * 1.6 ? 0.62 : 1) * (k.shin ? k.s / a.root.scale.x : 1); }
 }
 function pose(a: Creature, dt: number, t: number) {
   const { k, hull, body, head, legs } = a, on = Math.min(1, a.v / (k.pace * 0.6)), s = Math.sin(a.phase), soft = Math.min(1, dt * 3);

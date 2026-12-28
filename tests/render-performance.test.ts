@@ -2,33 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { boundScenery } from '../client/src/world/bounds.ts';
-import { crowd, drillVisibility } from '../client/src/world/crowd.ts';
+import { crowd } from '../client/src/world/crowd.ts';
 import { Drill } from '../client/src/world/drill.ts';
 import { Figure } from '../client/src/world/figure.ts';
 import { Rider } from '../client/src/world/rider.ts';
 import type { Piece } from '../client/src/world/fort.ts';
 import { coarse } from '../client/src/world/coarse.ts';
 
-test('drill fades through the old threshold and returns on zoom-in, except during danger', () => {
+test('recruits stay in the yard at every zoom, except during danger', () => {
   const pos = { x: 0, z: 0, kind: 'barracks' as const, rot: 0 };
   const home = { root: new THREE.Group(), stroke() {} } as unknown as Piece;
   const drill = new Drill(home, 0, pos, () => {});
   try {
-    assert.equal(drillVisibility(120), 1);
-    assert.ok(drillVisibility(135) > 0.8);
-    assert.equal(drillVisibility(195), 0);
-    for (let d = 121; d <= 195; d++) {
-      const drop = drillVisibility(d - 1) - drillVisibility(d);
-      assert.ok(drop > 0 && drop <= 0.021);
-    }
     const visible = (d: number, danger = false) => {
       drill.update(1 / 30, { ...pos, d }, danger, true);
       return [...crowd.people].filter((p) => p.recruit && p.root.visible).length;
     };
     for (let i = 0; i < 100; i++) visible(80);
-    assert.equal(visible(135), 3);
-    assert.equal(visible(210), 0);
-    assert.equal(visible(168), 3);
+    for (const d of [20, 135, 210, 380]) assert.equal(visible(d), 3);
     for (let i = 0; i < 100; i++) visible(80, true);
     assert.equal(visible(80, true), 0);
   } finally { drill.dispose(); }

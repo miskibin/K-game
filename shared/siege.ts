@@ -649,7 +649,8 @@ export class Siege extends Sim {
     if (this.over || this.out[side]) return;
     useMap(this.map);
     if(o.t==='charter'){
-      if(!this.kingdoms[side] && Object.hasOwn(charters,o.kind)) this.kingdoms[side]=o.kind;
+      // The first enlargement of the castle brings the choice, for people and bots alike.
+      if(this.forts[side] && !this.kingdoms[side] && Object.hasOwn(charters,o.kind)) this.kingdoms[side]=o.kind;
       return;
     }
     if(o.t==='road'||o.t==='pave'||o.t==='unroad') return this.roadOrder(side,o);

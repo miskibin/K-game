@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CFG } from '../../../shared/config.ts';
 import { CASTLES } from '../../../shared/map.ts';
-import { findPath } from '../../../shared/path.ts';
+import { cell, findPath, newFence, refenced } from '../../../shared/path.ts';
+import { half, isWall, type Thing } from '../../../shared/siege.ts';
 import type { Road, Camp, Side, Goods, Bag, P } from '../../../shared/types.ts';
 import { roadLength } from '../../../shared/frontier.ts';
 import { Geo, rng } from './geo.ts';
@@ -62,13 +63,27 @@ export class Wagon extends Rider {
 }
 
 // Deals settle atomically. Only the two trading players see these caravans.
-// They use public terrain and never grant vision or reveal an opponent's buildings.
+// They keep to open ground between the buildings this player sees, so they reveal nothing about the others.
 export class Caravans {
   private journeys:{cart:Wagon; path:P[]; time:number}[]=[];
+  private fence?:Uint8Array;
+  /** Buildings cost a detour but never close the way: a castle may be walled in all round. */
+  survey(things:readonly Thing[]) {
+    const f=this.fence??=newFence(); f.fill(0); refenced(f);
+    for(const t of things){
+      if(t.kind==='trap'||t.kind==='gate')continue;
+      const [w,d]=half(t),room=isWall(t.kind)?.3:1.1;
+      for(let x=-w-room;x<=w+room;x+=.5)for(let z=-d-room;z<=d+room;z+=.5)f[cell({x:t.x+x,z:t.z+z})]|=1;
+    }
+    for(const trip of this.journeys)if(trip.path.length){
+      const way=findPath(trip.cart.root.position,trip.path[trip.path.length-1],f,1);
+      if(way.length)trip.path=way;
+    }
+  }
   depart(from:Side,to:Side,bag:Bag,time:number) {
     const load=(Object.keys(bag) as Goods[]).sort((a,b)=>bag[b]!-bag[a]!)[0];
     if(!load || this.journeys.length>=8)return;
-    const start=CASTLES[from], path=findPath(start,CASTLES[to]);
+    const start=CASTLES[from], path=findPath(start,CASTLES[to],this.fence,this.fence?1:0);
     if(!path.length)return;
     const cart=new Wagon(from,from+to,load);
     cart.root.position.set(start.x,standY(start.x,start.z),start.z);
@@ -86,7 +101,7 @@ export class Caravans {
       while(path.length && left>0){
         const x=path[0].x-p.x,z=path[0].z-p.z,d=Math.hypot(x,z);
         if(d<=left){p.x=path[0].x;p.z=path[0].z;path.shift();left-=d;}
-        else {cart.heading=Math.atan2(x,z);p.x+=x*left/d;p.z+=z*left/d;left=0;}
+        else {let e=Math.atan2(x,z)-cart.heading;e=Math.atan2(Math.sin(e),Math.cos(e));cart.heading+=e*Math.min(1,dt*5);p.x+=x*left/d;p.z+=z*left/d;left=0;}
       }
       if(!path.length){cart.hide();this.journeys.splice(i,1);continue;}
       p.y=standY(p.x,p.z);cart.update(dt);

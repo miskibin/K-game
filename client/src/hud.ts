@@ -44,7 +44,7 @@ function production(g: Game, id: number, paused: boolean, count: number, stopped
 export class Hud {
   private council = new CouncilPanel();
   govern(market = false, grow = false) { this.tipBox.classList.remove('on'); this.villages.close(); this.council.open(true, market); if (grow) this.council.point(); }
-  closeCouncil() { return this.council.close(); }
+  closeCouncil() { return this.council.charter.close() || this.council.close(); }
 
   root = el('div', { class: 'hud' });
   private clock = el('div', { class: 'clock' }); private sky = el('i', { class: 'sky' }); private boon = el('div', { class: 'boon', hidden: '' }, el('i'), el('b'));
@@ -121,7 +121,7 @@ export class Hud {
       this.corner = el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
         el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, this.kits, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
         this.realmLine)), this.goal, this.tutorial, this.parley.cards, this.toasts),
-      this.council.root, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
+      this.council.root, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);

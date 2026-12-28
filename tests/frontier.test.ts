@@ -59,6 +59,9 @@ test('road orders reject malformed coordinates, unknown charters and stale segme
 test('one charter per match, military victories unlock four ranks',()=>{
   const s=new Town(2),u=s.add(0,'spear',CASTLES[0]);
   const target=s.add(1,'archer',CASTLES[1]),base=s.damage(u,target);
+  s.order(0,{t:'charter',kind:'forge'});
+  assert.equal(s.view(0).kingdom,undefined,'the castle has to grow first');
+  s.forts[0]=1;
   s.order(0,{t:'charter',kind:'march'});
   s.order(0,{t:'charter',kind:'grove'});
   assert.equal(s.view(0).kingdom,'march');

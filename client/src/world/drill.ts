@@ -1,6 +1,5 @@
 import type { P, Side } from '../../../shared/types.ts';
 import { onPlot, quarter, type Thing } from '../../../shared/siege.ts';
-import { drillVisibility } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
 import type { Piece } from './fort.ts';
 import { height } from './terrain.ts';
@@ -18,7 +17,8 @@ interface Recruit { fig: Figure; x: number; z: number; t: number; wait: number }
 
 /**
  * Recruits in the yard of the barracks. They are scenery: nobody can order, count or hurt them, and there are always as many
- * of them, so a rival learns nothing about the army. When fighting comes close they run inside.
+ * of them, so a rival learns nothing about the army. They stay
+ * in the picture at every zoom, like everybody else: fading them out in dots looked like a fault. When fighting comes close they run inside.
  */
 export class Drill {
   private men: Recruit[]; private side: Side; private at: Thing; private home: Piece;
@@ -37,7 +37,7 @@ export class Drill {
   }
   /** `keen`: soldiers are being trained right now, so nobody rests. */
   update(dt: number, view: { x: number; z: number; d: number }, danger: boolean, keen: boolean) {
-    const seen = drillVisibility(view.d) > 0 && Math.hypot(this.at.x - view.x, this.at.z - view.z) < 40 + view.d * 0.9;
+    const seen = Math.hypot(this.at.x - view.x, this.at.z - view.z) < 40 + view.d * 0.9;
     this.men.forEach((m, i) => {
       const q = POSTS[i], f = m.fig;
       // Let the back row clear the doorway first, also after a retreat.

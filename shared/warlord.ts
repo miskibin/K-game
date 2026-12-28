@@ -146,7 +146,7 @@ export class Warlord {
 
   private logistics(s:Snapshot,out:Order[]) {
     const L=CFG.siege.logistics, home=CASTLES[this.side];
-    if(!s.kingdom && s.roads) out.push({t:'charter',kind:this.lord==='baron'?'forge':this.lord==='hrabina'?'grove':'march'});
+    if(!s.kingdom && s.castle && s.roads) out.push({t:'charter',kind:this.lord==='baron'?'forge':this.lord==='hrabina'?'grove':'march'});
     if(!s.roads || this.level==='easy' || this.war || s.foes.some(f=>dist(f,home)<CFG.bots.campaign.relief)) {
       this.outing=undefined;
       return s;

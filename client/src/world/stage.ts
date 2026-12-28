@@ -9,6 +9,7 @@ import type { Skin } from '../skins.ts';
 import { C, Geo, TEAM, U, painted, unpaint, duskify, solidMat, wear } from './geo.ts';
 import { GROVES, NESTS, buildNature, type Woods } from './nature.ts';
 import { Fauna } from './beasts.ts';
+import { Glide, lean } from './glide.ts';
 import { Dogs } from './dachshund.ts';
 import { Birds } from './birds.ts';
 import { Scenes, type Loan, type Noise } from './skits.ts';
@@ -206,7 +207,8 @@ export class Stage {
     this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), effective.tier); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
-  look(x: number, z: number, d?: number, now = false) { this.goal.x = x; this.goal.z = z; if (d) this.goal.d = d; if (now) Object.assign(this.cam, this.goal); }
+  look(x: number, z: number, d?: number, now = false) { this.goal.x = x; this.goal.z = z; if (d) this.goal.d = d; if (now) { Object.assign(this.cam, this.goal); this.glide.reset(); } }
+  private glide = new Glide();
   /** Ground point under a pixel. */
   pick(px: number, py: number): P | null {
     this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), this.camera);
@@ -221,9 +223,13 @@ export class Stage {
   /** How many metres this many pixels cover in the middle of the picture. */
   metre(px: number) { return (px * 2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360)) / innerHeight; }
   project(x: number, y: number, z: number) { this.v.set(x, y, z).project(this.camera); return { x: ((this.v.x + 1) / 2) * innerWidth, y: ((1 - this.v.y) / 2) * innerHeight, ok: this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.15 }; }
+  /** Where the line of sight meets a level plane. A drag measures on it: on the ground itself the grabbed spot would leap from the foot of a cliff to its top. */
+  private level(px: number, py: number, y: number): P | null {
+    const { o, d } = this.sight(px, py); if (d.y > -0.02) return null; const t = (y - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t };
+  }
   /** Moves the valley with the cursor, so that the grabbed spot stays under it. */
   dragBy(x0: number, y0: number, x1: number, y1: number) {
-    const a = this.pick(x0, y0), b = this.pick(x1, y1); if (!a || !b) return;
+    const y = MAP === 'eagles' ? this.glide.floor - 1 : 0, a = this.level(x0, y0, y), b = this.level(x1, y1, y); if (!a || !b) return;
     const dx = a.x - b.x, dz = a.z - b.z, g = this.goal, c = this.cam; g.x = clamp(c.x + dx, W / 2 - 8); g.z = clamp(c.z + dz, H / 2 - 7); c.x = g.x; c.z = g.z; this.aim();
   }
   /** Turns the view with the cursor, around the middle of the screen. */
@@ -250,18 +256,9 @@ export class Stage {
       Object.assign(c, { x: p.x - Math.sin(p.yaw) * run, z: p.z - Math.cos(p.yaw) * run, d, yaw: p.yaw }); Object.assign(this.goal, c);
       this.camera.position.set(p.x, p.y, p.z); this.camera.lookAt(p.x - Math.sin(p.yaw) * Math.cos(p.pitch), p.y + Math.sin(p.pitch), p.z - Math.cos(p.yaw) * Math.cos(p.pitch)); this.camera.updateMatrixWorld(); return { x: c.x, z: c.z };
     }
-    const far = Math.min(1, (c.d - 20) / 110);
-    let pitch = 0.6 + 0.3 * far, yaw = c.yaw; const x = c.x, z = c.z;
+    let pitch = lean(c.d), yaw = c.yaw; const x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
-    const floor=MAP==='eagles' ? 1+Math.max(0,standY(x,z))*Math.min(1,120/c.d) : 1;
-    if(MAP==='eagles'){
-      // A ridge between the target and the camera must never swallow the near plane.
-      for(let i=1;i<=12;i++){
-        const d=c.d*i/12, run=Math.cos(pitch)*d;
-        const y=standY(x+Math.sin(yaw)*run,z+Math.cos(yaw)*run);
-        pitch=Math.max(pitch,Math.min(1.43,Math.atan2(y-floor+Math.min(4,d*.45),run)));
-      }
-    }
+    const floor = MAP === 'eagles' ? this.glide.floor : 1; if (MAP === 'eagles') pitch = Math.max(pitch, this.glide.pitch(c.d));
     this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * c.d, floor + Math.sin(pitch) * c.d, z + Math.cos(yaw) * Math.cos(pitch) * c.d); this.camera.lookAt(x, floor, z); this.camera.updateMatrixWorld();
     return { x, z };
   }
@@ -276,6 +273,7 @@ export class Stage {
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;
     if (this.orbit !== null) this.orbit += dt * 0.025;
+    if (MAP === 'eagles' && !this.photo) this.glide.update(dt, c.x, c.z, c.d, this.orbit !== null ? Math.sin(this.orbit) * 0.45 : c.yaw, standY);
     const { x, z } = this.aim(); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
     const f = this.scene.fog as THREE.Fog; f.near = c.d + 80; f.far = c.d + 400;
     const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();

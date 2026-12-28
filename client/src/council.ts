@@ -61,7 +61,7 @@ export class CouncilPanel {
     el('button', { type: 'button', onclick: () => this.page(false) }, crest(), tr('Rada')),
     el('button', { type: 'button', onclick: () => this.page(true) }, image('market'), tr('Handel')),
   ];
-  private charter=new Charter(kind=>this.gameSend?.({t:'charter',kind}));
+  readonly charter=new Charter(kind=>this.gameSend?.({t:'charter',kind}));
   private orders = el('div', { class: 'decrees' });
   private ledger = el('div', { class: 'ledger' });
   private stores = el('div', { class: 'civic-stock' });
@@ -232,7 +232,7 @@ export class CouncilPanel {
   update(s: Snapshot) {
     const m = s.council;
     if (!m) return;
-    this.latest = s; this.charter.update(s.kingdom);
+    this.latest = s; this.charter.update(s.kingdom, s.castle, s.out[s.side]);
     write(this.status, String(m.mood));
     const cheer = m.mood < c.base ? 'bad' : m.mood < c.base + 15 ? 'fair' : 'good';
     if (cheer !== this.cheer) {

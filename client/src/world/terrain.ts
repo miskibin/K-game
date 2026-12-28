@@ -1,5 +1,5 @@
 import { landscape, turf } from './turf.ts';
-import { strata, STRATA_GLSL } from './strata.ts';
+import { rockFace, strata, STRATA_GLSL } from './strata.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { MAP, OPEN, alp, BRIDGES, H, W, MOUNDS, bank, biomeAt, crag, mound, onBridge } from '../../../shared/map.ts';
@@ -34,7 +34,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
     base.call(mat, s, r);
-    s.uniforms.uStrata = strata;
+    s.uniforms.uStrata = strata; s.uniforms.uRock = rockFace;
     s.uniforms.uHasSnow = { value: hasSnow };
     s.vertexShader = 'uniform bool uLandscape; varying vec4 vSlope; varying float vAlp;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `
       #include <beginnormal_vertex>
@@ -44,12 +44,12 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
     s.uniforms.uTurf = turf;
     s.uniforms.uCliff = { value: cliffTone() };
     s.vertexShader = s.vertexShader.replace('vBaseRock = step(0.5, aRock.x);', 'vBaseRock = aRock.x;');
-    s.fragmentShader = STRATA_GLSL + 'varying vec4 vSlope; varying float vAlp; uniform vec3 uCliff; uniform sampler2D uWear, uTurf; uniform bool uLandscape, uHasSnow; float relief;\n' + s.fragmentShader
-      .replace('#include <normal_fragment_maps>\n normal =', '#include <normal_fragment_maps>\n if (vRock > 0.05) normal = chipped(normal, -vViewPosition, relief, 1.5 * vRock); normal =')
+    s.fragmentShader = STRATA_GLSL + 'varying vec4 vSlope; varying float vAlp; uniform vec3 uCliff; uniform sampler2D uWear, uTurf; uniform bool uLandscape, uHasSnow;\n' + s.fragmentShader
+      .replace('#include <normal_fragment_maps>\n normal =', '#include <normal_fragment_maps>\n if (vRock > 0.05) normal = chipped(normal, -vViewPosition, 1.1 * vRock); normal =')
       .replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
         float patchNoise = gn(vW.xz * 1.3 + 9.0), grain = gn(vW.xz * vec2(4.2, 3.1));
-        float mot, fleck = 0.0, scatter = 0.0, erosion = 0.0, ice = 0.0; relief = 0.0;
+        float mot, fleck = 0.0, scatter = 0.0, erosion = 0.0, ice = 0.0;
         if (uLandscape) {
           // Keep the strokes anchored to the earth. Rotate the larger sampling
           // grid so tufts and patches don't form a repeating checkerboard.
@@ -96,10 +96,12 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         // High up snow lies on every shoulder and leaves only the steep ribs bare. Lower down it is turf that climbs between them.
         float cap = uHasSnow ? smoothstep(4.0, 10.0, vAlp + scatter * 7.0) : 0.0, hold = cap * smoothstep(0.585, 0.65, hill.y + scatter * 0.26 + smoothstep(14.0, 26.0, vW.y) * 0.08);
         vRock *= 1.0 - 0.92 * (1.0 - bank) * (1.0 - smoothstep(5.0, 14.0, vW.y + scatter * 9.0)) * smoothstep(0.70, 0.77, hill.y + scatter * 0.34);
+        // Paint comes from above and would run down a wall in streaks, so what is truly steep is stone, whatever the smooth slope says.
+        vec3 wall = cross(dFdx(vW), dFdy(vW)); vRock = max(vRock, 1.0 - smoothstep(0.50, 0.68, abs(wall.y) / max(length(wall), 1e-5) + scatter * 0.16));
         paint = mix(paint, vec3(0.69, 0.78, 0.89), hold); vRock *= 1.0 - hold; ice = max(ice, cap);
         paint *= vSlope.w;
         if (vRock > 0.001) {
-          vec4 rock = rockOf(vW, hill, uCliff, ice); relief = rock.w;
+          vec4 rock = rockOf(vW, hill, uCliff, ice);
           vec3 silt = mix(vec3(0.155, 0.097, 0.049), vec3(0.064, 0.088, 0.069), bank) * (0.5 + rock.w);
           rockPaint = mix(rock.rgb, silt, bank) * vSlope.w * mix(1.0, 0.72, uWet);
           paint *= 1.0 - 0.26 * smoothstep(0.03, 0.18, pitch);

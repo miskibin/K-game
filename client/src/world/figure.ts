@@ -941,6 +941,7 @@ export class Figure {
   /** Moves the pose towards `to`; `k` runs from 0 to 1. */
   /** On a wall nobody is drawn through what stands in front of him. */
   plain = false;
+  /** One of the recruits in the yard of the barracks: see `Drill`. */
   recruit = false;
   poseDirty = true;
   private legRole: Who | null = null;

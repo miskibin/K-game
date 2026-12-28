@@ -42,6 +42,7 @@ import { Tower, shape as towerShape } from './world/tower.ts';
 import { CORNER, U, uiOf, buildCells, GRID_RADIUS, GRID_WIDTH } from './world/geo.ts';
 import { WILD } from './world/crowd.ts';
 import { Spacing } from './world/spacing.ts';
+import { CART, Clearance, HORSE, PERSON } from './world/clearance.ts';
 import { height, standY } from './world/terrain.ts';
 import { isArsenal, isEquipment, isShop, kept, roomFor } from '../../shared/siege.ts';
 import { isStore } from './world/stores.ts';
@@ -116,6 +117,7 @@ export class Game {
   /** Placing a tower: follows the cursor until a click. */
   placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick = { id: 0, t: 0 };
   private spacing = new Spacing();
+  private clearance = new Clearance(); private standKey = '';
   private actors = new Map<string, Actor>(); private dying: Actor[] = [];
   defending = false;
   private lostWalls: TowerView[] = [];
@@ -304,7 +306,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** An animal calls. It keeps quiet while swords are drawn or somebody speaks. */
   private called(kind: string, p: P, young = false) {
     const n = this.near(p), v = this.sfx.voices; if (n < 0.15 || this.stage.cam.d > CALLS || this.battle() || (this.siege && v.talking)) return;
-    if (belled(kind)) this.sfx.cowbell(n * 1.5, this.ear(p)); const line = voiceOf(kind, young), high = young && line === voiceOf(kind) ? 1.28 : 1; v.world(line, (kind === 'horns' ? 0.34 : kind === 'hen' || kind === 'cat' ? 0.2 : 0.26) * n, 2.5, (0.94 + Math.random() * 0.12) * high, this.ear(p));
+    if (belled(kind)) this.sfx.cowbell(n * 1.5, this.ear(p)); const line = voiceOf(kind, young), high = young && line === voiceOf(kind) ? 1.28 : 1; v.world(line, (kind === 'horns' ? 0.34 : kind === 'hen' || kind === 'cat' ? 0.2 : /* Sharp clatter, and storks nest right by the houses. */ kind === 'stork' ? 0.04 : 0.26) * n, 2.5, (0.94 + Math.random() * 0.12) * high, this.ear(p));
   }
   /** Feet of animals rustle when one looks from close by. */
   private trod(kind: string, p: P, run: boolean) {
@@ -496,6 +498,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   update(dt: number) {
     const s = this.snap; if (!s) return; this.settle();
     this.clock += dt; const want = s.time - DELAY; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
+    if (this.siege) this.survey();
     this.caravans.update(this.clock,dt);
     this.steer(dt);
     const camera = this.stage.cam, range = camera.d * 1.1 + 18;
@@ -507,7 +510,14 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         this.spacing.add(a, f.role === 'king', !!(a.duty?.at || a.path?.length || a.skit), f.mode === 'fight');
       }
     }
-    if (this.siege) this.spacing.resolve(standY);
+    if (this.siege) {
+      this.spacing.resolve(standY);
+      for (const a of this.actors.values()) {
+        const f = a.fig, rides = f instanceof Rider; if (!(rides || f instanceof Figure) || (f instanceof Figure && f.fall >= 0) || a.lift >= .5 || a.duty?.at || a.path?.length || a.skit || Math.abs(a.x-camera.x) > range || Math.abs(a.z-camera.z) > range) continue;
+        const p = f.root.position, by = this.clearance.ease(a, p, f.heading, f instanceof Wagon ? CART : rides ? HORSE : PERSON, dt); if (!by) continue;
+        const y = standY(p.x + by.x, p.z + by.z) - standY(p.x, p.z); if (Math.abs(y) > .45) continue; p.x += by.x; p.z += by.z; p.y += y;
+      }
+    }
     this.dying = this.dying.filter((a) => { a.gone += dt; a.fig.update(dt); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
     this.damage?.update(dt);
     this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.dote(dt); this.aimTower(); this.thread();
@@ -885,6 +895,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
           const i = village >= 0 ? village : this.outpostAt(e.clientX,e.clientY);
           if (i>=0) this.hud.villages.open(this,i);
         } }
+      if (this.siege && keep?.id != null && this.tower === keep.id) {
+        // A double click on an own building takes another one of its kind in hand.
+        const now = performance.now(), again = this.lastPick.id === keep.id && now - this.lastPick.t < 380;
+        this.lastPick = { id: keep.id, t: now };
+        if (again && S.max[keep.kind as Place] > 1) { this.tower = null; this.selected.clear(); this.copyBuilding(e.clientX, e.clientY); return; }
+      }
       if (this.tower !== null) {
         if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
         if (this.siege && keep?.kind === 'barracks') { this.hud.showArmy(); if (keep.built >= 1) this.hud.toast(tr('PPM ustawia punkt zbiórki rekrutów. X go usuwa.')); }
@@ -1015,6 +1031,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   private reserved() { return this.snap?.sites?.filter(q => !q.ruin) ?? []; }
   private plots() { return [...this.snap!.towers.filter(q => q.side === this.side),...this.reserved()]; }
+  /** Tells the picture where the walls are, whenever a building that this player sees comes or goes. */
+  private survey() {
+    const key = this.snap!.towers.map((t) => `${t.kind}${t.x},${t.z},${t.rot}`).join() + this.stand.map((_, i) => ((this.stage.stands?.hp(i) ?? 1) > 0 ? 1 : 0)).join(''); if (key === this.standKey) return; this.standKey = key;
+    const all = [...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; this.clearance.set(all); this.caravans.survey(all);
+  }
   private things(): Thing[] { return [...this.reserved(),...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; }
   /** Is there too little wood for what is being placed? A plan may wait for it. */
   private buildingCost(k: Place) { return priceOf(k, this.snap!.towers.filter(t => t.kind === k && t.side === this.side).length); }
@@ -1411,7 +1432,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       return;
     }
     this.defending = false;
-    if (this.siege && (isArsenal(what) || isStore(what))) {
+    if (this.siege && what !== 'barracks' && S.max[what as Place] === 1) {
       const shop=this.snap?.towers.find(t=>t.side===this.side && t.kind===what);
       if (shop) {
         this.setPlacing(null);

@@ -20,22 +20,6 @@ interface Batch { shapes: (THREE.BufferGeometry | undefined)[]; parts: Part[] }
 /** Simpler shapes are worked out when they are first needed, or a few at a time in quiet moments: a new kind of house must not stop the picture. */
 const grade = (b: Batch, k: number) => (b.shapes[k] ??= k === 1 ? coarse(b.shapes[0]!, FINE) : k === 2 ? coarse(b.shapes[0]!, ROUGH) : coarse(b.shapes[0]!, k === 3 ? ROUGH : STUB, true));
 
-/** Keep the depth buffer and the post-process alpha channel intact as the recruits fade. */
-export const drillVisibility = (distance: number) => 1 - THREE.MathUtils.smoothstep(distance, 120, 195);
-const visibility = { value: 1 };
-function fading(mat: THREE.Material) {
-  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '-drill';
-  mat.onBeforeCompile = (shader, renderer) => {
-    base.call(mat, shader, renderer);
-    shader.uniforms.uDrill = visibility;
-    // The same screen-door coverage for each layer of a figure, including its shadow.
-    shader.fragmentShader = 'uniform float uDrill;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
-      #include <clipping_planes_fragment>
-      if (uDrill < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uDrill) discard;`);
-  };
-  return mat;
-}
 /** Takes a mesh and the lists it reads off the graphics card. Its own `dispose` expects lists that belong to nobody else. */
 const drop = (m: THREE.InstancedMesh) => m.dispatchEvent({ type: 'dispose' });
 /** Only the order of drawing asks how far away a batch lies, and here people of one batch stand everywhere. */
@@ -50,15 +34,8 @@ class Crowd {
   private sets = new Map<THREE.BufferGeometry, Batch>(); private parts: Part[] = []; private level = 0; private mats: THREE.Material[] = []; private ghosts: THREE.Material[] = [];
   private rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.98, 1.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 600);
   private c = new THREE.Color(); private m = new THREE.Matrix4();
-  private trainees: THREE.Material[] = [];
-  private depth = fading(new THREE.MeshDepthMaterial());
   setup(mats: THREE.Material[], ghosts: THREE.Material[]) {
     this.mats = mats; this.ghosts = ghosts;
-    this.trainees = mats.map((m) => {
-      const copy = m.clone();
-      copy.onBeforeCompile = m.onBeforeCompile; copy.customProgramCacheKey = m.customProgramCacheKey;
-      return fading(copy);
-    });
     this.group.matrixAutoUpdate = this.rings.matrixAutoUpdate = false;
     this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0; this.group.add(this.rings);
   }
@@ -79,8 +56,7 @@ class Crowd {
       this.sets.set(geo, batch);
     }
     const side = this.side, plain = this.plain;
-    const m = new THREE.InstancedMesh(grade(batch, this.level), geo.userData.structure ? buildingMaterial() : this.recruit ? this.trainees[side] : this.mats[side], 1);
-    if (this.recruit) m.customDepthMaterial = this.depth;
+    const m = new THREE.InstancedMesh(grade(batch, this.level), geo.userData.structure ? buildingMaterial() : this.mats[side], 1);
     m.frustumCulled = m.matrixAutoUpdate = false;
     m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
@@ -125,7 +101,7 @@ class Crowd {
     p.copyWithin(at * 16, q.at * 16, (q.at + q.room) * 16); t.copyWithin(at * 3, q.at * 3, (q.at + q.room) * 3); tints.set(q.tints);
     q.at = at; q.room = n; q.tints = tints; this.attach(q);
   }
-  private tiny = false; private side: Side = WILD; private plain = false; private recruit = false; private slot = 0; private tint = 0;
+  private tiny = false; private side: Side = WILD; private plain = false; private slot = 0; private tint = 0;
   /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
   /** Read only visible, completed hulls. Window anchors live on the original shape at every LOD. */
   lights(emit: (points: THREE.Vector3[], matrix: THREE.Matrix4, lantern: boolean) => void) {
@@ -164,7 +140,6 @@ class Crowd {
   private frustum = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
-    visibility.value = drillVisibility(d);
     const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = grade(q.batch, packed ? 4 : 3); } this.seen = 0;
     const tiny = (this.tiny = d > 210), level = fit(dots, this.level, packed ? 1.5 : 1); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = grade(q.batch, level); }
     const b = this.idle[0]; if (b) { const all = b.parts.some((q) => q?.ghost) ? GRADES : 3; let k = 1; while (k < all && b.shapes[k]) k++; if (k < all) grade(b, k); else this.idle.shift(); }
@@ -175,8 +150,8 @@ class Crowd {
       // Only building hulls read damage. Their animated parts retain the ordinary tint.
       const t = p.tint;
       this.tint = p.damage ?? t;
-      this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.recruit = !!p.recruit; this.plain = this.recruit || !!p.plain;
-      this.slot = p.side * 3 + (this.recruit ? 2 : this.plain ? 1 : 0);
+      this.c.setRGB(1 + t * 0.5, 1 - t * 0.35, 1 - t * 0.4); this.side = p.side; this.plain = !!p.plain;
+      this.slot = p.side * 2 + (this.plain ? 1 : 0);
       // A distant actor can still move between poses. Reuse world matrices only while stationary.
       const pos = p.root.position, last = p.root.matrixWorld.elements;
       this.visit(p.root, null, p.poseDirty !== false || last[12] !== pos.x || last[13] !== pos.y || last[14] !== pos.z);

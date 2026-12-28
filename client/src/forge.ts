@@ -4,7 +4,6 @@ import { CFG } from '../../shared/config.ts';
 import { isYardSection, ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
 import { enlist, isArsenal, isShop, priceOf, roomFor } from '../../shared/siege.ts';
 import type { Build, Buyable, Goods, Snapshot, Stock } from '../../shared/types.ts';
-import { isStore } from './world/stores.ts';
 import { el } from './dom.ts';
 import type { Game } from './game.ts';
 import { ICON } from './icons.ts';
@@ -90,7 +89,7 @@ export class Forge {
   }
   private house(k: Place) { const b = this.card(k, nameOf(k), KEY[k], Object.values(S.cost[k]).some(Boolean) ? price(S.cost[k]) : el('em', {}, tr('za darmo')), () => this.game?.quick(k)); TIPS.set(b, () => this.about(k, nameOf(k), KEY[k], T.SIEGE_SKILL[k] ?? T.SKILL[k], recipe(k), isArsenal(k) ? [T.equipmentTip(S.jobs[k].makes as Equipment), this.training] : [])); return b; }
   private card(k: string, name: string, key: string, em: HTMLElement, on: () => void) {
-    const n = el('b', { class: 'n' }), bar = el('s'), deficit = deficitRow(), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: () => { const c = this.cards.get(k)!; if (typeof c.why === 'string' && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, deficit, bar);
+    const n = el('b', { class: 'n' }), bar = el('s'), deficit = deficitRow(), b = el('button', { type: 'button', class: 'card', 'data-k': k, 'data-tip': '', onclick: (e: MouseEvent) => { if (k in S.max && e.detail > 1) return; const c = this.cards.get(k)!; if (typeof c.why === 'string' && b.classList.contains('locked')) this.game?.toFort(c.why); else if (c.why) this.game?.refuse(c.why); else on(); } }, key ? el('kbd', {}, key) : null, n, el('i', { html: ICON[k as 'hut'] }), el('span', {}, name), em, deficit, bar);
     if (!key) {
       const cancel = (e:Event) => {
         const g=this.game;
@@ -113,8 +112,8 @@ export class Forge {
     return kit?[good(kit,T.GOODS[kit][0]),T.equipmentTip(kit),this.training]:[];
   }
   private reason(k: string) {
-    const w = this.cards.get(k)!.why;
-    if (!w) return null;
+    const { why: w, b } = this.cards.get(k)!;
+    if (!w) return b.classList.contains('owned') ? el('em', { class: 'why' }, tr('Może być tylko jeden i już go masz. Kliknij, aby go pokazać.')) : null;
     return el('em', { class: 'why' }, typeof w === 'string' ? w : missingLabel(w));
   }
   get recruiting() { return !this.pages.get('army')!.hidden; }
@@ -159,10 +158,10 @@ export class Forge {
       if (isYardSection(k)) {
         c.b.hidden = !own.some(t => t.kind === 'playground' && t.built === 1);
       }
-      if(isArsenal(k) || isStore(k)) {
-        c.b.classList.toggle('owned',n>0);
-        if(n){ set(c,null); c.b.classList.remove('on'); continue; }
-      }
+      // The only one of its kind stands already: a grey card, and a click leads to the building.
+      const only = S.max[k] === 1 && n > 0;
+      c.b.classList.toggle('owned', only);
+      if (only && k !== 'barracks') { set(c, null); c.b.classList.remove('on', 'locked'); continue; }
       set(c, locked(k) ?? (n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : k === 'cottage' && g.crowded() ? T.DENIED.full : g.planning ? null : lack(p))); c.b.classList.toggle('on', g.placing === k); c.b.classList.toggle('locked', !!locked(k));
     }
     if(g.siege)for(const [kit,label] of this.supply){

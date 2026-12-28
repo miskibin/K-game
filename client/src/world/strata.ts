@@ -5,9 +5,16 @@ import { rng } from '../../../shared/relief.ts';
  * patches of ground. BA store the soil gradient, avoiding six noise evaluations
  * per fragment. Baked once, shared between maps and mipmapped together. */
 export const strata = { value: null as THREE.DataTexture | null };
+/** The rock itself, twice as sharp. Red is its height, green and blue how it slopes, alpha broad patches. With the slope baked in, light falls smoothly on
+ * every crack; taken from neighbouring pixels it came in blocks of four and looked like a picture blown up too far. */
+export const rockFace = { value: null as THREE.DataTexture | null };
+/** Slope of the height for one whole tile is this many times what green and blue hold. */
+const SLOPE = 200;
 
-export function makeStrata() {
-  const size = 512, random = rng(863), pixels = new Uint8ClampedArray(size * size * 4);
+export function makeStrata() { return bake(512, false); }
+export function makeRock() { return bake(1024, true); }
+function bake(size: number, rock: boolean) {
+  const heights = new Float32Array(rock ? size * size : 0), random = rng(863), pixels = new Uint8ClampedArray(size * size * 4);
   const values = Float32Array.from({ length: 256 * 256 }, () => random() - .5);
   const at = (x: number, y: number) => values[(x & 255) + (y & 255) * 256];
   const ease = (x: number) => x * x * (3 - 2 * x);
@@ -38,8 +45,9 @@ export function makeStrata() {
     // End fissures inside a stratum instead of outlining every cell.
     const cut = Math.max(0, 1 - (second - first) * 4.2) * Math.min(1, Math.max(.12, .68 + noise(x, y, 8) * 1.65));
     const vein = Math.sin((v * 3 + field * .65) * Math.PI * 2);
-    const k = (j * size + i) * 4;
-    pixels[k] = 128 + tint * 68 + field * 84 + grit * 84 + vein * 10 - cut * cut * 110 + cut * (1 - cut) * lip * 196;
+    const k = (j * size + i) * 4, face = 128 + tint * 68 + field * 84 + grit * 84 + vein * 10 - cut * cut * 110 + cut * (1 - cut) * lip * 196;
+    if (rock) { heights[j * size + i] = (face + noise(y, x, 256) * 16) / 255; pixels[k + 3] = 128 + field * 266; continue; }
+    pixels[k] = face;
     pixels[k + 1] = 128 + field * 266;
     // The tile spans about eight metres. Sample a 16 cm step as in the
     // regular ground shader and wrap at the same seam as the rock texture.
@@ -48,11 +56,15 @@ export function makeStrata() {
     pixels[k + 2] = 128 + (h - soil((x + step) % 1, y)) * 2048;
     pixels[k + 3] = 128 + (h - soil(x, (y + step) % 1)) * 2048;
   }
+  if (rock) for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const h = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)], k = (j * size + i) * 4, by = (size / 2 / SLOPE) * 255;
+    pixels[k] = h(i, j) * 255; pixels[k + 1] = 128 + (h(i + 1, j) - h(i - 1, j)) * by; pixels[k + 2] = 128 + (h(i, j + 1) - h(i, j - 1)) * by;
+  }
   const tile = new THREE.DataTexture(new Uint8Array(pixels.buffer), size, size, THREE.RGBAFormat);
   tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
   tile.magFilter = THREE.LinearFilter;
   tile.minFilter = THREE.LinearMipmapLinearFilter;
-  tile.generateMipmaps = tile.needsUpdate = true;
+  tile.anisotropy = 4; tile.generateMipmaps = tile.needsUpdate = true;
   return tile;
 }
 
@@ -68,19 +80,30 @@ export const STRATA_GLSL = /* glsl */ `
                        textureGrad(uStrata, p.xy, dx.xy, dy.xy).r);
     return dot(w, layers) / max(0.001, dot(w, vec3(1.0)));
   }
-  /** The one rock of the open lands, the same at every quality: beds with fine cracks, large faces of different tone, rust in patches. x..z colour, w relief. */
-  vec4 rockOf(vec3 w, vec3 n, vec3 base, float ice) {
-    vec3 p = w * vec3(0.034, 0.045, 0.034); p.y += dot(p.xz, vec2(0.15, -0.23)); vec3 dx = dFdx(p), dy = dFdy(p);
-    float fault = textureGrad(uStrata, p.xz * 0.49, dx.xz * 0.49, dy.xz * 0.49).g - 0.5; p.y += fault * 0.135;
-    float slab = bedrock(p, n, dx, dy), broad = bedrock(p * 0.31 + 0.37, n, dx * 0.31, dy * 0.31);
-    vec3 c = mix(base, vec3(0.205, 0.218, 0.250), ice * 0.8);
-    c = mix(c, c * vec3(1.42, 0.98, 0.66), smoothstep(0.54, 0.76, broad + fault * 0.5) * mix(0.5, 0.26, ice));
-    return vec4(c * max(0.34, 1.06 + (slab - 0.5) * 0.85 + (broad - 0.5) * 0.6 + fault * 0.4), slab * 0.55 + broad * 0.45);
+  uniform sampler2D uRock; vec3 rockSlope;
+  /** Height of the rock in x, its slope along the axes of p in yzw. Sides that hardly face this way are not looked up. */
+  vec4 carved(vec3 p, vec3 w, vec3 dx, vec3 dy) {
+    vec4 sum = vec4(0.0); vec3 t;
+    if (w.x > 0.02) { t = textureGrad(uRock, p.zy, dx.zy, dy.zy).rgb; sum += w.x * vec4(t.x, 0.0, t.z - 0.502, t.y - 0.502); }
+    if (w.y > 0.02) { t = textureGrad(uRock, p.xz, dx.xz, dy.xz).rgb; sum += w.y * vec4(t.x, t.y - 0.502, 0.0, t.z - 0.502); }
+    if (w.z > 0.02) { t = textureGrad(uRock, p.xy, dx.xy, dy.xy).rgb; sum += w.z * vec4(t.x, t.y - 0.502, t.z - 0.502, 0.0); }
+    return sum;
   }
-  /** Relief of the rock as bumps, gone where a pixel covers too much of it. */
-  vec3 chipped(vec3 n, vec3 eye, float h, float k) {
-    vec3 sx = dFdx(eye), sy = dFdy(eye), a = cross(sy, n), b = cross(n, sx); float det = dot(sx, a);
-    vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); k *= 1.0 - smoothstep(0.08, 0.35, length(sx) + length(sy));
-    return normalize(abs(det) * n - k * g);
+  /** The one rock of the open lands, the same at every quality: beds with fine cracks, large faces of different tone, rust in patches, grit from close by. x..z colour, w relief; rockSlope says how it slopes. */
+  vec4 rockOf(vec3 at, vec3 n, vec3 base, float ice) {
+    vec3 size = vec3(0.050, 0.066, 0.050), p = at * size; p.y += dot(p.xz, vec2(0.15, -0.23)); vec3 dx = dFdx(p), dy = dFdy(p);
+    float fault = textureGrad(uRock, p.xz * 0.33, dx.xz * 0.33, dy.xz * 0.33).a - 0.5; p.y += fault * 0.07;
+    vec3 w = n * n; w *= w; w /= max(0.001, w.x + w.y + w.z); w = max(w - 0.02, 0.0); w /= w.x + w.y + w.z;
+    vec4 slab = carved(p, w, dx, dy), broad = carved(p * 0.23 + 0.37, w, dx * 0.23, dy * 0.23), grit = vec4(0.5, 0.0, 0.0, 0.0);
+    float close = 1.0 - smoothstep(0.10, 0.30, length(fwidth(at))); if (close > 0.0) grit = mix(grit, carved(p.yzx * 3.7 + 0.21, w.yzx, dx.yzx * 3.7, dy.yzx * 3.7), close);
+    vec3 c = mix(base, vec3(0.205, 0.218, 0.250), ice * 0.8);
+    c = mix(c, c * vec3(1.42, 0.98, 0.66), smoothstep(0.54, 0.76, broad.x + fault * 0.5) * mix(0.5, 0.26, ice));
+    rockSlope = (slab.yzw * 0.55 + broad.yzw * 0.45 * 0.23 + grit.yzw * 0.10 * 3.7) * size * 200.0;
+    return vec4(c * max(0.34, 1.06 + (slab.x - 0.5) * 0.85 + (broad.x - 0.5) * 0.6 + (grit.x - 0.5) * 0.5 + fault * 0.4), slab.x * 0.55 + broad.x * 0.45);
+  }
+  /** Tilts a normal of the picture by the slope that rockOf() found, less where a pixel covers a lot of it. */
+  vec3 chipped(vec3 n, vec3 eye, float k) {
+    vec3 g = (viewMatrix * vec4(rockSlope, 0.0)).xyz; k *= 1.0 - smoothstep(0.3, 1.2, length(fwidth(eye)));
+    return normalize(n - k * (g - dot(g, n) * n));
   }
 `;

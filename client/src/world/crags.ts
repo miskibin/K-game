@@ -4,7 +4,7 @@ import { boundScenery } from './bounds.ts';
 import { Geo, duskify, rng } from './geo.ts';
 import { groundTexture } from './ground.ts';
 import { treeModels } from './nature.ts';
-import { STRATA_GLSL, strata } from './strata.ts';
+import { STRATA_GLSL, rockFace, strata } from './strata.ts';
 import { cliffTone, height } from './terrain.ts';
 
 /** Kinds of blocks a cliff is built of: long, square and small ones, and boulders that rolled down. */
@@ -29,14 +29,15 @@ export function blockGeo(kind: number): THREE.BufferGeometry {
 export function blockMat() {
   const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), base = mat.onBeforeCompile, tone = cliffTone();
   mat.onBeforeCompile = (s, q) => {
-    base.call(mat, s, q); s.uniforms.uStrata = strata; s.uniforms.uGround = groundTexture; s.uniforms.uCliff = { value: tone };
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uGround; uniform vec4 uPaint; uniform vec3 uCliff; float relief, cover;\n${STRATA_GLSL}\nvoid main() {`)
+    base.call(mat, s, q); s.uniforms.uStrata = strata; s.uniforms.uRock = rockFace; s.uniforms.uGround = groundTexture; s.uniforms.uCliff = { value: tone };
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uGround; uniform vec4 uPaint; uniform vec3 uCliff; float cover;\n${STRATA_GLSL}\nvoid main() {`)
       .replace('#include <color_fragment>', `vec3 up = inverseTransformDirection(normalize(vNormal), viewMatrix); if (up.y < -0.2) up = -up;
-        vec3 soil = texture2D(uGround, (vW.xz + uPaint.zw) / uPaint.xy).rgb; float ice = smoothstep(0.15, 0.65, soil.b); vec4 rock = rockOf(vW, up, uCliff, ice); relief = rock.w;
-        // Snow lies thick, turf only where there is some soil.
-        cover = smoothstep(0.62, 0.80, up.y + (rock.w - 0.5) * 0.9) * mix(0.82, 1.0, ice) * step(0.02, soil.g);
+        vec3 soil = texture2D(uGround, (vW.xz + uPaint.zw) / uPaint.xy).rgb; float ice = smoothstep(0.15, 0.65, soil.b); vec4 rock = rockOf(vW, up, uCliff, ice);
+        // Snow lies thick. Turf holds in patches and in the cracks between them, so a ledge is never one flat plate of paint.
+        float patches = texture2D(uRock, vW.xz * 0.055).a, blades = texture2D(uRock, vW.xz * 0.31).a, turf = smoothstep(0.46, 0.60, patches + (blades - 0.5) * 0.45 + (0.5 - rock.w) * 0.8);
+        cover = smoothstep(0.72, 0.90, up.y + (rock.w - 0.5) * 0.5) * mix(turf * 0.86, 1.0, ice) * step(0.02, soil.g); soil = mix(mix(vec3(dot(soil, vec3(0.3, 0.6, 0.1))), soil, 0.72) * (0.58 + blades * 0.5), soil, ice);
         diffuseColor.rgb = mix(rock.rgb * vColor.rgb * 1.12, soil * 1.04, cover);`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = chipped(normal, -vViewPosition, relief, 0.7 * (1.0 - cover));');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = chipped(normal, -vViewPosition, 0.9 * (1.0 - cover));');
   };
   mat.customProgramCacheKey = () => 'crags'; return mat;
 }
