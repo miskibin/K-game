@@ -5,6 +5,7 @@ import { wildGeo, wildPart } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { Figure } from './figure.ts';
 import { C, Geo, WORN } from './geo.ts';
+import { Pelt } from './pelt.ts';
 
 /*
  * A horse with a hussar in the saddle. The horse looks towards +z and stands on zero. Its feet stay where they touch the
@@ -23,9 +24,9 @@ const hide = (z: number, a: number, up: number) => { const [, y, w, h] = at(z); 
 const girdle = (g: Geo, z: number, wide: number, col: string, up = 0.035) => { for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, b = ((i + 1) / 18) * 6.283; g.quad(hide(z + wide, a, up), hide(z + wide, b, up), hide(z - wide, b, up), hide(z - wide, a, up), col, i % 2 ? 0.95 : 1.04); } };
 
 function trunkGeo(c: Coat, s: Skin) {
-  const g = new Geo(41); g.loft(BARREL.map(([z, y, w, h]) => [0, y, z, w, h]), 14, c.body, c.belly, 0.035);
+  const g = new Pelt(41); g.loft(BARREL.map(([z, y, w, h]) => [0, y, z, w, h]), 14, c.body, c.belly, 0.035);
   // Haunches, shoulders and a chest with two muscles.
-  for (const k of [-1, 1]) { g.lump(0.5, c.body, k * 0.3, 1.94, -0.98, 0.03, 2, 1.12, 0.03); g.lump(0.42, c.body, k * 0.29, 1.88, 0.84, 0.03, 2, 1.25, 0.03); g.lump(0.25, c.body, k * 0.17, 1.95, 1.2, 0.03, 1, 1.2, 0.03); }
+  g.swell(0.4, 1.8, -1.05, 0.42, 0.09).swell(0.36, 1.75, 0.92, 0.34, 0.08).swell(0.17, 1.95, 1.3, 0.2, 0.05);
   // A long cloth in team colours: a wide border, points along the hem with gold on every tip, and a device on both sides.
   const Z0 = -1.24, Z1 = 0.62, n = 9, m = 7, reach = 1.98, lay = (z0: number, z1: number, a0: number, a1: number, up: number, col: string, k: number) => g.quad(hide(z0, a0, up), hide(z1, a0, up), hide(z1, a1, up), hide(z0, a1, up), col, k);
   for (const k of [-1, 1]) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const z0 = Z0 + ((Z1 - Z0) * i) / n, z1 = Z0 + ((Z1 - Z0) * (i + 1)) / n, a0 = (reach * j) / m, a1 = (reach * (j + 1)) / m, edge = i === 0 || i === n - 1 || j === m - 1; lay(z0, z1, k * a0, k * a1, 0.045 + a0 * 0.028, edge ? s.trim : s.main, ((i + j) % 2 ? 0.95 : 1.04) * (1 - a0 * 0.05)); }
@@ -51,7 +52,7 @@ function seatGeo() {
 }
 /** From the withers up. The mane falls in locks to the right, with a few to the left. */
 function neckGeo(c: Coat, s: Skin) {
-  const g = new Geo(42), p = [[-0.14, -0.16, 0.38, 0.6], [0.3, 0.22, 0.29, 0.48], [0.78, 0.5, 0.21, 0.36], [1.16, 0.68, 0.175, 0.28], [1.34, 0.74, 0.12, 0.19]]; g.loft(p.map(([y, z, w, h]) => [0, y, z, w, h]), 11, c.body, undefined, 0.035);
+  const g = new Pelt(42), p = [[-0.14, -0.16, 0.38, 0.6], [0.3, 0.22, 0.29, 0.48], [0.78, 0.5, 0.21, 0.36], [1.16, 0.68, 0.175, 0.28], [1.34, 0.74, 0.12, 0.19]]; g.loft(p.map(([y, z, w, h]) => [0, y, z, w, h]), 11, c.body, undefined, 0.035);
   const r = (i: number) => ((Math.sin(i * 78.2) * 43758.5) % 1 + 1) % 1; for (let i = 0; i < 11; i++) { const t = i / 10, y = 0.36 + t * 1.12, z = -0.3 + t * 0.72, k = i % 4 === 1 ? -1 : 1, l = 0.46 + r(i) * 0.22; g.loft([[k * 0.02, y, z, 0.07, 0.11], [k * 0.17, y - 0.06, z + 0.03, 0.06, 0.12], [k * (0.27 - t * 0.05), y - l * 0.6, z + 0.02 + r(i + 3) * 0.08, 0.045, 0.1], [k * (0.27 - t * 0.05), y - l, z + 0.06, 0.012, 0.03]], 6, c.mane, undefined, 0.14); }
   g.loft([[0, 0.24, -0.4, 0.05, 0.08], [0, 0.72, -0.1, 0.06, 0.12], [0, 1.2, 0.18, 0.06, 0.12], [0, 1.52, 0.42, 0.05, 0.08]], 6, c.mane, undefined, 0.12);
   // A braided band across the crest.
@@ -59,7 +60,7 @@ function neckGeo(c: Coat, s: Skin) {
 }
 /** The poll is the origin; the nose points forward and down. */
 function headGeo(c: Coat, s: Skin) {
-  const g = new Geo(43); g.loft([[0, 0.02, -0.2, 0.12, 0.16], [0, 0.03, 0.02, 0.185, 0.25], [0, -0.1, 0.3, 0.17, 0.235], [0, -0.3, 0.62, 0.12, 0.165], [0, -0.45, 0.86, 0.115, 0.135], [0, -0.53, 1.0, 0.1, 0.11], [0, -0.57, 1.06, 0.05, 0.06]], 10, c.body, undefined, 0.035);
+  const g = new Pelt(43); g.loft([[0, 0.02, -0.2, 0.12, 0.16], [0, 0.03, 0.02, 0.185, 0.25], [0, -0.1, 0.3, 0.17, 0.235], [0, -0.3, 0.62, 0.12, 0.165], [0, -0.45, 0.86, 0.115, 0.135], [0, -0.53, 1.0, 0.1, 0.11], [0, -0.57, 1.06, 0.05, 0.06]], 10, c.body, undefined, 0.035);
   g.loft([[0, -0.41, 0.8, 0.122, 0.14], [0, -0.53, 0.99, 0.108, 0.118], [0, -0.575, 1.07, 0.05, 0.055]], 9, c.mane, undefined, 0.05); g.loft([[0, -0.2, 0.28, 0.1, 0.12], [0, -0.42, 0.58, 0.07, 0.08], [0, -0.56, 0.78, 0.05, 0.05]], 7, c.body); if (c.blaze) for (const [y, z, w] of [[0.1, 0.27, 0.11], [-0.03, 0.46, 0.09], [-0.17, 0.66, 0.07]]) g.box(w, 0.03, 0.26, '#f4ede2', 0, y + 0.045, z, [0.6, 0, 0]);
   for (const k of [-1, 1]) { g.ball(0.062, '#1b1418', k * 0.158, 0.02, 0.27, 1); g.ball(0.02, '#ffffff', k * 0.2, 0.05, 0.29, 0); g.box(0.05, 0.03, 0.17, c.body, k * 0.165, 0.09, 0.26, [0.3, 0, 0]); g.ball(0.035, '#1b1418', k * 0.07, -0.46, 1.04, 0); g.loft([[k * 0.1, 0.2, -0.06, 0.07, 0.05], [k * 0.13, 0.36, -0.06, 0.075, 0.045], [k * 0.12, 0.52, -0.02, 0.01]], 6, c.body); g.loft([[k * 0.1, 0.24, -0.015, 0.035, 0.02], [k * 0.13, 0.36, -0.01, 0.04, 0.015], [k * 0.12, 0.47, 0.01, 0.008]], 5, '#c79a86'); }
   g.loft([[0, 0.26, -0.08, 0.08, 0.08], [0.02, 0.22, 0.16, 0.08, 0.05], [-0.02, 0.04, 0.34, 0.015]], 6, c.mane, undefined, 0.14);
@@ -68,15 +69,15 @@ function headGeo(c: Coat, s: Skin) {
   band(-0.33, 0.66, 0.135, 0.18, 0.62); band(-0.02, 0.13, 0.2, 0.265, 0.3); for (const k of [-1, 1]) { g.loft([[k * 0.19, 0.0, 0.16, 0.022], [k * 0.145, -0.32, 0.64, 0.022]], 4, '#6b3f2a'); g.ball(0.05, C.gold, k * 0.205, 0.06, 0.12, 1); g.cyl(0.06, 0.06, 0.03, 8, C.gold, k * 0.15, -0.37, 0.66, [0, 0, Math.PI / 2]); } g.ball(0.055, C.gold, 0, 0.2, 0.25, 1);
   g.cyl(0.04, 0.05, 0.1, 6, C.gold, 0, 0.33, -0.04); for (let i = 0; i < 3; i++) g.loft([[0, 0.36, -0.04, 0.03], [(i - 1) * 0.08, 0.62, -0.06, 0.06, 0.05], [(i - 1) * 0.15, 0.82, -0.2, 0.05, 0.05], [(i - 1) * 0.17, 0.84, -0.34, 0.01]], 5, i === 1 ? s.trim : s.main); return g;
 }
-const tailGeo = (c: Coat, tip: boolean) => { const g = new Geo(44); if (!tip) { g.loft([[0, 0.02, 0.1, 0.09], [0, 0.05, -0.12, 0.12], [0, -0.14, -0.3, 0.16], [0, -0.5, -0.36, 0.18, 0.17]], 8, c.mane, undefined, 0.14); return g; } for (const [x, z, l] of [[0, 0, 1], [-0.08, 0.04, 0.8], [0.08, -0.03, 0.88]]) g.loft([[x * 0.6, 0.06, z, 0.13, 0.14], [x, -0.36 * l, z - 0.04, 0.13, 0.14], [x * 1.2, -0.74 * l, z + 0.02, 0.07, 0.08], [x, -0.95 * l, z + 0.08, 0.01]], 7, c.mane, undefined, 0.14); return g; };
+const tailGeo = (c: Coat, tip: boolean) => { const g = new Pelt(44); if (!tip) { g.loft([[0, 0.02, 0.1, 0.09], [0, 0.05, -0.12, 0.12], [0, -0.14, -0.3, 0.16], [0, -0.5, -0.36, 0.18, 0.17]], 8, c.mane, undefined, 0.14); return g; } for (const [x, z, l] of [[0, 0, 1], [-0.08, 0.04, 0.8], [0.08, -0.03, 0.88]]) g.loft([[x * 0.6, 0.06, z, 0.13, 0.14], [x, -0.36 * l, z - 0.04, 0.13, 0.14], [x * 1.2, -0.74 * l, z + 0.02, 0.07, 0.08], [x, -0.95 * l, z + 0.08, 0.01]], 7, c.mane, undefined, 0.14); return g; };
 /** One metre of rein along z. It is stretched from the bit to the hand. */
 const reinGeo = (s: Skin) => { const g = new Geo(47); g.box(0.035, 0.055, 1, s.trim, 0, 0, 0.5); return g; };
 /** Lengths of the upper and the lower half of a leg, in front and behind. */
 const UP = [0.78, 0.84], LOW = [0.88, 0.9];
-const upper = (c: Coat, hind: boolean) => { const g = new Geo(45), l = UP[hind ? 1 : 0]; if (hind) g.loft([[0, 0.24, 0.06, 0.22, 0.36], [0, -0.12, 0.06, 0.2, 0.3], [0, -0.46, 0.0, 0.125, 0.17], [0, -l, -0.02, 0.095, 0.125]], 9, c.body, undefined, 0.035); else g.loft([[0, 0.22, 0, 0.17, 0.26], [0, -0.14, 0, 0.165, 0.21], [0, -0.5, 0.01, 0.112, 0.13], [0, -l, 0.01, 0.1, 0.115]], 9, c.body, undefined, 0.035); return g; };
+const upper = (c: Coat, hind: boolean) => { const g = new Pelt(45), l = UP[hind ? 1 : 0]; if (hind) g.loft([[0, 0.24, 0.06, 0.22, 0.36], [0, -0.12, 0.06, 0.2, 0.3], [0, -0.46, 0.0, 0.125, 0.17], [0, -l, -0.02, 0.095, 0.125]], 9, c.body, undefined, 0.035); else g.loft([[0, 0.22, 0, 0.17, 0.26], [0, -0.14, 0, 0.165, 0.21], [0, -0.5, 0.01, 0.112, 0.13], [0, -l, 0.01, 0.1, 0.115]], 9, c.body, undefined, 0.035); return g; };
 const lower = (c: Coat, hind: boolean) => {
-  const g = new Geo(46), l = LOW[hind ? 1 : 0]; g.lump(0.112, c.leg, 0, 0, hind ? -0.03 : 0.02, 0.02, 1, 1.15, 0.03); g.loft([[0, -0.02, 0, 0.09, 0.11], [0, -0.2, 0, 0.068, 0.082], [0, -l + 0.32, 0, 0.066, 0.078]], 8, c.leg, undefined, 0.03); g.loft([[0, -l + 0.36, 0, 0.069, 0.081], [0, -l + 0.25, 0, 0.092, 0.105], [0, -l + 0.13, 0.05, 0.078, 0.082]], 8, c.sock, undefined, 0.03);
-  g.loft([[0, -l + 0.16, 0.05, 0.088, 0.095], [0, -l + 0.02, 0.09, 0.128, 0.145], [0, -l, 0.09, 0.128, 0.145]], 9, '#33292a', undefined, 0.03); return g;
+  const g = new Pelt(46), l = LOW[hind ? 1 : 0]; g.lump(0.112, c.leg, 0, 0, hind ? -0.03 : 0.02, 0.02, 1, 1.15, 0.03); g.loft([[0, -0.02, 0, 0.09, 0.11], [0, -0.2, 0, 0.068, 0.082], [0, -l + 0.32, 0, 0.066, 0.078]], 8, c.leg, undefined, 0.03); g.loft([[0, -l + 0.36, 0, 0.069, 0.081], [0, -l + 0.25, 0, 0.092, 0.105], [0, -l + 0.13, 0.05, 0.078, 0.082]], 8, c.sock, undefined, 0.03);
+  g.loft([[0, -l + 0.16, 0.05, 0.088, 0.095], [0, -l + 0.08, 0.085, 0.126, 0.145]], 9, '#33292a', undefined, 0.03); return g;
 };
 
 /** Where each foot is within one round, and how long it stays on the ground: at a walk one after another, at a gallop hind pair, front pair, and a moment in the air. Order: front left, front right, hind left, hind right. */

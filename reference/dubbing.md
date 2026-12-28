@@ -375,6 +375,50 @@ These are temporary and will be replaced. Keep the file name, put the new `.ogg`
 | `sfx/crane-1.ogg` | the crane of the quarry, every 6 to 13 s | about 2 s |
 | `sfx/clack-1.ogg`, `sfx/clack-2.ogg` | a wooden sword hits a straw man | about 0.3 s |
 
+## Animal sounds
+
+All movement cues and the six new animal voices have audio. The tables give suggested lengths and take counts for future recording sessions. The last column describes the fallback if a sound is removed. Put the files (mono `.ogg`, dry, close, no reverb, no music) in the folder named above each table, number the takes from 1 without gaps, and run `python3 scripts/levels.py`. Nothing has to be changed in the code: the game plays what `levels.ts` lists. More or fewer takes are fine. The places are `SLOTS` in `client/src/world/noises.ts`; who does what is in `client/src/world/habits.ts`. Name the source in `CREDITS.md`.
+
+**Voices**: `client/public/audio/voice/<name>.ogg`
+
+| File | When it is heard | What to record | Length | Until then |
+| --- | --- | --- | --- | --- |
+| `beast-cow-1` … `-4` | a cow in the picture lifts its head and calls, or is clicked | One calm cow, a single moo; four different moods, one short and low | 1–2 s | only her bell |
+| `beast-calf-1`, `-2` | the same for a calf | Young calf, one thin, higher moo | about 1 s | the cow, played higher |
+| `beast-lamb-1`, `-2` | the same for a lamb | Lamb, one or two short, high bleats | under 1 s | the sheep, played higher |
+| `beast-meerkat-1` … `-3` | the whole family stands up to look out | Meerkat sentry, a few sharp chirping barks | under 1 s | silence |
+| `beast-eagle-1`, `-2` | an eagle on its rock spreads its wings | Eagle, one high, piercing cry, a little distant | 1–2 s | silence |
+| `beast-purr-1`, `-2` | the cat by the castle is stroked | Cat purring happily, close, starts and ends softly | about 2 s | its miaow |
+| `beast-sheep-3`, `-4`, `beast-hen-2`, `-3`, `beast-goose-2`, `-3`, `beast-duck-2`, `-3`, `beast-crow-2`, `-3`, `beast-frog-2`, `-3` | more takes, as these call most often | Like the takes there are, by another animal of the kind | like those | the few takes there are repeat |
+
+**Small noises**: `client/public/audio/sfx/<name>.ogg`
+
+| File | When it is heard | What to record | Length | Until then |
+| --- | --- | --- | --- | --- |
+| `animal-graze-1` … `-4` | cows, sheep, donkeys, deer, ibexes, geese and hares tear at the grass; heard most of all | One tuft of grass torn off, moist and soft | 0.3–0.5 s | silence |
+| `animal-chew-1` … `-3` | cows, sheep, ibexes and camels chew the cud | Slow, dull chewing of a big animal, two or three bites | about 1.2 s | silence |
+| `animal-lick-1`, `-2` | a cow or a deer licks its flank | One rough lick over fur | about 0.5 s | silence |
+| `animal-shake-1` … `-3` | a sheep, donkey, boar, fox, deer, ibex or penguin shakes itself | Fur and ears flapping fast, dying away | about 0.9 s | silence |
+| `animal-snort-1` … `-3` | a cow, donkey, boar or camel blows through its nose | One snort of a big animal, no voice | about 0.6 s | silence |
+| `animal-stamp-1`, `-2` | a deer, ibex, sheep or donkey is alarmed and stamps a front hoof | One hoof stamped into firm earth | about 0.25 s | a hoof or a footstep |
+| `animal-root-1`, `-2` | a boar or a hedgehog digs with its snout | Snout pushing through earth and leaves with small grunts | about 1.2 s | a step on earth |
+| `animal-dig-1`, `-2` | a fox or a meerkat digs with its front paws | Quick small paws scraping dry earth | about 0.8 s | a step on earth |
+| `animal-scratch-1`, `-2` | a fox, hare or meerkat scratches behind its ear | A paw scratching fur, fast | about 0.9 s | silence |
+| `animal-sniff-1`, `-2` | a fox, hedgehog, rabbit or meerkat follows a scent | Three to five quick little sniffs | about 0.7 s | silence |
+| `animal-thump-1`, `-2` | a hare that stood up thumps the ground with its hind feet | One soft, dull thump on turf | about 0.25 s | silence |
+| `animal-flap-1` … `-3` | a goose, duck, crow or hen beats its wings without flying | Three or four wing beats of a goose | about 0.7 s | silence |
+| `animal-takeoff-1`, `-2` | crows, storks and herons are startled and fly up | Big wings, fast at first and then going away, no cry | about 1.2 s | silence |
+| `animal-preen-1`, `-2` | birds run the beak through their feathers | Dry rustle of feathers with small clicks of the beak | about 0.8 s | silence |
+| `animal-peck-1` … `-4` | hens, crows, geese and storks peck | One peck of a beak into earth | 0.1–0.15 s | silence |
+| `animal-dabble-1`, `-2` | a duck goes head down, tail up | Small splash and ripple as a duck dips under | about 0.8 s | a plucking sound |
+| `animal-bell-1` … `-3` | a cow walks or turns its head | One dull clank of a tin cow bell, short ring | about 0.6 s | the war bell played fast |
+| `animal-hoof-soft-1` … `-4` | cows, donkeys, deer, sheep, ibexes and boars walk on grass or mud | One hoof on turf, dull, with a rustle of grass | 0.15–0.25 s | a human step, pitched |
+| `animal-hoof-hard-1` … `-4` | the same on roads, stone and bridges | One unshod hoof on hard ground, a dry clop | 0.1–0.2 s | the hoof of a horse |
+| `animal-paw-1` … `-4` | foxes, meerkats, hedgehogs, turtles, storks, herons and hens walk | One light paw in short grass, a faint rustle | about 0.15 s | a human step, pitched |
+| `animal-pad-1` … `-4` | camels walk | One broad, soft foot of a camel on sand | about 0.3 s | a human step, pitched |
+| `animal-web-1` … `-4` | geese and penguins waddle | One flat, wet, webbed foot | about 0.12 s | a human step, pitched |
+| `animal-hop-1` … `-4` | hares, rabbits, frogs and crows land after a hop | Something small lands softly in grass | about 0.15 s | a human step, pitched |
+
 ## Hrabina Żałoba
 
 Trzecia władczyni bota w Twierdzy. Pięciokrotna wdowa: przerysowana, dystyngowana, słodka i lodowata; nigdy nie podnosi głosu. Głos `IH0v2sLD1lHvF3SS3hXn`. Przed kwestią łyżeczka dzwoni o filiżankę (`sfx/spoon`). Król w jej zamku to szósty mąż. Po angielsku są tylko napisy.

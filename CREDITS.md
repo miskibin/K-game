@@ -6,6 +6,7 @@
 - Polish voices of the troll (`troll-spot`), the king, the spy (`thief`), the archer (`archer`), the witch, the knight, the advisor (`news`), the peasant (`peasant`, `life-village`, `news-timber`) Baron Lichwa (`baron`, stock voice "Silas"), Gromisław (`gromislaw`) and Countess Żałoba (`hrabina`): written for this game and generated with ElevenLabs, the earlier ones on its free plan and the later ones on a paid plan. Check its licence before any commercial use. The script is in `reference/dubbing.md`.
 - Footsteps on grass, wood and stone: Fission9 (Freesound 521587, 521589, 521590), CC0 1.0. Footsteps on dirt: Phil25 (Freesound 208102), CC0 1.0. Both prepared for Warbell.
 - Body thuds: Kenney, Impact Sounds, CC0 1.0.
+- Cows, calves, lambs, meerkats, eagles, cat purring and animal movement effects (`sfx/animal-*`) made for this game with OpenAI Sound, edited and layered with synthesized impacts. The cowbell was synthesized from damped tones and noise.
 - 3D models: generated in code (`client/src/world`).
 - Fonts: Cinzel and Plus Jakarta Sans, SIL Open Font License, via Fontsource.
 - Libraries: three.js, ws (MIT).

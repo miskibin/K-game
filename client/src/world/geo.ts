@@ -92,8 +92,8 @@ export class Geo {
   window(x: number, y: number, z: number) {
     (this.windows ??= []).push(new THREE.Vector3(x, y, z + .55).applyMatrix4(this.stack[this.stack.length - 1]));
   }
-  private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
-  private r: () => number; private marks: [number, number, number][] = [];
+  protected stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  protected r: () => number; private marks: [number, number, number][] = [];
   /** Real colour, or white plus a note for team paint. */
   private paint(c: string, n: number) { if (c[0] !== '@') return new THREE.Color(c); const f = this.col.length; this.marks.push([f, f + n, Number(c[1])]); return new THREE.Color('#ffffff'); }
   constructor(seed = 1) { this.r = rng(seed); }

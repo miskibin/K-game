@@ -3,6 +3,7 @@ import type { P } from '../../../shared/types.ts';
 import { WILD, wildGeo as geo, wildPart as part } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { Geo } from './geo.ts';
+import { Pelt } from './pelt.ts';
 import type { Woods } from './nature.ts';
 
 /*
@@ -10,7 +11,7 @@ import type { Woods } from './nature.ts';
  * in another tree. They know only the people that the player sees as well.
  */
 const TONES = [['#e4dfec', '#ffffff'], ['#d9b98c', '#f6ead2'], ['#a9b6cc', '#eef2f8'], ['#2b2735', '#4a4458']] as const, EACH = 6, REST = 60;
-const trunk = (k: number) => new Geo(41 + k).loft([[0, 0, -0.2, 0.05, 0.05], [0, 0, 0, 0.1, 0.11], [0, 0.05, 0.16, 0.085, 0.09], [0, 0.09, 0.25, 0.05, 0.05]], 7, TONES[k][0], TONES[k][1]).cone(0.03, 0.12, 4, k === 3 ? '#6a6676' : '#d8a03c', 0, 0.09, 0.32, [Math.PI / 2, 0, 0]).box(0.13, 0.02, 0.22, TONES[k][0], 0, 0.01, -0.3, [0.12, 0, 0]);
+const trunk = (k: number) => new Pelt(41 + k).loft([[0, 0, -0.2, 0.05, 0.05], [0, 0, 0, 0.1, 0.11], [0, 0.05, 0.16, 0.085, 0.09], [0, 0.09, 0.25, 0.05, 0.05]], 7, TONES[k][0], TONES[k][1]).cone(0.03, 0.12, 4, k === 3 ? '#6a6676' : '#d8a03c', 0, 0.09, 0.32, [Math.PI / 2, 0, 0]).box(0.13, 0.02, 0.22, TONES[k][0], 0, 0.01, -0.3, [0.12, 0, 0]);
 const wing = (k: number, s: number) => { const g = new Geo(44 + k), a = [0, 0, 0.12], b = [0, 0, -0.1], c = [s * 0.24, 0.01, -0.1], d = [s * 0.26, 0.01, 0.1], e = [s * 0.5, 0, -0.08]; for (const f of [0, 1]) { const q = f ? [b, a, d, c] : [a, b, c, d]; if ((s > 0) === !f) g.quad(q[0], q[1], q[2], q[3], TONES[k][f]); else g.quad(q[3], q[2], q[1], q[0], TONES[k][f]); if ((s > 0) === !f) g.tri(d, c, e, TONES[k][0], 0.8); else g.tri(d, e, c, TONES[k][0], 0.8); } return g; };
 /** One bird: `fold` 1 with closed wings on a branch, 0 in the air. */
 export class Bird {

@@ -8,6 +8,7 @@ import { gustAt } from './breeze.ts';
 import { crowd } from './crowd.ts';
 import { Figure, type Task } from './figure.ts';
 import { Geo, U } from './geo.ts';
+import { Pelt } from './pelt.ts';
 import { height } from './terrain.ts';
 
 /*
@@ -39,9 +40,9 @@ export class Extra implements Walker {
   hide() { this.fig.hide(); }
 }
 
-const henBody = (c: string, tail: string) => { const g = new Geo(21); g.loft([[0, 0.34, -0.34, 0.05, 0.1], [0, 0.34, -0.2, 0.16, 0.18], [0, 0.33, 0.02, 0.2, 0.2], [0, 0.38, 0.18, 0.13, 0.17], [0, 0.5, 0.25, 0.08, 0.1]], 8, c, '#f6ecd8'); for (const k of [-1, 0, 1]) g.loft([[k * 0.03, 0.4, -0.28, 0.05, 0.05], [k * 0.08, 0.62, -0.42, 0.04, 0.07], [k * 0.1, 0.72, -0.5, 0.01]], 4, tail); for (const k of [-1, 1]) g.loft([[k * 0.17, 0.38, 0.1, 0.03, 0.08], [k * 0.2, 0.33, -0.08, 0.035, 0.11], [k * 0.16, 0.33, -0.25, 0.01, 0.03]], 5, tail); return g; };
-const henHead = (c: string) => { const g = new Geo(22); g.loft([[0, -0.06, -0.02, 0.07, 0.08], [0, 0.06, 0.01, 0.085, 0.09], [0, 0.14, 0.01, 0.05, 0.06]], 7, c); g.cone(0.03, 0.1, 4, '#e8a53a', 0, 0.05, 0.12, [Math.PI / 2, 0, 0]); for (let i = 0; i < 3; i++) g.ball(0.032, '#d8323c', 0, 0.17 - i * 0.012, 0.05 - i * 0.045, 0); g.ball(0.028, '#d8323c', 0, -0.03, 0.09, 0); for (const k of [-1, 1]) g.ball(0.014, '#17141c', k * 0.07, 0.08, 0.05); return g; };
-const henLeg = () => { const g = new Geo(23); g.cyl(0.014, 0.014, 0.18, 4, '#e0a040', 0, -0.09, 0); g.box(0.09, 0.015, 0.12, '#e0a040', 0, -0.18, 0.03); return g; };
+const henBody = (c: string, tail: string) => { const g = new Pelt(21); g.loft([[0, 0.34, -0.34, 0.05, 0.1], [0, 0.34, -0.2, 0.16, 0.18], [0, 0.33, 0.02, 0.2, 0.2], [0, 0.38, 0.18, 0.13, 0.17], [0, 0.5, 0.25, 0.08, 0.1]], 8, c, '#f6ecd8'); for (const k of [-1, 0, 1]) g.loft([[k * 0.03, 0.4, -0.28, 0.05, 0.05], [k * 0.08, 0.62, -0.42, 0.04, 0.07], [k * 0.1, 0.72, -0.5, 0.01]], 4, tail); for (const k of [-1, 1]) g.loft([[k * 0.17, 0.38, 0.1, 0.03, 0.08], [k * 0.2, 0.33, -0.08, 0.035, 0.11], [k * 0.16, 0.33, -0.25, 0.01, 0.03]], 5, tail); return g; };
+const henHead = (c: string) => { const g = new Pelt(22); g.loft([[0, -0.06, -0.02, 0.07, 0.08], [0, 0.06, 0.01, 0.085, 0.09], [0, 0.14, 0.01, 0.05, 0.06]], 7, c); g.cone(0.03, 0.1, 4, '#e8a53a', 0, 0.05, 0.12, [Math.PI / 2, 0, 0]); for (let i = 0; i < 3; i++) g.ball(0.032, '#d8323c', 0, 0.17 - i * 0.012, 0.05 - i * 0.045, 0); g.ball(0.028, '#d8323c', 0, -0.03, 0.09, 0); for (const k of [-1, 1]) g.ball(0.014, '#17141c', k * 0.07, 0.08, 0.05); return g; };
+const henLeg = () => { const g = new Pelt(23); g.cyl(0.014, 0.014, 0.18, 4, '#e0a040', 0, -0.09, 0); g.box(0.09, 0.015, 0.12, '#e0a040', 0, -0.18, 0.03); return g; };
 /** The parts of a hen, one of three colours. */
 export function henParts(i: number) {
   const white = i % 3 === 1, c1 = white ? '#efe6d4' : i % 3 ? '#b5733a' : '#8a5230', c2 = white ? '#d8ccb4' : '#5a3524', k = `hen${i % 3}`, root = new THREE.Group(), hull = new THREE.Object3D(); part(geo(`${k}b`, () => henBody(c1, c2)), hull);
