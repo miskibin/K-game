@@ -15,7 +15,7 @@ const SOWS: Partial<Record<MapId, { most: number; on: Partial<Record<Biome, Bloo
   eagles: { most: 52, on: { heath: ['heather', 'lupin'], autumn: ['bracken'] } },
   gorge: { most: 40, on: { heath: ['heather', 'heather', 'lupin', 'heather'], autumn: ['bracken'] } },
   cherry: { most: 20, on: { blossom: ['daisy', 'lupin', 'daisy'], heath: ['lupin', 'heather'], meadow: ['flax', 'daisy'] } },
-  fen: { most: 9, on: { swamp: ['papyrus'], heath: ['bracken'] } },
+  fen: { most: 12, on: { swamp: ['papyrus'], heath: ['heather', 'bracken'] } },
   market: { most: 14, on: { heath: ['lupin', 'heather', 'lupin'] } },
   mire: { most: 15, on: { heath: ['heather', 'heather', 'lupin'], autumn: ['bracken'] } },
   wells: { most: 28, on: { meadow: ['papyrus', 'poppy', 'papyrus', 'flax'], heath: ['heather', 'lupin', 'heather'] } },
