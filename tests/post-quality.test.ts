@@ -52,7 +52,7 @@ test('only full Ultra on open maps uses the terrain textures and reuses their mi
   setLandscape(true, qualityAt('high', 0).tier);
   assert.equal(landscape.value, false);
   assert.equal(Boolean(turf.value), false);
-  assert.equal(Boolean(strata.value), false);
+  assert.ok(strata.value, 'rock looks the same at every quality');
   setLandscape(true, full);
   assert.equal(landscape.value, true);
   const texture = turf.value, rock = strata.value;

@@ -68,4 +68,19 @@ export const STRATA_GLSL = /* glsl */ `
                        textureGrad(uStrata, p.xy, dx.xy, dy.xy).r);
     return dot(w, layers) / max(0.001, dot(w, vec3(1.0)));
   }
+  /** The one rock of the open lands, the same at every quality: beds with fine cracks, large faces of different tone, rust in patches. x..z colour, w relief. */
+  vec4 rockOf(vec3 w, vec3 n, vec3 base, float ice) {
+    vec3 p = w * vec3(0.034, 0.045, 0.034); p.y += dot(p.xz, vec2(0.15, -0.23)); vec3 dx = dFdx(p), dy = dFdy(p);
+    float fault = textureGrad(uStrata, p.xz * 0.49, dx.xz * 0.49, dy.xz * 0.49).g - 0.5; p.y += fault * 0.135;
+    float slab = bedrock(p, n, dx, dy), broad = bedrock(p * 0.31 + 0.37, n, dx * 0.31, dy * 0.31);
+    vec3 c = mix(base, vec3(0.205, 0.218, 0.250), ice * 0.8);
+    c = mix(c, c * vec3(1.42, 0.98, 0.66), smoothstep(0.54, 0.76, broad + fault * 0.5) * mix(0.5, 0.26, ice));
+    return vec4(c * max(0.34, 1.06 + (slab - 0.5) * 0.85 + (broad - 0.5) * 0.6 + fault * 0.4), slab * 0.55 + broad * 0.45);
+  }
+  /** Relief of the rock as bumps, gone where a pixel covers too much of it. */
+  vec3 chipped(vec3 n, vec3 eye, float h, float k) {
+    vec3 sx = dFdx(eye), sy = dFdy(eye), a = cross(sy, n), b = cross(n, sx); float det = dot(sx, a);
+    vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); k *= 1.0 - smoothstep(0.08, 0.35, length(sx) + length(sy));
+    return normalize(abs(det) * n - k * g);
+  }
 `;

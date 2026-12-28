@@ -1,4 +1,4 @@
-import { MOUNDS, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, OUTCROPS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, twins as same, type Biome, type MapId } from './map.ts';
+import { MOUNDS, alp, crag, ledges, mound, CASTLES, FIELDS, FORESTS, GRANARIES, H, HAMLETS, HOMES, HOUSES, MAP, OPEN, PACKS, ROADS, OUTCROPS, VILLAGE_R, W, WONDERS, bank, biomeAt, dist, inSite, roadDist, toUV, twins as same, type Biome, type MapId } from './map.ts';
 import type { P } from './types.ts';
 
 /*
@@ -46,9 +46,12 @@ function bake() {
   HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 4, VILLAGE_R[i] + 13)); for (const q of FIELDS) press(q.x, q.z, q.r, q.r + 9); for (const p of HOUSES) press(p.x, p.z, 5, 12); for (const q of ponds()) press(q.x, q.z, q.r + 2, q.r + 10);
   // Tops and ramps made by hand are smooth, so that there is room to build on them.
   for (const m of MOUNDS) for (const q of m.path) { const r = m.ramps.length ? 50 : q.r + 2; press(q.x, q.z, r, r + 12); }
+  // A hill never leans on a cliff: it runs out before the foot, so the rock stands clear.
+  const cliffs: P[] = []; if (OPEN && MOUNDS.length) for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) { const p = { x: i * LV - X, z: j * LV - Z }; if (crag(p) && alp(p) < 0.1) cliffs.push(p); }
+  for (const p of cliffs) press(p.x, p.z, 5, 20);
   // Broad hills need a longer way down to whatever must lie level. Roads simply climb them.
   if (OPEN) {
-    on = broad; for (const c of CASTLES) press(c.x, c.z, 72, 110); for (const p of HOMES) press(p.x, p.z, 15, 45); HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 5, VILLAGE_R[i] + 32)); for (const p of [...HOUSES, ...WONDERS]) press(p.x, p.z, 8, 34);
+    on = broad; for (const p of cliffs) press(p.x, p.z, 9, 44); for (const c of CASTLES) press(c.x, c.z, 72, 110); for (const p of HOMES) press(p.x, p.z, 15, 45); HAMLETS.forEach((p, i) => press(p.x, p.z, VILLAGE_R[i] + 5, VILLAGE_R[i] + 32)); for (const p of [...HOUSES, ...WONDERS]) press(p.x, p.z, 8, 34);
     for (const q of FIELDS) press(q.x, q.z, q.r + 2, q.r + 30); for (const p of OUTCROPS) press(p.x, p.z, 9, 34); for (const q of ponds()) press(q.x, q.z, q.r + 3, q.r + 28); for (const m of MOUNDS) for (const q of m.path) { const r = m.ramps.length ? 62 : q.r + 2; press(q.x, q.z, r, r + 28); }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) broad[j * w + i] *= smooth(3, 28, bank({ x: i * LV - X, z: j * LV - Z }));
   }
@@ -63,7 +66,7 @@ function bake() {
   const out = { w, h, k, broad }; kept.set(MAP, out); return out;
 }
 /** Height of the land itself, without banks, beaches and bridges. */
-export const lift = (x: number, z: number): number => rolling(x, z) + (MOUNDS.length ? mound({ x, z }) : 0);
+export const lift = (x: number, z: number): number => rolling(x, z) + (MOUNDS.length ? ledges({ x, z }) : 0);
 function rolling(x: number, z: number): number {
   const { w, h, k, broad } = kept.get(MAP) ?? bake(), u = Math.max(0, Math.min(w - 1.001, (x + W / 2 + PAD) / LV)), v = Math.max(0, Math.min(h - 1.001, (z + H / 2 + PAD) / LV)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = j * w + i;
   const at = (q: Float32Array) => (q[a] * (1 - f) + q[a + 1] * f) * (1 - g) + (q[a + w] * (1 - f) + q[a + w + 1] * f) * g, much = at(k), wide = at(broad); if (much < 0.01 && wide < 0.01) return 0;

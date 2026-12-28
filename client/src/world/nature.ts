@@ -9,7 +9,7 @@ import { coarse as simple } from './coarse.ts';
 import { clear, plants, sow } from './drifts.ts';
 import { scenes } from './scenes.ts';
 import { depositGeo, depositMat, deposits } from './deposits.ts';
-import { MAP, OPEN, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, OUTCROPS } from '../../../shared/map.ts';
+import { MAP, OPEN, alp, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, OUTCROPS } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -322,7 +322,7 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     const cx = (r() - 0.5) * (W - 10), cz = (r() - 0.5) * (H - 10), l = LAND[biomeAt({ x: cx, z: cz })]; if (r() > l.clumps * few || !free(cx, cz, 2) || !far(cx, cz, 11)) continue;
     for (let k = 0; k < 1 + Math.floor(r() * 4); k++) { const x = cx + (r() - 0.5) * 8, z = cz + (r() - 0.5) * 8; if (free(x, z, 1) && far(x, z, 3.2)) spots.push({ x, z, kind: any(l.trees) }); }
   }
-  for (let i = 0; i < 1150 * AREA; i++) { const x = (r() - 0.5) * (W + 80), z = -H / 2 - 40 + r() * (H + 66); if ((Math.abs(x) > W / 2 - 2 || Math.abs(z) > H / 2 - 2) && shore(x, z) > 7.5 && bank({ x, z }) > 2 && far(x, z, 5) && Math.sin(x * 0.12) + Math.cos(z * 0.15 + x * 0.05) > -0.4) spots.push({ x, z, kind: any(LAND[biomeAt({ x, z })].trees) }); }
+  for (let i = 0; i < 1150 * AREA; i++) { const x = (r() - 0.5) * (W + 80), z = -H / 2 - 40 + r() * (H + 66); if ((Math.abs(x) > W / 2 - 2 || Math.abs(z) > H / 2 - 2) && shore(x, z) > 7.5 && bank({ x, z }) > 2 && alp({ x, z }) < 1.5 && far(x, z, 5) && Math.sin(x * 0.12) + Math.cos(z * 0.15 + x * 0.05) > -0.4) spots.push({ x, z, kind: any(LAND[biomeAt({ x, z })].trees) }); }
   woods.all.push(...spots.map((p) => ({ x: p.x, z: p.z })));
 
   // Some trees of the swamp stand on roots as wide as a hut.

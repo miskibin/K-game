@@ -13,7 +13,7 @@ export function setLandscape(open: boolean, tier: Tier) {
   const enabled = open && tier === 'ultra';
   landscape.value = enabled;
   if (enabled && !turf.value) turf.value = makeTurf();
-  if (enabled && !strata.value) strata.value = makeStrata();
+  if (open && !strata.value) strata.value = makeStrata();
 }
 
 /** Two tileable brush patterns in a single texture. Red holds the grass,

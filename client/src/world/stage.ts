@@ -32,6 +32,7 @@ import { Butterflies, buildDetails } from './details.ts';
 import { Outposts } from './outposts.ts';
 import { NightSources } from './night.ts';
 import { landscape, nightfall, setLandscape } from './turf.ts';
+import { buildCrags } from './crags.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
@@ -100,7 +101,7 @@ export class Stage {
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
     const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
-    this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group); still(terrain); still(n.group);
+    this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group, buildCrags()); still(terrain); still(n.group);
     // In the valley a small fire burns next to every castle, off the road and clear of the trees.
     if (!OPEN) for (const h of HOMES) { let best: P | null = null, bd = 1e9; for (let i = 0; i < 400; i++) { const a = i * 2.4, d = 10.5 + i * 0.03, p = { x: h.x + Math.cos(a) * d, z: h.z + Math.sin(a) * d }; if (d < bd && roomy(p, 3.4) && roadDist(p) > 5 && !n.woods.all.some((q) => dist(q, p) < 4.5)) { best = p; bd = d; } } if (best) s.add(campfire(b, best)); }
     this.lamps = this.stands ? new NightSources(b, this.stands.group, n.wild) : undefined;

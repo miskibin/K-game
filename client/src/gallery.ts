@@ -3,6 +3,7 @@ import { lanternModel } from './world/night.ts';
 import { Drill } from './world/drill.ts';
 /** Every model on one stand, for whoever changes them: `npm run dev`, then /gallery.html. Not part of the build. */
 import { CFG } from '../../shared/config.ts';
+import { BLOCKS, blockGeo, blockMat } from './world/crags.ts';
 import { depositGeo, depositMat } from './world/deposits.ts';
 import { STORES } from '../../shared/types.ts';
 import { Stores } from './world/stores.ts';
@@ -110,6 +111,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   // Animals doing what they are known for, and what lies about on every land.
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
   ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'gorge', 'cherry', 'fen'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [2, 13 + n * 7, 0.42]; }])),
+  crags: () => { const m = blockMat(); for (let i = 0; i < BLOCKS; i++) { const o = mesh(blockGeo(i), (i % 3 - 1) * 7, i < 4 ? 3 : 0, i < 3 ? -4 : 4); o.material = m; } return [0.7, 26, 0.45]; },
   deposits: () => { const m = depositMat(); (['stone', 'iron'] as const).forEach((k, j) => ([0, 1, 2] as const).forEach((i) => { const o = mesh(depositGeo(k, i), (i - 1) * 6, 0, j * 7 - 3.5); o.material = m; })); return [0.9, 24, 0.4]; },
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
   siege: () => { row(['king', 'knight', 'templar', 'thief', 'spear', 'peasant'] as Role[], 2.8, (role, x) => { const f = new Figure(1); f.role = role; f.own = true; f.masked = false; f.mode = 'fight'; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 1.2; f.show(); let t = 0; live.push(f, { root: f.root, update: (dt) => { if ((t -= dt) < 0) { t = 1.3; f.strike('blade', 0.4, true); } } }); }); return [1.6, 23, 0.12]; },
@@ -135,7 +137,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
 let look: [number, number, number] = [2, 14, 0.12], yaw = 0;
 function show(name: string) { for (const q of live) q.hide?.(); live = []; stand.clear(); stand.rotation.y = 0;
   useMap(['castle', 'village', 'snow', 'sand', 'swamp', 'house', 'forts', 'towers', 'trees', 'wonders', 'well'].includes(name) ? 'valley' : 'crown');
-  setLandscape(name === 'lairs', 'ultra');
+  setLandscape(name === 'lairs' || name === 'crags', 'ultra');
   look = VIEWS[name](); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
