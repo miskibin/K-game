@@ -578,15 +578,19 @@ export class Sim {
         if (u.swing <= 0) this.begin(u, t);
         return;
       } else { u.mode = 'walk'; if ((u.repath -= dt) <= 0) this.chase(u, t); }
-    } else if (u.guard && (u.repath -= dt) <= 0) {
-      const k = this.king(u.side), [f, r] = SLOTS[1 + (u.id % 6)], p = { x: k.x + r * 1.3, z: k.z + f * 1.3 }; u.repath = 0.5;
-      if (dist(u, p) > 2.2) this.go(u, p);
-    }
+    } else this.attend(u, dt);
     const moved = this.walk(u, CFG.speed * dt * (this.blessed(u.side, 'swift') ? CFG.boon.speed : 1)); const held = this.held(u); if (u.goal && !u.path.length && !u.target && !held) { u.goal = null; if (u.directMove) u.directMove = false; }
     if (u.build && !u.target) this.construct(u, dt); else if (u.site !== null && !u.target) this.gather(u, dt);
     if (moved > 0) { u.still = 0; this.walked(u, moved); }
     else u.still += dt;
     if (!u.path.length && u.mode === 'walk' && !u.target && !held) u.mode = 'idle';
+  }
+
+  /** A bodyguard keeps by his king. */
+  protected attend(u: Unit, dt: number) {
+    if (!u.guard || (u.repath -= dt) > 0) return;
+    const k = this.king(u.side), [f, r] = SLOTS[1 + (u.id % 6)], p = { x: k.x + r * 1.3, z: k.z + f * 1.3 }; u.repath = 0.5;
+    if (dist(u, p) > 2.2) this.go(u, p);
   }
 
   /** Follows a moving target. Only a few people a step may look for a way around; the rest keep walking and ask again. */

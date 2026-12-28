@@ -607,14 +607,29 @@ export class Siege extends Sim {
     if (!group.length) return;
     const a = Math.atan2(center.x-group[0].x,center.z-group[0].z), sin = Math.sin(a), cos = Math.cos(a);
     const slots = ranks(group,a);
+    for (const u of group) { this.duties.delete(u); this.drop(u); this.routes.delete(u); u.stance = undefined; }
+    // Whoever comes later, down from a wall for example, takes a place that is still free.
+    const taken: P[] = [];
+    if (!leader) for (const [u,q] of this.duties) if (u.side === side && !q.leader && dist(q.center,center) < 1) taken.push({x:q.center.x+q.offset.x,z:q.center.z+q.offset.z});
     group.forEach((u,i) => {
-      this.drop(u);
-      this.routes.delete(u);
-      u.stance = undefined;
       const [f,r] = slots[i], k = Math.min(1,S.defence.follow/(Math.hypot(f,r)||1));
-      const offset = {x:k*(sin*f+cos*r), z:k*(cos*f-sin*r)};
+      let offset = {x:k*(sin*f+cos*r), z:k*(cos*f-sin*r)};
+      if (!leader) {
+        const p = this.vacant(u,{x:center.x+offset.x,z:center.z+offset.z},taken);
+        taken.push(p); offset = {x:p.x-center.x,z:p.z-center.z};
+      }
       this.duties.set(u,{center,leader,offset});
     });
+  }
+  /** The closest place to stand around `p` that is neither built over nor somebody's already. */
+  private vacant(u: Unit, p: P, taken: readonly P[]): P {
+    for (let r = 0; r < 14; r += 1) for (let k = 0; k < (r ? 12 : 1); k++) {
+      const q = {x:p.x+Math.cos(k*0.5236)*r,z:p.z+Math.sin(k*0.5236)*r};
+      // Leave a little room to the wall as well, or the crowd pushes him into it.
+      if ([[0,0],[0.8,0],[-0.8,0],[0,0.8],[0,-0.8]].some(([x,z]) => this.shut(u,{x:q.x+x,z:q.z+z})) || taken.some(t => dist(t,q) < 1.6)) continue;
+      return q;
+    }
+    return p;
   }
 
   private onDuty(u: Unit, prey: Unit[]) {
@@ -626,8 +641,8 @@ export class Siege extends Sim {
       this.drop(u);
       return false;
     }
-    const radius = leader ? S.defence.follow : S.defence.radius;
-    if (u.target && dist(center,u.target) <= radius && dist(center,u) <= radius+2) return true;
+    const radius = leader ? S.defence.follow : S.defence.radius, far = radius+S.defence.after;
+    if (u.target && dist(center,u.target) <= far && dist(center,u) <= far) return true;
     if (u.target) { this.drop(u); duty.last = undefined; }
     if (dist(u,center) <= radius+2) {
       const t = this.pickFoe(u,prey.filter(q => isFighter(q.role) && dist(center,q)<=radius),radius*2);
@@ -637,13 +652,45 @@ export class Siege extends Sim {
         return true;
       }
     }
-    const slot = {x:center.x+offset.x,z:center.z+offset.z};
+    if (leader) return true; // see `attend`
+    let slot = {x:center.x+offset.x,z:center.z+offset.z};
     if (dist(u,slot)>2.5 && (!last || dist(last,slot)>2 || !u.path.length && this.n%CFG.tick<3)) {
+      // Somebody has built there since.
+      if (this.shut(u,slot)) { slot = this.vacant(u,slot,[]); duty.offset = {x:slot.x-center.x,z:slot.z-center.z}; }
       this.go(u,slot);
       duty.last = slot;
     }
     return true;
   }
+  /** Whom somebody walks beside, his king or whoever he escorts. */
+  private charge(u: Unit): Unit | undefined { return u.guard ? this.king(u.side) : this.duties.size ? this.duties.get(u)?.leader : undefined; }
+  /** The bodyguards of each leader, counted once a step. */
+  private suites = { n: -1, by: new Map<Unit, Unit[]>() };
+  private suite(leader: Unit) {
+    const q = this.suites;
+    if (q.n !== this.n) { q.n = this.n; q.by.clear(); for (const u of this.units) { const k = u.alive && u.folk < 0 && !this.climbs.has(u) ? this.charge(u) : undefined; if (k) { const all = q.by.get(k); if (all) all.push(u); else q.by.set(k, [u]); } } }
+    return q.by.get(leader) ?? [];
+  }
+  /**
+   * Bodyguards stand in rings, everybody in a place of his own. While their leader walks they aim ahead of him:
+   * following the spot where he has just been, they would arrive and set off again twice a second.
+   */
+  protected override attend(u: Unit, dt: number) {
+    const leader = this.charge(u); if (!leader || (u.repath -= dt) > 0) return;
+    const D = S.defence, near = D.ring + (leader.role === 'catapult' || leader.role === 'ram' ? 1.6 : 0); u.repath = 0.3;
+    let i = this.suite(leader).indexOf(u), r = near, room = Math.floor(Math.PI * 2 * r / D.elbow); if (i < 0) i = u.id % room;
+    while (i >= room) { i -= room; r += D.rings; room = Math.floor(Math.PI * 2 * r / D.elbow); }
+    const a = i / room * Math.PI * 2 + r, way = leader.path[0], d = way ? dist(leader, way) : 0, ahead = d > 0.5 ? CFG.speed * this.stride(leader) * 0.5 + 1.2 : 0;
+    const from = ahead ? { x: leader.x + (way.x - leader.x) / d * ahead, z: leader.z + (way.z - leader.z) / d * ahead } : leader, bit = this.bit(u);
+    // Between walls the ring closes up.
+    let p: P | null = null; for (const k of [1, 0.7, 0.45]) { const q = { x: from.x + Math.cos(a) * r * k, z: from.z + Math.sin(a) * r * k }; if (!this.shut(u, q) && clear(leader, q, this.fence, bit)) { p = q; break; } }
+    if (!p) { if (dist(u, leader) < r + 2) { if (!ahead) u.path = []; return; } p = leader; }
+    // Whoever has arrived is not sent off again for a shove.
+    if (ahead || dist(u, p) > (u.path.length ? 0.7 : 1.7)) { const end = u.path[u.path.length - 1]; if (!end || dist(end, p) > 0.4) this.go(u, p); }
+  }
+  /** Where those who hold their place were told to stand. They come back exactly there, or every rival would lure them a step farther. */
+  private anchors = new Map<Unit, P>();
+  protected override drop(u: Unit) { this.anchors.delete(u); super.drop(u); }
 
   override order(side: Side, o: Order) {
     if (this.over || this.out[side]) return;
@@ -660,10 +707,23 @@ export class Siege extends Sim {
     }
     if (o.t === 'defend' || o.t === 'escort') {
       this.lastMarch.delete(side);
+      // Those on a wall come down first and take their place then.
+      const ids = o.ids; [...this.climbs.keys()].filter((u) => u.side === side && ids.includes(u.id) && isFighter(u.role)).forEach((u, i) => this.descend(u, o, i));
       return this.station(side,o);
     }
     if (this.duties.size && 'ids' in o && (o.t === 'guard' || o.t === 'stop' || o.t === 'stance' || (o.t === 'move' && this.inside(o)))) for (const u of this.mine(side,o.ids)) {
       if (this.duties.delete(u) && o.t === 'stance') this.drop(u);
+    }
+    // Soldiers do what they were told last: a new way to behave ends the guard, and the guard ends it.
+    if (o.t === 'stance' && o.stance) for (const u of this.mine(side,o.ids)) if (u.guard) this.drop(u);
+    if (o.t === 'guard') for (const u of this.mine(side,o.ids)) u.stance = undefined;
+    // A king who sets off with his guards in the same selection keeps them: they walk around him anyway.
+    if (o.t === 'move' && !o.formation) {
+      const all = this.mine(side,o.ids);
+      if (all.some(u => u.role === 'king')) {
+        const suite = new Set(all.filter(u => u.guard && !this.climbs.has(u)));
+        if (suite.size) { for (const u of suite) { this.drop(u); u.guard = true; } o = {...o, ids: all.filter(u => !suite.has(u)).map(u => u.id)}; }
+      }
     }
     if (o.t === 'unqueue') return this.cancelRecruit(side,o.id);
     if (o.t === 'undo') return this.undo(side);
@@ -716,7 +776,7 @@ export class Siege extends Sim {
     if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) {
       if (u.haltUntil) u.haltUntil = 0;
       if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target) this.calm(u);
-      u.stance = o.stance ?? undefined;
+      u.stance = o.stance ?? undefined; this.anchors.delete(u);
     } return; }
     if (o.t === 'attack') {
       // Validate before cancelling a route or sending anyone down from a wall.
@@ -841,7 +901,7 @@ export class Siege extends Sim {
     if (this.routes.get(u)?.patrol && !this.mood(u)) return true;
     return this.mood(u) === 'fury' && !this.homeward(u.side, u.goal);
   }
-  protected override minds(u: Unit, by: Unit) { return !u.directMove && !this.halted(u) && u.role !== 'medic' && (this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by)); }
+  protected override minds(u: Unit, by: Unit) { const q = this.duties.get(u); if (q && dist(q.center, by) > (q.leader ? S.defence.follow : S.defence.radius) + S.defence.after) return false; return !u.directMove && !this.halted(u) && u.role !== 'medic' && (this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by)); }
   // ---------- who goes at whom ----------
   /** Blades and bows at each target. Counted afresh with every look around and kept up to date in between. */
   private onto = new Map<Unit, { blades: Unit[]; bows: number }>();
@@ -880,7 +940,8 @@ export class Siege extends Sim {
     }
   }
   private prey(side: Side) { return this.units.filter((f) => f.alive && !this.friend(f.side, side) && !QUIET.has(f.role)); }
-  private engage(u: Unit, t: Unit, post = true) { u.target = t; u.auto = true; if (post) u.post = { x: u.x, z: u.z }; u.repath = 0; this.join(u, t); }
+  private engage(u: Unit, t: Unit, post = true) { u.target = t; u.auto = true; if (post) u.post = this.mood(u) === 'hold' ? this.anchor(u) : { x: u.x, z: u.z }; u.repath = 0; this.join(u, t); }
+  private anchor(u: Unit): P { let p = this.anchors.get(u); if (!p) this.anchors.set(u, (p = { x: u.x, z: u.z })); return { ...p }; }
   /** Whom somebody goes at unasked: the closest rival who still has room around him. `range` overrides how far he looks; workers are no reason to go farther or to leave the way back. */
   private pickFoe(u: Unit, prey: readonly Unit[], range?: number, busy = range !== undefined): Unit | null {
     const mood = this.mood(u), fury = mood === 'fury', bow = SHOOTS.has(u.role), t = this.temper(u), king = u.guard ? this.king(u.side) : null, shot = CFG.reach[u.role];
@@ -929,6 +990,7 @@ export class Siege extends Sim {
     const post = u.post, next = u.after?.alive || !isFighter(u.role) || u.guard || u.build || u.site !== null || this.climbs.has(u) || (u.goal && !this.eager(u)) || !(u.target && !u.target.alive) ? null : this.pickFoe(u, this.prey(u.side), undefined, true);
     if (next && (!u.auto || !post || !this.strays(u, next, dist(u, post)))) { this.engage(u, next, !u.auto || !post); u.path = []; u.mode = 'walk'; return; }
     super.calm(u);
+    const own = this.mood(u) === 'hold' && !u.target && !u.goal && !this.climbs.has(u) ? this.anchors.get(u) : undefined; if (own && !u.path.length && dist(u, own) > 0.8) this.go(u, own);
   }
   /** A rival at arm's length is not left alone because the own place is far. */
   protected override strays(u: Unit, t: Unit, d: number) { const { leash } = this.temper(u); if (t.role === 'peasant' && this.mood(u) !== 'fury' && !u.guard) return d > Math.min(leash, S.fray.hunt); return d > leash && (this.mood(u) === 'hold' || u.guard || BUILT.has(t.role) || d > leash * S.fray.far || dist(u, t) > S.fray.near); }
@@ -993,17 +1055,20 @@ export class Siege extends Sim {
       this.shelter.set(u, { x: u.x + (x / d) * 6, z: u.z + (z / d) * 6 });
     }
   }
-  private stride(u: Unit) {
+  private stride(u: Unit): number {
     const slowed = u.struckAt !== undefined && this.n - u.struckAt <= S.stagger.seconds * CFG.tick;
     const village = u.folk >= 0 && u.folk !== TOWN ? HOUSE_OF[u.folk] : -1;
     const cart = u.load && this.owners[village] === u.side && this.completed(village, 'stable');
+    // Bodyguards keep the pace of whoever they walk with, and hurry when they fall behind.
+    const lord = u.target ? undefined : this.charge(u), late = lord && dist(u,lord) > S.defence.follow ? S.defence.hurry : 1;
+    if (lord && lord !== u && late === 1 && lord.path.length && lord.role !== 'peasant' && !this.charge(lord)) return Math.min(S.pace[u.role] ?? 1, this.stride(lord));
     let road=1;
     if(u.folk>=0 && u.side!==WILD) for(const r of this.roads[u.side]) {
       if(distanceToRoad(u,r)>L.width) continue;
       road=r.paved ? L.paved : L.dirt;
       if(r.paved) break;
     }
-    return road * (cart ? S.village.transport : this.wagon(u) ? L.wagon : 1) * (S.pace[u.role] ?? 1) * (slowed ? S.stagger.pace : 1);
+    return road * late * (cart ? S.village.transport : this.wagon(u) ? L.wagon : 1) * (S.pace[u.role] ?? 1) * (slowed ? S.stagger.pace : 1);
   }
   /** Keep pace through a swing against a retreating soldier. Stopping for the
    * wind-up alone lets an equally fast target escape before the first hit. */
@@ -1027,7 +1092,7 @@ export class Siege extends Sim {
   private fuses: { at: number; p: P; side: Side }[] = [];
   protected override kill(u: Unit) {
     if (u.alive && u.built >= 1 && u.hp <= 0) this.markLoss(u);
-    this.duties.delete(u); this.records.delete(u); this.backAt.delete(u); this.routes.delete(u); this.fires.delete(u); this.care.delete(u);
+    this.duties.delete(u); this.anchors.delete(u); this.records.delete(u); this.backAt.delete(u); this.routes.delete(u); this.fires.delete(u); this.care.delete(u);
     if (u.role === 'barracks' && !this.works(u.side).some(q => q !== u && q.role === 'barracks' && q.built >= 1)) this.rallies.delete(u.side);
     if (u.role === 'bomber' && u.alive) this.fuses.push({ at: this.time + S.bomb.fuse, p: { x: u.x, z: u.z }, side: u.side }); super.kill(u); }
   // One short burn per ignition. Further hits never stack or refresh its duration.

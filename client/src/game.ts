@@ -1426,7 +1426,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** One-click orders for everyone selected. */
   quick(what: 'defend' | 'fury' | 'hold' | 'food' | 'wood' | 'guard' | 'crown' | Place) {
     if (what === 'defend') {
-      if (!this.siege || !this.snap?.units.some(u => this.selected.has(u.id) && FIGHTERS.includes(u.role) && !u.high)) return;
+      const men = this.siege ? this.snap?.units.filter(u => this.selected.has(u.id) && FIGHTERS.includes(u.role)) ?? [] : []; if (!men.length) return;
+      // The same button again lets them go, like the other ways to behave.
+      if (!this.defending && men.every(u => u.duty)) { this.send({ t: 'stop', ids: men.map(u => u.id) }); this.sfx.order(); this.hud.toast(tr('Koniec pilnowania: walczą blisko i wracają')); return; }
       this.defending = !this.defending;
       if (this.defending) { this.setPlacing(null); this.hud.toast(tr('Kliknij środek obrony · Esc anuluje')); }
       return;
@@ -1456,7 +1458,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
     if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === what ? null : what); return; }
     if (what === 'crown') { const u = us.find((q) => q.role !== 'king' && !q.crown); if (!u) return; if (this.snap!.stock.wood < CFG.crownCost) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.send({ t: 'crown', id: u.id }); this.sfx.trick(); return; }
-    if (what === 'guard') { const ids = us.filter((u) => u.role !== 'king').map((u) => u.id); if (ids.length) { this.send({ t: 'guard', ids }); this.sfx.order(); } return; }
+    if (what === 'guard') {
+      const men = us.filter((u) => u.role !== 'king'), ids = men.map((u) => u.id); if (!ids.length) return;
+      const off = this.siege && men.every((u) => u.guard); this.send({ t: off ? 'stop' : 'guard', ids }); this.sfx.order();
+      if (this.siege) this.hud.toast(off ? tr('Koniec pilnowania: walczą blisko i wracają') : this.queen ? tr('Idą za królową i jej bronią') : tr('Idą za królem i go bronią')); return;
+    }
     const i = SITES.map((q, k) => ({ q, k })).filter(({ q, k }) => (what === 'food') === (k < FIELDS.length) && !q.rich).sort((a, b) => dist(a.q, us[0]) - dist(b.q, us[0]))[0].k;
     this.send({ t: 'gather', ids: us.map((u) => u.id), site: i }); this.stage.fx.pulse(SITES[i].x, SITES[i].z, 2, SITES[i].r + 1, 0.6, '#ffd35c'); this.sfx.order();
   }

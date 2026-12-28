@@ -91,3 +91,44 @@ test('a breach draws idle reserves without recalling the soldiers ordered to hol
   assert.ok(dist(idle,wall)<16);
   assert.equal(fixed.mode,'idle');
 });
+
+const guards=(s:Siege,n:number,at={x:-60,z:-60})=>Array.from({length:n},(_,i)=>s.add(0,i%3===2?'archer':'knight',{x:at.x-10+i%6*2,z:at.z+6+Math.floor(i/6)*2}));
+
+test('bodyguards stand still around a standing king, each in a place of his own, and keep walking while he walks',()=>{
+  const s=new Siege(7,['king']), k=s.king(0); Object.assign(k,{x:-60,z:-60,path:[]});
+  const us=guards(s,10), ids=us.map(u=>u.id);
+  s.order(0,{t:'guard',ids}); run(s,8);
+  const at=us.map(u=>({x:u.x,z:u.z})); run(s,4);
+  us.forEach((u,i)=>{ assert.ok(dist(u,at[i])<0.5); for(const q of us) assert.ok(q===u || dist(q,u)>1); assert.ok(dist(u,k)<6.5); });
+  s.order(0,{t:'move',ids:[k.id],x:40,z:-60});
+  let stops=0; run(s,1); const was=us.map(u=>u.mode);
+  for(let i=0;i<8*CFG.tick;i++) { s.step(); us.forEach((u,j)=>{ if(u.mode!==was[j]) { if(u.mode==='idle') stops++; was[j]=u.mode; } }); }
+  assert.ok(k.path.length>0 && stops<=2, `${stops} stops`);
+  assert.ok(us.every(u=>dist(u,k)<9));
+});
+
+test('the last order to guard, hold or defend counts, and a march with the king keeps his guards',()=>{
+  const s=new Siege(7,['king']), k=s.king(0), [u]=guards(s,1), ids=[u.id];
+  const state=()=>{ const q=s.view(0).units.find(v=>v.id===u.id)!; return [q.guard,q.stance,!!q.duty]; };
+  s.order(0,{t:'stance',ids,stance:'hold'}); s.order(0,{t:'guard',ids}); assert.deepEqual(state(),[true,undefined,false]);
+  s.order(0,{t:'stance',ids,stance:'hold'}); assert.deepEqual(state(),[false,'hold',false]);
+  s.order(0,{t:'guard',ids}); s.order(0,{t:'defend',ids,x:-60,z:-60}); assert.deepEqual(state(),[false,undefined,true]);
+  s.order(0,{t:'guard',ids}); s.order(0,{t:'move',ids:[k.id,u.id],x:-40,z:-60}); assert.deepEqual(state(),[true,undefined,false]); assert.ok(k.path.length);
+  s.order(0,{t:'move',ids,x:-40,z:-60}); assert.deepEqual(state(),[false,undefined,false]);
+});
+
+test('whoever holds his position comes back exactly there after every rival',()=>{
+  const s=new Siege(7,['king']), at={x:-60,z:-60}, u=s.add(0,'knight',at);
+  s.order(0,{t:'stance',ids:[u.id],stance:'hold'});
+  for(let i=0;i<4;i++) { const f=s.add(1,'peasant',{x:u.x+4,z:u.z+1}); f.hp=1; run(s,4); assert.ok(!f.alive && dist(u,at)<1, `${dist(u,at)}`); }
+});
+
+test('an area is defended beside a house without treading on the spot, and from a wall people come down for it',()=>{
+  const s=new Siege(7,['king']), c={x:CASTLES[0].x+22,z:CASTLES[0].z+22}, b=s.add(0,'barracks',c); b.built=1;
+  const us=guards(s,12,{x:c.x,z:c.z+12}); s.order(0,{t:'defend',ids:us.map(u=>u.id),x:c.x,z:c.z-5}); run(s,14);
+  const at=us.map(u=>({x:u.x,z:u.z})); run(s,5); us.forEach((u,i)=>assert.ok(dist(u,at[i])<0.8,`${dist(u,at[i])}`));
+  const wall=s.add(0,'wall',{x:-60,z:-60}); wall.built=1; const a=s.add(0,'archer',{x:-60,z:-57});
+  s.order(0,{t:'man',ids:[a.id],id:wall.id}); run(s,6); assert.ok(s.view(0).units.find(q=>q.id===a.id)!.high);
+  s.order(0,{t:'defend',ids:[a.id],x:-50,z:-50}); run(s,8);
+  const q=s.view(0).units.find(v=>v.id===a.id)!; assert.ok(!q.high && q.duty && dist(a,{x:-50,z:-50})<3);
+});
