@@ -60,3 +60,18 @@ test('diplomatic messages are checked', () => {
   const p = (o: object) => parse(JSON.stringify({ m: 'order', o })); assert.deepEqual(p({ t: 'offer', to: 1, give: { wood: 5, stone: 0 }, want: {} }), { m: 'order', o: { t: 'offer', to: 1, give: { wood: 5 }, want: {} } });
   for (const bad of [{ t: 'offer', to: 1, give: { wood: -5 }, want: {} }, { t: 'offer', to: 1, give: { wood: 1.5 }, want: {} }, { t: 'offer', to: 1, give: {}, want: {} }, { t: 'offer', to: 9, give: { wood: 5 }, want: {} }, { t: 'pact', to: -1 }, { t: 'answer', id: 'x', yes: true }]) assert.equal(p(bad), null, JSON.stringify(bad)); assert.deepEqual(p({ t: 'betray' }), { m: 'order', o: { t: 'betray' } });
 });
+
+test('a pact clears the chase path and a former enemy saved behind a temporary target', () => {
+  const s = world(), at = {x:-60,z:-60};
+  const u = s.add(0,'knight',at), ally = s.add(1,'knight',{x:-52,z:-60});
+  const other = s.add(0,'spear',{x:-60,z:-64}), wall = s.add(2,'wall',{x:-56,z:-64});
+  u.target = ally; u.mode = 'walk'; u.path = [{x:ally.x,z:ally.z}];
+  other.target = wall; other.after = ally;
+  s.order(1,{t:'pact',to:0});
+  s.order(0,{t:'answer',id:offer(s,0).id,yes:true});
+  assert.ok(s.friend(0,1));
+  assert.equal(u.target,null);
+  assert.equal(u.path.length,0);
+  assert.equal(other.target,wall);
+  assert.equal(other.after,null);
+});

@@ -10,7 +10,11 @@ import { Packer } from '../shared/wire.ts';
  * fight and once marching across it. Times are for one step of the rules, of which there are `CFG.tick` in a second.
  */
 const sizes = process.argv.slice(2).map(Number).filter(Boolean);
-const line = (name: string, a: number[]) => { const s = a.slice().sort((x, y) => x - y); console.log(`  ${name.padEnd(28)} średnio ${(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)} ms, p99 ${s[Math.floor(s.length * 0.99)].toFixed(2)}, max ${s.at(-1)!.toFixed(2)}`); };
+const line = (name: string, a: number[]) => {
+  const s = a.slice().sort((x, y) => x - y);
+  const at = (p: number) => s[Math.ceil(s.length * p) - 1].toFixed(2);
+  console.log(`  ${name.padEnd(28)} średnio ${(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)} ms, p50 ${at(.5)}, p95 ${at(.95)}, p99 ${at(.99)}, max ${at(1)}`);
+};
 function run(n: number, scene: 'bitwa' | 'marsz', quiet = false) {
   const s = new Siege(7, ['king'], ['even', 'even', 'even', 'even'], [0, 1, 2, 3]), ids: number[][] = [[], [], [], []], roles: Role[] = ['knight', 'archer', 'knight', 'bomber'], packs = ids.map(() => new Packer()), steps: number[] = [], sent: number[] = [], orders: number[] = []; let bytes = 0;
   for (let i = 0; i < n; i++) { const q = i % 4, k = i >> 2, h = M.HOMES[q], m = scene === 'bitwa' ? 0.09 : 0.8; ids[q].push(s.add(q as Side, roles[k % 4], { x: h.x * m + (k % 10) * 2 - 10, z: h.z * m + Math.floor(k / 10) * 2 - 10 }).id); }
@@ -23,6 +27,10 @@ function run(n: number, scene: 'bitwa' | 'marsz', quiet = false) {
     for (let q = 0; q < 4; q++) { const size = JSON.stringify(packs[q].pack({ m: 'snap', s: s.view(q as Side) })).length; if (i >= 100) bytes += size; }
     if (i >= 100) { steps.push(a); sent.push(performance.now() - t); }
   }
-  if (quiet) return; console.log(`${scene}, ${n} żołnierzy (krok trwa ${1000 / CFG.tick} ms)`); line('zasady', steps); line('widoki czterech graczy', sent); if (orders.length) line('rozkaz marszu', orders); console.log(`  wiadomość: ${(bytes / 1600 / 1024).toFixed(1)} KB przed kompresją`);
+  if (quiet) return;
+  console.log(`${scene}, ${n} żołnierzy (krok trwa ${1000 / CFG.tick} ms)`); line('zasady', steps); line('widoki czterech graczy', sent);
+  // Sum matching steps before taking percentiles. The slowest view and step need not coincide.
+  line('zasady i widoki łącznie', steps.map((ms, i) => ms + sent[i]));
+  if (orders.length) line('rozkaz marszu', orders); console.log(`  wiadomość: ${(bytes / 1600 / 1024).toFixed(1)} KB przed kompresją`);
 }
 run(100, 'bitwa', true); run(100, 'marsz', true); for (const n of sizes.length ? sizes : [200, 400, 800]) for (const scene of ['bitwa', 'marsz'] as const) run(n, scene);

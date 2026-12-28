@@ -10,7 +10,7 @@ import { deficitRow, price, showDeficit } from './forge.ts';
 
 const c = CFG.siege.civic;
 const names = [tr('Gród'), tr('Warownia'), tr('Cytadela')];
-const unlocks = [tr('Chmiel, browar, karczma, targ i husaria'), tr('Templariusze, katapulty i najwyższe baszty')];
+const unlocks = [tr('Husaria, płatnerz, machinownia, chmielnik, browar, karczma i targ'), tr('Templariusze, katapulty i najwyższe baszty')];
 const labels = {
   tax: [tr('Brak'), tr('Zwykłe'), tr('Wysokie')],
   ration: [tr('Głodowe'), tr('Zwykłe'), tr('Obfite')],

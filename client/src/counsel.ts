@@ -1,10 +1,11 @@
 import { CFG } from '../../shared/config.ts';
 import { CASTLES, HAMLETS, NEAR_WOOD, ORES, ROCKS, SITES, dist } from '../../shared/map.ts';
 import { blocked } from '../../shared/path.ts';
-import { crowded, enlist, half, isWall, priceOf } from '../../shared/siege.ts';
+import { crowded, enlist, half, isWall, populationCap, priceOf } from '../../shared/siege.ts';
 import type { Buyable, P, Side, Snapshot, TowerView } from '../../shared/types.ts';
 import type { Advice } from './game.ts';
 import { tr } from './lang.ts';
+import { availableSoldier } from './recruitment.ts';
 import { DENIED, GOODS } from './text.ts';
 
 type Build = keyof typeof CFG.siege.cost;
@@ -38,10 +39,21 @@ function closed(home: P, own: readonly TowerView[]) {
   if (key !== ring.key) ring = { key, shut: enclosed(home, own) }; return ring.shut;
 }
 
+/** Shared by the barracks and the advisor. A full roster of workers does not imply full housing. */
+export function recruitmentHint(s: Snapshot) {
+  if (s.people < s.limit) return !s.stock.food && !s.stock.apples
+    ? tr('Brak wolnych ludzi. Uzupełnij zapas jedzenia')
+    : tr('Brak wolnych ludzi. Nowi przychodzą sami');
+  if (s.limit >= populationCap(s.out)) return DENIED.spent;
+  if (s.towers.some(t => t.side === s.side && t.kind === 'cottage' && (t.built < 1 || t.up)))
+    return tr('Brak wolnych ludzi. Powstają nowe miejsca');
+  return DENIED.hands;
+}
+
 /** The next step of a stronghold while nothing urgent happens. `friend` tells allies, `foe` is the closest rival castle. */
 export function plan(s: Snapshot, friend: (side: Side) => boolean, foe: P): Advice {
   const home = CASTLES[s.side], own = s.towers.filter((t) => t.side === s.side), all = (k: string) => own.filter((t) => t.kind === k), has = (k: string) => all(k).length, rising = (k: string) => own.some((t) => t.kind === k && t.built < 1);
-  const troops = s.units.filter((u) => SOLDIERS.includes(u.role)), idle = troops.filter((u) => !u.guard).map((u) => u.id), queued = (r?: string) => s.queue.filter((q) => (r ? q.role === r : SOLDIERS.includes(q.role))).length;
+  const troops = s.units.filter((u) => SOLDIERS.includes(u.role)), idle = troops.filter(availableSoldier).map((u) => u.id), queued = (r?: string) => s.queue.filter((q) => (r ? q.role === r : SOLDIERS.includes(q.role))).length;
   const missing = (cost: Partial<Record<string, number>>) => { for (const [k, v] of Object.entries(cost)) { const n = Math.ceil(v! - (s.stock[k as 'wood'] ?? 0)); if (n > 0) return tr('Brakuje: {what} {n}', { what: GOODS[k as 'wood'][0].toLowerCase(), n }); } return undefined; };
   const needs = (k: Build) => missing(priceOf(k, has(k))), rich = (k: Build) => !needs(k) && has(k) < S.max[k];
   const build = (icon: Build & Advice['icon'], text: string, at: P | null = home): Advice => ({ icon, text, at, why: needs(icon) });
@@ -77,7 +89,7 @@ export function plan(s: Snapshot, friend: (side: Side) => boolean, foe: P): Advi
   const force = troops.length + queued();
   /** Which soldier can be hired, or what stands in the way of the cheapest one. */
   const hire = (icon: 'knight' | 'archer' | 'ram', text: string, roles: Buyable[]): Advice => {
-    const bar = all('barracks').every((t) => t.built < 1) ? DENIED.barracks : !s.free ? (packed ? DENIED.spent : tr('Brak wolnych ludzi. Nowi przychodzą sami')) : roles.some((r) => !missing(enlist(r, s.stock).cost)) ? undefined : missing(enlist(roles[0], s.stock).cost);
+    const bar = all('barracks').every((t) => t.built < 1) ? DENIED.barracks : !s.free ? recruitmentHint(s) : roles.some((r) => !missing(enlist(r, s.stock).cost)) ? undefined : missing(enlist(roles[0], s.stock).cost);
     return { icon, text, at: null, why: bar };
   };
   if (force < 12) return hire('knight', tr('Najmij żołnierzy ({n} z 12)', { n: force }), ['spear', 'knight', 'archer', 'bomber']);
@@ -86,8 +98,16 @@ export function plan(s: Snapshot, friend: (side: Side) => boolean, foe: P): Advi
   if (!has('playground') && rich('playground')) return build('playground', tr('Postaw plac zabaw (/)'));
   if (has('wall') > 6 && !s.units.some((u) => u.role === 'archer') && !queued('archer')) return hire('archer', tr('Najmij łuczników na mury'), ['archer']);
   if (!s.units.some((u) => u.role === 'ram') && !queued('ram')) return hire('ram', tr('Zbuduj taran'), ['ram']);
-  const host = s.units.filter((u) => u.role === 'ram' || (!u.high && !u.guard && SOLDIERS.includes(u.role)));
-  // The army is there already: now it is about the ruler.
-  if (host.filter((u) => dist(u, foe) < 60).length > host.length / 2) return { icon: 'king', text: tr('Pokonaj wrogiego władcę'), at: foe };
-  return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: foe, pick: host.map((u) => u.id) };
+  if (!idle.length) return { icon: 'king', text: tr('Pokonaj wrogiego władcę'), at: foe };
+  // Count the whole attacking force, but only select those without orders.
+  let host = 0, arrived = 0;
+  for (const u of s.units) {
+    if (u.role === 'ram') {
+      if (!u.guard && u.mode === 'idle' && !u.aim && !u.route?.length) idle.push(u.id);
+    } else if (u.high || u.guard || !SOLDIERS.includes(u.role)) continue;
+    host++;
+    if (dist(u, foe) < 60) arrived++;
+  }
+  if (arrived > host / 2) return { icon: 'king', text: tr('Pokonaj wrogiego władcę'), at: foe };
+  return { icon: 'fight', text: tr('Szturmuj wrogi zamek'), at: foe, pick: idle };
 }

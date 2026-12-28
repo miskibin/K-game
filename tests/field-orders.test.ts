@@ -132,3 +132,61 @@ test('an area is defended beside a house without treading on the spot, and from 
   s.order(0,{t:'defend',ids:[a.id],x:-50,z:-50}); run(s,8);
   const q=s.view(0).units.find(v=>v.id===a.id)!; assert.ok(!q.high && q.duty && dist(a,{x:-50,z:-50})<3);
 });
+
+test('an order to man a wall only cancels the patrols of soldiers who get a place', () => {
+  const s = new Siege(7, ['king']), point = {x:-60,z:-60};
+  const wall = s.add(0, 'wall', point);
+  const men = (['rider','archer','archer','knight'] as const).map((role,i) =>
+    s.add(0,role,{x:-62+i*2,z:-54}));
+  const ids = men.map(u=>u.id);
+  const patrols = () => s.view(0).units.filter(u=>u.patrol).map(u=>u.id);
+  s.order(0,{t:'patrol',ids,x:-60,z:-30});
+  s.order(0,{t:'man',ids,id:wall.id+100});
+  assert.deepEqual(patrols(),ids);
+  s.order(0,{t:'man',ids,id:wall.id});
+  run(s,5);
+  assert.deepEqual(patrols(),[ids[0],ids[3]]);
+  assert.deepEqual(s.view(0).units.filter(u=>u.high).map(u=>u.id),ids.slice(1,3));
+});
+
+test('a stale escort or an invalid post cannot pull an archer off a wall', () => {
+  const s = new Siege(7, ['king']), wall = s.add(0,'wall',{x:-60,z:-60});
+  const u = s.add(0,'archer',{x:-60,z:-57}), ids = [u.id];
+  const high = () => s.view(0).units.find(q=>q.id===u.id)?.high;
+  s.order(0,{t:'man',ids,id:wall.id});
+  run(s,5);
+  assert.ok(high());
+  s.order(0,{t:'escort',id:s.king(1).id,ids});
+  run(s,3);
+  assert.ok(high());
+  s.order(0,{t:'defend',ids,x:480,z:480});
+  run(s,3);
+  assert.ok(high());
+  s.order(0,{t:'escort',id:u.id,ids});
+  run(s,3);
+  assert.ok(high());
+});
+
+test('a new escort follows at once even if pursuit was waiting for a path', () => {
+  const s = new Siege(7, ['king']), u = s.add(0,'spear',{x:-60,z:-60});
+  const gun = s.add(0,'catapult',{x:-80,z:-60});
+  u.repath = 1.5;
+  s.order(0,{t:'escort',id:gun.id,ids:[u.id]});
+  s.step();
+  assert.ok(u.x < -60);
+});
+
+test('a valid escort can leave the wall and follow a moving leader', () => {
+  const s = new Siege(7, ['king']), wall = s.add(0,'wall',{x:-60,z:-60});
+  const u = s.add(0,'archer',{x:-60,z:-57}), ids = [u.id];
+  const gun = s.add(0,'catapult',{x:-72,z:-54});
+  const shown = () => s.view(0).units.find(q=>q.id===u.id)!;
+  s.order(0,{t:'man',ids,id:wall.id});
+  run(s,5);
+  assert.ok(shown().high);
+  s.order(0,{t:'escort',id:gun.id,ids});
+  s.order(0,{t:'move',ids:[gun.id],x:-94,z:-54});
+  run(s,12);
+  assert.equal(shown().duty?.escort,gun.id);
+  assert.ok(!shown().high && dist(u,gun)<5);
+});

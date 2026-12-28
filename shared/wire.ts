@@ -19,24 +19,48 @@ export interface Delta { set: Row; gone?: string[]; lists: Partial<Record<List, 
 export type WireMsg = Exclude<ServerMsg, { m: 'snap' }> | { m: 'snap'; s: Snapshot } | { m: 'next'; d: Delta };
 
 function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true; if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
-  const p = Object.keys(a), q = Object.keys(b); return p.length === q.length && p.every((k) => k in b && same((a as Row)[k], (b as Row)[k]));
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  // Snapshot arrays are dense, including the hundreds of [index, value] pairs.
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  for (const k in a) if (!Object.hasOwn(b, k) || !same((a as Row)[k], (b as Row)[k])) return false;
+  for (const k in b) if (!Object.hasOwn(a, k)) return false;
+  return true;
 }
 const cm = (v: unknown) => Math.round((v as number) * 100);
 
 function diff(was: Row[], now: Row[], key: string): Rows | null {
   // Mostly nobody comes or goes, and then a row is found right after the one before.
-  let old: Map<unknown, number> | null = null; const find = (name: unknown, after: number) => (was[after]?.[key] === name ? after : (old ??= new Map(was.map((r, i) => [r[key], i]))).get(name)), out: Rows = {}, add: [number, Row][] = [], step: number[] = [], set: [number, Row, string[]?][] = [], kept = new Uint8Array(was.length); let last = -1;
+  let old: Map<unknown, number> | undefined;
+  const out: Rows = {}, add: [number, Row][] = [], step: number[] = [], set: [number, Row, string[]?][] = [], off: number[] = [];
+  let next = 0;
   for (let i = 0; i < now.length; i++) {
-    const r = now[i], k = find(r[key], last + 1); if (k === undefined) { add.push([i, r]); continue; }
-    if (k <= last) return { all: now }; last = k; kept[k] = 1; const w = was[k]; let c: Row | null = null, gone: string[] | undefined;
+    const r = now[i], name = r[key];
+    if (was[next]?.[key] !== name) {
+      if (!old) {
+        old = new Map();
+        for (let j = 0; j < was.length; j++) old.set(was[j][key], j);
+      }
+      const k = old.get(name);
+      if (k === undefined) { add.push([i, r]); continue; }
+      if (k < next) return { all: now };
+      // Retained rows stay in order, so a gap is exactly a run of removals.
+      while (next < k) off.push(next++);
+    }
+    const w = was[next++];
+    let c: Row | null = null, gone: string[] | undefined;
     for (const f in r) if (f !== 'x' && f !== 'z' && r[f] !== undefined && !same(w[f], r[f])) (c ??= {})[f] = r[f];
     for (const f in w) if (w[f] !== undefined && r[f] === undefined) (gone ??= []).push(f);
     if (c || gone) set.push(gone ? [i, c ?? {}, gone] : [i, c!]);
     if (r.x === w.x && r.z === w.z) continue; const dx = cm(r.x) - cm(w.x), dz = cm(r.z) - cm(w.z); if (dx || dz) step.push(i, dx, dz);
   }
-  const off: number[] = []; for (let i = 0; i < was.length; i++) if (!kept[i]) off.push(i);
-  if (off.length) out.off = off; if (add.length) out.add = add; if (step.length) out.step = step; if (set.length) out.set = set; return Object.keys(out).length ? out : null;
+  while (next < was.length) off.push(next++);
+  if (off.length) out.off = off; if (add.length) out.add = add; if (step.length) out.step = step; if (set.length) out.set = set; return off.length || add.length || step.length || set.length ? out : null;
 }
 function patch(was: Row[], d: Rows): Row[] {
   if (d.all) return d.all; let out = was.slice(); if (d.off) { const off = new Set(d.off); out = out.filter((_, i) => !off.has(i)); }

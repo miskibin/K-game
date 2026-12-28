@@ -147,7 +147,11 @@ export class Sim {
   protected realign() {
     this.sortBits(); this.blink();
     for (const s of this.sides) for (const m of [this.names[s], this.spied[s], this.foundKing[s]]) for (const u of [...m.keys()]) if (this.friend(u.side, s)) m.delete(u);
-    for (const u of this.units) if (u.target && this.friend(u.target.side, u.side)) { u.target = null; u.auto = false; if (u.mode === 'fight') u.mode = 'idle'; }
+    for (const u of this.units) {
+      // A wall or another soldier can temporarily mask the original attack order.
+      if (u.after && this.friend(u.after.side, u.side)) u.after = null;
+      if (u.target && this.friend(u.target.side, u.side)) this.calm(u);
+    }
     this.hits = this.hits.filter((h) => !h.by || !this.friend(h.by.side, h.to.side)); this.swings = this.swings.filter((q) => !this.friend(q.by.side, q.to.side));
     this.captures = this.captures.map((c, i) => (c && this.owners[i] !== null && this.friend(c.side, this.owners[i]!) ? null : c));
   }
@@ -923,13 +927,26 @@ export class Sim {
   }
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
   view(side: Side): Snapshot {
-    useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
-      id: u.id, role: u.role, ...(!this.hoods && isFighter(u.role) ? {victories:u.kills} : {}), ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
-      ...(u.facing !== undefined ? { facing: u.facing } : {}),
-      ...(u.stance ? { stance: u.stance } : {}),
-      crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,
-      aim: u.target ? { x: round(u.target.x), z: round(u.target.z), foe: true } : u.path.length ? { x: round(u.path[u.path.length - 1].x), z: round(u.path[u.path.length - 1].z), foe: false } : null,
-    }));
+    useMap(this.map);
+    const rivals = this.foesOf(side).filter(s => !this.gone[s]);
+    const units: MyUnit[] = [];
+    for (const u of this.alive(side)) {
+      let told = false;
+      for (const s of rivals) if (this.names[s].has(u) && this.knows(s, u)) { told = true; break; }
+      // Build the owner's row in wire order without allocating spread objects per soldier.
+      const q = { id: u.id, role: u.role } as MyUnit;
+      if (!this.hoods && isFighter(u.role)) q.victories = u.kills;
+      if (u.kit) q.kit = u.kit;
+      q.x = round(u.x); q.z = round(u.z); q.mode = u.mode; q.hp = share(u);
+      q.masked = !told; q.guard = u.guard; q.shield = this.shielded(u); q.vet = u.kills >= CFG.vetKills;
+      if (u.facing !== undefined) q.facing = u.facing;
+      if (u.stance) q.stance = u.stance;
+      q.crown = Math.ceil(u.crown); q.hidden = this.hidden(u); q.outside = round(u.outside);
+      q.seen = told || this.spotted(u); q.site = u.site; q.load = u.load;
+      const aim = u.target ?? u.path[u.path.length - 1];
+      q.aim = aim ? { x: round(aim.x), z: round(aim.z), foe: !!u.target } : null;
+      units.push(q);
+    }
     const foes: Foe[] = [];
     for (const [u, id] of this.names[side]) if (u.alive && !BUILT.has(u.role)) {
       const known = this.knows(side, u), f: Foe = { id, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: !known, load: u.load };
@@ -937,7 +954,8 @@ export class Sim {
       foes.push(f);
     }
     foes.sort((a, b) => (a.id < b.id ? -1 : 1));
-    const mates: Foe[] = this.units.filter((u) => u.alive && u.side !== side && u.side !== WILD && this.friend(u.side, side) && isPerson(u.role)).map((u) => ({ id: `a${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: u.load, role: u.role, hp: share(u), ...(u.kills >= CFG.vetKills ? { vet: true } : {}) }));
+    const allies = this.sides.filter(s => s !== side && this.friend(s, side));
+    const mates: Foe[] = !allies.length ? [] : this.units.filter((u) => u.alive && u.side !== side && u.side !== WILD && this.friend(u.side, side) && isPerson(u.role)).map((u) => ({ id: `a${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: u.load, role: u.role, hp: share(u), ...(u.kills >= CFG.vetKills ? { vet: true } : {}) }));
     const towers: TowerView[] = [];
     const tv = (t: Unit, key: string, id: number | null): TowerView => {
       const shown: TowerView = {
@@ -949,13 +967,18 @@ export class Sim {
       return shown;
     };
     for (const t of this.works(side)) towers.push(tv(t, `t${t.id}`, t.id));
-    for (const s of this.sides) if (s !== side && this.friend(s, side)) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
+    for (const s of allies) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
     for (const [u, id] of this.names[side]) if (u.alive && BUILT.has(u.role)) towers.push(tv(u, id, null));
-    const prints: Print[] = [], eyes: number[] = [], I2 = CFG.inspect ** 2; for (const u of this.units) if (u.alive && u.side === side && isPerson(u.role)) eyes.push(u.x, u.z);
-    // Most footprints are far from everybody: coarse squares near own people sort those out at once.
-    const C = CFG.inspect + 1, wide = Math.ceil(W / C) + 3, near = new Uint8Array(wide * (Math.ceil(H / C) + 3)), square = (x: number, z: number) => (Math.floor((z + H / 2) / C) + 1) * wide + Math.floor((x + W / 2) / C) + 1; for (let i = 0; i < eyes.length; i += 2) for (const d of [-wide, 0, wide]) { const c = square(eyes[i], eyes[i + 1]) + d; near[c - 1] = near[c] = near[c + 1] = 1; }
-    const close = (t: P) => { if (!near[square(t.x, t.z)]) return false; for (let i = 0; i < eyes.length; i += 2) { const x = eyes[i] - t.x, z = eyes[i + 1] - t.z; if (x * x + z * z < I2) return true; } return false; };
-    for (const t of this.traces) if (!(t.known & (1 << side)) && !this.friend(t.side, side) && close(t)) { t.known |= 1 << side; prints.push({ x: t.x, z: t.z, a: t.a, king: t.king, age: Math.round(this.time - t.born) }); }
+    const prints: Print[] = [];
+    // Strongholds leave no footprints. Skip the per-player grid and army scan
+    // whenever there are no tracks to discover in either mode.
+    if (this.traces.length) {
+      const eyes: number[] = [], I2 = CFG.inspect ** 2; for (const u of this.units) if (u.alive && u.side === side && isPerson(u.role)) eyes.push(u.x, u.z);
+      // Most footprints are far from everybody: coarse squares near own people sort those out at once.
+      const C = CFG.inspect + 1, wide = Math.ceil(W / C) + 3, near = new Uint8Array(wide * (Math.ceil(H / C) + 3)), square = (x: number, z: number) => (Math.floor((z + H / 2) / C) + 1) * wide + Math.floor((x + W / 2) / C) + 1; for (let i = 0; i < eyes.length; i += 2) for (const d of [-wide, 0, wide]) { const c = square(eyes[i], eyes[i + 1]) + d; near[c - 1] = near[c] = near[c + 1] = 1; }
+      const close = (t: P) => { if (!near[square(t.x, t.z)]) return false; for (let i = 0; i < eyes.length; i += 2) { const x = eyes[i] - t.x, z = eyes[i + 1] - t.z; if (x * x + z * z < I2) return true; } return false; };
+      for (const t of this.traces) if (!(t.known & (1 << side)) && !this.friend(t.side, side) && close(t)) { t.known |= 1 << side; prints.push({ x: t.x, z: t.z, a: t.a, king: t.king, age: Math.round(this.time - t.born) }); }
+    }
     const forests: [number, number][] = [];
     FORESTS.forEach((f, i) => { if (this.sees(side, f)) forests.push([i, this.felled[i]]); });
     const events = this.events[side]; this.events[side] = [];

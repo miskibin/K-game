@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { level, recorded } from '../client/src/levels.ts';
-import { Voices } from '../client/src/voices.ts';
+import { speakerRole, Voices } from '../client/src/voices.ts';
 
 /** A stand-in for the audio of the page: it only notes which file was played. */
 function stage() {
@@ -11,6 +11,29 @@ function stage() {
   return { v, ctx, played, load };
 }
 
+test('a mixed selection gives each eligible soldier one vote and leaves the ruler as a fallback', t => {
+  const units = [
+    { id: 1, role: 'king' }, { id: 2, role: 'witch' }, { id: 3, role: 'knight' },
+    { id: 4, role: 'archer' }, { id: 5, role: 'archer' },
+  ] as const;
+  const ids = [1, 2, 3, 4, 5, 6]; // 6 is no longer alive.
+  const roll = t.mock.method(Math, 'random');
+  let knights = 0, archers = 0;
+  for (let i = 0; i < ids.length; ++i) for (let j = 0; j < 3; ++j) {
+    const rolls = [i / ids.length, j / 3];
+    roll.mock.mockImplementation(() => rolls.shift()!);
+    const role = speakerRole(ids, units);
+    if (role === 'knight') knights++;
+    if (role === 'archer') archers++;
+  }
+  assert.deepEqual([knights, archers], [6, 12]);
+  roll.mock.mockImplementation(() => 0);
+  assert.equal(speakerRole([1, 2, 6], units), 'king');
+  assert.equal(speakerRole([2, 6], units), undefined);
+  assert.equal(speakerRole([1], units), 'king');
+  assert.equal(speakerRole([], units), undefined);
+});
+
 test('a battle is many voices: no cry comes back before several others were heard', () => {
   const { v, ctx, played, load } = stage(); assert.ok(level('voice/cry-hurt-1') > 0);
   for (const line of ['cry-hurt', 'cry-die']) {
@@ -19,6 +42,20 @@ test('a battle is many voices: no cry comes back before several others were hear
     assert.equal(played.length, 300); assert.equal(new Set(played).size, n);
     played.forEach((f, i) => assert.ok(!played.slice(Math.max(0, i - rest), i).includes(f), `${f} came back too soon`));
   }
+});
+
+test('inaudible hits do not consume a take and simultaneous injuries share a cooldown', t => {
+  const { v, ctx, played, load } = stage();
+  load('cry-hurt');
+  t.mock.method(Math, 'random', () => 0);
+  v.world('cry-hurt', 0);
+  v.world('cry-hurt', .1, 1.7);
+  ctx.currentTime = 2;
+  v.world('cry-hurt', .1, 1.7);
+  assert.deepEqual(played, ['voice/cry-hurt-1']);
+  ctx.currentTime = 2.3;
+  v.world('cry-hurt', .1, 1.7);
+  assert.equal(played.length, 2);
 });
 
 test('a line with a single take can be said again and again', () => {
@@ -39,6 +76,8 @@ test('the portrait follows the selected take on the audio clock until news inter
   assert.equal(clip.take, 'baron-lost-2');
   ctx.currentTime += .25;
   assert.equal(clip.position(), .25);
+  v.news('news-danger');
+  assert.equal(clip.position(), .25, 'a line still loading cannot interrupt the current speaker');
   load('news-danger');
   v.news('news-danger');
   assert.equal(clip.position(), -1);

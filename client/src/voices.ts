@@ -1,5 +1,28 @@
+import type { MyUnit, Role } from '../../shared/types.ts';
 import { LANG } from './lang.ts';
 import { level, recorded } from './levels.ts';
+
+/**
+ * Pick a soldier uniformly without searching the whole army for every selected id.
+ * Only a stale id, a silent witch or the ruler needs a second draw. The ruler speaks
+ * if nobody else can answer.
+ */
+export function speakerRole(ids: readonly number[], units: readonly Pick<MyUnit, 'id' | 'role'>[]): Role | undefined {
+  if (!ids.length) return;
+  const picked = ids[Math.floor(Math.random() * ids.length)], first = units.find(u => u.id === picked)?.role;
+  if (first && first !== 'witch' && first !== 'king') return first;
+  if (ids.length === 1) return first === 'king' ? first : undefined;
+  const roles = ids.length > 3 ? new Map<number, Role>() : null;
+  if (roles) for (const u of units) roles.set(u.id, u.role);
+  const pool: Role[] = [];
+  let ruler: Role | undefined;
+  for (const id of ids) {
+    const role = id === picked ? first : roles ? roles.get(id) : units.find(u => u.id === id)?.role;
+    if (role === 'king') ruler = role;
+    else if (role && role !== 'witch') pool.push(role);
+  }
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : ruler;
+}
 
 /** What can be said. The takes are `public/audio/voice/<who>-<cue>-<n>.ogg`, in English under `voice/en/`; a line without a file stays silent. The words are in reference/dubbing.md. After adding a file run scripts/levels.py. */
 const LINES = [
@@ -63,8 +86,12 @@ export class Voices {
   }
   /** News cut in on small talk. */
   news(line: Line, vol = 0.85) {
-    if (!this.on) return; const t = this.ctx.currentTime; if (this.now && t < this.busy) { this.now.g.gain.setTargetAtTime(0, t, 0.05); this.now.s.stop(t + 0.3); this.now = null; }
-    const p = this.start(line, vol); if (!p) return; this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
+    if (!this.on) return;
+    // A missing translation or a take still loading must not cut off the current speaker.
+    const t = this.ctx.currentTime, p = this.start(line, vol);
+    if (!p) return;
+    if (this.now && t < this.busy) { this.now.g.gain.setTargetAtTime(0, t, 0.05); this.now.s.stop(t + 0.3); }
+    this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
   }
   get talking() { return this.ctx.currentTime < this.busy; }
   /** Play the selected rival take, keeping its animation on the same clock. */
@@ -77,5 +104,5 @@ export class Voices {
   }
   /** Cries, beasts and talk in the villages: part of the world, heard from afar and never in the way. */
   private quiet = new Map<Line, number>();
-  world(line: string, vol: number, gap = 0.5, rate = 1, pan = 0) { const t = this.ctx.currentTime; if (!this.on || !known(line) || t < (this.quiet.get(line) ?? 0)) return; const p = this.start(line, vol, rate, undefined, pan); if (p) this.quiet.set(line, t + p.time + gap); }
+  world(line: string, vol: number, gap = 0.5, rate = 1, pan = 0) { const t = this.ctx.currentTime; if (!this.on || vol < 0.02 || !known(line) || t < (this.quiet.get(line) ?? 0)) return; const p = this.start(line, vol, rate, undefined, pan); if (p) this.quiet.set(line, t + p.time + gap); }
 }

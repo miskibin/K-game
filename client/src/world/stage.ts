@@ -306,11 +306,12 @@ export class Stage {
     const sky = this.tune.weather ?? this.weather; this.sky2.update(dt, sky, c.d, this.quality === 'low'); if (this.bare || this.photo?.all) U.uFull.value = 1; const gl = U.uGloom.value;
     // Keep skylight in the shade, but favour the sun on clear afternoons.
     const clear = landscape.value ? (1 - this.day) * (1 - gl) : 0;
-    // The night of Ultra is lit by lamps, but the land between them must stay readable: one plays there as well.
+    // Lift open ground and shadowed units with skylight. Keep the moon
+    // and local lamps at their normal strength to avoid blown highlights.
     const night = nightfall(this.day);
-    this.fill.intensity = .35 * (1 + .5 * night);
+    this.fill.intensity = .35 * (1 + .83 * night);
     this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.36) * (1 + .25 * night);
-    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .25 * night);
+    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .70 * night);
     this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18));
     this.sun.shadow.radius = 3 + 2.45 * clear;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
