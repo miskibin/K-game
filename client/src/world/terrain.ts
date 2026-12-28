@@ -239,25 +239,47 @@ function water() {
   }
   // The open sea in large squares, as far as the eye reaches.
   { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
+  // Lakes and pools have no current: rounder ripples, slower, and few dabs of light.
+  const still = MAP === 'mire' || MAP === 'fen' || MAP === 'wells';
+  // Where the river splits around an island, a current drawn along one axis would cross the other arm.
+  const split = MAP === 'cherry';
   const mat = new THREE.ShaderMaterial({
-    uniforms: U, blending: THREE.NoBlending,
+    uniforms: { ...U, uLandscape: landscape }, blending: THREE.NoBlending,
     vertexShader: /* glsl */ `attribute float aBank, aSea; varying float vB, vS; varying vec3 vW; uniform float uTime;
       void main() { vec3 q = position; float u = 0.8 * q.x - 0.6 * q.z, v = 0.6 * q.x + 0.8 * q.z;
         q.y = -1.25 + sin(u * 0.35 + uTime * 0.9) * 0.05; vB = aBank; vS = aSea; vW = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); }`,
-    fragmentShader: /* glsl */ `varying float vB, vS; varying vec3 vW; ${VIS_GLSL}
+    fragmentShader: /* glsl */ `varying float vB, vS; varying vec3 vW; uniform bool uLandscape; ${VIS_GLSL}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      float ripple(vec2 q, float crisp) { return noise(q) * 0.58 + noise(q * vec2(1.9, 2.4) + 3.7) * 0.30 + (uLandscape ? noise(q * vec2(4.1, 5.6) + 1.3) * 0.17 * crisp : 0.0); }
       void main() { float u = 0.8 * vW.x - 0.6 * vW.z, v = 0.6 * vW.x + 0.8 * vW.z, t = uTime * 0.55;
-        // Teal near the shallows, violet where the sky is reflected.
-        vec3 teal = mix(vec3(0.05, 0.27, 0.27), vec3(0.035, 0.125, 0.16), uDusk), blue = mix(vec3(0.045, 0.185, 0.30), vec3(0.045, 0.085, 0.165), uDusk), viol = mix(vec3(0.11, 0.22, 0.33), vec3(0.12, 0.085, 0.195), uDusk);
-        float w = noise(vec2(u * 0.07 - t * 0.1, v * 0.16));
-        vec3 c = mix(blue, viol, smoothstep(-30.0, 75.0, u + (w - 0.5) * 60.0)); c = mix(c, teal, smoothstep(0.45, 0.8, noise(vec2(u * 0.11 - t * 0.15, v * 0.2 + 7.0))) * 0.7);
-        float n = noise(vec2(u * 0.16 - t * 0.5, v * 0.75 + noise(vec2(u * 0.12 - t * 0.3, v * 0.3)) * 2.6));
-        c *= 0.86 + 0.32 * n; c = mix(c, mix(vec3(0.40, 0.54, 0.55), vec3(0.17, 0.27, 0.35), uDusk), smoothstep(0.70, 0.78, n) * 0.24);
-        // Long flowing lines.
-        float l = abs(fract(v * 0.42 + noise(vec2(u * 0.1 - t * 0.35, v * 0.25)) * 1.5) - 0.5); c += vec3(0.16, 0.24, 0.31) * smoothstep(0.035, 0.0, l) * smoothstep(0.45, 0.8, noise(vec2(u * 0.2 - t * 0.9, v * 0.6 + 3.0)));
-        float shore = -0.22 + sin(u * 0.9 + uTime * 0.8) * 0.1 + noise(vec2(u, v) * 0.8) * 0.25;
-        c = mix(c, c * 0.72, smoothstep(-1.6, -0.5, vB)); c += vec3(0.15, 0.23, 0.28) * smoothstep(shore - 0.12, shore, vB) * 0.6;
+        // A painted river: the bed shows through at the bank, the middle is deep and green, and a broken current runs along it.
+        const float CALM = ${still ? '0.38' : split ? '0.66' : '1.0'}; vec2 way = vec2(u, v); float foot = length(fwidth(vW.xz)), crisp = 1.0 - smoothstep(0.09, 0.42, foot), broad = noise(way * 0.13 + 4.0), mid2 = noise(way * vec2(0.5, 0.8) + vec2(-t * 0.12, 9.0));
+        vec2 q0 = ${still ? 'vec2(u * 0.30 - t * 0.16, v * 0.46 + t * 0.07)' : split ? 'vec2(u * 0.40 - t * 0.34, v * 0.46 - t * 0.16)' : 'vec2(u * 0.24 - t * 0.62, v * 0.72)'} + (vec2(broad, noise(way.yx * 0.12)) - 0.5) * 2.6;
+        float h0 = ripple(q0, crisp), hu = ripple(q0 + vec2(0.16, 0.0), crisp) - h0, hv = ripple(q0 + vec2(0.0, 0.16), crisp) - h0;
+        float depth = smoothstep(-0.1, -3.7, vB + (broad - 0.5) * 2.0 + (mid2 - 0.5) * 0.9);
+        float pebble = noise(way * 2.1) * 0.6 + noise(way * 4.7 + 8.0) * 0.4 * crisp;
+        vec3 bed = mix(vec3(0.125, 0.125, 0.062), vec3(0.23, 0.205, 0.115), smoothstep(0.32, 0.72, pebble));
+        vec3 c = mix(bed, vec3(0.052, 0.200, 0.178), smoothstep(0.0, 0.42, depth)); c = mix(c, vec3(0.020, 0.112, 0.140), smoothstep(0.34, 1.0, depth));
+        c = mix(c, c * vec3(0.72, 0.98, 1.22), smoothstep(0.35, 0.75, broad) * 0.7);
+        // Slopes of the ripples: one side takes the sky, the other shows the depth.
+        float lit = clamp((hv * 0.85 - hu * 0.5) * 4.2, -1.0, 1.0);
+        c *= 1.0 + lit * 0.34 * (0.35 + 0.65 * CALM); c += CALM * vec3(0.120, 0.168, 0.165) * smoothstep(0.12, 0.85, lit) * (0.45 + 0.55 * mid2);
+        // Light dabs of the brush, drawn out by the current.
+        float dab = noise(${split ? 'vec2(u * 1.15 - t * 0.6, v * 1.45 + h0 * 2.4)' : 'vec2(u * 0.55 - t * 1.05 * CALM, v * 2.7 + h0 * 1.6)'}), gate = smoothstep(0.46, 0.72, noise(vec2(u * 0.12 - t * 0.2, v * 0.34 + 2.0)));
+        c += vec3(0.17, 0.215, 0.195) * smoothstep(0.70, 0.86, dab) * gate * 0.62 * CALM * CALM;
+        if (uLandscape) {
+          // Light broken up on the bed of the shallows, and sparks on the crests.
+          float web = abs(noise(way * 1.15 + vec2(uTime * 0.11, h0 * 1.4)) - noise(way * 1.3 - vec2(uTime * 0.09, 5.0)));
+          c += vec3(0.16, 0.17, 0.10) * smoothstep(0.075, 0.0, web) * (1.0 - smoothstep(0.1, 0.62, depth)) * crisp * 0.28;
+          c += vec3(0.62, 0.56, 0.40) * smoothstep(0.60, 0.95, lit) * smoothstep(0.66, 0.84, noise(way * vec2(2.3, 5.2) + vec2(-t * 2.2, t * 0.5))) * crisp * (1.0 - uGloom) * 0.75;
+        }
+        // The shade under the bank and a torn hem of foam that comes and goes.
+        c *= mix(1.0, 0.66, smoothstep(-1.5, -0.15, vB + (mid2 - 0.5) * 0.5));
+        float lace = noise(way * 1.5 + vec2(-t * 0.35, 1.0)) * 0.62 + noise(way * vec2(3.4, 4.0) + vec2(-t * 0.5, t * 0.15)) * 0.38, beat = sin(uTime * 0.7 + noise(way * 0.2) * 9.0) * 0.09;
+        float hem = smoothstep(-0.46, -0.10, vB + beat + (lace - 0.5) * 0.85) * smoothstep(0.30, 0.52, lace + 0.08), trail = smoothstep(0.075, 0.0, abs(vB + 0.98 - beat * 2.0 + (lace - 0.5) * 0.9)) * smoothstep(0.44, 0.64, noise(way * 0.7 + 11.0));
+        c = mix(c, vec3(0.46, 0.53, 0.48), clamp(hem * 0.46 + trail * 0.22, 0.0, 0.7));
+        c = mix(c, c * vec3(0.30, 0.33, 0.50), uDusk);
         if (vS > 0.001) {
           // The sea: turquoise over the sand, deep blue farther out, swell, breakers that roll in, a few white caps.
           vec2 p = vW.xz; float swell = noise(p * 0.035 + vec2(t * 0.12, t * 0.07)), chop = noise(p * vec2(0.22, 0.5) + vec2(t * 0.5, -t * 0.35)), fine = noise(p * vec2(0.7, 1.3) - vec2(t * 0.7, t * 0.4));
@@ -269,7 +291,7 @@ function water() {
         }
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
         ${MAP === 'fen' ? '// Bog water, brown as tea, with a rusty skin near the rim.\n float skin = smoothstep(0.5, 0.75, noise(vW.xz * 0.12 + 5.0) * 0.7 + noise(vW.xz * 0.6 + uTime * 0.02) * 0.3) * smoothstep(-9.0, -1.0, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.50, 0.33, 0.13), 0.93 * (1.0 - vS)); c = mix(c, mix(vec3(0.30, 0.125, 0.035), vec3(0.11, 0.06, 0.035), uDusk), skin * 0.6 * (1.0 - vS));' : ''}
-        ${MAP === 'wells' ? '// The still, clear water of an oasis: turquoise at the rim, deep in the middle, with slow glints.\n vec2 q = vW.xz; float slow = noise(q * 0.16 + vec2(uTime * 0.05, -uTime * 0.04)), web = abs(noise(q * 0.55 + slow * 1.6 + uTime * 0.06) - 0.5); vec3 pool = mix(mix(vec3(0.015, 0.15, 0.20), vec3(0.02, 0.07, 0.13), uDusk), mix(vec3(0.085, 0.40, 0.36), vec3(0.06, 0.16, 0.20), uDusk), smoothstep(-8.0, -0.6, vB + (slow - 0.5) * 3.0)); pool += vec3(0.10, 0.19, 0.17) * smoothstep(0.05, 0.0, web) * smoothstep(0.42, 0.7, slow) * (1.0 - uDusk * 0.7); pool += vec3(0.20, 0.26, 0.24) * smoothstep(-0.55, -0.2, vB + sin(uTime * 0.9 + slow * 9.0) * 0.12) * 0.6; c = mix(pool, c, vS);' : ''}
+        ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = smoothstep(-0.5, -8.0, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), smoothstep(-0.2, -1.7, vB + (mid2 - 0.5) * 0.7)); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
         vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.
         gl_FragColor = vec4(cool, uPlain);

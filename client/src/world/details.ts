@@ -6,6 +6,7 @@ import { blocked } from '../../../shared/path.ts';
 import type { P } from '../../../shared/types.ts';
 import { C, Geo, duskify, rng, solidMat } from './geo.ts';
 import { keg } from './buildings.ts';
+import { puddleMesh } from './pool.ts';
 import { gable } from './parts.ts';
 import { landmark, prop, themeOf } from './villages.ts';
 import { height } from './terrain.ts';
@@ -137,7 +138,8 @@ export function buildDetails() {
     puddles.push({ x: p.x, z: p.z, r: rad });
     footprints.push({ x: p.x, z: p.z, r: rad + 0.65 });
   }
-  if (puddles.length) {
+  if (OPEN && puddles.length) group.add(puddleMesh(puddles, height));
+  else if (puddles.length) {
     const pm = new THREE.Mesh(pg.build(), solidMat());
     pm.receiveShadow = true;
     group.add(pm);

@@ -4,6 +4,7 @@ import { landscape, turf } from './turf.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { boundScenery } from './bounds.ts';
+import { pool } from './pool.ts';
 import { coarse as simple } from './coarse.ts';
 import { clear, plants, sow } from './drifts.ts';
 import { scenes } from './scenes.ts';
@@ -283,12 +284,6 @@ function foliage(mat: THREE.MeshLambertMaterial) {
           diffuseColor.rgb *= 1.0 + crown * (vec3(1.27, 1.09, .83) * dab + vec3(0.035, 0.0, -0.055));
         }`);
   };
-}
-/** Still water with slow pale glints. */
-function pool() {
-  const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true })), base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.onBeforeCompile = (s, r) => { base.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n float gl = sin(vW.x * 1.1 + sin(vW.z * 1.7 + uTime * 0.5) * 1.3 + uTime * 0.35) * sin(vW.z * 3.1 - uTime * 0.3 + sin(vW.x * 0.8) * 1.2); diffuseColor.rgb += vec3(0.10, 0.16, 0.16) * smoothstep(0.72, 0.78, gl);`); };
-  mat.customProgramCacheKey = () => `${key}p`; return mat;
 }
 /** Beehives of the current land. Bees keep to them until one has to give way. */
 /** Tops of the storks' nests. */
