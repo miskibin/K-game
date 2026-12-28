@@ -1,3 +1,4 @@
+import { YARD_SECTIONS } from './types.ts';
 import { CFG } from './config.ts';
 import { ARSENAL, STORES, EQUIPMENT, KINDS_OF_GOODS, VILLAGE_WORKS } from './types.ts';
 import { CHOICE } from './map.ts';
@@ -34,7 +35,7 @@ function order(o: any): Order | null {
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
     case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'medic', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return (o.plan === undefined || o.plan === true) && (o.turn === undefined || [1, 2, 3].includes(o.turn)) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, ...STORES, 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what, ...(o.turn ? { turn: o.turn } : {}) } : null;
+    case 'build': return (o.plan === undefined || o.plan === true) && (o.turn === undefined || [1, 2, 3].includes(o.turn)) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, ...STORES, ...YARD_SECTIONS, 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what, ...(o.turn ? { turn: o.turn } : {}) } : null;
     case 'wall': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) && (o.diagonal === undefined || typeof o.diagonal === 'boolean') ? { t: 'wall', ...(o.plan ? {plan:true} : {}), ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, ...(o.diagonal ? { diagonal: true } : {}) } : null;
     case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;
     case 'standing': { const n = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= CFG.siege.civic.standing; return o.good !== 'gold' && !EQUIPMENT.includes(o.good) && KINDS_OF_GOODS.includes(o.good) && n(o.buy) && (o.sell === null || (n(o.sell) && o.sell >= o.buy)) ? { t: 'standing', good: o.good, buy: o.buy, sell: o.sell } : null; }

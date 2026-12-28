@@ -50,3 +50,31 @@ test('the uphill edge of a buildable yard on the pass clears the terrain', () =>
   for (let i = -3.8; i <= 3.8; i += 0.2) for (let j = -3.8; j <= 3.8; j += 0.2)
     assert.ok(floor >= height(x + i, z + j));
 });
+
+test('annex pups jump the rails, circle outside the water and leave with their section', () => {
+  const before = crowd.people.size;
+  for (const kind of ['dogrun','dogpond'] as const) {
+    const section = new Piece(0, kind, 12, 1.08, 16, Math.PI / 2);
+    try {
+      section.joinYard([{kind:'playground',x:20,z:16,rot:0}]);
+      section.set(0,1,false);
+      const pups = [...crowd.people].filter((q): q is Pet => q instanceof Pet);
+      assert.equal(pups.length, 2);
+      for (let i = 0; i < 360; i++) {
+        section.update(1/30);
+        for (const pup of pups) {
+          const {x,y,z} = pup.root.position;
+          assert.ok(Math.abs(Math.hypot(x-12,z-16) - 2.48) < 0.001);
+          assert.ok(y >= 1.089);
+          if (kind === 'dogrun' && Math.abs(z-16) < 0.6) assert.ok(y > 1.7);
+          if (kind === 'dogpond') assert.ok(y < 1.1);
+        }
+      }
+      section.joinYard([]);
+      section.set(0,1,false);
+      section.update(1/30);
+      assert.ok(pups.every(q => !crowd.people.has(q)));
+    } finally { section.dispose(); }
+    assert.equal(crowd.people.size, before);
+  }
+});

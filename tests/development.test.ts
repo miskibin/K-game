@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HAMLETS, HOUSE_OF, GRANARIES, dist } from '../shared/map.ts';
-import { Siege } from '../shared/siege.ts';
+import { Siege, snap, besideYard } from '../shared/siege.ts';
 import { maxHp, type Unit, type Hit } from '../shared/sim.ts';
 import type { Build, Lord, VillageWork } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
@@ -186,26 +186,23 @@ test('a finished watchtower fires at a raider by the flag',()=>{
   assert.ok(raider.hp<hp);
 });
 
-test('a fed bot can pay for the obstacle course once its stronghold is standing', () => {
+test('a fed bot builds both sections on free edges of its playground', () => {
   const s = village();
   s.pass(S.investment.first + 1);
   const yard = s.site('playground', 16, 16);
+  Object.assign(yard, snap('playground', yard));
   s.site('bakery', -20);
-  s.order(0, { t: 'upgrade', id: yard.id });
-  assert.equal(yard.up, 0);
-  s.order(0, { t: 'fort' });
-  assert.equal(s.view(0).castle, 1);
-  Object.assign(s.stock[0], { wood: 90, stone: 30, bread: 80, food: 150 });
   const bot = new Warlord(0, 'normal', () => 0.5, [0, 1], 'gromislaw', s.map, 7);
-  const order = bot.think(s.view(0)).find(o => o.t === 'upgrade');
-  assert.deepEqual(order, { t: 'upgrade', id: yard.id });
-  s.order(0, order!);
-  s.order(0, order!);
-  assert.equal(s.stock[0].wood, 90 - S.extensions.playground.wood);
-  assert.equal(s.stock[0].stone, 30 - S.extensions.playground.stone);
-  s.pass(CFG.tower.upgradeTime + 1);
-  assert.equal(yard.level, 1);
+  for (const kind of ['dogrun','dogpond'] as const) {
+    Object.assign(s.stock[0], { wood: 90, stone: 30, bread: 80, food: 150 });
+    const orders = bot.think(s.view(0));
+    const order = orders.find(o => o.t === 'build' && o.what === kind);
+    assert.ok(order?.t === 'build', JSON.stringify(orders));
+    assert.ok(besideYard(yard, order));
+    s.order(0, order);
+    assert.equal(s.stock[0].wood, 90 - S.cost[kind].wood);
+    s.pass(60);
+    assert.equal(s.works(0).find(t => t.role === kind)?.built, 1, kind);
+  }
   assert.deepEqual(s.view(0).towers.find(t => t.id === yard.id)?.pups, [S.pack.dogs, 0]);
-  s.order(0, order!);
-  assert.equal(yard.up, 0);
 });

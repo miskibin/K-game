@@ -1,11 +1,11 @@
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
-import { enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
+import { yardSlots, enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
 import { approach, approachPoint, bottleneck, crossing, exposed, observe, route, supplyValue, village, type Reports } from './strategy.ts';
 import { Tactics } from './tactics.ts';
 import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
-import { KINDS_OF_GOODS } from './types.ts';
+import { YARD_SECTIONS, KINDS_OF_GOODS } from './types.ts';
 
 type Plan = { kind: Build; x: number; z: number } | { kind: 'wall'; a: [number, number]; b: [number, number] } | { kind: 'stone' } | /** A mine on the closest deposit, or on the closest rich one. */ { kind: 'ore'; rich: boolean } | /** A quarry on the closest free outcrop. */ { kind: 'rock' };
 /**
@@ -994,7 +994,20 @@ export class Warlord {
     if (!hungry && (stock.arms ?? 0) && expand('smithy')) return true;
     if (!crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage')) && (s.people ?? 0) + plan.crowd >= s.limit && expand('cottage')) return true;
     if (!hungry && (stock.bread ?? 0) < civic.bot.bread && expand((stock.flour ?? 0) ? 'bakery' : 'mill')) return true;
-    if (!hungry && (stock.bread ?? 0) >= civic.bot.bread && expand('playground')) return true;
+    const yard = own.find(t => t.kind === 'playground' && t.built === 1);
+    if (yard && !hungry && (stock.bread ?? 0) >= civic.bot.bread) {
+      const kind = YARD_SECTIONS.find(k => !own.some(t => t.kind === k));
+      if (kind && afford(CFG.siege.cost[kind])) {
+        const known = [...s.towers, ...standing()];
+        const walls = this.plan.flatMap(p => p.kind === 'wall' ? course(this.to(...p.a), this.to(...p.b), true) : []);
+        const castles = this.foes.map(q => HOMES[q]);
+        for (const slot of yardSlots(yard)) {
+          const t = snap(kind, slot);
+          if (walls.some(w => clash(t,w)) || barred(t,this.side,castles,s.foes,known)) continue;
+          return commit({ t:'build', what:kind, ids:[], x:t.x, z:t.z });
+        }
+      }
+    }
     for (const {h,i,d} of villages) {
       const works = h.works ?? [];
       if (h.flag || works.length >= villageRules.slots || works.some(w=>w.left)) continue;

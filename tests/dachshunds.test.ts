@@ -113,10 +113,44 @@ test('every castle of a bot keeps room for its playground, on every land', () =>
   } finally { useMap('realm'); }
 });
 
-test('the course speeds recovery of the existing litter only after the fighting stops', () => {
+test('each section needs a full edge of a completed own playground', () => {
+  const s = world(false), yard = snap('playground', { x: HOMES[0].x + 14, z: HOMES[0].z + 14 });
+  const put = (x: number, z: number) => s.order(0, { t: 'build', what: 'dogrun', ids: [], x: yard.x + x, z: yard.z + z });
+  put(8,0);
+  assert.equal(s.works(0).length, 0);
+  s.order(0, { t:'build', what:'playground', ids:[], x:yard.x, z:yard.z });
+  put(8,0);
+  assert.equal(s.works(0).length, 1);
+  finish(s,0);
+  const wood = s.stock[0].wood;
+  put(8,8); put(8,4); put(16,0);
+  assert.equal(s.stock[0].wood, wood);
+  put(8,0); put(0,8);
+  assert.equal(s.stock[0].wood, wood - CFG.siege.cost.dogrun.wood);
+  assert.equal(s.works(0).length, 2);
+});
+
+test('a reserved pond waits for its playground to be rebuilt before taking wood', () => {
   const s = world(), yard = s.works(0)[0];
-  s.stock[0].gold = 200;
-  s.order(0, { t: 'fort' });
+  s.stock[0].wood = 0;
+  const order = { t:'build', what:'dogpond', x:yard.x, z:yard.z+8, ids:[], plan:true } as const;
+  assert.ok(parse(JSON.stringify({m:'order',o:order})));
+  s.order(0, {...order,ids:[]});
+  assert.equal(s.view(0).sites?.length, 1);
+  s.order(0, { t:'raze', id:yard.id });
+  s.stock[0].wood = 100;
+  run(s,2);
+  assert.equal(Math.floor(s.stock[0].wood), 100);
+  assert.equal(s.works(0).length, 0);
+  s.order(0, { t:'build', what:'playground', x:yard.x, z:yard.z, ids:[] });
+  finish(s,0);
+  run(s,2);
+  assert.ok(s.works(0).some(q => q.role === 'dogpond'));
+  assert.equal(Math.floor(s.stock[0].wood), 100 - CFG.siege.cost.playground.wood - CFG.siege.cost.dogpond.wood);
+});
+
+test('the expanded playground speeds recovery of the existing litter only after the fighting stops', () => {
+  const s = world(), yard = s.works(0)[0];
   const attackers = raid(s, 'peasant', 2);
   run(s, 5);
   const pack = dogs(s);
@@ -126,11 +160,11 @@ test('the course speeds recovery of the existing litter only after the fighting 
   run(s, D.calm + D.run * 3 + 4);
   const counts = () => s.view(0).towers.find(t => t.id === yard.id)!.pups!;
   assert.ok(counts()[1] > 0);
-  s.order(0, { t: 'upgrade', id: yard.id });
-  run(s, CFG.tower.upgradeTime + 1);
-  assert.equal(yard.level, 1);
-  assert.ok(counts()[1] > 0, 'upgrading must not refill the pack');
-  run(s, D.heal / D.recoveryRate - 50);
+  s.order(0, { t: 'build', what:'dogrun', ids:[], x:yard.x+8, z:yard.z });
+  s.order(0, { t: 'build', what:'dogpond', ids:[], x:yard.x, z:yard.z+8 });
+  assert.equal(s.works(0).length, 3);
+  finish(s,0);
+  run(s, D.heal - 2 * D.secondsPerSection - 50);
   assert.ok(counts()[1] > 0);
   run(s, 50);
   assert.deepEqual(counts(), [D.dogs, 0]);

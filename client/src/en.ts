@@ -1,6 +1,13 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
-  'Tor przeszkód. W czasie pokoju jamniki leczą się o {n}% szybciej': 'Obstacle course. Dachshunds heal {n}% faster in peacetime',
+  'Tor przeszkód': 'Obstacle course',
+  'Staw dla psów': 'Dog pond',
+  'Tory przeszkód': 'Obstacle courses',
+  'Stawy dla psów': 'Dog ponds',
+  'Dostaw sekcję do boku gotowego placu zabaw': 'Place this section against a completed playground',
+  'Szczeniaki skaczą przez płotki. Pełne leczenie obrońców trwa o 30 s krócej.': 'Puppies jump over hurdles. Defenders fully recover 30 s sooner.',
+  'Szczeniaki gonią piłkę nad wodą. Pełne leczenie obrońców trwa o 30 s krócej.': 'Puppies chase a ball by the water. Defenders fully recover 30 s sooner.',
+  'Wybierz wolny bok placu zabaw': 'Choose a free side of the playground',
   'Podgląd postaci': 'Character preview', 'Obróć w lewo': 'Rotate left', 'Obróć w prawo': 'Rotate right', 'Kaptur': 'Hood',
   'Planowanie · budowa ruszy po dostawie drewna': 'Planning · work starts when timber arrives',
   'Planowanie wyłączone': 'Planning off',

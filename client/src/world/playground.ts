@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Side } from '../../../shared/types.ts';
+import type { Side, YardSection } from '../../../shared/types.ts';
 import { COATS, Pet } from './dachshund.ts';
 import { C, Geo, WORN, rng } from './geo.ts';
 import { gable, masonry } from './parts.ts';
@@ -41,7 +41,7 @@ function bridge(g: Geo, side: Side) {
   }
 }
 
-export function playgroundGeo(side: Side, level = 0) {
+function yardBase(side: Side, openings: number, section?: YardSection) {
   const g = new Geo(77), r = rng(31), s = WORN[side];
   // Worn earth follows the actual lap, with cool grass left along the fence.
   g.box(7.7, 1.5, 7.7, '#83766a', 0, -0.69, 0);
@@ -51,7 +51,7 @@ export function playgroundGeo(side: Side, level = 0) {
   const n = 21, dirt = new THREE.Color('#c39258'), grass = new THREE.Color('#799044');
   const grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => {
     const x = (i / n - 0.5) * 7.7, z = (j / n - 0.5) * 7.7;
-    const distance = Math.min(...LAP.map(([a, b]) => Math.hypot(x - a, z - b)), Math.hypot(x * 1.6, z - 3.5));
+    const distance = section ? Math.abs(Math.hypot(x,z) - TRACK) * 1.24 : Math.min(...LAP.map(([a, b]) => Math.hypot(x - a, z - b)), Math.hypot(x * 1.6, z - 3.5));
     const wear = THREE.MathUtils.smoothstep(distance + r() * 0.42, 0.67, 1.63);
     return { p: [x, FLOOR, z], c: dirt.clone().lerp(grass, wear).multiplyScalar(0.73 + r() * 0.55) };
   }));
@@ -70,15 +70,33 @@ export function playgroundGeo(side: Side, level = 0) {
   }
   // A low picket fence, with a gap in front under a painted sign.
   const picket = (x: number, z: number, a: number, i: number) => g.at(x, 0, z, a, () => { g.box(0.24, 0.78 + (i % 2) * 0.1, 0.08, i % 5 ? '#d9b98a' : s.main, 0, 0.42, 0); g.cone(0.16, 0.16, 4, i % 5 ? '#e6cba0' : s.trim, 0, 0.85 + (i % 2) * 0.05, 0, [0, 0.785, 0]); });
-  for (let i = 0; i < 19; i++) { const t = -3.8 + i * 0.4222; picket(t, -3.8, 0, i); if (Math.abs(t) > 1.35) picket(t, 3.8, 0, i); picket(-3.8, t, Math.PI / 2, i); picket(3.8, t, Math.PI / 2, i); }
-  for (const y of [0.28, 0.62]) { for (const k of [-1, 1]) { g.box(0.07, 0.09, 7.6, '#b08a5c', k * 3.74, y, 0); g.box(2.45, 0.09, 0.07, '#b08a5c', k * 2.55, y, 3.74); } g.box(7.6, 0.09, 0.07, '#b08a5c', 0, y, -3.74); }
-  // Leave the entrance open to the camera. The big sign goes above the kennel.
-  for (const k of [-1, 1]) {
-    g.box(0.23, 1.14, 0.23, C.timber, k * 1.3, 0.57, 3.8);
-    g.ball(0.16, C.gold, k * 1.3, 1.22, 3.8, 1);
-  }
-  g.box(1.86, 0.73, 0.11, s.cloak, -2.54, 0.57, 3.86);
-  g.at(-2.57, 0.57, 3.94, 0, () => sign(g, '#ffda82', 0.67));
+  for (let edge = 0; edge < 4; edge++) g.at(0, 0, 0, edge * Math.PI / 2, () => {
+    if (openings & (1 << edge)) {
+      // Continue the grass to the boundary of the next plot.
+      g.box(7.7,0.28,0.16,'#819044',0,FLOOR-0.141,3.92);
+      return;
+    }
+    for (let i = 0; i < 19; i++) {
+      const t = -3.8 + i * 0.4222;
+      if (edge || Math.abs(t) > 1.35) picket(t, 3.8, 0, i);
+    }
+    for (const y of [0.28, 0.62]) {
+      if (edge) g.box(7.6, 0.09, 0.07, '#b08a5c', 0, y, 3.74);
+      else for (const k of [-1,1]) g.box(2.45,0.09,0.07,'#b08a5c',k*2.55,y,3.74);
+    }
+    if (edge) return;
+    for (const k of [-1,1]) {
+      g.box(0.23,1.14,0.23,C.timber,k*1.3,0.57,3.8);
+      g.ball(0.16,C.gold,k*1.3,1.22,3.8,1);
+    }
+    g.box(1.86,0.73,0.11,s.cloak,-2.54,0.57,3.86);
+    g.at(-2.57,0.57,3.94,0,() => sign(g,'#ffda82',0.67));
+  });
+  return { g, r, s };
+}
+
+export function playgroundGeo(side: Side, level = 0, openings = 0) {
+  const { g, r, s } = yardBase(side, openings);
   // The kennel is one long dachshund of a house.
   g.at(-1.95, 0, -2.75, 0, () => {
     g.box(3.5, 0.34, 1.7, C.stoneDark, 0, 0.17, 0); masonry(g, r, 3.5, 1.7, 0.04, 0.36, 8); g.box(3.3, 1.05, 1.5, '#ecd9b4', 0, 0.8, 0, undefined, 0.02); for (const x of [-1.62, -0.55, 0.55, 1.62]) g.box(0.12, 1.1, 0.1, C.timber, x, 0.8, 0.76); g.box(3.4, 0.12, 0.12, C.timber, 0, 1.33, 0.76);
@@ -133,7 +151,7 @@ export class Litter {
   constructor(side: Side, at: THREE.Vector3, plank: THREE.Object3D, turn = 0, raised = false) {
     this.at = at; this.turn = turn; this.plank = plank; this.raised = raised;
     this.pups = COATS.map((c, i) => { const q = new Pet(c, SIZE, WORN[side][i % 2 ? 'trim' : 'main'], { x: at.x, z: at.z }, raised ? WORN[side] : undefined); q.root.visible = false; q.onEarth = null; q.show(); return q; });
-    const root = new THREE.Object3D(); wildPart(wildGeo('pupball', ballGeo), root); this.ball = { root, side: WILD, tint: 0, ring: null, plain: true }; root.visible = false; crowd.people.add(this.ball);
+    this.ball = toyBall();
   }
   set(pups: [number, number]) { this.counts = pups; }
   dispose() { for (const q of this.pups) q.hide(); crowd.people.delete(this.ball); }
@@ -201,5 +219,115 @@ export class Litter {
     this.plank.rotation.z = -r.tilt;
     // The fourth looks for bones in the sand, finds one now and then, and cannot believe its luck.
     if (up > 3) { const q = this.pups[3], beat = t % 15; q.trick = beat < 8 ? 'dig' : beat < 9 ? 'shake' : beat < 11.5 ? 'beg' : beat < 13 ? 'bow' : 'sniff'; q.heading = beat < 8.5 ? 0.9 : -0.5 + Math.sin(beat) * 0.3; this.put(q, PIT.x - 0.18, PIT.z - 0.05, dt, 0.19); }
+  }
+}
+
+const TRACK = 2.48;
+export function sectionGeo(side: Side, section: YardSection, openings = 0) {
+  const { g, r, s } = yardBase(side, openings, section);
+  if (section === 'dogrun') {
+    // Two low rails with striped ends. Each jump crosses the rail at x = 0.
+    for (const k of [-1, 1]) {
+      for (const t of [-1, 1]) {
+        const z = k * TRACK + t * 0.91;
+        g.box(0.66, 0.15, 0.27, C.timber, 0, 0.17, z);
+        g.box(0.18, 1.03, 0.18, s.main, 0, 0.62, z);
+        g.ball(0.14, C.gold, 0, 1.19, z, 1);
+      }
+      for (let i = -3; i <= 3; i++) g.box(0.12, 0.16, 0.25, i % 2 ? '#f9e6bb' : '#c24329', 0, 0.5, k * TRACK + i * 0.25);
+      g.at(k * 3.35, 0, -3.27, 0, () => {
+        g.cyl(0.065,0.11,2.52,7,C.timber,0,1.26,0);
+        g.ball(0.16,C.gold,0,2.58,0,1);
+        for (let i = 0; i < 6; i++) {
+          const y = 2.42 - i * 0.14;
+          g.box(1.13 - i * 0.17, 0.15, 0.06, i === 1 || i === 4 ? s.trim : s.main, -k * (0.57 - i * 0.085), y, Math.sin(i) * 0.025);
+        }
+      });
+    }
+    // A giant painted paw in the grass at the centre.
+    g.cyl(1.36, 1.42, 0.08, 16, s.trim, 0, 0.14, 0);
+    g.cyl(1.23, 1.23, 0.06, 16, s.cloak, 0, 0.2, 0);
+    for (const [x,z,radius] of [[0,0.35,0.53],[-0.74,-0.15,0.22],[-0.29,-0.63,0.24],[0.29,-0.63,0.24],[0.74,-0.15,0.22]])
+      g.cyl(radius, radius, 0.06, 10, '#ffe2a1', x, 0.25, z);
+  } else {
+    // Shallow water with a stone rim, reeds and lily pads below the running path.
+    g.cyl(1.68,1.73,0.11,20,'#72d5c7',0,0.15,0);
+    g.cyl(1.41,1.41,0.03,20,'#36acae',0,0.21,0);
+    g.cyl(1.08,1.08,0.02,16,'#318fa4',0,0.23,0);
+    for (let i = 0; i < 26; i++) {
+      const a = i * Math.PI / 13;
+      g.lump(0.22 + 0.06 * r(), i % 3 ? '#c1b6a1' : '#98968b', 1.67 * Math.cos(a), 0.18, 1.67 * Math.sin(a), 0.12, 0, 0.7);
+    }
+    for (const k of [-1,1]) {
+      for (let i = 0; i < 6; i++) {
+        const x = k * (0.58 + 0.13*i), z = -Math.sqrt(2.18 - x*x), y = 0.55 + r()*0.54;
+        g.cyl(0.026,0.05,y,5,'#67802d',x,y/2+0.19,z);
+        g.cyl(0.07,0.07,0.29,6,'#94592d',x,y+0.19,z);
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = k * (0.57 + 0.25*i), z = k * 0.42 + Math.sin(i*3.8)*0.4;
+        g.cyl(0.23,0.23,0.04,9,'#94bf45',x,0.26,z);
+        if (!i) g.ball(0.135,'#ffb3bb',x,0.33,z,1,0.73);
+      }
+      for (let i = 0; i < 3; i++) g.box(0.43-i*0.1,0.014,0.04,'#b7eeea',0.15*k+0.15*i,0.25,k*(0.78+0.1*i));
+    }
+  }
+  return g.ground(0.72, 1.4);
+}
+
+function toyBall() {
+  const root = new THREE.Object3D();
+  wildPart(wildGeo('pupball', ballGeo), root);
+  const ball = { root, side: WILD, tint: 0, ring: null, plain: true } as const;
+  root.visible = false;
+  crowd.people.add(ball);
+  return ball;
+}
+
+/** Local puppies only. The four defenders and their health always belong to the kennel. */
+export class Playmates {
+  private pups: Pet[];
+  private ball: ReturnType<typeof toyBall> | null;
+  private at: THREE.Vector3;
+  private turn: number;
+  private angle = Math.random() * Math.PI * 2;
+  constructor(side: Side, section: YardSection, at: THREE.Vector3, turn: number) {
+    this.at = at;
+    this.turn = turn;
+    this.ball = section === 'dogpond' ? toyBall() : null;
+    this.pups = (this.ball ? [1,3] : [0,2]).map(i => {
+      const q = new Pet(COATS[i], 0.78, WORN[side].trim, { x:at.x, z:at.z });
+      q.onEarth = null;
+      q.root.visible = false;
+      q.show();
+      return q;
+    });
+  }
+  update(dt: number, on: boolean) {
+    for (const q of this.pups) q.root.visible = on;
+    if (this.ball) this.ball.root.visible = on;
+    if (!on) return;
+    const speed = this.ball ? 3.1 : 3.65;
+    this.angle += dt * speed / TRACK;
+    for (const [i,q] of this.pups.entries()) {
+      const a = this.angle - i * (this.ball ? 1.15 : 2.33), angle = a - this.turn;
+      const x = this.at.x + TRACK * Math.cos(angle), z = this.at.z + TRACK * Math.sin(angle);
+      const lift = this.ball ? 0 : 0.82 * Math.max(0, 1 - (TRACK * Math.cos(a) / 1.67) ** 2);
+      q.at.x = x; q.at.z = z;
+      q.root.position.set(x, this.at.y + FLOOR + lift, z);
+      q.face(-angle);
+      q.moving = speed;
+      q.update(dt);
+    }
+    if (this.ball) {
+      const a = this.angle + 0.69 - this.turn, ball = this.ball.root;
+      ball.scale.setScalar(1.45);
+      ball.position.set(this.at.x + TRACK * Math.cos(a), this.at.y + FLOOR + 0.22 + 0.2 * Math.abs(Math.sin(this.angle * 6)), this.at.z + TRACK * Math.sin(a));
+      ball.rotation.set(this.angle * 10, -a, 0, 'YXZ');
+    }
+  }
+  dispose() {
+    for (const q of this.pups) q.hide();
+    if (this.ball) crowd.people.delete(this.ball);
   }
 }

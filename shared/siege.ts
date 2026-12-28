@@ -7,7 +7,7 @@ import { shipAt, spotted } from './ship.ts';
 import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { ArsenalShop, Equipment, Storehouse, Council, Standing, Commodity, Bag, Build, Buyable, Card, Fate, FateNews, Foe, Folk, Goods, Level, Offer, Order, P, Role, Side, SitePlan, Snapshot, Stock, Terms } from './types.ts';
-import { ARSENAL, EQUIPMENT, STORES, VILLAGE_WORKS, type VillageWork, type Improvement, GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
+import { isYardSection, ARSENAL, EQUIPMENT, STORES, VILLAGE_WORKS, type VillageWork, type Improvement, GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
 
 /*
  * The stronghold mode: open land, everyone in plain sight, walls that stop everybody, villages that work for whoever holds them.
@@ -27,7 +27,16 @@ export const crowded = (side: Side, out: readonly boolean[], cottages: readonly 
   cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(out);
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates span one edge or diagonal of the grid. */
-export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [8, 8], depot: [16, 8], armory: [8, 8], playground: [8, 8], house: [7, 7], lair: [9, 9] };
+export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [8, 8], depot: [16, 8], armory: [8, 8], playground: [8, 8], dogrun: [8, 8], dogpond: [8, 8], house: [7, 7], lair: [9, 9] };
+/** Sections share a full edge with the original 8 m yard. */
+export function yardSlots(yard: P) {
+  const [w,d] = SIZE.playground;
+  return [{x:yard.x+w,z:yard.z}, {x:yard.x-w,z:yard.z}, {x:yard.x,z:yard.z+d}, {x:yard.x,z:yard.z-d}];
+}
+export const besideYard = (a: P, b: P) =>
+  (a.x === b.x && Math.abs(a.z - b.z) === SIZE.playground[1]) ||
+  (a.z === b.z && Math.abs(a.x - b.x) === SIZE.playground[0]);
+
 /** Houses of the villages first, then the lairs. Orders and snapshots speak of them by their place in this list. */
 export const standing = (): Thing[] => [...HOUSES.map((h) => ({ x: h.x, z: h.z, kind: 'house' as const, rot: h.rot })), ...PACKS.map((p) => ({ ...p, kind: 'lair' as const, rot: 0 }))];
 export const isWall = (k: string): k is 'wall' | 'gate' => k === 'wall' || k === 'gate';
@@ -178,7 +187,7 @@ export function clash(t: Thing, q: Thing): boolean {
 export const siteOf = (hamlet: number) => SITES.map((q, i) => [dist(q, HAMLETS[hamlet]), i]).sort((a, b) => a[0] - b[0])[0][1];
 
 /** Why something cannot be built. */
-export type Bar = 'ground' | 'far' | 'steep' | 'close' | 'castle' | 'taken' | 'ore' | 'rock';
+export type Bar = 'yard' | 'ground' | 'far' | 'steep' | 'close' | 'castle' | 'taken' | 'ore' | 'rock';
 /** Metres from the keep to each side of the square border, on the lines of the grid. */
 export const border = (side: Side) => near(S.border * SPREAD[side]);
 /** Does it stand inside the border? */
@@ -333,7 +342,9 @@ export class Siege extends Sim {
   private built = () => this.units.filter((u) => u.alive && BUILT.has(u.role));
   /** Rival soldiers this side can see. */
   private menace(side: Side) { return this.units.filter((u) => u.alive && u.side !== WILD && !this.friend(u.side, side) && u.folk < 0 && isPerson(u.role) && this.visibleTo(side, u)); }
-  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null { return barred(t, side, this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
+  private bar(side: Side, t: Thing, foes = this.menace(side)): Bar | null {
+    if (isYardSection(t.kind) && !this.works(side).some(q => q.role === 'playground' && q.built === 1 && besideYard(t,q))) return 'yard';
+    return barred(t, side, this.foesOf(side).map((s) => HOMES[s]), foes, this.built().filter((u) => u.side === side || (u.side !== WILD && this.friend(u.side, side)) || this.visibleTo(side, u)).map(this.thing)); }
   /** The first blow of a hammer: from now on the scaffold is there for everybody. Only now does it show if something unseen stood in the way. */
   private start(b: Unit): boolean {
     const t = this.thing(b); if (this.built().some((q) => q !== b && q.role !== 'trap' && q.built > 0 && clash(t, this.thing(q)))) { this.kill(b); this.pay(b.side, 'wood', refund(b), b, false); this.emit(b.side, { e: 'denied', why: 'taken' }); return false; }
@@ -1265,7 +1276,17 @@ export class Siege extends Sim {
   private kennel(u: Unit, q: Hound) { q.pup.out = null; q.pup.rest = (1 - share(u)) * D.heal; this.leave(u); }
   private litter() {
     for (const b of this.units) if (b.alive && b.role === 'playground' && b.built >= 1 && !this.litters.has(b)) this.litters.set(b, Array.from({ length: D.dogs }, () => ({ out: null, rest: D.fresh })));
-    for (const [b, all] of this.litters) { if (!b.alive) { this.litters.delete(b); continue; } for (const p of all) { if (p.out && !p.out.alive) { p.out = null; p.rest = D.heal; } if (p.rest > 0 && this.peace(b.side)) p.rest = Math.max(0, p.rest - (b.level ? D.recoveryRate : 1) * 5 / CFG.tick); } }
+    for (const [b, all] of this.litters) {
+      if (!b.alive) { this.litters.delete(b); continue; }
+      for (const p of all) if (p.out && !p.out.alive) { p.out = null; p.rest = D.heal; }
+      if (!this.peace(b.side) || !all.some(p => p.rest > 0)) continue;
+      // Preserve wounds when a section is completed or lost, even during a raid.
+      let seconds = D.heal;
+      for (const u of this.units) if (u.alive && u.side === b.side && u.built === 1 && isYardSection(u.role) && besideYard(b, u))
+        seconds -= D.secondsPerSection;
+      const recovered = (5 / CFG.tick) * D.heal / seconds;
+      for (const p of all) if (p.rest > 0) p.rest = Math.max(0, p.rest - recovered);
+    }
     for (const s of this.sides) if (this.abroad[s] && !this.pack(s).length) { this.abroad[s] = false; if (!this.out[s]) this.bark(s, this.peace(s) ? 'home' : 'down'); }
     for (const u of this.hounds.keys()) if (!u.alive) this.hounds.delete(u);
   }
