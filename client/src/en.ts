@@ -1,5 +1,14 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Broń obszaru. PPM na własnej jednostce ustawia eskortę': 'Defend an area. Right-click a friendly unit to escort it',
+  'Kliknij środek obrony · Esc anuluje': 'Click the centre of the area · Esc cancels',
+  'Wróg w osadzie!': 'Enemy in town!',
+  'Broń terenu': 'Defend area', 'wyznacz obszar obrony': 'choose an area to defend',
+  'na własnej jednostce: eskorta': 'on your own unit to escort it', 'pokaż czas pracy na mapie': 'show work time on the map',
+  'Eskorta': 'Escort', 'eskortuj': 'escort', 'Obsługa': 'Servings',
+  'Przestój': 'Downtime', 'Droga': 'Travel', 'Praca': 'Work',
+  'Shift pokazuje pracę zakładów na mapie': 'Hold Shift for workplace activity on the map',
+  'Sprawdź odległość do magazynu': 'Check the distance to storage',
   'Tor przeszkód': 'Obstacle course',
   'Staw dla psów': 'Dog pond',
   'Tory przeszkód': 'Obstacle courses',

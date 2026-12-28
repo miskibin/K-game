@@ -92,6 +92,22 @@ export class Warlord {
   private war: { all?: boolean; meet?: P; since: number; force: number; on: number; walls: number } | null = null; private rest = 0; private again = 240; private manned = 0; private goal: { hamlet: number; until: number } | null = null;
   /** Marches that came to nothing. */
   private failed = 0;
+  private entrenched = new Map<Side,number>();
+
+  /** Remember the scale of a scouted curtain, never an unseen target key. */
+  private artilleryGoal(s:Snapshot, men:number) {
+    if (this.level==='easy') return 0;
+    const plan=CFG.bots.artillery, keep=CASTLES[this.foe];
+    let score=0;
+    for (const t of s.towers) {
+      if (t.side!==this.foe || t.built<1 || dist(t,keep)>CFG.bots.siegePlan.stand) continue;
+      score+=t.kind==='tower' ? plan.towerWeight : isWall(t.kind) ? 1 : 0;
+    }
+    if (score>=plan.walls) this.entrenched.set(this.foe,s.time+plan.memory);
+    if ((this.entrenched.get(this.foe)??0)<=s.time || men<plan.minimum ||
+        s.stock.food<CFG.siege.civic.bot.low || s.foes.some(f=>dist(f,CASTLES[this.side])<CFG.siege.lords[this.lord].meet)) return 0;
+    return men>=plan.second ? CFG.siege.catapult.limit : 1;
+  }
   private retake = new Map<number, number>();
   /** Villages a rival took from this ruler: how many times lately, how many soldiers were seen there, and when. */
   private grudges = new Map<number, { times: number; seen: number; at: number }>();
@@ -453,11 +469,22 @@ export class Warlord {
     const usual = CFG.siege.lords[this.lord], K = CFG.siege.close, way = tight() ? { ...usual, first: usual.first * K.first, base: Math.min(usual.base, K.base), bare: Math.max(usual.bare, K.bare) } : usual, home = HOMES[this.side], yard = CASTLES[this.side], bows = s.units.filter((u) => u.role === 'archer'); let spare = bows.slice(6), men = [...s.units.filter((u) => FIGHT.includes(u.role)), ...(this.war ? spare : bows.slice(way.bows))]; const rams = s.units.filter((u) => u.role === 'ram'), foes = s.foes.filter((f) => f.role !== 'wolf' && f.role !== 'troll' && f.role !== 'dog'), own = s.towers.filter((t) => t.side === this.side);
     // Allied buildings also occupy land, but are never targets.
     this.workforce(s,own,out);
-    if (!this.govern(s, own, out) && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
+    const goal = this.artilleryGoal(s,men.length);
+    const fieldGuns = s.units.filter(u=>u.role==='catapult');
+    const artillery = fieldGuns.length + s.queue.filter(q=>q.role==='catapult').length;
+    const preparing = goal>artillery && own.some(t=>t.kind==='barracks' && t.built===1) &&
+      own.some(t=>t.kind==='bakery' && t.built===1) && own.some(t=>t.kind==='hut' && t.built===1);
+    const budget = CFG.siege.civic.upgrades[s.castle] ?? enlist('catapult',s.stock).cost;
+    // Leave ordinary construction alone if the economy cannot fund this plan.
+    const saving = preparing && !!s.free &&
+      (s.stock.bread??0)>=CFG.siege.civic.bot.bread &&
+      (own.some(t=>t.kind==='quarry' && t.built===1) || (s.stock.stone??0)>=budget.stone!);
+    const reserve=saving && s.stock.wood < budget.wood! + CFG.bots.artillery.surplus;
+    if (!this.govern(s, own, out,preparing) && !reserve && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
     const visible = s;
     s = { ...s, towers: s.towers.filter((t) => t.side === this.side || this.foes.includes(t.side)) };
     for (const f of foes) if (f.role) this.met.set(f.id, { role: f.role, at: s.time }); for (const [k, q] of this.met) if (s.time - q.at > 150) this.met.delete(k);
-    this.buy(s, men.length, rams.length, bows.length, own, out);
+    this.buy(s, men.length, rams.length, bows.length, own, out, {goal,artillery,saving});
     // Keep a small part of the existing garrison by the king. Archers can
     // cover the gate without leaving him exposed to a second wave.
     const garrison=bows.slice(0,this.war ? 6 : way.bows);
@@ -564,11 +591,13 @@ export class Warlord {
     // Step up the next assault after a failed push, unless a counterattack or lack of beds calls for an earlier march.
     const lastDuel = !this.duo && s.out.filter(out => !out).length === 2;
     const allIn = !easy && (this.duo || lastDuel) && s.time > policy.siege;
-    const threshold = allIn && this.duo && !broken && !full ? Math.min(policy.force, want + this.failed * CFG.bots.tactics.lesson) : want;
+    const fieldGun = !easy && fieldGuns.length>0;
+    const normal = allIn && this.duo && !broken && !full ? Math.min(policy.force, want + this.failed * CFG.bots.tactics.lesson) : want;
+    const threshold = fieldGun ? Math.min(normal,CFG.bots.artillery.column) : normal;
     const joint=s.accords?.find(a=>a.terms.kind==='joint' && a.terms.target===this.foe);
     const coordinated=joint && s.time>=this.calm && !joint.marchIn && this.mobilised(s) && s.time>=this.rest;
     if (!this.war && (awaitingAlly || joint?.marchIn)) { this.scout=this.raid=null; return out; }
-    if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || (way.bare > 0 && s.time < way.bare + slow - this.calm) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0, all: broken };
+    if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || fieldGun || (way.bare > 0 && s.time < way.bare + slow - this.calm) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0, all: broken };
     if (this.war) {
       this.scout=this.raid=this.hunt=null;
       // Use the nearest part of the existing reserve as the royal escort.
@@ -774,20 +803,27 @@ export class Warlord {
     const home = CASTLES[this.side], foe = foes.filter((f) => f.role !== 'peasant' && dist(f, home) < 90)[0] ?? HOMES[this.foe], w = own.filter((t) => isWall(t.kind) && t.built === 1 && t.id !== null).sort((a, b) => dist(a, foe) - dist(b, foe))[0]; if (w) out.push({ t: 'man', ids: idle.map((u) => u.id), id: w.id! });
   }
   private free(u: MyUnit, s: Snapshot, hold: number) { if ((this.busy.get(u.id) ?? 0) > s.time) return false; this.busy.set(u.id, s.time + hold); return true; }
-  private send(s: Snapshot, us: MyUnit[], out: Order[], o: Extract<Order, { t: 'move' | 'attack' }>, hold: number) { const ids = us.filter((u) => hold === 0 || this.free(u, s, hold)).map((u) => u.id).slice(0, 80); if (ids.length) out.push({ ...o, ids }); }
+  private send(s: Snapshot, us: MyUnit[], out: Order[], o: Extract<Order, { t: 'move' | 'attack' | 'defend' | 'escort' }>, hold: number) { const ids = us.filter((u) => hold === 0 || this.free(u, s, hold)).map((u) => u.id).slice(0, 80); if (ids.length) out.push({ ...o, ids }); }
 
   private attack(s: Snapshot, men: MyUnit[], army: MyUnit[], rams: MyUnit[], out: Order[], pressed:boolean) {
     const there = HOMES[this.foe], keep = CASTLES[this.foe];
     const foe = s.foes.find(f => f.role === 'king' && f.side === this.foe && dist(f,keep) < CFG.bots.campaign.outer);
     const walls = s.towers.filter(t => t.side === this.foe && t.kind !== 'trap');
     const plan = CFG.bots.siegePlan;
-    // Leave a small screen only when a gun is actually threatened. The screen
-    // intercepts nearby cavalry without recalling the army from the breach.
+    // One idle guard follows each gun. Reinforce only when the enemy closes in.
     const guns = s.units.filter(u => u.role === 'catapult');
     if (this.war?.on) for (const gun of guns) {
       const threat = s.foes.filter(f => f.role && FALLS.has(f.role) && !f.high && dist(f,gun)<plan.danger)
         .sort((a,b) => dist(a,gun)-dist(b,gun))[0];
-      if (!threat) continue;
+      if (!threat) {
+        const escort = army.find(q => (q.role === 'spear' || q.role === 'knight') && !q.high &&
+          (q.duty?.escort === gun.id || (q.mode === 'idle' && dist(q,gun) < CFG.siege.defence.aid)));
+        if (escort && army.length > plan.escort+2) {
+          if (escort.duty?.escort !== gun.id) this.send(s,[escort],out,{t:'escort',id:gun.id,ids:[]},0);
+          army = army.filter(u => u !== escort);
+        }
+        continue;
+      }
       const score = (u: MyUnit) => dist(u,gun) - (threat.role === 'rider' && u.role === 'spear' ? plan.screen : 0);
       const screen = army.filter(u => u.role !== 'archer' && !u.high && dist(u,gun)<plan.danger)
         .sort((a,b) => score(a)-score(b)).slice(0,plan.escort);
@@ -981,7 +1017,7 @@ export class Warlord {
       if (!h.flag && !s.foes.some(u=>dist(u,HAMLETS[i])<villageRules.reach*2)) continue;
       const guards = s.units.filter(u=>FIGHT.includes(u.role) && u.mode==='idle' && !u.guard)
         .sort((a,b)=>dist(a,HAMLETS[i])-dist(b,HAMLETS[i]));
-      if (guards.length >= plan.ready) this.send(s,guards.slice(0,villageRules.defenders),out,{t:'move',ids:[],...HAMLETS[i]},plan.interval);
+      if (guards.length >= plan.ready) this.send(s,guards.slice(0,villageRules.defenders),out,{t:'defend',ids:[],...HAMLETS[i]},plan.interval);
     }
     const hungry = stock.food < civic.bot.low;
     const expand = (kind:Build) => {
@@ -1029,12 +1065,13 @@ export class Warlord {
   }
 
   private reviewCouncil = 0;
-  private govern(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+  private govern(s: Snapshot, own: Snapshot['towers'], out: Order[], preparing:boolean) {
     if (!s.council || s.time < this.reviewCouncil) return false;
     const c = CFG.siege.civic, plan = c.bot, st = s.stock, gold = st.gold ?? 0;
     this.reviewCouncil = s.time + plan.review;
     const ration = st.food < plan.low ? 0 : st.food > plan.high ? 2 : 1;
-    const tax = gold < plan.reserve && s.council.mood >= c.base ? 2 : gold > plan.target && s.castle === 2 ? 0 : 1;
+    const savingGold = preparing && gold < (c.upgrades[s.castle]?.gold ?? 0);
+    const tax = (gold < plan.reserve || savingGold) && s.council.mood >= c.base ? 2 : gold > plan.target && s.castle === 2 ? 0 : 1;
     if (s.council.ration !== ration) out.push({t:'policy',key:'ration',value:ration});
     if (s.council.tax !== tax) out.push({t:'policy',key:'tax',value:tax});
     const has = (kind:Build) => own.some(t=>t.kind===kind && t.built===1);
@@ -1047,14 +1084,17 @@ export class Warlord {
     }
     const easy = this.level === 'easy';
     {
-      const need = easy ? st.food < plan.low ? 'food' : cost && (st.stone ?? 0) < cost.stone! ? 'stone' : (st.bread ?? 0) < plan.bread ? 'bread' : null : this.shortage(s, cost);
-      const keep = need === 'food' || (!easy && (need === 'bread' || need === 'wood')) ? 0 : (cost?.gold ?? plan.reserve);
+      const need = easy ? st.food < plan.low ? 'food' : cost && (st.stone ?? 0) < cost.stone! ? 'stone' : (st.bread ?? 0) < plan.bread ? 'bread' : null : this.shortage(s, cost ?? (preparing ? enlist('catapult',st).cost : undefined));
+      const spendReserve = need === 'food' || (!easy && !preparing && (need === 'bread' || need === 'wood')) ||
+        (preparing && !cost && need==='stone');
+      const keep = spendReserve ? 0 : (cost?.gold ?? plan.reserve);
       if (need && gold >= c.prices[need][1] + keep) out.push({t:'trade',good:need,buy:true});
       else if (st.wood > plan.wood && gold < plan.target) out.push({t:'trade',good:'wood',buy:false});
       // Rubble and spare swords feed nobody. With gold they become bread and timber.
       else if (!easy && gold < plan.target && (st.stone ?? 0) > plan.rubble) out.push({t:'trade',good:'stone',buy:false});
       else if (!easy && gold < plan.target && (st.arms ?? 0) > plan.spare) out.push({t:'trade',good:'arms',buy:false});
     }
+    if (preparing) return false;
     if (s.time < plan.start || !has('bakery') || own.some(t=>t.built<1 && !isWall(t.kind))) return false;
     // Bots trade by hand, so a market, which only spares the clicks, is of no use to them.
     for (const kind of ['orchard','hopyard','brewery','inn'] as const) {
@@ -1151,7 +1191,7 @@ export class Warlord {
     if (!this.duo && s.time>CFG.bots.campaign.siege && this.failed>=CFG.bots.siegePlan.setbacks && s.out.filter(out=>!out).length===2) return true;
     return this.duo && s.hamlets.length>2 && s.hamlets.filter(h=>h.owner!==this.side).length<=1;
   }
-  private buy(s: Snapshot, men: number, rams: number, bows: number, own: Snapshot['towers'], out: Order[]) {
+  private buy(s: Snapshot, men: number, rams: number, bows: number, own: Snapshot['towers'], out: Order[], batteryPlan: {goal:number; artillery:number; saving:boolean}) {
     const saved = this.saving(s,own);
     const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', can = (role: Buyable) => { const c = enlist(role,s.stock).cost; return (CFG.siege.civic.requires[role] ?? 0) <= s.castle && s.stock.food >= 12 + (c.food ?? 0) && KINDS_OF_GOODS.every((k) => (s.stock[k] ?? 0) >= (c[k] ?? 0) + (k === 'wood' && c.wood ? saved : 0)); }, buy = (role: Buyable) => {
       if (!can(role)) return;
@@ -1174,13 +1214,23 @@ export class Warlord {
     // Existing workers still count when destroyed cottages put the town over its limit.
     if (Math.max(s.people,s.limit) - s.units.length - s.queue.length <= reserve) return;
     const cost = enlist('catapult',s.stock).cost;
+    // A fortified front can call for reinforcements during an assault.
+    const {goal,artillery,saving} = batteryPlan;
+    if (goal>artillery && can('catapult')) { out.push({t:'buy',role:'catapult'}); return; }
+    if (saving && goal>artillery) {
+      // Preserve the last free worker and the stone, gold and wood for the keep.
+      if (s.free>1 && (s.stock.bread??0)>=CFG.siege.civic.bot.loaves) {
+        if (can('knight')) out.push({t:'buy',role:'knight'});
+        else if (can('spear') && s.stock.wood>=(CFG.siege.civic.upgrades[s.castle]?.wood ?? cost.wood!) + CFG.siege.hire.spear.wood!) out.push({t:'buy',role:'spear'});
+      }
+      return;
+    }
     // Save for an engine after a failed push, or a battery when the valley is ours.
     // The Baron can bring one engine on the first march without making
     // the rams wait. A full opening barrage still requires control of the field.
     const fortified=this.lord==='baron' && this.reports.some(r=>r.kind==='tower' && r.side===this.foe &&
       dist(r,CASTLES[this.foe])<CFG.bots.siegePlan.stand);
     const battery = this.prepareBattery(s);
-    const artillery = s.units.filter(u=>u.role==='catapult').length + s.queue.filter(q=>q.role==='catapult').length;
     if (!easy && s.castle >= CFG.siege.civic.requires.catapult! && (s.stock.gold ?? 0) >= (cost.gold ?? 0) && (this.failed || battery || fortified) && !this.war && rams && men >= way.base && s.stock.food >= 12 &&
         s.stock.wood + (s.flow?.wood ?? 0) >= cost.wood! &&
         !s.foes.some(f => dist(f,CASTLES[this.side]) < way.meet) &&

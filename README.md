@@ -62,6 +62,9 @@ Each castle starts with two dachshunds. Build a playground to train more defende
 | --- | --- |
 | Right-click the minimap | Move the selected troops |
 | Shift + right-click | Queue up to eight waypoints |
+| Shift + G, then left-click | Defend the highlighted area and regroup after contact |
+| Right-click one of your units | Escort it with the selected fighters |
+| Hold Shift | Show the share of staffed and unstaffed workshop time spent producing goods |
 | Alt + right-click | Patrol between two positions |
 | Ctrl + right-drag | Set the center, facing and width of a formation |
 | X | Stop and briefly hold fire |

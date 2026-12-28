@@ -389,3 +389,27 @@ test('a village taken again and again brings a bigger party back sooner, and it 
   lose(20);v.time+=100;
   assert.equal(party(20),0);
 });
+
+test('all lords recognize a scouted curtain and count the guns in training',()=>{
+  for (const lord of ['baron','hrabina','gromislaw'] as const) {
+    const hire=(pieces:number, training=0, home=false, food=200, age=0)=>{
+      const {s,bot}=setup(lord);
+      s.add(0,'barracks',CASTLES[0]).built=1;
+      const v=s.view(0);
+      v.castle=2; v.free=3; v.limit=45; v.time=540;
+      v.stock={food,wood:150,stone:90,bread:70};
+      for(let i=0;i<pieces;i++) v.towers.push({...shop(at(CASTLES[1],-20-i*4),'wall'),key:'w'+i});
+      if (age) { bot.think(v); v.towers=v.towers.filter(t=>t.side===0); v.time+=age; }
+      if (home) v.foes=[rider(CASTLES[0])];
+      if (training) v.queue=[{role:'catapult',left:2}];
+      return bot.think(v).some(o=>o.t==='buy' && o.role==='catapult');
+    };
+    assert.ok(hire(8),lord);
+    assert.ok(hire(8,0,false,200,30));
+    assert.ok(!hire(8,0,false,200,CFG.bots.artillery.memory+1));
+    assert.ok(!hire(7));
+    assert.ok(!hire(8,1));
+    assert.ok(!hire(8,0,true));
+    assert.ok(!hire(8,0,false,20));
+  }
+});

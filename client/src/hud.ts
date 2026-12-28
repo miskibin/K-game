@@ -20,10 +20,10 @@ import * as T from './text.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
 const ROLES: Role[] = ['king', 'knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer', 'medic', 'peasant', 'ram', 'catapult'], S = CFG.siege, WARES: Goods[] = ['food', 'flour', 'bread', 'iron', 'arms', 'wood', 'stone'];
-const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: atakuj wrogów i budynki'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
+const QUICK = [['food', 'food', tr('Koś zboże'), 'Z'], ['wood', 'wood', tr('Ścinaj drzewa'), 'C'], ['guard', 'shield', tr('Strzeż króla'), 'G'], ['fury', 'fight', tr('Szał: atakuj wrogów i budynki'), 'Z'], ['hold', 'flag', tr('Pilnuj pozycji'), 'Z'], ['defend','tower',tr('Broń obszaru. PPM na własnej jednostce ustawia eskortę'), 'Shift+G'], ['tower', 'tower', tr('Strażnica'), 'B'], ['wall', 'wall', tr('Mur: przeciągnij linię'), 'N'], ['trap', 'trap', tr('Wilczy dół'), 'M'], ['crown', 'crown', tr('Udawaj króla: złote ślady'), 'V']] as const;
 
 /** The same orders in a word, under their pictures. */
-const ORDER: Partial<Record<string, string>> = { guard: tr('Przy królu'), fury: tr('Szał'), hold: tr('Pilnuj') };
+const ORDER: Partial<Record<string, string>> = { guard: tr('Przy królu'), fury: tr('Szał'), hold: tr('Pilnuj'), defend: tr('Broń terenu') };
 /** Everything drawn over the valley during a match: pictures first, words only where a picture cannot do. */
 function production(g: Game, id: number, paused: boolean, count: number, stopped: number) {
   function control(all: boolean, pause: boolean) {
@@ -202,8 +202,8 @@ export class Hud {
       c.hidden = !n.length; if (!n.length) continue; c.children[1].textContent = n.length > 1 ? String(n.length) : ''; const hp = n.reduce((k, v) => k + v.hp, 0) / n.length; (c.querySelector('s b') as HTMLElement).style.width = `${hp * 100}%`; c.classList.toggle('low', hp < 0.35);
     }
     if (us.length) {
-      const men = us.filter((q) => FIGHTERS.includes(q.role)), only = us.every((q) => q.role === 'king'), on = { food: us.every((q) => q.site !== null && q.site < FIELDS.length), wood: us.every((q) => q.site !== null && q.site >= FIELDS.length), guard: us.every((q) => q.guard), fury: men.length > 0 && men.every((q) => q.stance === 'fury'), hold: men.length > 0 && men.every((q) => q.stance === 'hold'), crown: us.some((q) => q.crown > 0), tower: g.placing === 'tower', wall: g.placing === 'wall', trap: g.placing === 'trap' };
-      QUICK.forEach(([k], i) => { const b = this.quick[i]; b.hidden = (only && (k === 'guard' || k === 'crown')) || ((k === 'fury' || k === 'hold') && (!g.siege || !men.length)) || (g.siege && (k === 'food' || k === 'wood' || k === 'crown' || k === 'tower' || k === 'wall' || k === 'trap')); b.disabled = (k === 'crown' && s.stock.wood < CFG.crownCost) || (k === 'tower' && s.stock.wood < CFG.tower.cost[0].wood) || (k === 'wall' && s.stock.wood < CFG.wall.cost) || (k === 'trap' && s.stock.wood < CFG.trap.cost); b.classList.toggle('on', on[k]); });
+      const men = us.filter((q) => FIGHTERS.includes(q.role)), only = us.every((q) => q.role === 'king'), on = { defend: g.defending || men.some(q => !!q.duty), food: us.every((q) => q.site !== null && q.site < FIELDS.length), wood: us.every((q) => q.site !== null && q.site >= FIELDS.length), guard: us.every((q) => q.guard), fury: men.length > 0 && men.every((q) => q.stance === 'fury'), hold: men.length > 0 && men.every((q) => q.stance === 'hold'), crown: us.some((q) => q.crown > 0), tower: g.placing === 'tower', wall: g.placing === 'wall', trap: g.placing === 'trap' };
+      QUICK.forEach(([k], i) => { const b = this.quick[i]; b.hidden = (only && (k === 'guard' || k === 'crown')) || ((k === 'fury' || k === 'hold' || k === 'defend') && (!g.siege || !men.length)) || (g.siege && (k === 'food' || k === 'wood' || k === 'crown' || k === 'tower' || k === 'wall' || k === 'trap')); b.disabled = (k === 'crown' && s.stock.wood < CFG.crownCost) || (k === 'tower' && s.stock.wood < CFG.tower.cost[0].wood) || (k === 'wall' && s.stock.wood < CFG.wall.cost) || (k === 'trap' && s.stock.wood < CFG.trap.cost); b.classList.toggle('on', on[k]); });
     }
     if (!t && !home) { this.keepKey = ''; return; }
     const sections = g.siege && t?.kind === 'playground' && t.built === 1
@@ -222,6 +222,30 @@ export class Hud {
           onclick: () => g.send({ t: 'unqueue', id: q.id! }) }, el('i', { html: ICON[q.role] }), el('span', {}, '×'));
       })));
     }
+    let report = this.keep.querySelector<HTMLElement>('.shift');
+    if (t?.shift && t.crew && !t.paused && isShop(t.kind)) {
+      if (!report) {
+        report = el('div',{class:'shift'},el('div'),el('div',{class:'split'},el('i'),el('i')),el('small'));
+        this.keep.querySelector('.shopfloor')?.after(report);
+      }
+      const {work,travel,seconds,output} = t.shift;
+      const label = t.kind === 'inn' ? tr('Obsługa') : T.GOODS[S.jobs[t.kind].makes][0];
+      report.children[0].textContent = label+'  '+output+' / '+seconds+' s';
+      const bar = report.children[1];
+      (bar.children[0] as HTMLElement).style.width = work+'%';
+      (bar.children[1] as HTMLElement).style.width = travel+'%';
+      report.children[2].textContent = tr('Praca')+' '+work+'% · '+tr('Droga')+' '+travel+'%';
+      const tip = t.lack ? (t.kind === 'hut' ? tr('Brakuje drzew') : tr('Czeka: {what}',{what:T.GOODS[t.lack][0].toLowerCase()})) :
+        t.full ? tr('Zapas pełny') : t.crew[0]<t.crew[1] ? tr('Brakuje ludzi') :
+        seconds>=30 && travel>55 ? tr('Sprawdź odległość do magazynu') : '';
+      report.dataset.tip = tr('Przestój')+' '+(100-work-travel)+'% · '+tr('Shift pokazuje pracę zakładów na mapie');
+      report.setAttribute('aria-label',report.dataset.tip);
+      let note = report.querySelector('em');
+      if (tip && travel>55 && !t.lack && !t.full && t.crew[0]===t.crew[1]) {
+        if (!note) { note = el('em'); report.append(note); }
+        note.textContent = tip;
+      } else note?.remove();
+    } else report?.remove();
     (this.keep.querySelector('s b') as HTMLElement).style.width = `${(home ? 1 : t!.hp) * 100}%`;
     const b = this.keep.querySelector<HTMLButtonElement>('.up');
     if (b && next) {

@@ -388,3 +388,37 @@ test('a kingdom without a hut always gets one for nothing, and it is worth nothi
   hut(-140); s.stock[0].wood = 100; hut(-128); const paid = 100 - s.stock[0].wood; assert.ok(paid > 0);
   s.order(0, { t: 'raze', id: mine()[1].id }); assert.ok(s.stock[0].wood <= 100);
 });
+
+test('bakery statistics count delivered batches across a rolling minute, including transport',()=>{
+  const s=world(['king','peasant','peasant']), g=GRANARIES[0];
+  stores(s);
+  s.stock[0]={food:300,wood:400,flour:180,bread:0};
+  s.order(0,{t:'build',what:'bakery',ids:[],x:g.x,z:g.z+16});
+  run(s,40);
+  const initial=s.stock[0].bread!;
+  run(s,60);
+  const report=s.view(0).towers.find(t=>t.kind==='bakery')!.shift!;
+  assert.equal(report.seconds,60);
+  assert.ok(report.output>0);
+  assert.equal(report.output,s.stock[0].bread!-initial);
+  assert.ok(report.work>0 && report.travel>0 && report.work+report.travel<=100);
+});
+
+test('a raid interrupts a baker without losing the batch, then production resumes',()=>{
+  const s=world(['king','peasant']), g=GRANARIES[0];
+  stores(s);
+  s.stock[0]={food:300,wood:400,flour:8,bread:0};
+  s.order(0,{t:'build',what:'bakery',ids:[],x:g.x,z:g.z+16});
+  const baker=()=>s.units.find(u=>u.side===0 && u.folk===TOWN && u.mode==='work' && s.stock[0].flour===0);
+  for(let i=0;i<500 && !baker();i++) s.step();
+  const u=baker()!;
+  assert.ok(u);
+  const start={x:u.x,z:u.z};
+  const raiders=[-1,1].map(d=>s.add(1,'knight',{x:u.x+d,z:u.z+6}));
+  for(const q of raiders) s.order(1,{t:'stance',ids:[q.id],stance:'hold'});
+  run(s,1);
+  assert.ok(dist(u,start)>1 && u.mode==='walk');
+  for(const q of raiders) q.alive=false;
+  run(s,40);
+  assert.equal(s.stock[0].bread,S.jobs.bakery.load);
+});

@@ -167,7 +167,7 @@ test('a catapult crew sees the wall it hit collapse, a third kingdom does not', 
 test('iron, arms and the state of a smithy stay with their owner', () => {
   const s = new Siege(3), c = CASTLES[0]; s.stock[0] = { food: 300, wood: 300, bread: 50, iron: 77, arms: CFG.siege.plenty + 3 }; s.stock[1] = { food: 300, wood: 300, bread: 50, iron: 0, arms: 0 };
   s.order(0, { t: 'build', what: 'smithy', ids: [], x: c.x, z: c.z + 28 }); const m = s.works(0)[0]; m.built = 1; const spy = s.add(1, 'knight', { x: m.x + 10, z: m.z }); spy.tough = 100; spy.hp *= 100; for (let i = 0; i < 25 * CFG.tick; i++) s.step();
-  const own = s.view(0).towers.find((t) => t.kind === 'smithy')!, foe = s.view(1).towers.find((t) => t.kind === 'smithy'); assert.equal(own.full, true); assert.ok(foe, 'the rival sees the building'); assert.equal(foe.full, undefined); assert.equal(foe.lack, undefined); assert.equal(foe.crew, undefined);
+  const own = s.view(0).towers.find((t) => t.kind === 'smithy')!, foe = s.view(1).towers.find((t) => t.kind === 'smithy'); assert.equal(own.full, true); assert.ok(foe, 'the rival sees the building'); assert.equal(foe.full, undefined); assert.equal(foe.lack, undefined); assert.equal(foe.crew, undefined); assert.equal(foe.shift,undefined); assert.ok(own.shift && own.shift.work===0);
   s.stock[0].arms = 0; s.stock[0].iron = 0; for (let i = 0; i < 25 * CFG.tick; i++) s.step(); assert.equal(s.view(0).towers.find((t) => t.kind === 'smithy')!.lack, 'iron'); const seen = s.view(1).towers.find((t) => t.kind === 'smithy')!; assert.equal(seen.lack, undefined);
   assert.equal(s.view(1).stock.iron, Math.floor(s.stock[1].iron!)); assert.equal(s.view(1).stock.arms, Math.floor(s.stock[1].arms!)); assert.ok(!('flow' in s.view(1)) || s.view(1).flow!.arms === 0);
 });
@@ -336,4 +336,16 @@ test('the last opponent met on a march stays private to the simulation', () => {
     assert.ok(view.foes.some(u => u.role === 'knight'));
     for (const u of [...view.units, ...view.foes]) assert.ok(!('passed' in u));
   }
+});
+
+test('a visible sentry never reveals an escort id or a defence point',()=>{
+  const s=new Siege(3,['king']), p={x:-60,z:-20};
+  const u=s.add(0,'spear',p), gun=s.add(0,'catapult',p);
+  s.add(1,'archer',{x:-50,z:-20});
+  s.order(0,{t:'escort',ids:[u.id],id:gun.id});
+  for(let i=0;i<5;i++) s.step();
+  assert.ok(s.view(0).units.some(q=>q.duty?.escort===gun.id));
+  const foes=s.view(1).foes;
+  assert.ok(foes.length);
+  assert.ok(foes.every(q=>!('duty' in q)));
 });

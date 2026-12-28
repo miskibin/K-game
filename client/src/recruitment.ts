@@ -20,5 +20,5 @@ export function idleWorkshop(s: Pick<Snapshot, 'side' | 'out' | 'people' | 'limi
 /** Leave sentries and every soldier with a current assignment alone. */
 export function availableSoldier(u: MyUnit) {
   return isFighter(u.role) && u.mode === 'idle' && !u.aim && !u.high &&
-    !u.guard && !u.patrol && !u.route?.length && u.stance !== 'hold';
+    !u.guard && !u.duty && !u.patrol && !u.route?.length && u.stance !== 'hold';
 }

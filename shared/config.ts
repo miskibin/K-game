@@ -263,6 +263,7 @@ export const CFG = {
      * to the edge and `sight` metres to the ship, unless he is on his own land. One king is rung for once in `rest` seconds, and the mark stays on the map for `mark`.
      */
     ship: { start: 300, lap: 240, off: 72, sight: 125, shore: 45, rest: 120, mark: 20 },
+    defence: { radius: 15, follow: 8, aid: 13, breach: 24, refuge: 10, panic: 3, town: 33, stepBack: 7 },
     commands: { sites: 200, waypoints: 8, pingEvery: 3, minPatrol: 6, stopSeconds: 1.5, repeatSeconds: 0.4, repeatRadius: 1.5 },
     march: { men: 5, far: 30, files: 9, maxFiles: 36, apart: 2, deep: 2.2, slow: 0.35, hurry: 1.25, wait: 0.7, join: 30, gear: 4.4, busy: 0.12, home: 45 },
     /** What people do on their own at the sight of a rival: how close he has to be, and how far from their place they follow him. Archers who hold their place shoot as far as they can. With `crowd` a rival who has enough people on him is left to them: when everybody ran to every fight, no castle ever fell. */
@@ -334,6 +335,7 @@ export const CFG = {
     },
     negotiation: { first: 180, reserve: 65, force: 8, ratio: 2, recover: 0.6, nearby: 70, decide: 3 },
     fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
+    artillery: { walls: 8, towerWeight: 4, minimum: 6, second: 18, memory: 240, column: 14, surplus: 85 },
     siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, /** From the meeting point the guns roll this much farther to get a wall in range. */ roll: 18, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     // Detachments for flags, regrouping after a failed assault and avoiding decoys.
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36, recruits: 20, near: 110 },
