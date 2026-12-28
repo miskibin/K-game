@@ -1,3 +1,4 @@
+import { campsites } from '../../../shared/frontier.ts';
 import type { P } from '../../../shared/types.ts';
 import { BULB, lanternSites, shadeCaps, waysideLamp, type WildLight } from './wildLights.ts';
 import { landscape, turf } from './turf.ts';
@@ -323,6 +324,14 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (let k = 0; k < 1 + Math.floor(r() * 4); k++) { const x = cx + (r() - 0.5) * 8, z = cz + (r() - 0.5) * 8; if (free(x, z, 1) && far(x, z, 3.2)) spots.push({ x, z, kind: any(l.trees) }); }
   }
   for (let i = 0; i < 1150 * AREA; i++) { const x = (r() - 0.5) * (W + 80), z = -H / 2 - 40 + r() * (H + 66); if ((Math.abs(x) > W / 2 - 2 || Math.abs(z) > H / 2 - 2) && shore(x, z) > 7.5 && bank({ x, z }) > 2 && alp({ x, z }) < 1.5 && far(x, z, 5) && Math.sin(x * 0.12) + Math.cos(z * 0.15 + x * 0.05) > -0.4) spots.push({ x, z, kind: any(LAND[biomeAt({ x, z })].trees) }); }
+  // Leave the tents and pennants clear of decorative trees, without pruning resource forests.
+  if (OPEN) {
+    const sites = campsites();
+    for (let i = spots.length - 1; i >= 0; i--) {
+      const tree = spots[i];
+      if (sites.some(c => dist(tree, c) < 8) && !FORESTS.some(f => dist(tree, f) <= f.r + .1)) spots.splice(i, 1);
+    }
+  }
   woods.all.push(...spots.map((p) => ({ x: p.x, z: p.z })));
 
   // Some trees of the swamp stand on roots as wide as a hut.
