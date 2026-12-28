@@ -66,6 +66,15 @@ dialog.sheet::backdrop { background: transparent; }
 .top { display: flex; align-items: center; padding: 3px 10px 3px 7px; } .purse { display: flex; gap: 3px; align-items: center; } .purse i { width: 24px; height: 24px; } .purse b { font-size: 16px; line-height: 1; min-width: 20px; font-variant-numeric: tabular-nums; } .clock { font: 600 15px/1 var(--head); font-variant-numeric: tabular-nums; } .clock.late { color: #d6a6ff; } .sky { width: 21px; height: 21px; } .hams { display: flex; gap: 5px; } .ham { width: 19px; height: 19px; color: #e8dfd0; opacity: .45; } .ham.blue { color: var(--blue); opacity: 1; } .ham.red { color: var(--red); opacity: 1; } .ham.green { color: var(--green); opacity: 1; } .ham.amber { color: var(--amber); opacity: 1; } .ham.busy { animation: blink .7s infinite alternate; }
 .goal { display: flex; align-items: center; gap: 7px; padding: 3px 11px 3px 5px; font-weight: 700; font-size: 13.5px; text-align: left; } .goal i { width: 25px; height: 25px; flex: none; } .goal:hover { border-color: rgba(255, 255, 255, .5); } .goal.new { animation: nudge .5s; } .goal.urgent { border-color: #ff5f67; background: rgba(120, 24, 40, .94); }
 .lesson { width: 270px; padding: 11px 15px 13px; } .lesson .who { font-size: 12px; color: var(--gold); } .lesson h3 { font-size: 18px; margin: 1px 0 3px; } .lesson p { margin: 0; font-size: 14px; }
+.shortage { position:absolute; z-index:40; left:50%; top:62%; transform:translate(-50%,-50%); pointer-events:none; }
+.shortage:not(:empty) { padding:8px 15px; border:1px solid #bc8446; border-radius:10px; background:#301d12f5; color:#ffe7c2; box-shadow:0 3px 12px #160e0755; font-size:16px; font-weight:700; }
+.shortfall, .shortfall bdi { display:inline-flex; align-items:center; gap:9px; }
+.shortfall bdi { gap:3px; color:#ffca76; font-weight:800; }
+.shortfall i { display:inline-flex; width:1.35em; height:1.35em; }
+.shortage .shortfall { animation:short-pop .15s ease-out; }
+@keyframes short-pop { from { opacity:.5; transform:translateY(4px); } }
+@media (prefers-reduced-motion:reduce) { .shortage .shortfall { animation:none; } }
+.better.poor { opacity:.6; }
 .toasts { display: grid; gap: 5px; justify-items: start; } .toast { background: var(--panel); border-left: 3px solid #a99ad6; padding: 5px 11px; border-radius: 7px; font-size: 13px; font-weight: 600; animation: slide .2s; transition: opacity .4s; } .toast.good { border-color: #7fe0a0; } .toast.bad { border-color: #ff5f67; } .toast.out { opacity: 0; }
 .boon { display: flex; align-items: center; gap: 4px; color: var(--gold); font-size: 18px; } .boon i { width: 32px; height: 32px; } .boon[hidden] { display: none; }
 .menus { position: absolute; right: 12px; top: 12px; display: flex; gap: 5px; } .menus .btn.icon { width: 34px; height: 34px; padding: 7px; }
@@ -165,7 +174,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .page:has(> hr[hidden]) { min-width: 0; }
 
 .fate { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 5; width: min(430px, 90vw); padding: 11px 14px 14px; overflow: hidden; background: rgba(27, 24, 46, .96); animation: slide .25s; } .fate header { display: flex; justify-content: space-between; } .fate header strong { font: 600 14px/1.3 var(--head); color: var(--gold); } .fate small { color: var(--soft); font-size: 12px; } .fate p { margin: 3px 0 10px; font-size: 16px; font-weight: 600; } .fate > s { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); }
-.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way { display: grid; align-content: start; justify-items: center; gap: 3px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .08); } .way:hover { background: rgba(255, 194, 102, .2); border-color: var(--gold); } .way u { display: flex; gap: 8px; } .way.off { opacity: .5; } .plus > b { color: #7fe08f; } .minus > b { color: #ff9ba0; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way { display: grid; align-content: start; justify-items: center; gap: 3px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .08); } .way:hover { background: rgba(255, 194, 102, .2); border-color: var(--gold); } .way u { display: flex; gap: 8px; } .way.off > :not(.deficit) { opacity:.65; } .plus > b { color: #7fe08f; } .minus > b { color: #ff9ba0; }
 @media (max-width: 1380px) { .fate { left: 340px; transform: none; } }
 
 /* Treaty controls stay separate from the price of an ordinary trade. */
@@ -200,7 +209,6 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .tab.on { background:var(--garnet); color:#fff1b9; box-shadow:inset 0 -2px #f4c368; }
 .stronghold .tab:hover,.stronghold .menus .icon:hover,.stronghold .plan:hover,.stronghold .goal:hover { filter:brightness(1.19); }
 .stronghold .card { border-radius:4px; background:#ffdf970f; box-shadow:inset 0 0 0 1px #cea96845; }
-.stronghold .card:hover,.stronghold .card.on { background:#ffc26535; }
 .stronghold .card:hover:not(.off) > i { transform:translateY(-1px); }
 .stronghold .card em { color:#ffda8b; }
 .stronghold .card.off em { color:#f5a090; }
@@ -272,7 +280,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .civic-stock b { font-size:13px; }
 .council .fort-up { width:100%; margin-top:12px; border-radius:5px; gap:7px; min-height:42px; font:600 15px var(--head); }
 .fort-up.look { animation:look .7s ease-in-out 4; } @keyframes look { 50% { box-shadow:0 0 0 4px #ffd15c; } }
-.fort-up:disabled { filter:saturate(.38); color:#f7e9c3; }
+.fort-up.poor { filter:saturate(.38); color:#f7e9c3; }
 .fort-up em { gap:2px; font:750 12px 'Plus Jakarta Sans Variable',sans-serif; border-left:1px solid #f3d37d66; margin-left:4px; padding-left:8px; }
 .fort-up u { width:18px; height:18px; }
 .fort-up i { width:30px; height:30px; }
@@ -292,8 +300,8 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .trade-mode button { flex:1; height:27px; border:1px solid #946233; border-radius:4px; background:linear-gradient(#ffebbb,#e0af69); font-size:12px; }
 .trade-mode button[aria-pressed=true] { background:var(--vine); border-color:#45311a; color:#fff5ce; }
 .civic-lots button i { width:16px; height:16px; }
-.civic-lots button:disabled { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
-.civic-lots button:disabled i { opacity:.58; }
+.civic-lots button.poor { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
+.civic-lots button.poor i { opacity:.58; }
 @media (max-height:810px) {
   .council header { height:65px; }
   .council .standard { height:56px; }
@@ -344,7 +352,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .wares,.realm-line { display:flex; align-items:center; gap:9px; }
 .do { display:none; } .glyph { filter:drop-shadow(0 1px 1px #1c0d0499); overflow:visible; }
 .stronghold {
-  --bar:116px; --paper:linear-gradient(#f8e7c0,#e9cd97); --leaf:linear-gradient(#fdf1d2,#e6c88f);
+  --bar:132px; --paper:linear-gradient(#f8e7c0,#e9cd97); --leaf:linear-gradient(#fdf1d2,#e6c88f);
   --sepia:#42250f; --panel:#2f2019f2; --line:#cfa96c62; --soft:#e1c49d; --ink:#ffedc8;
 }
 .stronghold .base { left:0; right:0; bottom:0; display:flex; align-items:flex-end; gap:8px; }
@@ -355,15 +363,15 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .stronghold .tabs { flex:none; background:#1c110b8c; border:0; } .stronghold .tab { font-size:12.5px; line-height:1; padding-block:5px; color:#e9cc97; }
 .stronghold .page { flex:1; min-width:0; min-height:0; gap:4px; padding:3px 4px; } .stronghold .page[hidden] { display:none; }
 .stronghold .page hr,.stronghold .tab i { display:none; }
-.stronghold .card { flex:1 1 0; min-width:0; max-width:124px; height:100%; box-sizing:border-box; grid-template-columns:100%; align-content:center; padding:0 2px; border-radius:4px; color:var(--sepia); background:var(--leaf); border:1px solid #2a170c; box-shadow:inset 0 1px 0 #fffbe9,inset 0 0 0 1px #c89a5870; }
-.stronghold .card > i { width:34px; height:34px; } .stronghold .page > .card > i { width:44px; height:44px; }
-.stronghold .card > span { max-width:100%; font-size:12px; font-weight:750; line-height:1.05; white-space:normal; text-align:center; }
-.stronghold .card > em { flex-wrap:wrap; justify-content:center; line-height:1.05; font-size:12.5px; font-weight:800; color:var(--sepia); }
+.stronghold .card { flex:1 1 0; min-width:0; max-width:124px; height:82px; box-sizing:border-box; grid-template-columns:100%; grid-template-rows:30px 14px 16px 17px; align-content:center; align-items:center; container-type:inline-size; padding:0 2px; border-radius:4px; color:var(--sepia); background:var(--leaf); border:1px solid #2a170c; box-shadow:inset 0 1px 0 #fffbe9,inset 0 0 0 1px #c89a5870; }
+.stronghold .card > i { width:30px; height:30px; }
+.stronghold .card > span { max-width:100%; font-size:12px; font-weight:750; line-height:1.05; display:block; white-space:nowrap; text-align:center; }
+.stronghold .card > em { height:16px; justify-content:center; line-height:1.05; font-size:12px; font-weight:800; color:var(--sepia); }
 .stronghold .card kbd { display:none; } .stronghold .card:hover kbd { display:block; z-index:1; color:#fff0c4; background:#42250f; border-radius:3px; }
 .stronghold .card .n { color:#8a2d1a; text-shadow:none; font-weight:800; }
 .stronghold .card:hover,.stronghold .card.glow { filter:brightness(1.07); border-color:#f2bd5a; } .stronghold .card.on { border-color:#fff1b9; box-shadow:0 0 0 2px #ffd15c, 0 0 12px #ffd15c99; }
 .stronghold .card.next { animation:none; border-color:#2a170c; box-shadow:0 0 0 2px #67a659; } .stronghold .card.on { border-color:#fff1b9; background:linear-gradient(#fff6cf,#ffd873); box-shadow:0 0 0 2px #ffd15c, 0 0 12px #ffd15c99; } .stronghold .tab.next:not(.on)::after { animation:none; }
-.stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#b3261a; }
+.stronghold .card.off > i,.stronghold .card.off > span { opacity:.75; filter:none; } .stronghold .card.off > em { color:#613e21; }
 .stronghold .card.locked { background:#160c0766; border-color:#cfa96c40; box-shadow:none; color:#d3b88f; } .stronghold .card.locked > i { filter:grayscale(.85); opacity:.6; } .stronghold .card.locked > span { opacity:1; } .stronghold .card.locked > em { color:#b89a70; }
 .stronghold .card.fitted { box-shadow:inset 0 0 0 2px #4f9048; }
 bdi { display:inline-flex; align-items:center; }
@@ -402,7 +410,7 @@ bdi { display:inline-flex; align-items:center; }
 .stronghold .manor { color:var(--sepia); background:var(--paper); border:2px solid #301b0c; border-radius:7px; box-shadow:var(--gilt),0 10px 24px #24100854; }
 .stronghold .manor small { color:#754524; } .stronghold .manor header { border-color:#94633263; } .stronghold .manor header button { color:#8a2d1a; } .stronghold .manor .plots button { border-color:#94633240; } .stronghold .manor .plots button:enabled:hover { background:#fff3cf; color:inherit; } .stronghold .manor button.owned { color:#2f6a34; background:#8bba5438; } .stronghold .manor .send-watch { color:#fff0c4; }
 @media (max-width:1240px) { .boards { gap:5px; } .stronghold .top { padding-inline:4px; } .stronghold .purse { gap:3px; padding-inline:2px 4px; } .stronghold .purse > i { width:24px; height:24px; } .stronghold .purse b { font-size:15px; } .stronghold .gold b { font-size:17px; } .stronghold .page { gap:3px; padding-inline:3px; } .stronghold .card { padding-inline:1px; } .stronghold .card > span { font-size:10.5px; letter-spacing:-.2px; } .stronghold .card > em { font-size:12px; } .stronghold .base { gap:5px; } .stronghold .link i { width:15px; height:15px; } .prod-houses { gap:1px; padding-inline:2px; } }
-@media (max-width:1000px) { .stronghold .map canvas { width:112px; } .stronghold .card > i { width:30px; height:30px; } }
+@media (max-width:1000px) { .stronghold .map canvas { width:112px; } }
 
 .stronghold .goal > div { display:grid; gap:1px; } .stronghold .goal small { font-size:12.5px; font-weight:500; color:var(--soft); } .stronghold .goal small:empty { display:none; }
 .stronghold .goal i { width:30px; height:30px; }
@@ -454,3 +462,57 @@ bdi { display:inline-flex; align-items:center; }
   .atelier .wear .swatches button.pill {padding:4px 10px;}
   .atelier .dressing nav {position:sticky;bottom:0;background:#191629;padding:5px 0;}
 }
+
+/* The price and its shortfall have separate baselines. No tile moves as stock changes. */
+.deficit { display:none; }
+.stronghold .deficit {
+  display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;
+  font:800 11px/1 'Plus Jakarta Sans Variable',sans-serif; font-variant-numeric:tabular-nums;
+  height:17px; color:#982716; pointer-events:none;
+}
+.stronghold .deficit i { order:-1; width:14px; height:14px; margin-right:1px; }
+.stronghold .deficit strong { font:inherit; }
+.stronghold .card > .deficit { width:100%; border-radius:3px; }
+.stronghold .card > .deficit:not(:empty) { background:#a72c1519; }
+/* Allow the army strip to scroll if ten complete prices cannot fit. */
+.stronghold .page:has(> .card) { justify-content:safe center; overflow-x:auto; scrollbar-width:thin; }
+.stronghold .page > .card { min-width:60px; }
+@media (max-width:950px) {
+  .stronghold .page:has(> .card) { gap:1px; }
+  .prod-name { font-size:10px; gap:2px; }
+  .prod-name b { margin-left:0; }
+  .prod-name i { display:none; }
+}
+.stronghold .card s { height:2px; }
+.stronghold .civic-lots button.by-hand, .stronghold .fort-up { flex-wrap:wrap; align-content:center; row-gap:0; }
+.stronghold .civic-lots button.by-hand { height:36px; }
+.stronghold .civic-lots button .deficit, .stronghold .fort-up .deficit { flex-basis:100%; }
+.stronghold .civic-lots button .deficit i { opacity:1; }
+.stronghold .fort-up .deficit { color:#ffdf91; }
+.stronghold .fort-up.poor { filter:none; background:#4a392c; }
+.stronghold .better.poor { opacity:1; }
+.stronghold .plot-cost { display:grid; justify-items:center; }
+.stronghold .owned .plot-cost { display:none; }
+.stronghold .keep .deficit strong, .stronghold .civic-lots .deficit strong, .stronghold .manor .deficit strong { display:none; }
+.stronghold :is(.keep,.civic-lots,.manor) .deficit bdi::before { content:'−'; }
+@container (max-width: 103px) {
+  .stronghold .card .deficit:has(bdi + bdi) strong { display:none; }
+  .stronghold .card .deficit:has(bdi + bdi) bdi::before { content:'−'; }
+}
+@container (max-width: 80px) {
+  .stronghold .card > span { font-size:10px; letter-spacing:-.5px; }
+  .stronghold .card > em, .stronghold .card > .deficit { font-size:10.5px; gap:1px; }
+  .stronghold .card > em u, .stronghold .card .deficit i { width:12px; height:12px; margin:0; }
+}
+@container (max-width: 69px) {
+  .stronghold .card .deficit strong { display:none; }
+  .stronghold .card .deficit bdi::before { content:'−'; }
+  .stronghold .card > span { font-size:9px; }
+  .stronghold .card > em, .stronghold .card > .deficit { font-size:10px; letter-spacing:-.4px; gap:0; }
+  .stronghold .card > em u, .stronghold .card .deficit i { width:10px; height:10px; }
+}
+
+.stronghold :is(.way,.offer,.scales) .deficit { color:#ffb392; }
+.stronghold :is(.offer,.scales) .deficit { flex-wrap:wrap; height:auto; }
+.stronghold :is(.offer,.scales) .deficit:empty { display:none; }
+.stronghold .scales .deficit { grid-column:1 / -1; }

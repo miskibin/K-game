@@ -567,10 +567,39 @@ export class Siege extends Sim {
     if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes, o.tribute); else this.betray(side); return; }
     if (o.t === 'choose') { const c = this.asked[side]; if (this.over || this.out[side] || !c || c.id !== o.id) return; useMap(this.map); const lack = this.short(side, F.cards[c.kind][o.pick].cost); if (lack) return this.emit(side, { e: 'denied', why: lack }); this.choose(side, o.pick); return; }
     if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) {
-      if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target && BUILT.has(u.target.role)) this.calm(u);
+      if (u.haltUntil) u.haltUntil = 0;
+      if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target) this.calm(u);
       u.stance = o.stance ?? undefined;
     } return; }
-    if (o.t === 'man' || o.t === 'move' || o.t === 'attack' || o.t === 'stop' || o.t === 'guard') {
+    if (o.t === 'attack') {
+      // Validate before cancelling a route or sending anyone down from a wall.
+      const t = this.aimed(side, o.target);
+      if (!t?.alive || this.friend(side,t.side) || !this.visibleTo(side,t)) return;
+      const building = BUILT.has(t.role);
+      let i = 0;
+      for (const u of this.mine(side, o.ids)) {
+        if (u.role === 'ram' && !building) continue;
+        if (u.role === 'catapult' && (!building || t.side === WILD || t.role === 'trap')) continue;
+        this.routes.delete(u);
+        this.care.delete(u);
+        if (this.climbs.has(u)) { this.descend(u, o, i++); continue; }
+        this.attack(u, t);
+      }
+      return;
+    }
+    if (o.t === 'stop') {
+      for (const u of this.mine(side, o.ids)) {
+        this.routes.delete(u);
+        this.care.delete(u);
+        const climb = this.climbs.get(u);
+        if (climb?.stage === 'to') this.climbs.delete(u);
+        else if (climb) { climb.then = null; climb.route = []; climb.goal = climb.on; }
+        this.drop(u);
+        u.haltUntil = this.time + S.commands.stopSeconds;
+      }
+      return;
+    }
+    if ((this.routes.size || this.care.size) && (o.t === 'man' || o.t === 'move' || o.t === 'guard')) {
       for (const u of this.mine(side, o.ids)) { this.routes.delete(u); this.care.delete(u); }
     }
     if (o.t === 'man') return this.man(side, o.ids, o.id);
@@ -592,17 +621,7 @@ export class Siege extends Sim {
     }
     if (o.t === 'crown' || o.t === 'gather' || o.t === 'help') return;
     // Whoever stands on a wall comes down first, unless he can do it from where he is.
-    if ('ids' in o) { const up = this.units.filter((u) => u.side === side && this.climbs.has(u) && (o as { ids: number[] }).ids.includes(u.id)); if (up.length) { const rest = (o as { ids: number[] }).ids.filter((id) => !up.some((u) => u.id === id)); up.forEach((u, i) => this.descend(u, o, i)); if (!rest.length) return; o = { ...o, ids: rest } as Order; } }
-    // Only a visible hostile structure can be targeted. Do not follow a guessed id into fog.
-    if (o.t === 'attack') {
-      const t = this.aimed(side, o.target);
-      if (!t?.alive || this.friend(side,t.side) || !this.visibleTo(side,t)) return;
-      if (!BUILT.has(t.role) || t.side === WILD || t.role === 'trap') {
-        o = { ...o, ids:this.mine(side,o.ids).filter(u => u.role !== 'catapult').map(u => u.id) };
-      }
-    }
-    // A ram cannot chase people, so it keeps doing what it did.
-    if (o.t === 'attack') { const t = this.aimed(side, o.target); if (t && !BUILT.has(t.role)) o = { ...o, ids: o.ids.filter((id) => this.units.find((u) => u.id === id)?.role !== 'ram') }; }
+    if (this.climbs.size && 'ids' in o) { const up = this.units.filter((u) => u.side === side && this.climbs.has(u) && (o as { ids: number[] }).ids.includes(u.id)); if (up.length) { const rest = (o as { ids: number[] }).ids.filter((id) => !up.some((u) => u.id === id)); up.forEach((u, i) => this.descend(u, o, i)); if (!rest.length) return; o = { ...o, ids: rest } as Order; } }
     super.order(side, o); if (o.t === 'move') this.muster(side, o.ids, o, !!o.formation);
   }
   // ---------- marching ----------
@@ -623,13 +642,16 @@ export class Siege extends Sim {
   protected override places(us: Unit[], way: number, files?: number) { return !files && us.length < S.march.men ? super.places(us, way) : ranks(us, way, files); }
   private muster(side: Side, ids: number[], to: P, keepGoals = false) {
     const set = new Set(ids), us = this.units.filter((u) => u.alive && u.side === side && set.has(u.id) && u.goal && u.path.length && !this.climbs.has(u)); if (us.length < S.march.men) return;
-    const c = { x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length }, head = us.reduce((a, b) => (dist(a, c) <= dist(b, c) ? a : b)), end = nearestFree(to), way = [{ x: head.x, z: head.z }, ...head.path.slice(0, -1), end].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.5);
+    const c = { x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length };
+    const d2 = (u: Unit) => (u.x - c.x) ** 2 + (u.z - c.z) ** 2;
+    const head = us.reduce((a, b) => d2(a) <= d2(b) ? a : b), end = nearestFree(to), way = [{ x: head.x, z: head.z }, ...head.path.slice(0, -1), end].filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.5);
     if (way.length < 2 || !clear(way[way.length - 2], end, this.fence, this.bit(head))) return; const run = this.homeward(side, end), col = run ? null : new Column(us, way, keepGoals); if (!col || col.total < S.march.far) { for (const u of us) u.goal = u.path[u.path.length - 1]; return; } this.columns.push(col);
   }
   /** Whoever goes home does not wait for the others. It may be a retreat. */
   private homeward(side: Side, p: P) { return dist(p, HOMES[side]) < S.march.home; }
   protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
   protected override drill(dt: number) {
+    this.crossings = null;
     if (this.n % 5 === 0) for (const s of this.sides) {
       if (!this.out[s] && this.sites[s].length && this.stock[s].wood >= S.cost.wall.wood) this.fund(s);
     }
@@ -639,6 +661,11 @@ export class Siege extends Sim {
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
   // ---------- soldiers in a fight ----------
+  // One redirect takes the entire squad out of a fight, including its rear ranks.
+  protected override directMarch(us: Unit[], formation: boolean) {
+    return formation || us.some(u => u.stance === 'fury' && (u.target || u.goal || u.mode === 'fight') && !this.routes.get(u)?.patrol);
+  }
+  private halted(u: Unit) { return (u.haltUntil ?? 0) > this.time; }
   private mood(u: Unit) { return u.guard ? undefined : u.stance; }
   protected override temper(u: Unit) {
     if (u.guard) return super.temper(u); const s = this.mood(u), t = S.stance[s ?? 'calm']; if (s === 'hold' && SHOOTS.has(u.role)) return { aggro: CFG.reach[u.role], leash: t.leash, crowd: false }; return t;
@@ -659,13 +686,13 @@ export class Siege extends Sim {
     }
     return best;
   }
-  /** The furious go at everybody they meet on their way, unless they were called home. */
+  /** Fury engages on the initial march, never during a disengagement or recall. */
   protected override eager(u: Unit) {
-    if (!u.goal || this.climbs.has(u)) return false;
+    if (!u.goal || u.directMove || this.climbs.has(u)) return false;
     if (this.routes.get(u)?.patrol && !this.mood(u)) return true;
     return this.mood(u) === 'fury' && !this.homeward(u.side, u.goal);
   }
-  protected override minds(u: Unit, by: Unit) { return u.role !== 'medic' && (this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by)); }
+  protected override minds(u: Unit, by: Unit) { return !u.directMove && !this.halted(u) && u.role !== 'medic' && (this.mood(u) !== 'hold' || dist(u, by) < this.temper(u).aggro + this.bulk(by)); }
   // ---------- who goes at whom ----------
   /** Blades and bows at each target. Counted afresh with every look around and kept up to date in between. */
   private onto = new Map<Unit, { blades: Unit[]; bows: number }>();
@@ -684,7 +711,7 @@ export class Siege extends Sim {
     }
     const prey = this.sides.map((s) => this.prey(s));
     for (const u of this.units) {
-      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build) continue;
+      if (!u.alive || !isFighter(u.role) || this.above(u) || u.site !== null || u.build || u.directMove || this.halted(u)) continue;
       const t = u.target, raids = !!t && u.auto && !u.guard && u.stance === 'fury' && BUILT.has(t.role);
       if (t && !raids) { if (u.mode === 'walk' && !BUILT.has(t.role)) this.rethink(u, t, prey[u.side]); continue; }
       const back = !t && u.mode === 'walk' && !u.guard && !u.goal && !this.climbs.has(u);
@@ -702,7 +729,9 @@ export class Siege extends Sim {
     let best: Unit | null = null, bd = Infinity;
     for (const f of prey) {
       if (fury && f.role === 'tower') continue; // ranked with the other buildings
-      if (!king && Math.abs(f.x - u.x) > scan) continue;
+      // Other fights can overlap on one axis. Discard distant ranks before
+      // computing reach, terrain height or the number already fighting them.
+      if (!king && (Math.abs(f.x - u.x) > scan || Math.abs(f.z - u.z) > scan)) continue;
       const d = dist(u, f), near = Math.min(d, king ? dist(king, f) : Infinity) + (f.role === 'tower' ? 6 : 0); if (near >= bd) continue;
       // Up on a wall no sword reaches him.
       if (!bow && !BUILT.has(f.role) && this.above(f)) continue;
@@ -788,7 +817,7 @@ export class Siege extends Sim {
     for (const u of bows) {
       // Away from every blade that is too close, the closest ones first. Once on the way he goes on until there is room to breathe.
       const room = was.has(u) ? L.clear : L.safe; let x = 0, z = 0, close = false;
-      for (const q of foes) { if (Math.abs(q.x - u.x) > L.clear || this.friend(q.side, u.side)) continue; const d = dist(q, u) || 0.1; if (d > L.clear) continue; if (d < room) close = true; const k = (L.clear - d) / d; x += (u.x - q.x) * k; z += (u.z - q.z) * k; }
+      for (const q of foes) { if (Math.abs(q.x - u.x) > L.clear || Math.abs(q.z - u.z) > L.clear || this.friend(q.side, u.side)) continue; const d = dist(q, u) || 0.1; if (d > L.clear) continue; if (d < room) close = true; const k = (L.clear - d) / d; x += (u.x - q.x) * k; z += (u.z - q.z) * k; }
       const d = Math.hypot(x, z); if (!close || d < 0.01) continue;
       // Without swords to hide behind he stands and fights, or archers alone would run in circles for ever.
       if (!blades.some((q) => Math.abs(q.x - u.x) < L.shelter && this.friend(q.side, u.side) && dist(q, u) < L.shelter)) continue;
@@ -878,8 +907,8 @@ export class Siege extends Sim {
   private track(a: Unit, b: Unit): Unit[] { const back = this.spread2(b), out: Unit[] = []; for (let w: Unit | null | undefined = back.get(a); w; w = back.get(w)) out.push(w); return a === b ? [] : out; }
   private descend(u: Unit, o: Order, i: number) {
     const c = this.climbs.get(u)!; if (c.stage === 'to') { this.climbs.delete(u); super.order(u.side, { ...o, ids: [u.id] } as Order); return; }
-    if (o.t === 'stop') return;
-    if (o.t === 'attack') { const t = this.aimed(u.side, o.target); if (t && dist(u, t) <= this.reach(u, t) + this.bulk(t) && SHOOTS.has(u.role)) { u.target = t; u.auto = false; return; } }
+    u.haltUntil = 0;
+    if (o.t === 'attack' && c.stage !== 'down') { const t = this.aimed(u.side, o.target); if (t && dist(u, t) <= this.reach(u, t) + this.bulk(t) && SHOOTS.has(u.role)) { c.then = null; c.route = []; c.goal = c.on; u.target = t; u.auto = false; return; } }
     const e = c.on; const a = i * 2.4, r = Math.sqrt(i) * 1.7; this.climbs.set(u, { ...c, goal: e, route: [], stage: 'along', then: o.t === 'move' ? { ...o, ids: [u.id], x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r } : ({ ...o, ids: [u.id] } as Order) }); u.target = null;
   }
   /** Where somebody lands who leaps off a wall: on the side he is going to, if there is room. */
@@ -894,7 +923,7 @@ export class Siege extends Sim {
   /** A medic without other orders walks up to the wounded around him. Under way, or beside his ruler, he stays with what he was told. */
   private tend(u: Unit, dt: number) {
     const M = S.medic, up = this.above(u); if (u.target && dist(u, u.target) < M.behind + this.bulk(u.target)) this.drop(u);
-    if (u.target || this.climbs.get(u) && !up || (u.mode === 'walk' && !u.guard && !this.care.has(u))) return; const least = up || u.guard ? M.reach : M.seek;
+    if (this.halted(u) || u.target || this.climbs.get(u) && !up || (u.mode === 'walk' && !u.guard && !this.care.has(u))) return; const least = up || u.guard ? M.reach : M.seek;
     let q = this.care.get(u); if (q && (!this.wounded(u, q) || dist(u, q) > least * 1.3)) q = undefined;
     if (!q || (this.n + u.id) % 10 === 0) {
       // The worst wounds first, the closer ones before the others, and nobody whom another medic already looks after.
@@ -915,16 +944,40 @@ export class Siege extends Sim {
   }
   private guardians: { n: number; all: Unit[] } = { n: -1, all: [] };
   protected override advance(u: Unit, dt: number) { this.stir(u, dt); if (u.role === 'medic' && u.alive) this.tend(u, dt); }
+  private crossings: Unit[] | null = null;
+  /** Between full tactical scans, a ready bow can intercept a brief crossing.
+   * Check only nearby, moving enemies. Never interrupt a move to take a shot. */
+  private passingTarget(u: Unit, high: boolean) {
+    const max = CFG.reach.archer + S.hill.reach + (high ? S.highReach : S.upReach);
+    let best: Unit | null = null, nearest = Infinity;
+    const moving = this.crossings ??= this.units.filter(f => f.mode === 'walk' && !BUILT.has(f.role) && !QUIET.has(f.role));
+    for (const f of moving) {
+      if (!f.alive || Math.abs(f.x - u.x) > max || Math.abs(f.z - u.z) > max || this.friend(u.side, f.side)) continue;
+      const d = dist(u, f);
+      if (d >= nearest || d > max || d > this.reach(u, f) || !this.visibleTo(u.side, f)) continue;
+      best = f; nearest = d;
+    }
+    return best;
+  }
   private stir(u: Unit, dt: number) {
     if (u.role === 'dog') return this.hound(u, dt);
     if (u.role === 'catapult' && u.target && (dist(u,u.target) < S.catapult.min || this.friend(u.side,u.target.side))) this.drop(u);
-    const c = this.climbs.get(u); if (!c) { super.advance(u, dt); this.followThrough(u, dt); if (this.shelter.size) this.yieldBack(u, dt); return; }
+    const c = this.climbs.get(u);
+    if (!c && u.role === 'archer' && !u.target && u.mode === 'idle' && !u.goal && !u.directMove && u.swing <= dt && this.n % 3 && !this.halted(u)) {
+      const t = this.passingTarget(u, false);
+      if (t) this.engage(u, t);
+    }
+    if (!c) { super.advance(u, dt); this.followThrough(u, dt); if (this.shelter.size) this.yieldBack(u, dt); return; }
     if (!c.on.alive || !c.goal.alive) { if (c.stage === 'to') { this.climbs.delete(u); return; } if (!c.on.alive) { this.fallOff(u); return; } c.goal = c.on; c.route = []; }
     if (c.stage === 'to') { if (u.target) { this.climbs.delete(u); return; } super.advance(u, dt); if (u.path.length) return; if (gap(this.thing(c.on), u) > 3) { this.climbs.delete(u); return; } c.stage = 'up'; c.t = 0; return; }
     u.swing = Math.max(0, u.swing - dt); u.push = { x: 0, z: 0 }; u.path = [];
     if (c.stage === 'up' || c.stage === 'down') {
       u.mode = 'idle'; if (!c.from) { c.from = { x: u.x, z: u.z }; c.t = 0; } const k = Math.min(1, (c.t += dt) / S.climb), w = c.on, end = c.stage === 'up' ? { x: w.x, z: w.z } : this.below(u, c); u.x = c.from.x + (end.x - c.from.x) * k; u.z = c.from.z + (end.z - c.from.z) * k; if (k < 1) return; c.from = null;
-      if (c.stage === 'up') { c.stage = 'along'; return; } const then = c.then; this.climbs.delete(u); if (this.fence[cell(u)] & this.bit(u)) this.refence(); if (then) this.order(u.side, then); return;
+      if (c.stage === 'up') { c.stage = 'along'; return; } const then = c.then; this.climbs.delete(u); if (this.fence[cell(u)] & this.bit(u)) this.refence(); if (then) {
+        this.order(u.side, then);
+        if (then.t === 'move' && u.goal) u.directMove = true;
+      }
+      return;
     }
     if (c.stage === 'along') {
       const next = c.route[0] ?? null; if (next && !next.alive) { c.route = this.track(c.on, c.goal); if (!c.route.length && c.on !== c.goal) c.goal = c.on; return; }
@@ -934,7 +987,7 @@ export class Siege extends Sim {
     // Standing guard: shoot whoever comes close, or strike those who climb over right here.
     u.still += dt; let t = u.target; if (t && (!t.alive || !this.visibleTo(u.side, t) || dist(u, t) > this.reach(u, t) + this.bulk(t) + 0.5)) t = u.target = null;
     const raid = this.mood(u) === 'fury' && SHOOTS.has(u.role);
-    if ((!t || (raid && u.auto && BUILT.has(t.role))) && (this.n + u.id) % 3 === 0) {
+    if (!this.halted(u) && (!t || (raid && u.auto && BUILT.has(t.role))) && (this.n + u.id) % 3 === 0) {
       let bd = Infinity;
       for (const f of this.units) {
         if (!f.alive || this.friend(f.side, u.side) || f.role === 'trap' || (BUILT.has(f.role) && (raid || f.role !== 'tower'))) continue;
@@ -944,6 +997,10 @@ export class Siege extends Sim {
       if (!t && raid) t = this.raidTarget(u, true);
       u.target = t;
       u.auto = !!t;
+    }
+    else if (!t && u.role === 'archer' && u.swing <= 0 && !this.halted(u)) {
+      t = this.passingTarget(u, true);
+      if (t) { u.target = t; u.auto = true; }
     }
     if (!t) { u.mode = 'idle'; return; } u.mode = 'fight'; if (u.swing <= 0) this.begin(u, t);
   }

@@ -33,6 +33,17 @@ export const KINDS_OF_GOODS: readonly Goods[] = ['food', 'wood', 'stone', 'flour
 export type Stock = Record<'food' | 'wood', number> & { stone?: number; flour?: number; bread?: number; iron?: number; arms?: number; apples?: number; hops?: number; ale?: number; gold?: number } & Partial<Record<Equipment,number>>;
 /** An amount of each kind of goods. */
 export type Bag = Partial<Record<Goods, number>>;
+
+/** Only resources still needed for a purchase. Stock may accrue fractionally. */
+export function shortfall(stock: Stock, cost: Bag): Bag | null {
+  let missing: Bag | null = null;
+  for (const key in cost) {
+    const k = key as Goods, n = Math.ceil((cost[k] ?? 0) - (stock[k] ?? 0));
+    if (n > 0) (missing ??= {})[k] = n;
+  }
+  return missing;
+}
+
 /** Something one kingdom proposed to another. Only the two of them know about it. */
 export type Terms = { kind: 'demand'; hamlet: number } | { kind: 'joint'; target: Side };
 export interface Accord { from: Side; to: Side; left: number; terms: Terms; protected: number[]; marchIn: number }
@@ -169,7 +180,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; why: Goods | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; missing?: Bag; why: Goods | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }

@@ -160,3 +160,41 @@ test('a furious archer on a wall raids only within reach and switches back to en
   assert.equal(u.target?.id, foe.id);
   assert.ok(s.view(0).units.find(q => q.id === u.id)?.high);
 });
+
+test('ready archers intercept a rider crossing the edge of range between tactical scans', () => {
+  for (const wall of [false, true]) for (const stance of [null, 'hold', 'fury'] as const) {
+    for (let offset = 0; offset < 12; offset++) {
+      const s = new Siege(1, ['king']);
+      const bow = s.add(0, 'archer', wall ? { x: -140, z: -70 } : start);
+      if (wall) {
+        s.order(0, { t: 'wall', ids: [], ax: -144, az: -60, bx: -136, bz: -60 });
+        const section = s.works(0)[0];
+        section.built = 1;
+        s.order(0, { t: 'man', ids: [bow.id], id: section.id });
+        for (let i = 0; i < 80; i++) s.step();
+      }
+      s.order(0, { t: 'stance', ids: [bow.id], stance });
+      const z = bow.z + CFG.reach.archer + (wall ? CFG.siege.highReach : 0) - 0.05;
+      const rider = s.add(1, 'rider', { x: bow.x - 24 - offset * 0.23, z });
+      s.order(1, { t: 'move', ids: [rider.id], x: bow.x + 25, z });
+      let hit = false;
+      for (let i = 0; i < 60 && !hit; i++) {
+        s.step();
+        hit = s.view(0).events.some(e => e.e === 'hit' && e.kind === 'arrow' && e.side === 1 && Math.hypot(e.fx - bow.x, e.fz - bow.z) < 2);
+      }
+      assert.ok(hit, JSON.stringify({ wall, stance, offset }));
+    }
+  }
+});
+
+test('a bow reacquires after the player it was fighting leaves', () => {
+  const s = new Siege(1, ['king'], ['even', 'even', 'even'], [0, 1, 2]);
+  const bow = s.add(0, 'archer', start);
+  const first = s.add(1, 'peasant', { x: start.x + 10, z: start.z });
+  for (let i = 0; i < 12; i++) s.step();
+  assert.equal(bow.target, first);
+  s.defeat([1], 'left');
+  const next = s.add(2, 'peasant', { x: bow.x + 10, z: bow.z }), hp = next.hp;
+  for (let i = 0; i < 50; i++) s.step();
+  assert.ok(next.hp < hp);
+});

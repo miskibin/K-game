@@ -2,13 +2,16 @@ import { CFG } from './config.ts';
 import { twins, useMap, type MapId, DENS, FORESTS, H, PACKS, SHRINES, VILLAGE_R, W, WONDERS, HAMLETS, HOMES, FIELDS, SITES, bank, dist, inSite, roadDist, solid, forestAt, fromCastle, anyCastle, isHome, onBridge, HOME_FIELD, type Site } from './map.ts';
 import { HARD, blocked, cell, clear, findPath, nearestFree, newFence, refenced } from './path.ts';
 import { Sight } from './sight.ts';
-import { ARSENAL, STORES, type Equipment, KINDS_OF_GOODS } from './types.ts';
+import { shortfall, ARSENAL, STORES, type Equipment, KINDS_OF_GOODS } from './types.ts';
 import type { GardenCrop, Card, Blow, Boon, Buyable, EndReason, Foe, GameEvent, Goods, Level, Offer, Mode, MyUnit, Order, P, Print, Role, Side, Snapshot, Stance, Stock, Summary, TowerView, Weather } from './types.ts';
 
 /** People, beasts and buildings alike: everything that stands somewhere and can be struck. */
 export interface Unit extends P {
   crop?: GardenCrop;
   facing?: number;
+  /** Siege only. A disengagement order lasts to the destination, a halt lasts briefly. */
+  directMove?: boolean;
+  haltUntil?: number;
   batch?: number;
   paidWood?: number;
   rebuilding?: boolean;
@@ -36,7 +39,7 @@ export interface Unit extends P {
 }
 export interface Hit { by: Unit | null; /** Whose archers, when nobody in particular strikes. */ side?: Side; from: P; to: Unit; dmg: number; kind: Blow }
 /** A blow on its way: it lands at `at`, on a person or, for fire, on a place. */
-interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number }
+interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number; origin?: P }
 interface Capture { side: Side; k: number; paused: boolean }
 interface Trace extends P { a: number; king: boolean; born: number; side: Side; /** One bit for each side that has read it. */ known: number }
 
@@ -160,7 +163,9 @@ export class Sim {
   protected foesOf(side: Side) { return this.sides.filter((s) => !this.friend(s, side)); }
 
   protected mine(side: Side, ids: unknown): Unit[] {
-    return Array.isArray(ids) ? this.units.filter((u) => u.alive && u.side === side && u.folk < 0 && isPerson(u.role) && ids.includes(u.id)) : [];
+    if (!Array.isArray(ids)) return [];
+    const selected = ids.length > 12 ? new Set(ids) : null;
+    return this.units.filter(u => u.alive && u.side === side && u.folk < 0 && isPerson(u.role) && (selected ? selected.has(u.id) : ids.includes(u.id)));
   }
   protected emit(side: Side | 'both', e: GameEvent) { if (side === 'both') for (const q of this.events) q.push(e); else this.events[side]?.push(e); }
   /** Tells only those who can see the place. */
@@ -186,7 +191,7 @@ export class Sim {
     if (o.t === 'attack') {
       const t = this.aimed(side, o.target);
       if (!t || !t.alive) return;
-      for (const u of us) { this.drop(u); u.target = t; u.repath = 0; u.mode = 'walk'; }
+      for (const u of us) this.attack(u, t);
       return;
     }
     if (o.t === 'build' && o.what !== 'tower' && o.what !== 'trap') return;
@@ -195,6 +200,7 @@ export class Sim {
       for (const u of us) { const site = u.site; this.drop(u); u.build = t; u.site = site; this.go(u, this.by(u, t)); }
       return;
     }
+    const direct = o.t === 'move' && this.directMarch(us, !!o.formation);
     for (const u of us) this.drop(u);
     if (o.t === 'move') {
       const c = nearestFree(o), cx = us.reduce((s, u) => s + u.x, 0) / us.length, cz = us.reduce((s, u) => s + u.z, 0) / us.length;
@@ -202,17 +208,48 @@ export class Sim {
       const a = formation?.angle ?? Math.atan2(c.x - cx, c.z - cz);
       // Whoever finds a way of his own leads: those who come after him join it as far along as they can see. A crowd that stands together needs one search.
       const leads: { u: Unit; way: P[] }[] = [];
-      const places = this.places(us, a, formation?.files);
+      const places = this.places(us, a, formation?.files), sa = Math.sin(a), ca = Math.cos(a);
       us.forEach((u, i) => {
         if (formation) u.facing = a;
-        const [f, r] = places[i], sa = Math.sin(a), ca = Math.cos(a);
+        if (direct) u.directMove = true;
+        const [f, r] = places[i];
         u.goal = us.length === 1 ? c : { x: c.x + sa * f + ca * r, z: c.z + ca * f - sa * r };
-        const g = nearestFree(u.goal), bit = this.bit(u), end = (way: P[]) => { if (clear(way[way.length - 2] ?? u, g, this.fence, bit)) way[way.length - 1] = g; u.path = way; u.mode = 'walk'; };
-        const close = leads.filter((q) => dist(u, q.u) < 45 && (!formation || clear(q.way[q.way.length - 2] ?? q.u, g, this.fence, bit))).sort((p, q) => dist(u, p.u) - dist(u, q.u));
-        for (const { way } of close) { let k = Math.min(3, way.length - 1); while (k >= 0 && !clear(u, way[k], this.fence, bit)) k--; if (k >= 0) return end(way.slice(k)); }
-        // Around a corner from everybody: first to the closest one who knows the way.
-        if (close.length) { const to = findPath(u, close[0].u, this.fence, bit); if (to.length && dist(to[to.length - 1], close[0].u) < 2) { const way = [...to, ...close[0].way]; leads.push({ u, way }); return end(way.slice()); } }
-        this.go(u, u.goal); if (u.path.length > 1) leads.push({ u, way: u.path.slice() });
+        const lead = (goal: P) => {
+          this.go(u, goal);
+          if (u.path.length > 1) leads.push({ u, way: u.path.slice() });
+        };
+        if (!leads.length) return lead(u.goal);
+        const g = nearestFree(u.goal), bit = this.bit(u);
+        // In open terrain each soldier can walk straight to the assigned slot.
+        if (formation && clear(u, g, this.fence, bit)) { u.path = [g]; u.mode = 'walk'; return; }
+        const close: { u: Unit; way: P[]; distance: number }[] = [];
+        for (const q of leads) {
+          const distance = (u.x - q.u.x) ** 2 + (u.z - q.u.z) ** 2;
+          if (distance < 45 * 45) close.push({ u: q.u, way: q.way, distance });
+        }
+        // Check the final segment lazily, only for leaders actually considered.
+        close.sort((p, q) => p.distance - q.distance);
+        let first: typeof close[number] | undefined;
+        const end = (way: P[]) => {
+          if (formation || clear(way[way.length - 2] ?? u, g, this.fence, bit)) way[way.length - 1] = g;
+          u.path = way; u.mode = 'walk';
+        };
+        for (const q of close) {
+          const way = q.way;
+          if (formation && !clear(way[way.length - 2] ?? q.u, g, this.fence, bit)) continue;
+          first ??= q;
+          // A shortcut to the leader's last point might miss our own slot.
+          let k = Math.min(3, way.length - (formation ? 2 : 1));
+          while (k >= 0 && !clear(u, way[k], this.fence, bit)) k--;
+          if (k >= 0) return end(way.slice(k));
+        }
+        if (first) {
+          const to = findPath(u, first.u, this.fence, bit);
+          if (to.length && dist(to[to.length - 1], first.u) < 2) {
+            const way = [...to, ...first.way]; leads.push({ u, way }); return end(way.slice());
+          }
+        }
+        lead(u.goal);
       });
     } else if (o.t === 'gather') {
       if (!SITES[o.site]) return;
@@ -241,7 +278,11 @@ export class Sim {
   /** Far enough from the homes of everybody else? */
   protected clearOf(side: Side, p: P, r: number) { return HOMES.every((h, s) => s === side || dist(h, p) >= r); }
   protected pay1(side: Side, c: Partial<Stock>): boolean {
-    const s = this.stock[side]; for (const k of KINDS_OF_GOODS) if ((s[k] ?? 0) < (c[k] ?? 0)) { this.emit(side, { e: 'denied', why: k }); return false; }
+    const s = this.stock[side];
+    for (const k of KINDS_OF_GOODS) if ((s[k] ?? 0) < (c[k] ?? 0)) {
+      this.emit(side, this.hoods ? { e: 'denied', why: k } : { e: 'denied', why: k, missing: shortfall(s, c)! });
+      return false;
+    }
     for (const k of KINDS_OF_GOODS) if (c[k]) s[k] = (s[k] ?? 0) - c[k]!; return true;
   }
   protected begun(side: Side, role: Work, p: P): Unit { const t = this.add(side, role, p); t.x = p.x; t.z = p.z; t.built = 0; t.hp = maxHp(t) * 0.15; return t; }
@@ -282,8 +323,10 @@ export class Sim {
   /** How many people a side may have. */
   limit(side: Side) { return CFG.maxUnits + this.forts[side] * F.units; }
   protected go(u: Unit, p: P) { u.path = findPath(u, p, this.fence, this.bit(u)); u.mode = u.path.length ? 'walk' : 'idle'; }
+  protected directMarch(_us: Unit[], _formation: boolean) { return false; }
+  protected attack(u: Unit, t: Unit) { this.drop(u); u.target = t; u.repath = 0; u.mode = 'walk'; }
   /** Forget the current order. */
-  protected drop(u: Unit) { if (u.facing !== undefined) u.facing = undefined; u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
+  protected drop(u: Unit) { if (u.directMove) u.directMove = false; if (u.haltUntil) u.haltUntil = 0; if (u.facing !== undefined) u.facing = undefined; u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
   /** The fight is over: back to whatever this unit was doing. */
   protected calm(u: Unit) {
     const post = u.post, auto = u.auto; u.target = null; u.post = null; u.auto = false; u.path = []; u.mode = 'idle';
@@ -530,7 +573,7 @@ export class Sim {
       const k = this.king(u.side), [f, r] = SLOTS[1 + (u.id % 6)], p = { x: k.x + r * 1.3, z: k.z + f * 1.3 }; u.repath = 0.5;
       if (dist(u, p) > 2.2) this.go(u, p);
     }
-    const moved = this.walk(u, CFG.speed * dt * (this.blessed(u.side, 'swift') ? CFG.boon.speed : 1)); const held = this.held(u); if (u.goal && !u.path.length && !u.target && !held) u.goal = null;
+    const moved = this.walk(u, CFG.speed * dt * (this.blessed(u.side, 'swift') ? CFG.boon.speed : 1)); const held = this.held(u); if (u.goal && !u.path.length && !u.target && !held) { u.goal = null; if (u.directMove) u.directMove = false; }
     if (u.build && !u.target) this.construct(u, dt); else if (u.site !== null && !u.target) this.gather(u, dt);
     if (moved > 0) { u.still = 0; this.walked(u, moved); }
     else u.still += dt;
@@ -547,23 +590,31 @@ export class Sim {
   protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
   protected begin(u: Unit, t: Unit) {
     u.swing = CFG.strike[u.role]; u.blows++; const kind = this.manner(u, t), wind = CFG.wind[u.role];
-    this.swings.push({ by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 });
+    const swing: Swing = { by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 };
+    // A passing soldier can leave the circle while the arrow is in flight.
+    // Lock the shot only inside actual range, excluding the melee retention margin.
+    if (!this.hoods && kind === 'arrow' && !BUILT.has(t.role) && dist(u, t) <= this.reach(u, t)) {
+      swing.origin = { x: u.x, z: u.z };
+    }
+    this.swings.push(swing);
     const e: GameEvent = { e: 'wind', x: round(t.x), z: round(t.z), fx: round(u.x), fz: round(u.z), kind, t: wind, side: u.side };
     if (kind === 'stone') {
       for (const s of this.sides) if (this.sees(s, u) && this.visibleTo(s, t)) this.emit(s, e);
     } else this.show(u, e);
     if (u.masked) { u.masked = false; u.unseen = 0; }
   }
-  /** Turns finished wind-ups into hits. Whoever was called away or fell strikes nobody. */
+  /** Resolve attacks after their delay. A released arrow keeps its launch position if the archer moves. */
   protected land() {
     const now = this.swings.filter((q) => q.at <= this.time); if (!now.length) return; this.swings = this.swings.filter((q) => q.at > this.time);
-    for (const { by, to, spot, kind } of now) {
+    for (const { by, to, spot, kind, origin } of now) {
       if (kind === 'stone' && (by.target !== to || this.friend(by.side, to.side) || !this.visibleTo(by.side, to) || dist(by,to) < CFG.siege.catapult.min)) continue;
-      if (!by.alive || by.mode !== 'fight') continue; const from = { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
+      if (!by.alive || (!origin && by.mode !== 'fight')) continue;
+      if (origin && (!to.alive || this.friend(by.side, to.side) || !this.visibleTo(by.side, to))) continue;
+      const from = origin ?? { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
       if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind });
       else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; const p = this.hoods ? CFG.sweepPush : CFG.siege.fray.sweep; q.push = { x: ((q.x - by.x) / d) * p, z: ((q.z - by.z) / d) * p }; } }
-      else if (to.alive && dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
+      else if (to.alive && (origin || dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to)))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
     }
   }
   /** How far apart these two stand. */
@@ -577,7 +628,9 @@ export class Sim {
     if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const ex = xs[i] - xs[j]; if (ex >= HORSES || ex <= -HORSES) continue; const ez = zs[i] - zs[j]; if (ez >= HORSES || ez <= -HORSES) continue;
-      const a = us[i], b = us[j], wide = this.room(a, b), d = dist(a, b); if (d >= wide) continue;
+      const d = Math.sqrt(ex * ex + ez * ez);
+      if (d >= HORSES) continue;
+      const a = us[i], b = us[j], wide = this.room(a, b); if (d >= wide) continue;
       const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang), dz = Math.sin(ang);
       const p = this.shove(a, b, -dx, -dz, k), q = this.shove(b, a, dx, dz, k);
       if (a.role !== 'tower' && !this.shut(a, p)) { xs[i] = a.x = p.x; zs[i] = a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { xs[j] = b.x = q.x; zs[j] = b.z = q.z; }
@@ -685,7 +738,10 @@ export class Sim {
       this.emit('both', { e: 'fallen', side: s }); this.queue[s] = []; this.owners = this.owners.map((o) => (o === s ? null : o)); this.captures = this.captures.map((c) => (c?.side === s ? null : c));
       for (const u of this.units) if (u.alive && u.side === s) this.kill(u);
     }
-    this.gone = this.sides.map((s) => !live.some((q) => this.friend(q, s))); for (const u of this.units) if (u.target && !u.target.alive) u.target = null; this.refence();
+    this.gone = this.sides.map((s) => !live.some((q) => this.friend(q, s)));
+    this.refence();
+    // Clearing just the target left survivors stuck in fight mode without an opponent.
+    for (const u of this.units) if (u.alive && u.target && !u.target.alive) this.calm(u);
   }
   /** The last beast of a den leaves something behind. */
   protected tamed(t: Unit, by: Unit | null) {

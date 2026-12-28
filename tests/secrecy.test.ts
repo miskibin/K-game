@@ -312,3 +312,15 @@ test('plans, rubble, queue ids and deployment direction belong only to the issui
   assert.equal(b.queue.length,0);
   assert.ok(b.foes.every(q=>!('facing' in q)));
 });
+
+test('only the buyer receives the amounts still needed for a purchase', () => {
+  const s = new Siege(1, ['king']);
+  const cost = CFG.siege.civic.upgrades[0];
+  Object.assign(s.stock[0], { wood: cost.wood! - 9.5, stone: cost.stone! - 4, gold: cost.gold! });
+  const before = { ...s.stock[0] };
+  s.order(0, { t: 'fort' });
+  const denial = s.view(0).events.find(e => e.e === 'denied');
+  assert.deepEqual(denial?.missing, { wood: 10, stone: 4 });
+  assert.deepEqual(s.stock[0], before);
+  assert.ok(!s.view(1).events.some(e => e.e === 'denied'));
+});

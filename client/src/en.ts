@@ -23,6 +23,7 @@ export const EN: Record<string, string> = {
   '{name} · {reason} · Możesz wstrzymać produkcję': '{name} · {reason} · You can pause production',
   'Zapas broni pełny': 'Arms stock full',
   'Brak drzew': 'No trees left',
+  'Brakuje': 'Missing',
   'Brakuje surowców': 'Missing supplies',
   'Statek kupiecki opływa kraj co cztery minuty. Gdy zobaczy władcę na brzegu, z dala od jego zamku, dzwoni i zdradza to miejsce wszystkim.': 'A merchant ship sails around the land every four minutes. When it sees a ruler by the shore, away from the castle, it rings a bell and gives the place away to everybody.',
   'Uszkodzone mury, bramy i baszty naprawiają się same, ale zużywają drewno i kamień. Gdy ich brakuje, naprawa stoi.': 'Damaged walls, gates and towers mend on their own, but use up timber and stone. When there is none, repairs stop.',

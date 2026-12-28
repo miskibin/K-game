@@ -14,6 +14,7 @@ import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
 import { MAP, WONDERS, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
+import { shortfall, type Bag } from '../../shared/types.ts';
 import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Storehouse, Summary, TowerView, Weather } from '../../shared/types.ts';
 import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
@@ -393,7 +394,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
+      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); if (e.missing) h.shortage(e.missing); else h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
     }
   }
 
@@ -899,7 +900,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private plots() { return [...this.snap!.towers.filter(q => q.side === this.side),...this.reserved()]; }
   private things(): Thing[] { return [...this.reserved(),...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; }
   /** Is there too little wood for what is being placed? A plan may wait for it. */
-  private poor(k: Place | null = this.placing) { return !!k && !this.planning && this.snap!.stock.wood < priceOf(k, this.snap!.towers.filter((t) => t.kind === k && t.side === this.side).length).wood!; }
+  private buildingCost(k: Place) { return priceOf(k, this.snap!.towers.filter(t => t.kind === k && t.side === this.side).length); }
+  private poor(k: Place | null = this.placing) { return !!k && !this.planning && this.snap!.stock.wood < this.buildingCost(k).wood!; }
   /** The grid around the pointer: pale where one may build, yellow while the wood is missing, red where not. */
   private known = new Map<string, boolean>(); private netKey = '';
   private net(at: P, all: Thing[]) {
@@ -1194,11 +1196,12 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const a = this.actorAt(px, py), p = this.stage.pick(px, py);
     // Own walls come first: whoever is selected leaps onto the piece that was pointed at.
     const up = a?.foe ? null : this.rampart(px, py); if (up && this.climbers()) { this.send({ t: 'man', ids, id: up.id! }); this.stage.fx.pulse(up.x, up.z, 1, 3.4, 0.6, '#8fd0ff'); this.sfx.order(); return; }
+    // Locate the king once per click instead of searching the whole army for every id.
+    const king = this.snap?.units.find(u => u.role === 'king');
+    const men = king && this.selected.has(king.id) ? ids.filter(id => id !== king.id) : ids;
     if (a?.foe) {
-      const men = ids.filter((id) => this.unit(id)?.role !== 'king'); // the king joins only when sent alone
       this.send({ t: 'attack', ids: men.length ? men : ids, target: a.foe.id }); this.stage.fx.pulse(a.x, a.z, 2.4, 1.2, 0.5, '#ff8080'); this.sfx.order(); return;
     }
-    const men = ids.filter((id) => this.unit(id)?.role !== 'king');
     if (a?.mine?.role === 'king' && men.length) { this.send({ t: 'guard', ids: men }); this.stage.fx.pulse(a.x, a.z, 1, 4, 0.6, '#ffd15c'); this.sfx.order(); return; }
     const keep = this.towerAt(px, py);
     if (keep && !this.friend(keep.side)) {
@@ -1247,7 +1250,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what in S.cost && what !== 'barn' && what !== 'depot' && this.founding().only) return this.refuse(tr('Najpierw postaw spichlerz i skład'));
     const level = this.siege ? S.civic.requires[what as Role] ?? 0 : 0; if (level > this.snap!.castle) return this.toFort(level === 1 ? T.DENIED.keep : T.DENIED.citadel);
     if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
-    if (this.siege && what in S.cost) { const k = what as Place; if (this.poor(k)) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
+    if (this.siege && what in S.cost) { const k = what as Place; if (!this.planning && this.short(this.buildingCost(k))) { this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
     if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === what ? null : what); return; }
@@ -1263,7 +1266,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** The council with the button that enlarges the castle, and why it is needed now. */
   toFort(why?: string) { if (this.placing) this.setPlacing(null); if (why) this.refuse(why); this.hud.govern(false, true); }
   /** Something cannot be done right now, and this is why. */
-  refuse(why: string) { this.hud.toast(why, 'bad'); this.sfx.no(); }
+  short(cost: Bag) {
+    const missing = this.snap && shortfall(this.snap.stock, cost);
+    if (missing) this.refuse(missing);
+    return !!missing;
+  }
+  refuse(why: string | Bag) {
+    if (typeof why === 'string') this.hud.toast(why, 'bad');
+    else this.hud.shortage(why);
+    this.sfx.no();
+  }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }
   lookAt(x: number, z: number) { this.stage.look(x, z); }
   /** Corners of the visible ground, for the small map. */
