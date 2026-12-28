@@ -147,7 +147,11 @@ export class Sim {
   protected realign() {
     this.sortBits(); this.blink();
     for (const s of this.sides) for (const m of [this.names[s], this.spied[s], this.foundKing[s]]) for (const u of [...m.keys()]) if (this.friend(u.side, s)) m.delete(u);
-    for (const u of this.units) if (u.target && this.friend(u.target.side, u.side)) { u.target = null; u.auto = false; if (u.mode === 'fight') u.mode = 'idle'; }
+    for (const u of this.units) {
+      // A wall or another soldier can temporarily mask the original attack order.
+      if (u.after && this.friend(u.after.side, u.side)) u.after = null;
+      if (u.target && this.friend(u.target.side, u.side)) this.calm(u);
+    }
     this.hits = this.hits.filter((h) => !h.by || !this.friend(h.by.side, h.to.side)); this.swings = this.swings.filter((q) => !this.friend(q.by.side, q.to.side));
     this.captures = this.captures.map((c, i) => (c && this.owners[i] !== null && this.friend(c.side, this.owners[i]!) ? null : c));
   }

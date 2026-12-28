@@ -613,7 +613,16 @@ export class Siege extends Sim {
     const leader = o.t === 'escort' ? this.mine(side,[o.id])[0] : undefined;
     if (o.t === 'escort' ? !leader : !this.inside(o)) return;
     const center = o.t === 'escort' ? leader! : nearestFree(o);
-    const group = this.mine(side,o.ids).filter(u => u !== leader && isFighter(u.role) && !this.climbs.has(u));
+    // Validate before dismounting anyone, including a leader in the selection.
+    let index = 0;
+    const group = this.mine(side,o.ids).filter(u => {
+      if (u === leader || !isFighter(u.role)) return false;
+      const climb = this.climbs.get(u);
+      if (!climb) return true;
+      if (climb.stage === 'to') { this.climbs.delete(u); return true; }
+      this.descend(u, o, index++);
+      return false;
+    });
     if (!group.length) return;
     const a = Math.atan2(center.x-group[0].x,center.z-group[0].z), sin = Math.sin(a), cos = Math.cos(a);
     const slots = ranks(group,a);
@@ -628,6 +637,7 @@ export class Siege extends Sim {
         const p = this.vacant(u,{x:center.x+offset.x,z:center.z+offset.z},taken);
         taken.push(p); offset = {x:p.x-center.x,z:p.z-center.z};
       }
+      if (leader) u.repath = 0;
       this.duties.set(u,{center,leader,offset});
     });
   }
@@ -717,16 +727,16 @@ export class Siege extends Sim {
     }
     if (o.t === 'defend' || o.t === 'escort') {
       this.lastMarch.delete(side);
-      // Those on a wall come down first and take their place then.
-      const ids = o.ids; [...this.climbs.keys()].filter((u) => u.side === side && ids.includes(u.id) && isFighter(u.role)).forEach((u, i) => this.descend(u, o, i));
       return this.station(side,o);
     }
-    if (this.duties.size && 'ids' in o && (o.t === 'guard' || o.t === 'stop' || o.t === 'stance' || (o.t === 'move' && this.inside(o)))) for (const u of this.mine(side,o.ids)) {
-      if (this.duties.delete(u) && o.t === 'stance') this.drop(u);
+    if (this.duties.size && o.t === 'move' && this.inside(o)) {
+      for (const u of this.mine(side,o.ids)) this.duties.delete(u);
     }
-    // Soldiers do what they were told last: a new way to behave ends the guard, and the guard ends it.
-    if (o.t === 'stance' && o.stance) for (const u of this.mine(side,o.ids)) if (u.guard) this.drop(u);
-    if (o.t === 'guard') for (const u of this.mine(side,o.ids)) u.stance = undefined;
+    if (o.t === 'guard') for (const u of this.mine(side,o.ids)) {
+      this.duties.delete(u);
+      u.stance = undefined;
+      u.repath = 0;
+    }
     // A king who sets off with his guards in the same selection keeps them: they walk around him anyway.
     if (o.t === 'move' && !o.formation) {
       const all = this.mine(side,o.ids);
@@ -783,7 +793,8 @@ export class Siege extends Sim {
     if (o.t === 'propose') return this.proposeTerms(side,o.to,o.terms);
     if (o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray') { if (this.over || this.out[side]) return; useMap(this.map); if (o.t === 'offer') this.trade(side, o.to, o.give, o.want); else if (o.t === 'pact') this.propose(side, o.to); else if (o.t === 'answer') this.reply(side, o.id, o.yes, o.tribute); else this.betray(side); return; }
     if (o.t === 'choose') { const c = this.asked[side]; if (this.over || this.out[side] || !c || c.id !== o.id) return; useMap(this.map); const lack = this.short(side, F.cards[c.kind][o.pick].cost); if (lack) return this.emit(side, { e: 'denied', why: lack }); this.choose(side, o.pick); return; }
-    if (o.t === 'stance') { if (this.over || this.out[side]) return; for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) {
+    if (o.t === 'stance') { for (const u of this.mine(side, o.ids)) if (isFighter(u.role)) {
+      if (this.duties.delete(u) || (o.stance && u.guard)) this.drop(u);
       if (u.haltUntil) u.haltUntil = 0;
       if (u.stance === 'fury' && o.stance !== 'fury' && u.auto && u.target) this.calm(u);
       u.stance = o.stance ?? undefined; this.anchors.delete(u);
@@ -808,6 +819,7 @@ export class Siege extends Sim {
     }
     if (o.t === 'stop') {
       for (const u of this.mine(side, o.ids)) {
+        this.duties.delete(u);
         this.routes.delete(u);
         this.care.delete(u);
         const climb = this.climbs.get(u);
@@ -818,7 +830,7 @@ export class Siege extends Sim {
       }
       return;
     }
-    if ((this.routes.size || this.care.size) && (o.t === 'man' || o.t === 'move' || o.t === 'guard')) {
+    if ((this.routes.size || this.care.size) && (o.t === 'move' || o.t === 'guard')) {
       for (const u of this.mine(side, o.ids)) { this.routes.delete(u); this.care.delete(u); }
     }
     if (o.t === 'man') return this.man(side, o.ids, o.id);
@@ -1149,6 +1161,9 @@ export class Siege extends Sim {
     const order = [...seen.keys(), ...all.filter((w) => !seen.has(w)).sort((p, q) => dist(p, goal) - dist(q, goal))];
     for (const u of us) {
       let at: Unit | null = null, slot = 0; for (const w of order) { for (let k = 0; k < S.stand && !at; k++) if (!taken.has(`${w.id}/${k}`)) { at = w; slot = k; } if (at) break; } if (!at) return; taken.add(`${at.id}/${slot}`); const was = this.climbs.get(u);
+      // Only a reserved slot supersedes that soldier's route.
+      this.routes.delete(u);
+      this.care.delete(u);
       if (was && was.stage !== 'to') { u.target = null; const back = this.spread2(was.on); if (back.has(at)) this.climbs.set(u, { ...was, goal: at, slot, stage: 'along', route: this.track(was.on, at), then: null }); else this.climbs.set(u, { ...was, goal: was.on, route: [], stage: 'along', then: { t: 'man', ids: [u.id], id: at.id } }); continue; }
       // No stairs anywhere: people walk up to the wall and leap.
       this.duties.delete(u);
