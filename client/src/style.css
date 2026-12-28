@@ -307,18 +307,40 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .fort-up i { width:30px; height:30px; }
 .decrees small { display:block; text-align:center; font-size:11px; margin-top:5px; }
 .treasury { margin-bottom:6px; }
-.treasury small { font-size:11px; color:#78311c; }
+.trade-mode small { font-size:10.5px; color:#78311c; }
+.trade-mode small:empty { display:none; }
+.trade-mode button:disabled { background:#a5753d20; border-color:#a5753d70; color:#87613c; cursor:default; }
 .civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 13% 18% 19%; gap:4px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
 .civic-lots .lot-head { color:#783c1b; font-size:11px; }
 .lot-head span:not(:first-child) { justify-content:center; }
 .civic-lots button { height:27px; font-size:12px; }
-.civic-lots.auto>div { grid-template-columns:minmax(0,1fr) 11% 25% 25%; }
+.civic-lots>div>span:first-child { text-align:left; }
+.civic-lots em { font-style:normal; }
+.civic-lots.auto>div { grid-template-columns:86px 32px minmax(0,1fr); gap:6px; }
 .civic-lots.auto .by-hand,.civic-lots:not(.auto) .by-itself { display:none; }
-.stepper { display:grid; grid-template-columns:22px 1fr 22px; align-items:center; }
-.stepper button { font-size:15px; line-height:1; }
-.civic-lots.idle .stepper { opacity:.62; }
+.lot-head .by-itself { display:flex; justify-content:space-between; }
+.lot-head .by-itself span:first-child { color:#2f5c34; }
+.lot-head .by-itself span:last-child { color:#93301f; }
+/* Two handles on one track. They meet edge to edge, so equal limits never hide one of them. */
+.span { --w:34px; --run:(100% - 2*var(--w)); position:relative; height:26px; }
+.span s,.span u,.span b,.council .span input { position:absolute; margin:0; }
+.span s { inset:9px 0; border:1px solid #694525; border-radius:4px; box-shadow:inset 0 1px 2px #38221960;
+  background:linear-gradient(90deg,#7fa845 calc(var(--w) + var(--run)*var(--low)),#f7e6bb 0 calc(var(--w) + var(--run)*var(--high)),#c4593b 0); }
+.council .span u { z-index:3; top:0; left:calc(var(--w) + var(--run)*var(--have)); width:8px; height:7px; transform:translateX(-50%); background:#3b2112; clip-path:polygon(0 0,100% 0,50% 100%); pointer-events:none; }
+.span b { z-index:1; top:4px; width:var(--w); height:19px; display:grid; place-items:center; border:1px solid #2e1d15; border-radius:4px; color:#fff7dc; font-size:11px; box-shadow:inset 0 1px #ffffff55,0 1px 2px #4c331980; pointer-events:none; }
+.span b.buy { left:calc(var(--run)*var(--low)); background:linear-gradient(#4f8656,#28533b); }
+.span b.sell { left:calc(var(--w) + var(--run)*var(--high)); background:linear-gradient(#b5452f,#7d2418); }
+.span b.off { background:linear-gradient(#a88a66,#7d6244); }
+.span input:focus-visible { outline:none; }
+.span input.buy:focus-visible~b.buy,.span input.sell:focus-visible~b.sell { outline:2px solid #2f74b5; }
+.council .span input { z-index:2; top:0; width:calc(100% - var(--w)); height:26px; padding:0; appearance:none; background:none; opacity:0; pointer-events:none; touch-action:pan-y; }
+.span input.buy { left:0; }
+.span input.sell { left:var(--w); }
+.span input::-webkit-slider-thumb { appearance:none; width:34px; height:26px; pointer-events:auto; cursor:grab; }
+.span input::-moz-range-thumb { width:34px; height:26px; border:0; pointer-events:auto; cursor:grab; }
+.span input:active::-webkit-slider-thumb { cursor:grabbing; }
 .trade-mode { display:flex; gap:4px; margin-bottom:6px; }
-.trade-mode button { flex:1; height:27px; border:1px solid #946233; border-radius:4px; background:linear-gradient(#ffebbb,#e0af69); font-size:12px; }
+.trade-mode button { flex:1; min-height:27px; flex-direction:column; gap:0; border:1px solid #946233; border-radius:4px; background:linear-gradient(#ffebbb,#e0af69); font-size:12px; }
 .trade-mode button[aria-pressed=true] { background:var(--vine); border-color:#45311a; color:#fff5ce; }
 .civic-lots button i { width:16px; height:16px; }
 .civic-lots button.poor { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
