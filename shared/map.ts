@@ -423,31 +423,45 @@ function plain(w: number, h: number, keep: P) {
 const groves = (F: [number, number, number, Grove, Grove][]) => { FORESTS = [...F.map(([x, z, r, grove]) => ({ x, z, r, grove })), ...F.map(([x, z, r, , grove]) => ({ x: -x, z: -z, r, grove }))]; NEAR_WOOD = [FIELDS.length, FIELDS.length + F.length]; };
 /** Two citadels above a saddle, with a steep central approach and two winding flank roads.
  * The local x-axis points at the enemy. Keep the centre lines identical to the painted roads. */
-const bendPass = (d:number) => 12 * Math.sin(Math.PI * 2 * ease((d-48)/94));
+function bendPass(d:number, side:number) {
+  const t=ease((d-48)/94);
+  return side>0 ? 14*Math.sin(6.28*t)*(.8+.24*Math.cos(4*t)) : -11*Math.sin(6.28*t)+5*Math.sin(9.42*t);
+}
 function eyrie(p:P, broken:boolean) {
   const sign=p.x<0?1:-1, x=136+sign*p.x,z=sign*p.z,d=Math.hypot(x,z);
-  if(d<55)return 22;
-  const edge=65+3*Math.sin(x*.14+z*.09)+1.8*Math.sin(x*.25-z*.18);
-  const u=(edge+10-d)/14;
+  if(d<54)return 22;
+  if(d>139)return 0;
+  // Broad spurs and recesses shape the skyline. Keep the spring at its original lip.
+  const spring=ease((Math.abs(x-z)+Math.max(0,60-x-z)-7)/20);
+  const spur=5+7*Math.sin(x*.071-z*.04)+5*Math.cos(z*.102+x*.031)+3*Math.sin(z*.2+x*.05);
+  const edge=65+3*Math.sin(x*.14+z*.09)+1.8*Math.sin(x*.25-z*.18)+spring*spur*ease((x+74)/24);
+  const u=(Math.max(54,edge-4)+14-d)/14;
   let y=22*(broken?steps(u,22,x,z):ease(u));
-  const ramp=(along:number,across:number,width:number)=>{
-    if(along<40 || along>132 || across>width+11)return;
+  const ramp=(along:number,offset:number,width:number)=>{
+    if(along<40 || along>132 || Math.abs(offset)>width+22)return;
+    const skirt=14+5*Math.sin(along*.13+Math.sign(offset)*1.6)+3*Math.cos(along*.24);
+    if(Math.abs(offset)>width+skirt)return;
     const t=ease((along-65)/67);
-    y=Math.max(y,22*(1-t)*(1-ease((across-width)/11)));
+    y=Math.max(y,22*(1-t)*(1-ease((Math.abs(offset)-width)/skirt)));
   };
-  // Buttresses on either side of the saddle leave the road clear down the ravine.
-  if(x>56 && x<106 && Math.abs(z)<40){
-    const t=(x-56)/50, ridge=22+3*Math.sin(x*.18)+2*Math.sign(z);
-    const u=Math.min((12-Math.abs(Math.abs(z)-ridge))/7, t*4, (1-t)*4);
-    const h=28+4*Math.sin(t*4+1)+3*Math.cos(.32*x+.14*z);
+  // The northern spur dies away farther down the pass. A notch splits the opposite rim.
+  if(x>56 && x<114 && Math.abs(z)<43){
+    const north=z<0, end=north?114:105;
+    const toe=12+3*Math.sin(x*.163+Math.sign(z))+1.2*Math.cos(.32*x);
+    const outer=35+4*Math.sin(x*.21+z*.13)+3*Math.cos(.16*x);
+    const u=Math.min((Math.abs(z)-toe)/8,(outer-Math.abs(z))/8,(x-56)/15,(end-x)/16);
+    const h=north ? 28+6*Math.cos((x-86)*.17)+3*Math.cos(.31*x+.17*z)
+      : 27+6*Math.sin((x-79)*.2)+2*Math.cos(.3*x-.18*z);
     y=Math.max(y,h*(broken?steps(u,h,x,z):ease(u)));
   }
-  ramp(x,Math.abs(z),8);
-  ramp(Math.abs(z),Math.abs(x-Math.sign(z)*bendPass(Math.abs(z))),9);
+  ramp(x,z,8.5);
+  ramp(Math.abs(z),x-bendPass(Math.abs(z),Math.sign(z)),9);
   return y;
 }
 function eagles(){
   plain(480,352,{x:-136,z:0});
+  // Match the second gate to the rotated roads and resource sites.
+  CASTLES[1].rot=Math.PI; HOMES[1]=gate(1,7);
   HOME_HAMLET=[0,2]; HOME_FIELD=[0,1];
   MOUNDS=[...CASTLES.map(c=>({path:[{...c,r:65}],h:22,peak:0,ramps:[]})),
     ...[1,-1].map(k=>({path:[{x:12*k,z:163*k,r:22},{x:-6*k,z:136*k,r:17},{x:8*k,z:116*k,r:7}],h:12,peak:23,ramps:[]}))];
@@ -463,7 +477,7 @@ function eagles(){
   mostly('heath',both([{x:-136,z:0,b:'meadow'},{x:-160,z:26,b:'meadow'},{x:-60,z:65,b:'autumn'},
     {x:-96,z:42,b:'meadow'},{x:-102,z:-31,b:'meadow'},{x:-140,z:-54,b:'meadow'},
     {x:-40,z:18,b:'heath'},{x:0,z:138,b:'snow'},{x:-60,z:-110,b:'meadow'}]));
-  const flank=(k:number)=>Array.from({length:24},(_,i)=>({x:-136+k*bendPass(42+i*4),z:k*(42+i*4)}));
+  const flank=(k:number)=>Array.from({length:24},(_,i)=>({x:-136+bendPass(42+i*4,k),z:k*(42+i*4)}));
   const roads=[flank(1),flank(-1),curve([{x:-136,z:-134},{x:-96,z:-130},HAMLETS[0],{x:-40,z:-93},{x:29,z:-92}]),
     curve([{x:-136,z:134},{x:-106,z:115},{x:-72,z:90},HAMLETS[1],{x:-7,z:74},{x:0,z:0}])];
   const all=[[{x:-100,z:0},{x:100,z:0}],...roads,...roads.map(r=>r.map(mirror))];

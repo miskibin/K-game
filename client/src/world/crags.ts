@@ -62,11 +62,11 @@ export function buildCrags(): THREE.Group {
   }
   if (MAP === 'eagles') {
     // Trail cairns on the skyline. Batch them with the talus and firs of the same chunk.
-    for (const k of [-1, 1]) for (const [a,b] of [[-53,24],[-60,-20],[-44,-22]]) {
+    for (const k of [-1, 1]) for (const [a,b] of [[-53,24],[-60,-20]]) {
       const x=a*k, z=b*k;
-      let y=height(x,z)-.48;
-      for(let i=0; i<6; i++){
-        const w=2.15-.29*i;
+      let y=height(x,z)-.32;
+      for(let i=0; i<(b>0?5:3); i++){
+        const w=1.36-.21*i;
         o.position.set(x+.17*Math.sin(i),y,z);
         o.rotation.set(0,i*1.72,0);
         o.scale.set(w,.54*w,w*.84);

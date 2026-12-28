@@ -1,3 +1,5 @@
+import { CFG } from '../shared/config.ts';
+import { Warlord } from '../shared/warlord.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CASTLES, HAMLETS, HOMES, ROADS, choice, dist, mound, useMap } from '../shared/map.ts';
@@ -51,4 +53,20 @@ test('heavy troops lose speed climbing, light troops can flank at normal speed',
     assert.ok(climb>0 && climb<descend,role);
   }
   assert.equal(s.travel('archer',p,up),s.travel('archer',p,down));
+});
+
+test('both Eagle Nests bots open toward their own mirrored forest and approach', () => {
+  const s = new Siege(4, CFG.siege.start, ['even','even'], [0,1], 'eagles');
+  const sides = [0,1] as const;
+  const bots = sides.map(i => new Warlord(i, 'hard', () => .5, [0,1], 'baron', 'eagles'));
+  assert.ok(dist(HOMES[0], { x: -HOMES[1].x, z: -HOMES[1].z }) < .01);
+  while (s.time < 100) {
+    s.step();
+    for (const i of sides) if (bots[i].due(s.time))
+      for (const order of bots[i].think(s.view(i))) s.order(i, order);
+  }
+  for (const role of ['hut','barracks']) {
+    const [a,b] = sides.map(i => s.works(i).find(u => u.role === role));
+    assert.ok(a && b && dist(a, { x: -b.x, z: -b.z }) < .01, role);
+  }
 });

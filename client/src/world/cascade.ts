@@ -5,9 +5,9 @@ import { treeModels } from './nature.ts';
 import { blockGeo, blockMat } from './crags.ts';
 
 const drops = [
-  { start: 53, lip: 63, end: 66.5, y: 22.25, base: 16, x: .6, width: 2.45 },
-  { start: 65, lip: 69, end: 71.4, y: 16, base: 10, x: -.65, width: 2 },
-  { start: 70, lip: 74, end: 77, y: 10, base: -1.25, x: 0, width: 2.8 },
+  { start: 53, lip: 63, end: 66.5, y: 22.25, base: 13, x: 1.15, drift: -1.25, width: 2.1 },
+  { start: 65, lip: 69, end: 71.4, y: 13, base: 9.5, x: -.95, drift: -.68, width: 3.1 },
+  { start: 70, lip: 74, end: 77, y: 9.5, base: -1.25, x: -1.6, drift: .95, width: 2.35 },
 ];
 
 /** Local +z runs out from the spring, over successive shelves and into the tarn. */
@@ -17,37 +17,43 @@ export function cascade() {
   function bed(x: number, y: number, z: number, w: number, h: number, depth: number, turn = 0) {
     const layers = Math.ceil(h / 4.8);
     for (let i=0; i<layers; i++) {
-      const size = 1 + .26 * i / layers;
+      const size = 1 + .35 * i / layers + .12*r();
       ledges.push(blockGeo(1).scale(w * size / 6.6, (h/layers + .38) / 4.6, depth * size / 3.8)
-        .rotateY(turn + (r()-.5)*.24).translate(x, y - i*h/layers, z + .3*i));
+        .rotateZ((r()-.5)*.12).rotateY(turn + (r()-.5)*.53)
+        .translate(x+.58*Math.sin(i+z), y - i*h/layers, z + .36*i));
     }
   }
   bed(0, 22.7, 53, 8, 3, 3);
-  for (const {start, lip, end, y, base, x, width} of drops) {
+  for (const {start, lip, end, y, base, x, drift, width} of drops) {
     // Recess the rock under each lip. The same strata shader continues across the adjoining cliff.
     bed(x, y - .23, lip - 3.8, 10, y - base + 2, 8);
     for (const k of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
-        const rise = r() * 1.65 + (k === 1 ? .75 : 0);
+        const rise = y > 22 ? .1 + r()*.45 : .35 + r() * (j===0 ? 1.7 : 3.2);
         bed(x + k * (width + 2.25 + .6 * r()), y + rise, lip - j * 3.2,
-          5.6, y - base + rise + 2, 5, k * (.12 + r() * .23));
+          5.1 + r(), y - base + rise + 2, 4.8 + r(), k * (.05 + r() * .48));
       }
-      bed(k * (8 + r()), y - r() * 3, lip - 1, 6, y - base + 3, 7, k * .35);
+      bed(k * (8 + 2*r()), y - r() * 5, lip - 2*r(), 5 + 3*r(), y - base + 4, 7, k * .35);
     }
     const sheet = new THREE.PlaneGeometry(1, 1, 36, 36), pos = sheet.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i) * 2, t = .5 - pos.getY(i), f = Math.max(0, (t - .36) / .64);
-      const rib = .13 * Math.sin(17*u) + .09 * Math.cos(31*u);
-      pos.setXYZ(i, x + u * (width + .8 * (1 - t) + .16 * Math.sin(8*t)) + .2 * Math.sin(t*5),
-        y - (y - base + .35) * f*f + rib * .23, lip + Math.min(0, t/.36 - 1) * (lip - start) + (end - lip) * f + rib);
+      const rib = .17 * Math.sin(17*u+lip) + .09 * Math.cos(31*u);
+      pos.setXYZ(i, x + drift * f + u * (width + .8 * (1 - t) + .28 * Math.sin(8*t+lip)) + .25 * Math.sin(t*5),
+        y - (y - base + .35) * f*f + rib * .23, lip + Math.min(0, t/.36 - 1) * (lip - start) + (end - lip) * f + rib + u*.52*Math.sin(lip));
     }
     sheets.push(sheet);
   }
   // Small firs root on the outlying shelves, well clear of the playable bank.
   const trees = [];
-  for (const [x,y,z,s] of [[-7, 16, 69, .66], [6.8, 11, 73, .8], [8, 11, 72, .46], [-6, 4, 75, .5], [6, 22.8, 60, .75]]) {
+  for (const [x,y,z,s] of [[-8, 15, 69, .81], [-9.7, 14.7, 70, .44], [5.2, 6, 75, .73], [8, 8, 73, .42], [6, 22.65, 60, .78]]) {
     bed(x,y,z,4.7,y+2,4.6,x*.07);
     trees.push(treeModels(true)[2].clone().scale(s,s,s).translate(x,y-.2,z));
+  }
+  // Fallen slabs fan out from the foot of the cliff.
+  for(let i=0;i<18;i++){
+    const side=i<12?1:-1, z=74+r()*5, x=side*(4.4+r()*5);
+    bed(x, .15+r()*2.5, z, 2+r()*3, 4.5, 2+r()*2, r()*3);
   }
   const firs = new THREE.Mesh(mergeGeometries(trees), solidMat());
   firs.castShadow = firs.receiveShadow = true;
@@ -80,8 +86,8 @@ export function cascade() {
       #include <colorspace_fragment>
     }`
   })));
-  const pools = drops.map(({x,base,end,width}) => new THREE.PlaneGeometry(width*3.6,base<0?8:4)
-    .rotateX(-Math.PI/2).translate(x,base+.14,end));
+  const pools = drops.map(({x,drift,base,end,width}) => new THREE.PlaneGeometry(width*3.6,base<0?8:4)
+    .rotateX(-Math.PI/2).translate(x+drift,base+.14,end));
   group.add(new THREE.Mesh(mergeGeometries(pools),new THREE.ShaderMaterial({
     uniforms, vertexShader, transparent:true, depthWrite:false,
     fragmentShader: noise + `
@@ -96,9 +102,9 @@ export function cascade() {
     }`
   })));
   const spray = new THREE.BufferGeometry(), seeds = [], origins = [];
-  for (const {x,base,end,width} of drops) for(let i=0;i<85;i++){
+  for (const {x,drift,base,end,width} of drops) for(let i=0;i<85;i++){
     seeds.push((r()*2-1)*width,r(),r());
-    origins.push(x,base,end);
+    origins.push(x+drift,base,end);
   }
   spray.setAttribute('position',new THREE.Float32BufferAttribute(seeds,3));
   spray.setAttribute('origin',new THREE.Float32BufferAttribute(origins,3));
