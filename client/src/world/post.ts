@@ -35,7 +35,7 @@ export class Post {
   private past = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })); private steady: FullScreenQuad; private before = { value: new THREE.Matrix4() }; private fresh = { value: 1 };
   private clip = { value: new THREE.Vector2(2, 700) }; private tan = { value: new THREE.Vector2(1, 1) }; private px = { value: new THREE.Vector2(1, 1) }; private half = { value: new THREE.Vector2(1, 1) };
   readonly light = { value: 1 }; readonly colour = { value: 1 }; soften = 1;
-  private focus = { value: 80 }; private blur = { value: 1 }; private dusk = { value: 0 }; private time = { value: 0 }; private gloom = { value: 0 }; private thick = { value: 0 }; private cam: { value: THREE.Matrix4 }; private sunDir = { value: new THREE.Vector3(0, 1, 0) }; private sunBox = { value: new THREE.Matrix4() }; private sunMap = { value: null as THREE.Texture | null }; private hasSun = { value: 0 };
+  private focus = { value: 80 }; private blur = { value: 1 }; private dusk = { value: 0 }; private night = { value: 0 }; private time = { value: 0 }; private gloom = { value: 0 }; private thick = { value: 0 }; private cam: { value: THREE.Matrix4 }; private sunDir = { value: new THREE.Vector3(0, 1, 0) }; private sunBox = { value: new THREE.Matrix4() }; private sunMap = { value: null as THREE.Texture | null }; private hasSun = { value: 0 };
   private ao: FullScreenQuad; private mix: FullScreenQuad; private near: FullScreenQuad; private bokeh: FullScreenQuad; private grade: FullScreenQuad; private tier: Tier = 'basic';
   private r: THREE.WebGLRenderer; private s: THREE.Scene; private c: THREE.PerspectiveCamera; private sun: THREE.DirectionalLight;
   constructor(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight) {
@@ -254,7 +254,7 @@ export class Post {
         }
         gl_FragColor = vec4(sum / w, smoothstep(0.03, 0.65, off));
       }`, { uLandscape: landscape, tSoft: { value: this.soft[0].texture }, uHalf: this.half });
-    this.grade = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tSoft; uniform vec2 uPx; uniform float uDusk, uGloom, uTime, uLight, uColour; ${DEPTH} ${FOCUS}
+    this.grade = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tSoft; uniform vec2 uPx; uniform float uDusk, uGloom, uTime, uLight, uColour, uNight; ${DEPTH} ${FOCUS}
       void main() {
         vec3 c = texture2D(tColor, vUv).rgb; vec2 mid = vUv - 0.5;
         // A small edge-directed AA pass on top of MSAA and temporal reprojection.
@@ -264,6 +264,16 @@ export class Post {
           vec2 dir = vec2(-((a + b) - (d + e)), (a + d) - (b + e)); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + d + e) * 0.03, 0.008)), -4.0, 4.0) * uPx;
           c = mix(c, 0.5 * (texture2D(tColor, vUv - dir * 0.1667).rgb + texture2D(tColor, vUv + dir * 0.1667).rgb), 0.5);
         }
+        #ifdef ULTRA
+          // Resolve bright night edges before lens blur. Average in perceptual
+          // space so one HDR window cannot flood the darker side of a roof.
+          if (uNight > 0.0) {
+            float edge = smoothstep(.06,.30,hi-lo) * smoothstep(.14,.36,hi);
+            vec3 soft = .25 * (sqrt(nw) + sqrt(ne) + sqrt(sw) + sqrt(se));
+            vec3 aa = mix(sqrt(c), soft, .32 * uNight * edge);
+            c = aa * aa;
+          }
+        #endif
         #if defined(FINE) || defined(ULTRA)
           // Full-resolution depth gates the half-resolution blur: in-focus models stay crisp.
           if (uBlur > 0.01) {
@@ -277,7 +287,7 @@ export class Post {
             // ringing across silhouettes, clipped highlights or out-of-focus scenery.
             float detail = m - .25*(a+b+d+e);
             float strength = (1.0-smoothstep(.15,.43,hi-lo)) * (1.0-abs(blurOf(eye(vUv))));
-            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .68 * max(0.0,strength);
+            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .68 * max(0.0,strength) * (1.0-uNight);
           }
         #endif
         // Filmic curve with a firm toe.
@@ -319,7 +329,7 @@ export class Post {
         c *= 1.0 - smoothstep(0.12, 0.85, dot(mid, mid) * 1.7) * 0.10;
         // A still dither hides banding. Moving grain made the picture tingle.
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += grain / 255.0; gl_FragColor = vec4(c, 1.0);
-      }`, { ...depth, tColor: { value: this.mixed.texture }, tSoft: { value: this.soft[1].texture }, uPx: this.px, uDusk: this.dusk, uFocus: this.focus, uBlur: this.blur, uGloom: this.gloom, uTime: this.time, uLight: this.light, uColour: this.colour });
+      }`, { ...depth, tColor: { value: this.mixed.texture }, tSoft: { value: this.soft[1].texture }, uPx: this.px, uDusk: this.dusk, uFocus: this.focus, uBlur: this.blur, uGloom: this.gloom, uTime: this.time, uLight: this.light, uColour: this.colour, uNight: this.night });
   }
   size(w: number, h: number, ratio: number, tier: Tier) {
     const W = Math.max(2, Math.floor(w * ratio)), H = Math.max(2, Math.floor(h * ratio));
@@ -345,6 +355,7 @@ export class Post {
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
     if (this.tier !== 'plain') { r.setRenderTarget(this.shade); this.ao.render(r); } r.setRenderTarget(this.mixed); this.mix.render(r);
     const night = nightfall(o.dusk);
+    this.night.value = night;
     if (top && sources && night > 0) {
       this.lights ??= new NightLights(DEPTH, { uClip: this.clip, uTan: this.tan, uPx: this.px,
         tDepth: { value: this.scene.depthTexture }, tScene: { value: this.scene.texture } });
