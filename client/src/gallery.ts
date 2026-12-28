@@ -119,7 +119,8 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     }
     return [1.4,32,.59];
   },
-  camps: () => {mesh(campGeo(false),-6);mesh(campGeo(true),6);return [2,29,.42];},
+  camps: () => {(['guard','trade','wood'] as const).forEach((k,i)=>mesh(campGeo(false,k),(i-1)*12));return [2,46,.42];},
+  abandoned: () => {mesh(campGeo(true,'guard'));return [2,22,.42];},
   riders: () => { row([0, 1, 2, 3], 5.2, (i, x) => { const f = new Rider(i as Side, i); f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 0.9; f.show(); live.push(f); }); return [2.6, 20, 0.14]; },
   barracks: () => shop('barracks', 0, 0), shaft: () => shop('shaft', 2, 1), smithy: () => shop('smithy', 1, 0), mill: () => shop('mill', 1, 2), quarry: () => shop('quarry', 2, 3),
   rider: () => { const f = new Rider(0, 0); f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2.7, 15, 0.08]; }, spear: () => { const f = new Figure(1); f.role = 'spear'; f.own = true; f.heading = f.root.rotation.y = Math.PI / 2; f.show(); live.push(f); return [2, 10, 0.08]; },

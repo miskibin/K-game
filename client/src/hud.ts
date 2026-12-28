@@ -278,13 +278,13 @@ export class Hud {
     if (g.siege) this.mapSiege(s, g); else {
     HAMLETS.forEach((h, i) => { const o = s.hamlets[i].owner; x.fillStyle = o === null ? '#e8dfd0' : uiOf(o); x.strokeStyle = '#17142a'; x.lineWidth = 3; x.beginPath(); x.arc(X(h.x), Z(h.z), 9, 0, 7); x.fill(); x.stroke(); });
     SHRINES.forEach((q, i) => { x.fillStyle = s.shrines[i].rest ? '#8d86a0' : '#ffe27a'; x.strokeStyle = '#17142a'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * 0.785, d = k % 2 ? 4 : 10; x.lineTo(X(q.x) + Math.sin(a) * d, Z(q.z) - Math.cos(a) * d); } x.closePath(); x.fill(); x.stroke(); });
-    for(const r of s.roads??[]){x.strokeStyle=r.paved?'#fff1c4':'#96592b';x.lineWidth=3;x.beginPath();x.moveTo(X(r.x),Z(r.z));x.lineTo(X(r.bx),Z(r.bz));x.stroke();}
-    for(const c of s.camps??[]) if(!c.taken){
-      const a=X(c.x),b=Z(c.z); x.beginPath();x.moveTo(a,b-8);x.lineTo(a+8,b+6);x.lineTo(a-8,b+6);x.closePath();x.fillStyle='#ffcb61';x.fill();x.strokeStyle='#4a2a12';x.lineWidth=2;x.stroke();
-    }
     for (const c of s.chests) { x.fillStyle = '#ffc93c'; x.strokeStyle = '#4a2a12'; x.lineWidth = 2.5; x.fillRect(X(c.x) - 6, Z(c.z) - 4.500, 12, 9); x.strokeRect(X(c.x) - 6, Z(c.z) - 4.500, 12, 9); }
     for (const t of s.towers) if (t.kind === 'wall' || t.kind === 'gate') { x.strokeStyle = uiOf(t.side); x.lineWidth = t.kind === 'gate' ? 8 : 4; x.beginPath(); x.moveTo(X(t.x - Math.sin(t.rot) * 2), Z(t.z - Math.cos(t.rot) * 2)); x.lineTo(X(t.x + Math.sin(t.rot) * 2), Z(t.z + Math.cos(t.rot) * 2)); x.stroke(); }
     for (const t of s.towers) if (t.kind !== 'wall' && t.kind !== 'gate') { x.fillStyle = uiOf(t.side); if (t.kind === 'trap') { x.beginPath(); x.arc(X(t.x), Z(t.z), 3, 0, 7); x.fill(); continue; } x.strokeStyle = '#17142a'; x.lineWidth = 2; x.fillRect(X(t.x) - 5, Z(t.z) - 5, 10, 10); x.strokeRect(X(t.x) - 5, Z(t.z) - 5, 10, 10); }
+    }
+    for(const r of s.roads??[]){x.strokeStyle=r.paved?'#fff1c4':'#96592b';x.lineWidth=3;x.beginPath();x.moveTo(X(r.x),Z(r.z));x.lineTo(X(r.bx),Z(r.bz));x.stroke();}
+    for(const c of s.camps??[]) if(!c.taken){
+      const a=X(c.x),b=Z(c.z); x.beginPath();x.moveTo(a,b-8);x.lineTo(a+8,b+6);x.lineTo(a-8,b+6);x.closePath();x.fillStyle=c.kind==='wood'?'#86d2a4':c.kind==='trade'?'#ffcb61':'#ff8870';x.fill();x.strokeStyle='#4a2a12';x.lineWidth=2;x.stroke();
     }
     const dot = (p: P, c: string, r: number, line = '#17142a') => { x.fillStyle = c; x.strokeStyle = line; x.lineWidth = 2; x.beginPath(); x.arc(X(p.x), Z(p.z), r, 0, 7); x.fill(); x.stroke(); };
     if (!g.siege) {

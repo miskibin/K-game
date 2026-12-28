@@ -704,7 +704,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.placing === 'quarry') ROCKS.forEach((q, i) => add(`o${i}`, q, 6, 'place seen', 'stone', tr('złoże kamienia')));
     if (this.placing === 'shaft') ORES.forEach((q, i) => add(`o${i}`, q, 6, 'place seen', 'iron', q.rich ? tr('bogate złoże') : tr('małe złoże')));
     s.camps?.forEach((q,i)=>{
-      if(!q.taken && (q.progress || dist(this.stage.cam,q)<65)) add('camp'+i,q,8,'place seen','gold',q.progress?tr('Obóz · {n}%',{n:Math.round(q.progress*100)}):tr('Obóz · 2 żołnierzy na 8 s · 30 złota i 3 bronie'));
+      if(q.taken || (!q.progress && dist(this.stage.cam,q)>=65))return;
+      const {rewards,party,wait}=S.logistics;
+      const loot=q.kind==='trade'?tr('Kupcy · {gold} złota i {bread} chleba',rewards.trade):
+        q.kind==='wood'?tr('Drwale · {wood} drewna i {stone} kamienia',rewards.wood):
+        tr('Straż · {gold} złota i {arms} sztuki broni',rewards.guard);
+      add('camp'+i,q,8,'place seen',q.kind==='wood'?'wood':q.kind==='trade'?'gold':'arms',
+        q.progress?tr('Obóz · {n}%',{n:Math.round(q.progress*100)}):tr('{loot} · {party} żołnierzy na {wait} s',{loot,party,wait}));
     });
     if (this.lineCost) add('cost', this.lineCost.at, 6, `place ${this.lineCost.ok ? '' : 'no'}`, 'wood', String(this.lineCost.n * (this.siege ? S.cost.wall.wood : CFG.wall.cost)));
     if (this.kingSeen && s.time - this.kingSeen.time < 60) add('k', this.kingSeen.at, 15, 'place seen foe', 'king', `${Math.round(s.time - this.kingSeen.time)} s`);

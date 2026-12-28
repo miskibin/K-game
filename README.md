@@ -49,7 +49,7 @@ These screenshots include staged scenes rendered in the game on Ultra. [Browse a
 
 **Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads and drag along a worker route. Each started 6 m costs 2 wood. Click a road in this mode to remove it or pave it for 3 stone per 6 m. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.
 
-**Expeditions.** Keep two soldiers at a neutral camp for 8 uncontested seconds to claim 30 gold and 3 weapons once. After 1, 3 and 6 combat victories a soldier deals 8%, 18% and 28% extra damage respectively. Peasants grant no experience.
+**Expeditions.** Keep two soldiers at a neutral camp for 8 uncontested seconds to claim its supplies once. Guards hold gold and weapons, merchants gold and bread, and loggers wood and stone. After 1, 3 and 6 combat victories a soldier deals 8%, 18% and 28% extra damage respectively. Peasants grant no experience.
 
 Workers walk between their homes, workshops and stores. A short route from the field to the mill can save more time than hiring another farmer. Capture villages to bring in extra grain and timber.
 

@@ -74,7 +74,8 @@ export type VillageWork = typeof VILLAGE_WORKS[number];
 export interface Improvement { kind: VillageWork; left: number }
 export type Kingdom = 'march' | 'forge' | 'grove';
 export interface Road extends P { bx:number; bz:number; paved:boolean }
-export interface Camp extends P { taken?:true; progress?:number }
+export type CampKind = 'guard' | 'trade' | 'wood';
+export interface Camp extends P { kind:CampKind; taken?:true; progress?:number }
 export type Order =
   | { t:'charter'; kind:Kingdom }
   | ({ t:'road' } & P & { bx:number; bz:number })

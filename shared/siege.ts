@@ -1,5 +1,5 @@
 import { campsites, charters, distanceToRoad, rank, roadCost, roadLength, roadSite } from './frontier.ts';
-import type { Kingdom, Road, EndReason } from './types.ts';
+import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
 import { CFG } from './config.ts';
 import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
@@ -298,7 +298,7 @@ const L = S.logistics;
 export class Siege extends Sim {
   private roads: Road[][] = this.sides.map(()=>[]);
   private kingdoms: (Kingdom|null)[] = this.sides.map(()=>null);
-  private camps: (P & {held: Side|null; seconds:number; taken:boolean; known:Side[]})[] = [];
+  private camps: (P & {kind:CampKind; held: Side|null; seconds:number; taken:boolean; known:Side[]})[] = [];
   private spoils = this.sides.map(()=>0);
 
   private roadOrder(side:Side,o:Extract<Order,{t:'road'|'pave'|'unroad'}>) {
@@ -332,8 +332,7 @@ export class Siege extends Sim {
       if(++c.seconds<L.wait) continue;
       c.taken=true; c.known.push(s);
       this.spoils[s]++;
-      this.pay(s,'gold',L.purse,c,false);
-      this.pay(s,'arms',L.weapons,c,false);
+      for(const [good,n] of Object.entries(L.rewards[c.kind ?? 'guard'])) this.pay(s,good as Goods,n,c,false);
     }
   }
 
@@ -382,7 +381,8 @@ export class Siege extends Sim {
   stands: Unit[] = []; private posts: Post[] = []; private work: number[] = []; private jobs = new Map<Unit, Job>(); private climbs = new Map<Unit, Climb>(); private came = this.sides.map(() => 0); private hungry = this.sides.map(() => 0);
   constructor(seed = 1, start: readonly Role[] = S.start, levels: Level[] = ['even', 'even'], teams?: readonly number[], map?: MapId) {
     super(seed, start, levels, teams, map);
-    this.camps=campsites().map(p=>({...p,held:null,seconds:0,taken:false,known:[]}));
+    const kinds=['guard','trade','wood'] as const;
+    this.camps=campsites().map((p,i)=>({...p,kind:kinds[((seed>>>0)+i)%kinds.length],held:null,seconds:0,taken:false,known:[]}));
     this.gardenSeeds = this.sides.map(side => seed ^ Math.imul(side + 1, 0x9e3779b9));
     for (const u of this.units) if (u.role === 'orchard') u.crop = 'apples';
     this.skyAt = this.weatherDuration(); this.work = HAMLETS.map((_, i) => siteOf(i)); this.posts = HOUSES.map(() => ({ unit: null, back: 0 }));
@@ -2075,7 +2075,7 @@ export class Siege extends Sim {
     const v = super.view(side), rally = this.rallies.get(side);
     v.kingdom=this.kingdoms[side] ?? undefined;
     v.roads=this.roads[side].map(r=>({...r}));
-    v.camps=this.camps.map(c=>({x:c.x,z:c.z,...(c.taken && (c.known.includes(side) || this.sees(side,c)) ? {taken:true as const} :
+    v.camps=this.camps.map(c=>({x:c.x,z:c.z,kind:c.kind ?? 'guard',...(c.taken && (c.known.includes(side) || this.sees(side,c)) ? {taken:true as const} :
       c.held===side ? {progress:c.seconds/L.wait} : {})}));
 
     if (this.sites[side].length) {

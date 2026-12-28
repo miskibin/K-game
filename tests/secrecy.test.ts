@@ -366,3 +366,11 @@ test('enemy charters, roads, exact victories and wagon loads stay private',()=>{
   assert.ok(b.foes.length);
   assert.ok(b.foes.every(q=>!('victories' in q || 'wagon' in q)));
 });
+
+test('camp type is public but an unseen expedition and its progress are private',()=>{
+  const s=new Siege(3,['king']), p=s.view(0).camps![0];
+  for(let i=0;i<CFG.siege.logistics.party;i++)s.add(0,'spear',p);
+  for(let i=0;i<3*CFG.tick;i++)s.step();
+  assert.ok(s.view(0).camps![0].progress);
+  assert.deepEqual(s.view(1).camps![0],{x:p.x,z:p.z,kind:p.kind});
+});

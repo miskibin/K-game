@@ -80,8 +80,8 @@ test('one soldier cannot take a camp, two receive just one reward',()=>{
   s.add(0,'spear',p);
   s.pass(2*L.wait+1);
   assert.ok(s.view(0).camps![0].taken);
-  assert.equal(Math.floor(s.stock[0].gold!-gold),L.purse); // fractional tax income
-  assert.equal(s.stock[0].arms,arms+L.weapons);
+  assert.equal(Math.floor(s.stock[0].gold!-gold),L.rewards.guard.gold); // fractional tax income
+  assert.equal(s.stock[0].arms,arms+L.rewards.guard.arms);
   assert.ok(!s.view(1).camps![0].taken);
 });
 
@@ -96,4 +96,22 @@ test('a hard bot invests surplus stone in an existing transport corridor',()=>{
   assert.equal(s.view(0).roads?.[0].paved,true);
   s.finish(0,'king');
   assert.equal(s.over?.paved?.[0],12);
+});
+
+test('both sides see the same camp types, only the capturing side receives each stockpile',()=>{
+  for(const seed of [1,2,3]){
+    const s=new Town(seed,['king']), camps=s.view(0).camps!;
+    assert.deepEqual(camps,s.view(1).camps);
+    const p=camps[0];
+    assert.notEqual(p.kind,camps[1].kind);
+    const stock={...s.stock[0]};
+    for(let i=0;i<L.party;i++)s.add(0,'spear',p);
+    s.pass(L.wait+1);
+    assert.ok(s.view(0).camps![0].taken);
+    assert.ok(!s.view(1).camps![0].taken);
+    for(const [k,n] of Object.entries(L.rewards[p.kind])){
+      const good=k as keyof typeof stock;
+      assert.equal(Math.floor((s.stock[0][good]??0)-(stock[good]??0)),n);
+    }
+  }
 });
