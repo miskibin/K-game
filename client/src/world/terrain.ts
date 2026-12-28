@@ -17,7 +17,18 @@ export function height(x: number, z: number): number {
   // Only steepen the crests inside the impassable footprint. Ramps, quarries and yards stay level.
   if ((MAP === 'pass' || MAP === 'gorge') && y > 3) {
     const crest = Math.max(0, alp(p) - 3);
-    y += crest * (MAP === 'pass' ? .66 : .42) * (.72 + .62 * noise(x*.082,z*.082));
+    if (MAP === 'pass') y += crest * .66 * (.72 + .62 * noise(x*.082,z*.082));
+    else if (crest > 0) {
+      // Broad sandstone shoulders interrupted by narrow washes. Vary the cap
+      // along the ridge so adjacent spurs do not all end in the same point.
+      const bend = noise(x*.051, z*.061) - .5;
+      const seam = noise(x*.054 + z*.023 + bend*.45, z*.032 + 8);
+      const wash = 1 - smooth(.01, .13, Math.abs(seam - .48));
+      const cap = 9 + 17 * noise(x*.027 + 13, z*.031) + 3 * bend;
+      const rise = crest * (1.65 + .5 * bend);
+      const shoulder = Math.min(rise, cap) + .13 * Math.max(0, rise - cap);
+      y += shoulder * (1 - .49 * wash) - crest;
+    }
   }
   // The land ends in beaches, and here and there in cliffs that fall straight into the sea.
   const s = shore(x, z); if (s < 13) {
@@ -25,8 +36,14 @@ export function height(x: number, z: number): number {
     y = cut > 0.5 ? edge : beach + (cut > 0 && s > 5 ? (up - beach) * cut * smooth(5, 9, s) : 0);
   }
   const d = bank(p);
-  // Sand shelves gently into the oasis. Preserve the dry edge and its collision contour.
-  if (MAP === 'wells' && d < 1.4) return THREE.MathUtils.lerp(-2.6,y,smooth(-1.6,1.4,d));
+  // Pin the shallows to the water plane even where the surrounding meadow
+  // rises. The sand fans out farther on sheltered sides of each spring.
+  if (MAP === 'wells' && d < 6) {
+    const width = 2.8 + 3.2 * noise(x*.09 + 18, z*.093);
+    const edge = d + .2 + .75 * (noise(x*.34, z*.31) - .5);
+    const bed = -1.25 + .37 * edge;
+    return THREE.MathUtils.lerp(Math.max(-2.6, bed), y, smooth(.25, width, d));
+  }
   return THREE.MathUtils.lerp(Math.min(-2.6, y), y, smooth(-0.6, 0.75, d + (hash(Math.floor(x * 0.7), Math.floor(z * 0.7)) - 0.5) * 0.5));
 }
 /** Height a unit stands at, bridges included. */
@@ -112,6 +129,11 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         float cap = uHasSnow ? smoothstep(4.0, 10.0, vAlp + scatter * 7.0) : 0.0, hold = cap * smoothstep(0.585, 0.65, hill.y + scatter * 0.26 + smoothstep(14.0, 26.0, vW.y) * 0.08);
         vRock *= 1.0 - 0.92 * (1.0 - bank) * (1.0 - smoothstep(5.0, 14.0, vW.y + scatter * 9.0)) * smoothstep(0.70, 0.77, hill.y + scatter * 0.34);
         paint = mix(paint, vec3(0.69, 0.78, 0.89), hold); vRock *= 1.0 - hold; ice = max(ice, cap);
+        ${land === 'wells' ? `
+        float beach = smoothstep(.08,.72,vBaseRock + .18*erosion + .13*mot);
+        vec3 dune = mix(vec3(.30,.206,.109),vec3(.69,.49,.245),smoothstep(-1.25,-.52,vW.y+.2*mot));
+        paint = mix(paint,dune*(.95+.42*mot+.17*erosion),beach);
+        vRock *= 1.-beach;` : ''}
         paint *= vSlope.w;
         if (vRock > 0.001) {
           vec4 rock = rockOf(vW, hill, uCliff, ice); relief = rock.w;
@@ -119,10 +141,6 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           float frost = smoothstep(5.,16.,vAlp)*(1.-smoothstep(.25,.68,hill.y));
           rock.rgb = mix(rock.rgb,vec3(.11,.28,.41)*(.36+rock.w),frost*.69);` : ''}
           vec3 silt = mix(vec3(0.155, 0.097, 0.049), vec3(0.064, 0.088, 0.069), bank) * (0.5 + rock.w);
-          ${land === 'wells' ? `
-          float shallows = 1.-smoothstep(-.9,.45,vW.y);
-          rock.rgb = mix(rock.rgb,vec3(.48,.313,.144)*(.75+.46*grain),shallows);
-          silt = mix(silt,vec3(.26,.177,.094),shallows);` : ''}
           rockPaint = mix(rock.rgb, silt, bank) * vSlope.w * mix(1.0, 0.72, uWet);
           paint *= 1.0 - 0.26 * smoothstep(0.03, 0.18, pitch);
         }
@@ -182,6 +200,9 @@ export function buildTerrain(): THREE.Object3D {
   const stone = (n: number) => {
     const at = n * 4; if (own[at] >= 0) return at; const x = px[n], z = pz[n], d = bank({ x, z }), s = slopeAt(n), g = Math.hypot(s[0], s[2]) / s[1], river = smooth(3, 1.5, d) * (Math.abs(x) < W / 2 ? 1 : 0), inside = Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4, e = 0.6; let k = 0;
     if (MOUNDS.length) k = smooth(0.35, 1.15, Math.hypot(mound({ x: x + e, z }) - mound({ x: x - e, z }), mound({ x, z: z + e }) - mound({ x, z: z - e })) / (2 * e)); if (!inside) k = Math.max(k, smooth(0.7, 1.3, g)); if (d < 2.5) k = Math.max(k, smooth(0.4, 0.9, g), smooth(0.1, -0.5, d));
+    // The open-land shader computes rock from slope. On Three Wells use
+    // the spare base mask for the damp sand around the inland pools.
+    if (MAP === 'wells') k = smooth(5, .7, d);
     const v = noise(x * 0.05 + 40, z * 0.05) * 3, i = Math.min(2, Math.floor(v)); out.copy(rock[i]).lerp(rock[i + 1], v - i); blend.copy(soil[i]).lerp(soil[i + 1], v - i); out.lerp(blend, river).multiply(tint(x, z)); own.set([k, out.r, out.g, out.b], at); return at;
   };
   const face = (a: number, b: number, c: number) => {
@@ -281,7 +302,7 @@ function water() {
         }
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
         ${MAP === 'fen' ? '// Bog water, brown as tea, with a rusty skin near the rim.\n float skin = smoothstep(0.5, 0.75, noise(vW.xz * 0.12 + 5.0) * 0.7 + noise(vW.xz * 0.6 + uTime * 0.02) * 0.3) * smoothstep(-9.0, -1.0, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.50, 0.33, 0.13), 0.93 * (1.0 - vS)); c = mix(c, mix(vec3(0.30, 0.125, 0.035), vec3(0.11, 0.06, 0.035), uDusk), skin * 0.6 * (1.0 - vS));' : ''}
-        ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = smoothstep(-0.5, -8.0, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), smoothstep(-0.2, -1.7, vB + (mid2 - 0.5) * 0.7)); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
+        ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = 1.0 - smoothstep(-8.0, -0.5, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), (1.0 - smoothstep(-3.2, -0.15, vB + (mid2 - 0.5) * 1.3))); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
         ${MAP === 'cherry' ? `
         // Pale petals travel with the river in loose rafts near its banks.
         vec2 drift = vec2(u*.88-t*.48,v*1.26+sin(.4*u-.23*t)*.32);
