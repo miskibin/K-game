@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beside } from './drifts.ts';
-import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, roadDist, solid, type Biome } from '../../../shared/map.ts';
+import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, onBridge, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
 export { WILD };
@@ -486,7 +486,13 @@ const girth = (a: Creature) => (a.k.gait === 'walk' && a.kind !== 'hedgehog' ? (
 /** A place at the edge of a pond. */
 const rimOf = (q: Pond, a: number, out: number): P => ({ x: q.x + Math.cos(a) * (q.r + out), z: q.z + Math.sin(a) * (q.r * 0.86 + out) });
 /** Level of the river, and open water away from bridges. */
-const POND = -1.2, afloat = (p: P) => bank(p) < -2.1 && Math.abs(p.x) < W / 2 - 8 && Math.abs(p.z) < H / 2 - 8 && BRIDGES.every((b) => dist(b, p) > 7);
+const POND = -1.2;
+function afloat(p: P) {
+  if (Math.abs(p.x) >= W / 2 - 8 || Math.abs(p.z) >= H / 2 - 8 || bank(p) >= -2.1) return false;
+  // Leave the cloister and the drifting candles clear. Ducks keep to the inlets.
+  if (MAP === 'bells') return Math.hypot(p.x, p.z) > 40 && !onBridge(p, 2.5);
+  return BRIDGES.every((b) => dist(b, p) > 7);
+}
 /** Turns bit by bit towards an angle, at `rate` a second, and returns what was missing. */
 const face = (o: THREE.Object3D, to: number, k: number) => { let e = to - o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); o.rotation.y += e * Math.min(1, k); return e; };
 /** A bird on its way: up in a moment, straight across, and down along a slope that ends where it lands. */
