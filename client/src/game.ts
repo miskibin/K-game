@@ -9,9 +9,9 @@ import { Damage } from './world/damage.ts';
 import { daylight, natureMix } from './daylight.ts';
 import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
-import type { Line } from './voices.ts';
+import { speakerRole, type Line } from './voices.ts';
 import * as THREE from 'three';
-import { plan } from './counsel.ts';
+import { plan, recruitmentHint } from './counsel.ts';
 import { depositAt } from './deposit.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
@@ -387,7 +387,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         const by = melee ? this.actorNear(e.fx, e.fz) : null;
         if (melee) { const stop = e.kind === 'blade' || e.kind === 'thrust' ? 0.05 : 0.085; if (hit) hit.hold = stop; if (by) by.hold = stop; }
         // Every person cries out alike, hooded or not, so a cry tells nothing about the role.
-        if (hit?.fig.role === 'dog') this.yelp(hit, 0.5); else if (hit && !isBeast(hit.fig.role) && hit.fig.role !== 'ram' && Math.random() < 0.15) this.sfx.voices.world('cry-hurt', 0.078 * near, 1.7, 0.95 + Math.random() * 0.1);
+        if (hit?.fig.role === 'dog') this.yelp(hit, 0.5); else if (hit && !isBeast(hit.fig.role) && hit.fig.role !== 'ram' && hit.fig.role !== 'catapult' && Math.random() < 0.15) this.sfx.voices.world('cry-hurt', (this.siege ? 0.115 : 0.078) * near, 1.7, 0.95 + Math.random() * 0.1);
         // One number for everybody a sweep has caught.
         this.wound(e, e.kind === 'sweep' ? `s${key}` : building ? building.key : hit ?? `${e.x},${e.z}`, own, e.kind === 'stab' || e.kind === 'sweep' || e.kind === 'charge');
         if (building) {
@@ -418,7 +418,17 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       case 'cure': fx.burst(e.x, e.z, '#7be08a', 5, 3); fx.pulse(e.x, e.z, 0.4, 1.7, 0.7, '#7be08a'); break;
       case 'vet': this.sfx.coin(); this.praise(); fx.pulse(e.x, e.z, 0.5, 3, 0.9, '#ffd15c'); h.toast(tr('{role} zostaje weteranem', { role: T.ROLE[e.role] }), 'good'); break;
       case 'weather': if (e.kind === 'rain' || e.kind === 'storm') fx.clear(); break;
-      case 'slain': if (!BUILT.has(e.role) && e.role !== 'dog') this.stage.traces.fell(e, e.role === 'knight'); if (e.role === 'dog') { fx.burst(e.x, e.z, '#e8d8b0', 12, 5); this.sfx.fall(this.near(e) * 0.4); const a = this.dying.find((q) => q.fig.role === 'dog' && dist(q, e) < 3); if (a) this.yelp(a, 0.9); break; } if (e.role === 'house' || e.role === 'lair') { if (e.role === 'lair') h.toast(tr('Jaskinia zburzona'), 'good'); break; } if (e.role === 'barracks' || e.role === 'cottage' || e.role === 'catapult' || e.role === 'ram' || e.role === 'hut' || e.role === 'farm' || e.role === 'quarry' || e.role === 'mill' || e.role === 'bakery' || e.role === 'shaft' || e.role === 'smithy' || e.role === 'inn' || e.role === 'market' || e.role === 'brewery' || e.role === 'hopyard' || e.role === 'orchard' || e.role === 'playground' || isYardSection(e.role)) { fx.burst(e.x, e.z, '#a5815a', 34, 9); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); if (e.mine || (e.role !== 'ram' && e.role !== 'catapult')) h.toast(e.role === 'ram' ? tr('Taran stracony') : `${T.ROLE[e.role]}: ${e.mine ? tr('strata') : tr('zburzone')}`, this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } if (e.role === 'wall' || e.role === 'gate') { fx.burst(e.x, e.z, '#a5815a', 16, 6); this.sfx.crash(this.near(e) * 0.7); if (e.mine) h.ping(e, '#ff6a70'); break; } if (isBeast(e.role)) { fx.burst(e.x, e.z, '#c9b48a', e.role === 'troll' ? 34 : 10, e.role === 'troll' ? 10 : 5); this.sfx.fall(this.near(e) * (e.role === 'troll' ? 1 : 0.5)); if (e.role === 'troll') { this.sfx.voices.world('troll-die', 0.8 * Math.max(0.4, this.near(e)), 0); this.stage.shake(0.5 * this.near(e)); h.toast(tr('Troll pokonany!'), 'good'); } break; } if (e.role === 'tower') { fx.burst(e.x, e.z, '#cdb79a', 30, 7); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); h.toast(e.mine ? tr('Strażnica stracona') : tr('Strażnica zburzona'), this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; } fx.soul(e.x, e.z, uiOf(e.side)); if (e.mine || !this.friend(e.side)) this.tally[e.mine ? 1 : 0]++; fx.burst(e.x, e.z, '#c9b48a', 8); this.sfx.fall(this.near(e)); this.sfx.voices.world('cry-die', (this.siege ? 0.16 : 0.095) * this.near(e), this.siege ? 0.55 : 1.55, 0.95 + Math.random() * 0.1); break;
+      case 'slain':
+        if (!BUILT.has(e.role) && e.role !== 'dog') this.stage.traces.fell(e, e.role === 'knight');
+        if (e.role === 'dog') { fx.burst(e.x, e.z, '#e8d8b0', 12, 5); this.sfx.fall(this.near(e) * 0.4); const a = this.dying.find((q) => q.fig.role === 'dog' && dist(q, e) < 3); if (a) this.yelp(a, 0.9); break; }
+        if (e.role === 'house' || e.role === 'lair') { if (e.role === 'lair') h.toast(tr('Jaskinia zburzona'), 'good'); break; }
+        if (e.role === 'trap') break;
+        if (e.role === 'wall' || e.role === 'gate') { fx.burst(e.x, e.z, '#a5815a', 16, 6); this.sfx.crash(this.near(e) * 0.7); if (e.mine) h.ping(e, '#ff6a70'); break; }
+        if (e.role === 'tower') { fx.burst(e.x, e.z, '#cdb79a', 30, 7); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); h.toast(e.mine ? tr('Strażnica stracona') : tr('Strażnica zburzona'), this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; }
+        if (e.role === 'catapult' || e.role === 'ram' || BUILT.has(e.role)) { fx.burst(e.x, e.z, '#a5815a', 34, 9); this.sfx.crash(Math.max(e.mine ? 0.35 : 0, this.near(e))); if (e.mine || (e.role !== 'ram' && e.role !== 'catapult')) h.toast(e.role === 'ram' ? tr('Taran stracony') : `${T.ROLE[e.role]}: ${e.mine ? tr('strata') : tr('zburzone')}`, this.friend(e.side) ? 'bad' : 'good'); h.ping(e, '#ff6a70'); break; }
+        if (isBeast(e.role)) { fx.burst(e.x, e.z, '#c9b48a', e.role === 'troll' ? 34 : 10, e.role === 'troll' ? 10 : 5); this.sfx.fall(this.near(e) * (e.role === 'troll' ? 1 : 0.5)); if (e.role === 'troll') { this.sfx.voices.world('troll-die', 0.8 * Math.max(0.4, this.near(e)), 0); this.stage.shake(0.5 * this.near(e)); h.toast(tr('Troll pokonany!'), 'good'); } break; }
+        fx.soul(e.x, e.z, uiOf(e.side)); if (e.mine || !this.friend(e.side)) this.tally[e.mine ? 1 : 0]++; fx.burst(e.x, e.z, '#c9b48a', 8); this.sfx.fall(this.near(e));
+        this.sfx.voices.world('cry-die', (this.siege ? 0.205 : 0.095) * this.near(e), this.siege ? 0.55 : 1.55, 0.95 + Math.random() * 0.1); break;
       case 'found': this.sfx.found(); h.big(this.duel ? T.itIs(this.realms[this.rivals()[0]].look.queen) : tr('Tu jest wrogi władca!'), ''); h.ping(e, '#ffd15c'); break;
       case 'alarm': if (e.king) { this.rival?.blood(true); this.kingHurt = this.snap!.time; this.sfx.found(); this.sfx.voices.news('news-danger'); h.big((this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), ''); } h.ping(e, '#ff6a70'); break;
       case 'gain': this.pops.push({ x: e.x, z: e.z, t: performance.now(), el: `+${e.n}`, kind: e.kind }); if (e.loot) { this.sfx.coin(); } break;
@@ -750,20 +760,34 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   retreat() { const b = this.battle(); if (!b?.ids.length) return; this.send({ t: 'move', ids: b.ids, ...HOMES[this.side] }); this.sfx.order(); }
   /** Still marks where the selected people are to stand: pale for a walk, red for a fight. Nothing is drawn along the way. */
   private threads = (() => { const ring = new THREE.RingGeometry(0.42, 0.6, 20).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false }), 80); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.renderOrder = 6; return m; })();
+  private readonly orderMatrix = new THREE.Matrix4();
+  private readonly routeColor = new THREE.Color('#72efff');
   private thread() {
-    const m = this.threads, fresh = performance.now() - this.told.t < 1600, put: { x: number; z: number; foe: boolean }[] = []; if (!m.parent) this.stage.scene.add(m);
+    const m = this.threads, fresh = performance.now() - this.told.t < 1600;
+    if (!m.parent) this.stage.scene.add(m);
+    this.showRally();
+    // Reserve room for queued waypoints even when a large formation fills the marker pool.
+    const route = this.selected.size ? this.snap?.units.find(u => u.route && this.selected.has(u.id))?.route : undefined;
+    const limit = m.instanceMatrix.count - (route?.length ?? 0);
+    const put: P[] = [];
     for (const a of this.actors.values()) {
-      const u = a.mine; if (put.length >= 80) break; if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id))) || dist(a, u.aim) < 1.5) continue;
-      const q = { x: u.aim.x, z: u.aim.z, foe: !!u.aim.foe }; if (put.some((o) => dist(o, q) < 0.7)) continue;
-      const k = q.foe ? 1.9 : 1; m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z)); m.setColorAt(put.length, q.foe ? RED : PALE); put.push(q);
+      if (put.length >= limit) break;
+      const u = a.mine;
+      if (!u?.aim || !(this.selected.has(u.id) || (fresh && this.told.ids.has(u.id))) || dist(a, u.aim) < 1.5) continue;
+      const q = u.aim;
+      if (put.some(o => dist(o, q) < 0.7)) continue;
+      const k = q.foe ? 1.9 : 1;
+      m.setMatrixAt(put.length, this.orderMatrix.makeScale(k, 1, k).setPosition(q.x, standY(q.x, q.z) + 0.25, q.z));
+      m.setColorAt(put.length, q.foe ? RED : PALE);
+      put.push(q);
     }
-    const route = this.snap?.units.find(u => this.selected.has(u.id) && u.route)?.route;
-    this.showRally(); for (const p of route ?? []) {
-      if (put.length >= 80) break;
-      m.setMatrixAt(put.length, new THREE.Matrix4().makeScale(1.7,1,1.7).setPosition(p.x,standY(p.x,p.z)+0.4,p.z));
-      m.setColorAt(put.length, new THREE.Color('#72efff')); put.push({ ...p, foe:false });
+    if (route) for (const p of route) {
+      m.setMatrixAt(put.length, this.orderMatrix.makeScale(1.7,1,1.7).setPosition(p.x,standY(p.x,p.z)+0.4,p.z));
+      m.setColorAt(put.length, this.routeColor);
+      put.push(p);
     }
-    m.count = put.length; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true;
+    m.count = put.length;
+    if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
   private banner: THREE.Group | null = null;
   /** The place where recruits gather, only while the barracks is selected. */
@@ -929,7 +953,15 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
       this.stage.zoomAt(e.clientX, e.clientY, Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0016));
     }, { ...o, passive: false });
-    document.addEventListener('pointerleave', () => { this.mouse.in = false; this.leftAt = performance.now(); }, o); addEventListener('pointercancel', () => this.endPan(), o); addEventListener('blur', () => { this.endPan(); this.defending = false; this.keys.clear(); this.mouse.in = false; }, o);
+    document.addEventListener('pointerleave', () => { this.mouse.in = false; this.leftAt = performance.now(); }, o);
+    const cancelPointer = () => {
+      this.endPan();
+      // A cancelled drag gets no pointerup. Never apply it on the next click.
+      if (this.drag) { this.drag = null; this.hud.box(0, 0, 0, 0); }
+      if (this.pressed) this.anchor = this.pressed = null;
+    };
+    addEventListener('pointercancel', cancelPointer, o);
+    addEventListener('blur', () => { cancelPointer(); this.defending = false; this.keys.clear(); this.mouse.in = false; }, o);
     addEventListener('keydown', (e) => {
       // A lone Alt would put the browser's menu in focus.
       if (e.key === 'Alt' && !this.ended) e.preventDefault();
@@ -941,6 +973,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Held toggle keys must not cycle stances or immediately dismiss the guard.
+      if (this.siege && e.repeat && (e.code === 'KeyG' || e.code === 'KeyZ')) return;
       if (this.defending && e.code !== 'KeyG' && !e.code.startsWith('Shift')) this.defending = false;
       if (this.siege && e.shiftKey) {
         if (e.code === 'KeyG') { if (!e.repeat) this.quick('defend'); return; }
@@ -972,7 +1006,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     addEventListener('keyup', (e) => this.keys.delete(e.code), o);
   }
   private troops() {
-    return this.snap?.units.filter(u => this.selected.has(u.id) && (FIGHTERS.includes(u.role) || u.role === 'ram' || u.role === 'catapult' || u.role === 'king')) ?? [];
+    return this.snap?.units.filter(u => this.selected.has(u.id) && (FIGHTERS.includes(u.role) || u.role === 'medic' || u.role === 'ram' || u.role === 'catapult' || u.role === 'king')) ?? [];
   }
   private deploy(from:P, e:PointerEvent, commit:boolean) {
     const us=this.troops(), to=this.stage.pick(e.clientX,e.clientY);
@@ -1255,13 +1289,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     } return best;
   }
   /** Can anybody of the selection stand on a wall? */
-  private climbers() { return [...this.selected].some((id) => { const r = this.unit(id)?.role; return r && r !== 'ram' && r !== 'catapult' && r !== 'rider'; }); }
+  private climbers() { return this.snap?.units.some(u => this.selected.has(u.id) && u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'rider'); }
   cancel() { if(this.roads.active){this.roads.stop();return true;} if (this.defending) { this.defending = false; return true; } if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
-  /** Somebody from the selection answers. The king speaks only for himself. */
-  /** Who of these answers. The witch keeps silent. */
-  private speaker(ids: Iterable<number>) { const us = [...ids].map((i) => this.unit(i)).filter((u) => !!u && u.role !== 'witch') as MyUnit[], men = us.filter((u) => u.role !== 'king'), from = men.length ? men : us, r = from[Math.floor(Math.random() * from.length)]?.role; return r === 'king' && this.queen ? 'queen' : r === 'ram' || r === 'templar' || r === 'rider' || r === 'spear' ? 'knight' : r === 'bomber' || r === 'medic' ? 'peasant' : r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r; }
+  private speaker(ids: readonly number[]) {
+    const r = this.snap && speakerRole(ids, this.snap.units);
+    if (r === 'king' && this.queen) return 'queen';
+    if (r === 'ram' || r === 'catapult' || r === 'templar' || r === 'rider' || r === 'spear') return 'knight';
+    if (r === 'bomber' || r === 'medic') return 'peasant';
+    return r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r;
+  }
   private answer(o: Order, ids: number[]) {
-    const who = this.speaker(ids), cue = o.t === 'gather' ? (o.site < FIELDS.length ? 'food' : 'wood') : o.t === 'build' || o.t === 'wall' || o.t === 'help' ? 'build' : o.t === 'attack' ? 'attack' : o.t === 'guard' ? 'guard' : 'go'; if (!who || o.t === 'stop') return;
+    if (o.t === 'stop') return;
+    const who = this.speaker(ids); if (!who) return;
+    const cue = o.t === 'gather' ? (o.site < FIELDS.length ? 'food' : 'wood') : o.t === 'build' || o.t === 'wall' || o.t === 'help' ? 'build' : o.t === 'attack' ? 'attack' : o.t === 'guard' ? 'guard' : 'go';
     // Only peasants have words for work, so the others answer as if they were sent somewhere.
     this.sfx.voices.reply(`${who}-${(cue === 'food' || cue === 'wood' || cue === 'build') && who !== 'peasant' ? 'go' : cue === 'guard' && who !== 'knight' ? 'go' : cue === 'attack' && (who === 'king' || who === 'queen' || who === 'peasant') ? 'go' : cue}`, 0.65);
   }
@@ -1377,7 +1417,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.stage.fx.pulse(p.x,p.z,0.5,2.4,0.65,e.altKey ? '#72efff' : '#fff0c4'); this.sfx.order();
   }
   private canEscort(id:number) {
-    return this.snap?.units.some(u => u.id!==id && this.selected.has(u.id) && FIGHTERS.includes(u.role) && !u.high);
+    return this.snap?.units.some(u => u.id!==id && this.selected.has(u.id) && FIGHTERS.includes(u.role));
   }
   private command(px: number, py: number, e: PointerEvent) {
     if (this.siege && (this.barracksSelected() || e.ctrlKey || e.altKey || e.shiftKey)) {
@@ -1459,7 +1499,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what in S.cost && what !== 'barn' && what !== 'depot' && this.founding().only) return this.refuse(tr('Najpierw postaw spichlerz i skład'));
     const level = this.siege ? S.civic.requires[what as Role] ?? 0 : 0; if (level > this.snap!.castle) return this.toFort(level === 1 ? T.DENIED.keep : T.DENIED.citadel);
     if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
-    if (this.siege && what in S.cost) { const k = what as Place; if (!this.planning && this.short(this.buildingCost(k))) { this.lacking('wood'); return; } this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
+    if (this.siege && what in S.cost) { const k = what as Place; if (!this.planning && this.short(this.buildingCost(k))) return; this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
     if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === what ? null : what); return; }
@@ -1475,7 +1515,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** The cottages, sites included, hold as many people as a kingdom may have. */
   crowded() { return this.siege && !!this.snap && crowded(this.side, this.snap.out, this.snap.towers.filter((t) => t.side === this.side && t.kind === 'cottage')); }
   /** Why nobody is free. Another cottage is the advice only while it helps. */
-  handless() { return this.crowded() ? T.DENIED.spent : T.DENIED.hands; }
+  handless() { return this.siege && this.snap ? recruitmentHint(this.snap) : T.DENIED.hands; }
   /** The council with the button that enlarges the castle, and why it is needed now. */
   toFort(why?: string) { if (this.placing) this.setPlacing(null); if (why) this.refuse(why); this.hud.govern(false, true); }
   /** Something cannot be done right now, and this is why. */
@@ -1486,7 +1526,14 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   refuse(why: string | Bag) {
     if (typeof why === 'string') this.hud.toast(why, 'bad');
-    else this.hud.shortage(why);
+    else {
+      this.hud.shortage(why);
+      // The toolbar and hotkeys share the same deficit. Only name a missing good we have a line for.
+      if (this.siege && !this.sfx.voices.talking) {
+        const good = why.wood ? 'wood' : why.stone ? 'stone' : why.food ? 'food' : null;
+        if (good) this.lacking(good);
+      }
+    }
     this.sfx.no();
   }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }

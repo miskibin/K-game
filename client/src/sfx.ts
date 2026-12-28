@@ -189,13 +189,13 @@ export class Sfx {
     const pan = Math.max(-0.75, Math.min(0.75, (dx * Math.cos(cam.yaw ?? 0) - (front ? front.z - cam.z : 0) * Math.sin(cam.yaw ?? 0)) / (20 + cam.d * 0.42)));
     const size = front ? Math.min(1, front.size / 18) : 0;
     if (front && !this.engaged && front.size >= 10 && near > 0.3 && this.voices.on && this.bank.has('charge') && this.free('battleCry', 40)) {
-      this.play('charge', 0.085 * near, 0.92, 0.04, 0, pan, this.speech);
+      this.play('charge', 0.115 * near, 0.92, 0.04, 0, pan, this.speech);
       this.engaged = true;
     }
     if (!front) this.engaged = false;
     const gain = near * (talk ? 0.52 : 1);
     this.layer('battle-line', gain * (0.56 + 0.74 * size), pan, this.out);
-    this.layer('battle-crowd', this.voices.on ? gain * 0.46 * size : 0, pan, this.speech);
+    this.layer('battle-crowd', this.voices.on ? gain * 0.62 * size : 0, pan, this.speech);
   }
 
   /** At most one active loop per layer, regardless of the number of people. */

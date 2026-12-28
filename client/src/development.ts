@@ -6,6 +6,7 @@ import { deficitRow, price, showDeficit } from './forge.ts';
 import type { Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { tr, table } from './lang.ts';
+import { availableSoldier } from './recruitment.ts';
 import { hamlet } from './text.ts';
 
 const S = CFG.siege, V = S.village;
@@ -52,7 +53,7 @@ export class VillagePanel {
   }
   private guards(s: Snapshot) {
     const p = HAMLETS[this.index];
-    return s.units.filter(u=>['spear','archer','knight','templar'].includes(u.role) && !u.guard && u.mode==='idle' && dist(u,p)>CFG.captureRadius)
+    return s.units.filter(u=>['spear','archer','knight','templar'].includes(u.role) && availableSoldier(u) && dist(u,p)>CFG.captureRadius)
       .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,V.defenders);
   }
   private guard() {

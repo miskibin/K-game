@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { enclosed, plan } from '../client/src/counsel.ts';
+import { enclosed, plan, recruitmentHint } from '../client/src/counsel.ts';
+import { DENIED } from '../client/src/text.ts';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, useMap } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
@@ -43,4 +44,39 @@ test('villages of allies are left alone', () => {
 test('the houses for goods come first', () => {
   const s = new Siege(5, S.start), ask = () => plan(s.view(0), (o) => o === 0, CASTLES[1]), put = (kind: string, x: number) => { s.add(0, kind as 'barn', { x: C.x + x, z: C.z + 30 }).built = 1; };
   assert.equal(ask().icon, 'barn'); assert.equal(ask().why, undefined); put('barn', 0); assert.equal(ask().icon, 'depot'); put('depot', 20); assert.equal(ask().icon, 'hut');
+});
+
+test('a recruitment shortage calls for housing only when there is no space', () => {
+  const t = town('tower', 'tower');
+  t.put('wall', C.x + 24, C.z);
+  const s = { ...t.s.view(0), free: 0 };
+  assert.equal(t.ask({ free: 0 }).why, recruitmentHint(s));
+  assert.match(recruitmentHint(s), /Nowi przychodzą/);
+  s.stock.food = 0;
+  assert.match(recruitmentHint(s), /jedzenia/);
+  s.stock.apples = 12;
+  assert.match(recruitmentHint(s), /Nowi przychodzą/);
+  s.people = s.limit;
+  assert.equal(recruitmentHint(s), DENIED.hands);
+  t.put('cottage', C.x + 30, C.z + 30).built = 0.4;
+  s.towers = t.s.view(0).towers;
+  assert.match(recruitmentHint(s), /Powstają/);
+  s.limit = s.people = S.roomDuel;
+  assert.equal(recruitmentHint(s), DENIED.spent);
+});
+
+test('village and assault advice never retask sentries, patrols or troops on the march', () => {
+  const t = town('wall', 'tower', 'tower', 'playground');
+  const v = t.s.view(0), soldier = v.units.find(u => u.role === 'knight')!;
+  const units = [soldier, { ...soldier, id: 101, duty: C }, { ...soldier, id: 102, high: true },
+    { ...soldier, id: 103, patrol: true }, { ...soldier, id: 104, stance: 'hold' as const },
+    { ...soldier, id: 105, mode: 'walk' as const }, { ...soldier, id: 106, role: 'ram' as const },
+    { ...soldier, id: 107, role: 'ram' as const, mode: 'walk' as const }];
+  const village = t.ask({ units, hamlets: v.hamlets });
+  assert.equal(village.icon, 'flag');
+  assert.deepEqual(village.pick, [soldier.id]);
+  const queue = Array.from({ length: 6 }, () => ({ role: 'spear' as const, left: 5 }));
+  const assault = t.ask({ units, queue });
+  assert.equal(assault.icon, 'fight');
+  assert.deepEqual(assault.pick, [soldier.id, 106]);
 });
