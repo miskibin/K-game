@@ -27,6 +27,11 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
 };
 /** Some lands have a palette of their own, so that no two of them look alike. */
 const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
+  bells: {
+    meadow: { ground: '#759358', spots: ['157,168,89', '80,125,94'], trees: [8, 3, 9, 0], bush: '#8fa449', tuft: '#b5b761', flowers: ['#ffedbc', '#ef965a', '#fdfbf1'] },
+    heath: { ground: '#737d73', spots: ['137,105,143', '85,110,95'], trees: [1, 18, 8, 0], tuft: '#ab91b1', bush: '#99609a', cliff: '#d3d5e0', flowers: ['#f3d9ff', '#b08add'] },
+    autumn: { ground: '#b28947', spots: ['204,152,62', '145,104,57'], trees: [9, 6, 8, 7, 9], tuft: '#dfa94d', bush: '#bc5829', cliff: '#f4e3d1', flowers: ['#db4e28', '#fff1c8'] },
+  },
   eagles: {
     meadow: { ground:'#598169', spots:['109,143,109','70,108,102'], trees:[0,1,2], tuft:'#86ae91', bush:'#428472', flowers:['#abc6ed','#f6eed5'] },
     heath: { ground:'#876b64', spots:['148,109,84','105,83,100'], trees:[0,1,18,9], tuft:'#bc7464', bush:'#934650', flowers:['#eeafa6','#ebc796'] },

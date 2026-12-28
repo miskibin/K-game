@@ -1,3 +1,4 @@
+import { lakeBridge } from './lakeBridge.ts';
 import { riverLantern, snag } from './landmarks.ts';
 import { landscape, turf } from './turf.ts';
 import { cliffShader, rockFace, strata } from './strata.ts';
@@ -48,6 +49,12 @@ export function height(x: number, z: number): number {
   const d = bank(p);
   // Pin the shallows to the water plane even where the surrounding meadow
   // rises. The sand fans out farther on sheltered sides of each spring.
+  if (MAP === 'bells' && d < 4 && !onBridge(p, 3)) {
+    // Smooth coves alternate with the rocky tips of the four headlands.
+    const width = 1.4 + 2.5 * noise(x*.11, z*.09);
+    const bed = -1.25 + .44 * (d + .45 * (noise(x*.42, z*.39) - .5));
+    return THREE.MathUtils.lerp(Math.max(-2.6, bed), y, smooth(.12, width, d));
+  }
   if (MAP === 'wells' && d < 6) {
     const width = 2.8 + 3.2 * noise(x*.09 + 18, z*.093);
     const edge = d + .2 + .75 * (noise(x*.34, z*.31) - .5);
@@ -63,7 +70,7 @@ export function standY(x: number, z: number): number {
 }
 
 /** Colour of the rock of a land. */
-export const cliffTone = () => new THREE.Color(MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#a96143' : MAP === 'gorge' ? '#90604b' : MAP === 'pass' ? '#566d89' : MAP === 'fen' ? '#705049' : MAP === 'cherry' ? '#777685' : '#887467');
+export const cliffTone = () => new THREE.Color(MAP === 'bells' ? '#716d7b' : MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#a96143' : MAP === 'gorge' ? '#90604b' : MAP === 'pass' ? '#566d89' : MAP === 'fen' ? '#705049' : MAP === 'cherry' ? '#777685' : '#887467');
 /** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
 function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey(), land = MAP;
@@ -265,7 +272,7 @@ function water() {
   // The open sea in large squares, as far as the eye reaches.
   { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
   // Lakes and pools have no current: rounder ripples, slower, and few dabs of light.
-  const still = MAP === 'mire' || MAP === 'fen' || MAP === 'wells';
+  const still = MAP === 'bells' || MAP === 'mire' || MAP === 'fen' || MAP === 'wells';
   // Where the river splits around an island, a current drawn along one axis would cross the other arm.
   const split = MAP === 'cherry';
   const mat = new THREE.ShaderMaterial({
@@ -317,6 +324,33 @@ function water() {
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
         ${MAP === 'fen' ? '// Bog water, brown as tea, with a rusty skin near the rim.\n float skin = smoothstep(0.5, 0.75, noise(vW.xz * 0.12 + 5.0) * 0.7 + noise(vW.xz * 0.6 + uTime * 0.02) * 0.3) * smoothstep(-9.0, -1.0, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.50, 0.33, 0.13), 0.93 * (1.0 - vS)); c = mix(c, mix(vec3(0.30, 0.125, 0.035), vec3(0.11, 0.06, 0.035), uDusk), skin * 0.6 * (1.0 - vS));' : ''}
         ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = 1.0 - smoothstep(-8.0, -0.5, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), (1.0 - smoothstep(-3.2, -0.15, vB + (mid2 - 0.5) * 1.3))); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
+        ${MAP === 'bells' ? `
+        // Glacial flour in the shallows. Across the drowned square, fragments of a tiled pavement
+        // show through shifting water. Keep the high frequencies out of the distant view.
+        if (vS < 1.) {
+          float radius = length(vW.xz);
+          float shelf = smoothstep(-20., -1., vB + (broad - .5) * 4. + (mid2 - .5) * 2.);
+          vec3 lake = mix(vec3(.009,.108,.174), vec3(.064,.41,.335), shelf);
+          lake *= .82 + .28*broad + .21*lit;
+          lake += vec3(.125,.142,.118) * smoothstep(.71,.91,dab) * (.15 + .85*gate) * (.28 + .72*crisp);
+          if (radius < 32.) {
+            vec2 tile = vW.xz + vec2(hu,hv)*1.24;
+            vec2 seam = abs(fract(tile / 2.) - .5);
+            float paving = smoothstep(.35,.47,max(seam.x,seam.y));
+            float path = 1. - smoothstep(2.4,3.8,min(abs(tile.x),abs(tile.y)) + broad);
+            float court = 1. - smoothstep(9.,16.,length(tile)+4.*(broad-.5));
+            float stones = max(path,court) * (1.-smoothstep(20.,32.,radius)) * smoothstep(.24,.64,broad+.1*mid2);
+            lake += vec3(.076,.097,.067) * stones * (1.-.53*paving*crisp);
+            lake *= .64+.36*smoothstep(3.,7.,max(abs(tile.x),abs(tile.y)));
+            // Two low wave fronts follow the bell. Both die away before reaching the bridges.
+            float wave = length(tile) - (mod(uTime,30.)-3.)*3.7;
+            float echo = min(abs(wave),abs(wave+7.4));
+            lake += vec3(.16,.196,.146) * (1.-smoothstep(.0,.48,echo)) * (1.-smoothstep(6.,31.,radius)) * (.35+mid2);
+          }
+          lake = mix(lake, vec3(.45,.58,.47), .53*hem+.32*trail);
+          lake *= mix(vec3(1.),vec3(.24,.31,.52),uDusk);
+          c = mix(c,lake,(1.-vS)*smoothstep(.0,.48,depth));
+        }` : ''}
         ${MAP === 'cherry' ? `
         // Pale petals travel with the river in loose rafts near its banks.
         vec2 drift = vec2(u*.88-t*.48,v*1.26+sin(.4*u-.23*t)*.32);
@@ -366,6 +400,7 @@ function bridges() {
     }
   }
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
+    if (MAP === 'bells') return lakeBridge(g, b);
     const lacquer = MAP === 'cherry';
     const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
@@ -385,6 +420,7 @@ function bridges() {
       const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }
   });
-  const m = new THREE.Mesh(g.build(), solidMat()); m.castShadow = m.receiveShadow = true;
+  const mat = MAP === 'bells' ? duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true }) : solidMat();
+  const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true;
   return m;
 }

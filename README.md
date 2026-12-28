@@ -45,6 +45,8 @@ These screenshots include staged scenes rendered in the game on Ultra. [Browse a
 <details>
 <summary>Economy and settlement</summary>
 
+**The Sunken Bells.** In this four-player stronghold map, bridges link four lakeside villages. Each village has a rich iron seam nearby. If a neighbour blocks a crossing, send troops around the inlet through the logging village and take its timber supply along the way.
+
 **Eagle Nests.** Two castles stand 22 m above the valley. Attack along the central saddle or use either winding flank to capture villages and bypass the defences. Archers gain range from above. Knights, templars, rams and catapults slow by up to 22% on climbs.
 
 **Kingdoms.** Pick once per match, in the window that opens after the first upgrade of the castle; a choice put off waits in the council. The March favours farms and spearmen, the Iron Hills smithies and knights, and Greenwood lumber camps and archers. Each kingdom gets 15% faster production in its specialty and 10% more damage for its signature troop.

@@ -1,3 +1,6 @@
+import { lakeBridge } from './world/lakeBridge.ts';
+import { belfry } from './world/belfry.ts';
+import { cloister, sunkenCity, votive } from './world/sunken.ts';
 import { riverLantern, snag } from './world/landmarks.ts';
 import { waysideLamp } from './world/wildLights.ts';
 import { lanternModel } from './world/night.ts';
@@ -28,7 +31,7 @@ import { setLandscape } from './world/turf.ts';
 import { Ram, lairGeo } from './world/strong.ts';
 import { Piece } from './world/fort.ts';
 import { crowd } from './world/crowd.ts';
-import { U, Geo, solidMat, stoneMat, wear } from './world/geo.ts';
+import { U, Geo, duskify, solidMat, stoneMat, wear } from './world/geo.ts';
 import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
@@ -146,7 +149,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   ...Object.fromEntries(Object.entries({ pasture: ['cow', 'cowred', 'sheep', 'donkey'], woods: ['deer', 'fox', 'boar', 'ibex'], sands: ['camel', 'packcamel', 'meerkat'], small: ['rabbit', 'hare', 'hedgehog', 'turtle', 'frog', 'penguin'], birds2: ['stork', 'heron', 'goose', 'duck', 'crow', 'eagle'] }).map(([name, kinds]) => [name, (): [number, number, number] => { const small = name === 'small' || name === 'birds2'; row(kinds, small ? 1.7 : name === 'sands' ? 4.4 : 3.3, (k, x) => { const a = stroll(k); a.root.position.set(x, 0, 0); a.root.rotation.y = 1.15; const p = { root: a.root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root: a.root, update: a.update, hide: () => { crowd.people.delete(p); } }); }); return small ? [0.7, 12, 0.2] : name === 'sands' ? [1.7, 23, 0.16] : [1.1, 20, 0.16]; }])),
   henhouse: () => { [0, 1, 2].forEach((i) => { const { root } = henParts(i); root.position.set(i * 1.5 - 4.4, 0, 0); root.rotation.y = 1.1; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); [0, 1, 2, 3].forEach((i) => { const { root } = catParts(i); root.scale.setScalar(1.5); root.position.set(i * 1.7 + 0.2, 0, 0); root.rotation.y = 0.9; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); return [0.6, 11, 0.2]; },
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
-  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'eagles', 'gorge', 'cherry', 'fen'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [3.4, Math.max(34, 14 + n * 9), 0.39]; }])),
+  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'eagles', 'gorge', 'cherry', 'fen', 'bells'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [3.4, Math.max(34, 14 + n * 9), 0.39]; }])),
   crags: () => { const m = blockMat(); for (let i = 0; i < BLOCKS; i++) { const o = mesh(blockGeo(i), (i % 3 - 1) * 7, i < 4 ? 3 : 0, i < 3 ? -4 : 4); o.material = m; } return [0.7, 26, 0.45]; },
   deposits: () => { const m = depositMat(); (['stone', 'iron'] as const).forEach((k, j) => ([0, 1, 2] as const).forEach((i) => { const o = mesh(depositGeo(k, i), (i - 1) * 6, 0, j * 7 - 3.5); o.material = m; })); return [0.9, 24, 0.4]; },
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
@@ -163,6 +166,27 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),
+  sunkenCity: () => {
+    const city = sunkenCity(); city.root.position.y = 0; stand.add(city.root);
+    let time = 0; live.push({ root: city.root, update(dt) { city.update(time += dt, U.uDusk.value); } });
+    return [8, 102, .48];
+  },
+  belfry: () => {
+    const tower = belfry(); stand.add(tower.root);
+    let time = 0; live.push({ root: tower.root, update(dt) { tower.update(time += dt, U.uDusk.value); } });
+    return [13, 64, .21];
+  },
+  cloister: () => { mesh(cloister()); return [3, 73, .4]; },
+  votive: () => {
+    const bowl = mesh(votive()); bowl.material = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true });
+    let time = 0; live.push({ root: bowl, update(dt) { time += dt; bowl.position.y = .05 * Math.sin(time); bowl.rotation.x = .055 * Math.sin(time + .7); bowl.rotation.z = .04 * Math.cos(time); } });
+    return [.36, 3.2, .4];
+  },
+  lakeBridge: () => {
+    const g = new Geo(); lakeBridge(g, { x: 0, z: -68, rot: 0, w: 10, len: 24 });
+    const deck = mesh(g.build(), 0, 1.25); deck.material = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true });
+    deck.rotation.y = Math.PI / 2; return [2.4, 43, .32];
+  },
   waysideLamp: () => { mesh(waysideLamp()); return [2.28, 12, .18]; },
   lairs: () => {
     const rock = stoneMat();

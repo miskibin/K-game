@@ -12,6 +12,7 @@ export type Bloom = 'sunflower' | 'poppy' | 'lupin' | 'daisy' | 'flax' | 'heathe
 export interface Drift { x: number; z: number; r: number; seed: number; bloom: Bloom }
 const SOWS: Partial<Record<MapId, { most: number; on: Partial<Record<Biome, Bloom[]>> }>> = {
   balk: { most: 30, on: { meadow: ['sunflower', 'poppy', 'lupin', 'sunflower', 'daisy', 'flax'] } },
+  bells: { most: 48, on: { meadow: ['flax', 'poppy', 'daisy'], autumn: ['bracken', 'poppy'], heath: ['lupin', 'heather', 'heather'] } },
   eagles: { most: 52, on: { heath: ['heather', 'lupin'], autumn: ['bracken'] } },
   gorge: { most: 40, on: { heath: ['heather', 'heather', 'lupin', 'heather'], autumn: ['bracken'] } },
   cherry: { most: 20, on: { blossom: ['daisy', 'lupin', 'daisy'], heath: ['lupin', 'heather'], meadow: ['flax', 'daisy'] } },

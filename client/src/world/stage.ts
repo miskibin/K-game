@@ -34,6 +34,7 @@ import { Outposts } from './outposts.ts';
 import { NightSources } from './night.ts';
 import { landscape, nightfall, setLandscape } from './turf.ts';
 import { buildCrags } from './crags.ts';
+import { sunkenCity } from './sunken.ts';
 import { cascade } from './cascade.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
@@ -52,7 +53,7 @@ export const DEFAULTS: Readonly<Tune> = { day: null, weather: null, sun: 1, sky:
 const SUN = new THREE.Vector3(-165, 160, 93), UP = new THREE.Vector3(0, 1, 0);
 /** Renderer, light, camera and everything in the valley that is not a player. */
 /** The background asks and never tells: whether something is built at a place, where the cursor is, whether an own knight is idle, and to play a small sound. */
-export interface Hooks { built: (p: P, r?: number) => boolean; cursor: () => P | null; knight: () => Loan | null; noise: (n: Noise, at: P) => void }
+export interface Hooks { built: (p: P, r?: number) => boolean; cursor: () => P | null; knight: () => Loan | null; noise: (n: Noise | 'toll', at: P) => void }
 export const QUIET: Hooks = { built: () => false, cursor: () => null, knight: () => null, noise: () => {} };
 
 /** What never moves again needs its place in the world worked out once, not in every frame. */
@@ -70,6 +71,7 @@ export class Stage {
   photo: { x: number; y: number; z: number; yaw: number; pitch: number; all: boolean } | null = null;
   clock = 0;
   private lamps?: NightSources;
+  private city?: ReturnType<typeof sunkenCity>;
   private fill: THREE.DirectionalLight;
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
   private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
@@ -104,6 +106,8 @@ export class Stage {
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
+    this.city = MAP === 'bells' ? sunkenCity() : undefined;
+    if (this.city) s.add(this.city.root);
     if(MAP==='eagles'){
       const falls=cascade(), twin=falls.clone();
       falls.position.x=-136;falls.rotation.y=Math.PI/4;
@@ -266,6 +270,11 @@ export class Stage {
   update(dt: number, playing: boolean) {
     this.outposts.update(this.gameTime());
     U.uTime.value += dt; this.clock += dt;
+    if (this.city) {
+      const t = U.uTime.value;
+      this.city.update(t, this.day);
+      if (playing && t % 30 >= 3 && t % 30 - dt < 3 && !this.brawl()) this.hooks.noise('toll', this.city.root.position);
+    }
     const step = this.pace.step;
     if (!document.hidden || this.quality === 'ultra') this.pace.sample(dt, this.quality, this.clock, playing && !document.hidden);
     if (step !== this.pace.step) this.resize();

@@ -223,6 +223,8 @@ export class Sfx {
   tree(vol: number) { this.ambient('treefall', vol * 0.22); this.ambient('crows', vol * 0.07); }
   /** Buildings, walls and siege works coming down. */
   crash(vol: number) { this.play('collapse', vol * 0.32); }
+  // The low resonance of the drowned bell, distinct from the ship's warning.
+  toll(vol: number) { this.ambient('hum', vol * .09, .72, 0); this.ambient('hum', vol * .049, .72, 0, 2); }
   thunder() { this.ambient('roll', 0.3, 0.9 + Math.random() * 0.2, 0.05, 0.35); }
   saw(vol: number) { this.ambient('saw', vol * 0.055); }
   mow(vol: number) { this.ambient('mow', vol * 0.06); }
