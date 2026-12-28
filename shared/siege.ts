@@ -514,6 +514,21 @@ export class Siege extends Sim {
     for (const [to, g] of groups) this.marchTo(g.side, g.ids, to);
   }
 
+  // Compare the requested point, not the individual slots in a formation.
+  // Stop, a queued waypoint or any other unit order must break the sequence.
+  private lastMarch = new Map<Side, P & { tick: number; ids: Set<number> }>();
+  private repeatMarch(side: Side, o: Extract<Order, { t: 'move' }>) {
+    const last = this.lastMarch.get(side);
+    if (last && this.n - last.tick <= S.commands.repeatSeconds * CFG.tick &&
+        dist(o, last) <= S.commands.repeatRadius && last.ids.size === o.ids.length &&
+        o.ids.every(id => last.ids.has(id))) {
+      last.tick = this.n;
+      return true;
+    }
+    this.lastMarch.set(side, { x: o.x, z: o.z, tick: this.n, ids: new Set(o.ids) });
+    return false;
+  }
+
   override order(side: Side, o: Order) {
     if (this.over || this.out[side]) return;
     useMap(this.map);
@@ -548,6 +563,9 @@ export class Siege extends Sim {
       else if (this.barracks(side) && this.inside(o.point)) this.rallies.set(side, { ...o.point });
       return;
     }
+    if (o.t === 'move' && !o.formation && !o.append) {
+      if (this.repeatMarch(side, o)) return;
+    } else if ('ids' in o) this.lastMarch.delete(side);
     if (o.t === 'patrol' || (o.t === 'move' && o.append)) return this.route(side, o);
     if (o.t === 'production') {
       // Derive the type from a live workplace owned by the sender. A late click
@@ -661,9 +679,10 @@ export class Siege extends Sim {
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
   // ---------- soldiers in a fight ----------
-  // One redirect takes the entire squad out of a fight, including its rear ranks.
-  protected override directMarch(us: Unit[], formation: boolean) {
-    return formation || us.some(u => u.stance === 'fury' && (u.target || u.goal || u.mode === 'fight') && !this.routes.get(u)?.patrol);
+  // A new destination disengages the soldiers who were already busy.
+  // A single walker in a fresh selection cannot suppress everybody else's Fury.
+  protected override directMarch(u: Unit) {
+    return u.stance === 'fury' && !!(u.target || u.goal || u.mode === 'fight') && !this.routes.get(u)?.patrol;
   }
   private halted(u: Unit) { return (u.haltUntil ?? 0) > this.time; }
   private mood(u: Unit) { return u.guard ? undefined : u.stance; }
@@ -943,6 +962,47 @@ export class Siege extends Sim {
     return this.guardians.all.length > 0 && isPerson(u.role) && !['king', 'templar', 'ram', 'catapult'].includes(u.role) && this.guardians.all.some((q) => q.alive && this.friend(q.side, u.side) && dist(q, u) < S.ward.radius);
   }
   private guardians: { n: number; all: Unit[] } = { n: -1, all: [] };
+  /** Both sides have moved. A brief encounter uses the weapon's normal
+   * cooldown but never sets a target, touches the path or starts a pursuit. */
+  protected override land() {
+    let ranks: Map<number, Unit[]> | undefined;
+    for (const u of this.units) {
+      if (!u.alive || !u.goal || u.mode !== 'walk' || u.target) {
+        if (u.passed !== undefined) u.passed = undefined;
+        continue;
+      }
+      if (u.swing > 0 || !isFighter(u.role) || this.climbs.has(u) || this.halted(u)) continue;
+      // Build once, only on ticks with a ready marcher. Quiet workers and
+      // structures are not reasons to use a passing attack.
+      if (!ranks) {
+        ranks = new Map();
+        for (const f of this.units) {
+          if (!f.alive || !isFighter(f.role)) continue;
+          const slot = Math.floor(f.x / S.fray.call), row = ranks.get(slot);
+          if (row) row.push(f); else ranks.set(slot, [f]);
+        }
+      }
+      const ahead = u.path[0] ?? u.goal, dx = ahead.x - u.x, dz = ahead.z - u.z;
+      const range = CFG.reach[u.role] + (SHOOTS.has(u.role) ? S.hill.reach + S.upReach : 0);
+      let best: Unit | null = null, nearest = Infinity;
+      for (let i = Math.floor((u.x - range) / S.fray.call); i <= Math.floor((u.x + range) / S.fray.call); i++) {
+        const row = ranks.get(i);
+        if (!row) continue;
+        for (const f of row) {
+          if (Math.abs(u.z - f.z) > range || this.friend(u.side, f.side)) continue;
+          // Meet a soldier ahead or abreast. Do not fight backwards while fleeing.
+          if ((f.x - u.x) * dx + (f.z - u.z) * dz < 0) continue;
+          const d = dist(u, f);
+          if (d >= nearest || d > range || d > this.reach(u, f) || !this.visibleTo(u.side, f)) continue;
+          if (!SHOOTS.has(u.role) && !clear(u, f, this.fence, this.bit(u))) continue;
+          best = f; nearest = d;
+        }
+      }
+      if (best && best.id !== u.passed) this.begin(u, best, true);
+      u.passed = best?.id;
+    }
+    super.land();
+  }
   protected override advance(u: Unit, dt: number) { this.stir(u, dt); if (u.role === 'medic' && u.alive) this.tend(u, dt); }
   private crossings: Unit[] | null = null;
   /** Between full tactical scans, a ready bow can intercept a brief crossing.
@@ -1160,7 +1220,10 @@ export class Siege extends Sim {
     for (const [b, all] of this.litters) if (b.alive && b.side === side) for (const pup of all) { if (pup.out || pup.rest > 0) continue; const u = this.add(side, 'dog', b); u.tough = this.sides.length > 2 ? S.kingToughCrowd / S.kingTough : 1; u.hp = maxHp(u); Object.assign(u, this.nook(u, onPlot(this.thing(b), (n % 4 - 1.5) * 1.3, 5.2), 0)); pup.out = u; this.hounds.set(u, { pup, home: b, far: 0, dig: 0 }); n++; }
     if (n) { this.abroad[side] = true; this.bark(side, 'out'); }
   }
-  protected override begin(u: Unit, t: Unit) { if (t.role === 'king') this.rouse(t.side); super.begin(u, t); }
+  protected override begin(u: Unit, t: Unit, passing = false) {
+    if (t.role === 'king') this.rouse(t.side);
+    super.begin(u, t, passing);
+  }
   /**
    * The closest dog takes the blow for its ruler. While they are still on their way he is hurt but does not fall, and what would have felled him costs a dog.
    * So every blow wears down either him or them, wherever they are, and nobody is ever safe for good.

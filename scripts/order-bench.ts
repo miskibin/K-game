@@ -95,3 +95,33 @@ function battle() {
   console.log('Fury battle 4x80', survivors, 'survivors across 4 seeds. Tick ms', stats(ticks));
 }
 battle();
+
+// An identical command should leave the two battles identical. Flip the
+// attacker as well as varying the first rank, on clear ground in realm.
+function crossing(repeat: boolean) {
+  const count = CFG.siege.roomDuel - 1;
+  const roles = ['knight','spear','archer','knight','archer','rider','spear','archer','knight','bomber'] as const;
+  let fights = 0, first = 0, lost = 0, blows = 0;
+  for (let seed = 11; seed <= 14; seed++) for (const attacker of [0, 1] as const) {
+    const s = new Siege(seed, ['king']);
+    const armies = ([0, 1] as const).map(side => Array.from({ length: count }, (_, i) =>
+      s.add(side, roles[(i + seed) % roles.length], {
+        x: (side ? 1 : -1) * (16 + Math.floor(i / 12) * 2.2),
+        z: -90 + (i % 12 - 5.5) * 2.2,
+      })));
+    s.step(); s.step();
+    const men = armies[attacker], ids = men.map(u => u.id), x = attacker ? -19 : 19;
+    s.order(attacker, { t: 'stance', ids, stance: 'fury' });
+    s.order(attacker, { t: 'move', ids, x, z: -90 });
+    for (let i = 0; i < 40 * CFG.tick; i++) {
+      if (repeat && i === 2) s.order(attacker, { t: 'move', ids, x, z: -89.5 });
+      s.step();
+      if (i + 1 === 10 * CFG.tick) first += men.filter(u => u.blows > 0).length;
+    }
+    fights++;
+    lost += men.filter(u => !u.alive && !u.blows).length;
+    blows += men.reduce((sum, u) => sum + u.blows, 0);
+  }
+  console.log('Fury crossing', { count, repeat, fights, attackedBy10s: first/fights, lostBeforeAttack: lost/fights, attacksBy40s: blows/fights });
+}
+if (process.argv.includes('--crossing')) { crossing(false); crossing(true); }
