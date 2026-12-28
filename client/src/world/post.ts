@@ -169,7 +169,7 @@ export class Post {
           float daylight = uLandscape ? (1.0 - wet) * (1.0 - uDusk) * (1.0 - uGloom) : 0.0;
           float moon = uLandscape ? smoothstep(.47, 1., uDusk) : 0.;
           float surface = uLandscape ? (1.0 - wet) * (1.0 - smoothstep(1.0, 2.5, max(c.r, c.g))) : 0.0;
-          c *= mix(vec3(1.), vec3(.79,1.04,1.19), moon * surface);
+          c *= mix(vec3(1.), vec3(.94,1.10,1.09), moon * surface);
           c *= 1.0 - (1.0 - s.g) * (1.0 - wet) * (0.20 + 0.20 * daylight);
           float occlusion = 1.0 - s.r;
           s.r = max(.035, s.r * (1.0 - occlusion * surface * (1.21 + .89 * daylight)));
