@@ -5,6 +5,7 @@ import type { Blow, Goods, Mode, P, Role, Side } from '../../../shared/types.ts'
 import { WILD, wildGeo as geo, wildPart as part } from './beasts.ts';
 import { crowd } from './crowd.ts';
 import { Geo, WORN } from './geo.ts';
+import { Pelt } from './pelt.ts';
 import { height } from './terrain.ts';
 
 /*
@@ -31,10 +32,10 @@ function coatShade(g: Geo) {
   return g;
 }
 const eye = (g: Geo) => { for (const k of [-1, 1]) { g.ball(0.042, '#17141c', k * 0.115, 0.13, 0.19); g.ball(0.016, '#ffffff', k * 0.138, 0.152, 0.21); } };
-const chest = (c: Coat, collar: string) => { const g = new Geo(12); g.loft([[0, 0, -0.1, 0.07, 0.08], [0, 0, -0.01, 0.155, 0.165], [0, -0.005, 0.12, 0.196, 0.212], [0, 0.02, 0.5, 0.22, 0.26], [0, 0.14, 0.72, 0.15, 0.19]], 10, c.fur, c.tan); coatShade(g); g.loft([[0, 0.26, 0.62, 0.185, 0.17], [0, 0.32, 0.68, 0.18, 0.165]], 9, collar); g.cyl(0.077, 0.077, 0.035, 8, '#edb640', 0, 0.15, 0.889, [Math.PI / 2, 0, 0]);
+const chest = (c: Coat, collar: string) => { const g = new Pelt(12); g.loft([[0, 0, -0.1, 0.07, 0.08], [0, 0, -0.01, 0.155, 0.165], [0, -0.005, 0.12, 0.196, 0.212], [0, 0.02, 0.5, 0.22, 0.26], [0, 0.14, 0.72, 0.15, 0.19]], 10, c.fur, c.tan); coatShade(g); g.loft([[0, 0.26, 0.62, 0.185, 0.17], [0, 0.32, 0.68, 0.18, 0.165]], 9, collar); g.cyl(0.077, 0.077, 0.035, 8, '#edb640', 0, 0.15, 0.889, [Math.PI / 2, 0, 0]);
   for (const k of [-1, 1]) g.ball(0.026, '#ffe597', k * 0.175, 0.285, 0.697); return g; };
-const rump = (c: Coat) => coatShade(new Geo(12).loft([[0, 0.04, -0.82, 0.1, 0.12], [0, 0.04, -0.66, 0.2, 0.22], [0, 0, -0.3, 0.19, 0.2], [0, 0, -0.12, 0.192, 0.205], [0, 0, 0.01, 0.155, 0.165], [0, 0, 0.1, 0.07, 0.08]], 10, c.fur, c.tan));
-const skull = (c: Coat) => { const g = new Geo(13); g.loft([[0, -0.1, -0.14, 0.13, 0.15], [0, 0.08, 0.02, 0.185, 0.18], [0, 0.07, 0.17, 0.155, 0.15], [0, 0, 0.36, 0.09, 0.085], [0, -0.02, 0.55, 0.06, 0.055]], 9, c.fur, c.tan); g.ball(0.067, '#19121a', 0, 0.012, 0.572, 1, 0.85);
+const rump = (c: Coat) => coatShade(new Pelt(12).loft([[0, 0.04, -0.82, 0.1, 0.12], [0, 0.04, -0.66, 0.2, 0.22], [0, 0, -0.3, 0.19, 0.2], [0, 0, -0.12, 0.192, 0.205], [0, 0, 0.01, 0.155, 0.165], [0, 0, 0.1, 0.07, 0.08]], 10, c.fur, c.tan));
+const skull = (c: Coat) => { const g = new Pelt(13); g.loft([[0, -0.1, -0.14, 0.13, 0.15], [0, 0.08, 0.02, 0.185, 0.18], [0, 0.07, 0.17, 0.155, 0.15], [0, 0, 0.36, 0.09, 0.085], [0, -0.02, 0.55, 0.06, 0.055]], 9, c.fur, c.tan); g.ball(0.067, '#19121a', 0, 0.012, 0.572, 1, 0.85);
   g.ball(0.016, '#897479', -0.022, 0.052, 0.603);
   eye(g);
   for (const k of [-1, 1]) {
@@ -42,18 +43,18 @@ const skull = (c: Coat) => { const g = new Geo(13); g.loft([[0, -0.1, -0.14, 0.1
     g.loft([[k * 0.106, -0.028, 0.22, 0.05], [k * 0.071, -0.026, 0.38, 0.045], [k * 0.048, -0.034, 0.532, 0.025]], 6, c.tan);
   } return g; };
 /** The middle, so that no gap opens in the back when both halves bend, and lids that close the eyes. */
-const waist = (c: Coat) => coatShade(new Geo(12).loft([[0, 0, -0.25, 0.14, 0.15], [0, 0, -0.15, 0.187, 0.2], [0, 0, 0, 0.2, 0.213], [0, 0, 0.15, 0.194, 0.208], [0, 0, 0.27, 0.14, 0.16]], 10, c.fur, c.tan));
-const lids = (c: Coat) => { const g = new Geo(20); for (const k of [-1, 1]) g.ball(0.05, c.fur, k * 0.114, 0.132, 0.19); return g; };
-const jaw = (c: Coat) => new Geo(14).loft([[0, 0, 0, 0.07, 0.04], [0, -0.01, 0.2, 0.05, 0.03], [0, 0, 0.32, 0.03, 0.02]], 7, c.tan).box(0.05, 0.02, 0.2, '#e88a94', 0, 0.035, 0.2);
+const waist = (c: Coat) => coatShade(new Pelt(12).loft([[0, 0, -0.25, 0.14, 0.15], [0, 0, -0.15, 0.187, 0.2], [0, 0, 0, 0.2, 0.213], [0, 0, 0.15, 0.194, 0.208], [0, 0, 0.27, 0.14, 0.16]], 10, c.fur, c.tan));
+const lids = (c: Coat) => { const g = new Pelt(20); for (const k of [-1, 1]) g.ball(0.05, c.fur, k * 0.114, 0.132, 0.19); return g; };
+const jaw = (c: Coat) => new Pelt(14).loft([[0, 0, 0, 0.07, 0.04], [0, -0.01, 0.2, 0.05, 0.03], [0, 0, 0.32, 0.03, 0.02]], 7, c.tan).box(0.05, 0.02, 0.2, '#e88a94', 0, 0.035, 0.2);
 const flap = (c: Coat, k: number) => {
-  const g = new Geo(15);
+  const g = new Pelt(15);
   g.loft([[0, 0.02, 0, 0.04, 0.08], [k * 0.085, -0.1, 0.02, 0.045, 0.135],
     [k * 0.11, -0.28, 0.05, 0.042, 0.14], [k * 0.081, -0.39, 0.071, 0.029, 0.09],
     [k * 0.067, -0.425, 0.09, 0.012, 0.034]], 8, c.ear);
   return g.ground(0.49, 0.37, -0.42);
 };
-const whip = (c: Coat) => new Geo(14).loft([[0, 0, 0, 0.055], [0, 0.12, -0.22, 0.04], [0, 0.34, -0.4, 0.012]], 6, c.fur);
-const stump = (c: Coat) => new Geo(3).loft([[0, 0.05, 0, 0.075, 0.1], [0, -0.14, 0.01, 0.055, 0.06]], 7, c.fur).loft([[0, -0.12, 0.01, 0.056, 0.062], [0, -0.19, 0.033, 0.078, 0.102], [0, -0.247, 0.041, 0.075, 0.108]], 7, c.tan);
+const whip = (c: Coat) => new Pelt(14).loft([[0, 0, 0, 0.055], [0, 0.12, -0.22, 0.04], [0, 0.34, -0.4, 0.012]], 6, c.fur);
+const stump = (c: Coat) => new Pelt(3).loft([[0, 0.05, 0, 0.075, 0.1], [0, -0.14, 0.01, 0.055, 0.06]], 7, c.fur).loft([[0, -0.12, 0.01, 0.056, 0.062], [0, -0.19, 0.033, 0.078, 0.102], [0, -0.247, 0.041, 0.075, 0.108]], 7, c.tan);
 /** A quilted blanket in the colours of the kingdom, in two halves like the body under it. */
 const quilt = (main: string, trim: string, front: boolean) => { const g = new Geo(16), rows = front ? [[0.02, -0.06, 0.225, 0.226], [0.01, 0.2, 0.246, 0.254], [0.03, 0.46, 0.262, 0.292]] : [[0.02, -0.56, 0.246, 0.25], [0.005, -0.3, 0.234, 0.232], [0.005, 0.06, 0.227, 0.228]]; const ring = (r: number[]) => Array.from({ length: 9 }, (_, i) => { const a = -0.35 + (i / 8) * (Math.PI + 0.7); return [Math.cos(a) * r[2], r[0] + Math.sin(a) * r[3], r[1]]; }); for (let i = 1; i < rows.length; i++) { const a = ring(rows[i - 1]), b = ring(rows[i]); for (let k = 0; k < 8; k++) {
       const border = k === 0 || k === 7;

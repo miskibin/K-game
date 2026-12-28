@@ -51,9 +51,9 @@ export class Voices {
     const all = Array.from({ length: takes(l) }, (_, i) => i).filter((i) => this.bank.has(file(l, i + 1))); if (!all.length) return null;
     const said = this.last.get(l) ?? [], past = said.slice(Math.max(0, said.length - Math.floor(all.length / 2))), pool = all.filter((i) => !past.includes(i)), i = pool[Math.floor(Math.random() * pool.length)]; this.last.set(l, [...past, i]); return file(l, i + 1);
   }
-  private start(l: Line, vol: number, rate = 1, f = this.take(l)) {
+  private start(l: Line, vol: number, rate = 1, f = this.take(l), pan = 0) {
     const b = f && this.bank.get(f); if (!b || vol < 0.02) return null;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol * level(f); s.connect(g).connect(this.out); s.start(); return { s, g, time: b.duration / rate };
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol * level(f); s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out); s.start(); return { s, g, time: b.duration / rate };
   }
   /** One of the player's own people answers. */
   reply(line: string, chance = 1, rate = 1) {
@@ -76,5 +76,5 @@ export class Voices {
   }
   /** Cries, beasts and talk in the villages: part of the world, heard from afar and never in the way. */
   private quiet = new Map<Line, number>();
-  world(line: string, vol: number, gap = 0.5, rate = 1) { const t = this.ctx.currentTime; if (!this.on || !known(line) || t < (this.quiet.get(line) ?? 0)) return; const p = this.start(line, vol, rate); if (p) this.quiet.set(line, t + p.time + gap); }
+  world(line: string, vol: number, gap = 0.5, rate = 1, pan = 0) { const t = this.ctx.currentTime; if (!this.on || !known(line) || t < (this.quiet.get(line) ?? 0)) return; const p = this.start(line, vol, rate, undefined, pan); if (p) this.quiet.set(line, t + p.time + gap); }
 }

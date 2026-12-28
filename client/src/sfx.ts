@@ -15,12 +15,12 @@ const TAKES = {
   anvil: ['anvil-1', 'anvil-2', 'anvil-3', 'anvil-4'], bellows: ['bellows-1', 'bellows-2'], quench: ['quench-1', 'quench-2'], hoof: ['hoof-1', 'hoof-2', 'hoof-3', 'hoof-4'],
   crane: ['crane-1'], grain: ['grain-1'], dough: ['dough-1'], clack: ['clack-1', 'clack-2'],
   beam: ['beam-1', 'beam-2', 'beam-3'], treefall: ['tree-fall-1', 'tree-fall-2'], collapse: ['collapse-1', 'collapse-2', 'collapse-3'],
-  crit: ['crit-hit'], bell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], spoon: ['spoon-1', 'spoon-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
+  crit: ['crit-hit'], bell: ['war-bell'], cowbell: ['war-bell'], hum: ['bell-hum'], horn: ['war-horn'], flourish: ['fanfare-1', 'fanfare-2'], fanfare: ['level-up-orchestra'], herald: ['herald-1', 'herald-2'], spoon: ['spoon-1', 'spoon-2'], crows: ['crows-1', 'crows-2'], roll: ['thunder-roll'],
   grass: ['step-grass-1', 'step-grass-2', 'step-grass-3', 'step-grass-4'], dirt: ['step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4'], mud: ['step-mud-1', 'step-mud-2', 'step-mud-3', 'step-mud-4'],
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6, cowbell: 1.2 };
 const STEP_GAP = 0.17;
 const FIELD = ['battle-line', 'battle-crowd', 'army-gear', 'army-march', 'army-talk'] as const;
 type Name = keyof typeof TAKES;
@@ -86,6 +86,14 @@ export class Sfx {
   trick() { this.play('hood', 0.24); }
   /** Every role steps alike: only the ground makes a difference. */
   step(vol: number, on: Surface) { if (vol > 0.15 && this.free('step', STEP_GAP)) this.ambient(on, vol * 0.045, 1, 0.08); }
+  /** An animal puts a foot down: heavy ones low, small ones high and hardly heard. Hooves ring only on hard ground, elsewhere the grass rustles. */
+  paw(vol: number, weight: number, hoofed: boolean, pan: number, on: () => Surface) {
+    const v = vol * 0.052 * (0.35 + 0.65 * weight); if (v < 0.01 || !this.free('paw', 0.17)) return;
+    const ground = on(), hard = ground === 'stone' || ground === 'wood' || ground === 'dirt';
+    if (hoofed && hard) this.play('hoof', v * 0.8, 1.3 - weight * 0.3, 0.1, 0, pan, this.world); else this.play(ground, v, 1.42 - weight * 0.55, 0.1, 0, pan, this.world);
+  }
+  /** The great bell, small and far away: it hangs from the neck of a cow. */
+  cowbell(vol: number, pan = 0) { this.play('cowbell', vol * 0.035, 2.6, 0.05, 0, pan, this.world); }
   hood(vol: number) { this.play('hood', vol * 0.2); }
   /** Share the impact budget between metal and wood. A volley or a sweep can hit many targets on one tick. */
   hit(vol: number, pan = 0, sweep = false) {

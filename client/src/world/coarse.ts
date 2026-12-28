@@ -22,7 +22,8 @@ export function coarse(g: THREE.BufferGeometry, cell: number, silhouette = false
   }
   // Two sides of a thin thing may fall into one: a face that is there already is not drawn twice.
   const keep: number[] = [], had = new Set<string | number>(); for (let i = 0; i < n; i += 3) { const a = of[i], b = of[i + 1], c = of[i + 2]; if (a === b || b === c || a === c) continue; const m = Math.min(a, b, c), id = m === a ? key3(a, b, c) : m === b ? key3(b, c, a) : key3(c, a, b); if (!had.has(id)) { had.add(id); keep.push(i, i + 1, i + 2); } }
-  if (!keep.length) { outline?.copy(g); return g.clone(); }
+  // A leg thinner than a cell falls into nothing: it gets smaller cells rather than its whole fine shape.
+  if (!keep.length) { if (cell > 0.01) return coarse(g, cell / 2, silhouette, outline); outline?.copy(g); return g.clone(); }
   const out = new THREE.BufferGeometry();
   // The packed outline and its depth pass only read positions. Reuse each
   // cell centre across faces, preserving their order and winding exactly.
