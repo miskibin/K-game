@@ -12,6 +12,8 @@ export interface Unit extends P {
   /** Siege only. A disengagement order lasts to the destination, a halt lasts briefly. */
   directMove?: boolean;
   haltUntil?: number;
+  /** A marching fighter has already struck this opponent in passing. */
+  passed?: number;
   batch?: number;
   paidWood?: number;
   rebuilding?: boolean;
@@ -37,9 +39,9 @@ export interface Unit extends P {
   tough: number; folk: number;
   /** Riders: metres covered since the last blow or halt. */ run?: number;
 }
-export interface Hit { by: Unit | null; /** Whose archers, when nobody in particular strikes. */ side?: Side; from: P; to: Unit; dmg: number; kind: Blow }
+export interface Hit { by: Unit | null; /** Whose archers, when nobody in particular strikes. */ side?: Side; from: P; to: Unit; dmg: number; kind: Blow; passing?: boolean }
 /** A blow on its way: it lands at `at`, on a person or, for fire, on a place. */
-interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number; origin?: P }
+interface Swing { by: Unit; to: Unit; spot: P; kind: Blow; at: number; passing?: boolean; origin?: P }
 interface Capture { side: Side; k: number; paused: boolean }
 interface Trace extends P { a: number; king: boolean; born: number; side: Side; /** One bit for each side that has read it. */ known: number }
 
@@ -152,7 +154,9 @@ export class Sim {
   add(side: Side, role: Role, p: P): Unit {
     const u: Unit = {
       ...nearestFree(p), id: this.nextId++, side, role, alive: true, lostAt: null, hp: CFG.hp[role], path: [], mode: 'idle', masked: this.hoods, unseen: 0, still: 0,
-      target: null, auto: false, post: null, swing: 0.2, repath: 0, hurt: -99, guard: false, site: null, work: 0, load: null, amount: 0, crown: 0, stride: 0, outside: 0, blows: 0, push: { x: 0, z: 0 }, level: 0, built: 1, up: 0, build: null, goal: null, after: null, rot: 0, kills: 0, den: -1, tough: 1, folk: -1,
+      // Keep the same object layout as troops receive orders and take hits.
+      target: null, auto: false, post: null, passed: undefined, directMove: false, haltUntil: undefined, struckAt: undefined, stance: undefined, turnedAt: undefined,
+      swing: 0.2, repath: 0, hurt: -99, guard: false, site: null, work: 0, load: null, amount: 0, crown: 0, stride: 0, outside: 0, blows: 0, push: { x: 0, z: 0 }, level: 0, built: 1, up: 0, build: null, goal: null, after: null, rot: 0, kills: 0, den: -1, tough: 1, folk: -1,
     };
     if (!isPerson(role)) u.masked = false;
     this.units.push(u); this.blink();
@@ -200,8 +204,11 @@ export class Sim {
       for (const u of us) { const site = u.site; this.drop(u); u.build = t; u.site = site; this.go(u, this.by(u, t)); }
       return;
     }
-    const direct = o.t === 'move' && this.directMarch(us, !!o.formation);
-    for (const u of us) this.drop(u);
+    for (const u of us) {
+      const direct = o.t === 'move' && ((!this.hoods && !!o.formation) || this.directMarch(u));
+      this.drop(u);
+      if (direct) u.directMove = true;
+    }
     if (o.t === 'move') {
       const c = nearestFree(o), cx = us.reduce((s, u) => s + u.x, 0) / us.length, cz = us.reduce((s, u) => s + u.z, 0) / us.length;
       const formation = this.hoods ? undefined : o.formation;
@@ -211,7 +218,6 @@ export class Sim {
       const places = this.places(us, a, formation?.files), sa = Math.sin(a), ca = Math.cos(a);
       us.forEach((u, i) => {
         if (formation) u.facing = a;
-        if (direct) u.directMove = true;
         const [f, r] = places[i];
         u.goal = us.length === 1 ? c : { x: c.x + sa * f + ca * r, z: c.z + ca * f - sa * r };
         const lead = (goal: P) => {
@@ -323,7 +329,7 @@ export class Sim {
   /** How many people a side may have. */
   limit(side: Side) { return CFG.maxUnits + this.forts[side] * F.units; }
   protected go(u: Unit, p: P) { u.path = findPath(u, p, this.fence, this.bit(u)); u.mode = u.path.length ? 'walk' : 'idle'; }
-  protected directMarch(_us: Unit[], _formation: boolean) { return false; }
+  protected directMarch(_u: Unit) { return false; }
   protected attack(u: Unit, t: Unit) { this.drop(u); u.target = t; u.repath = 0; u.mode = 'walk'; }
   /** Forget the current order. */
   protected drop(u: Unit) { if (u.directMove) u.directMove = false; if (u.haltUntil) u.haltUntil = 0; if (u.facing !== undefined) u.facing = undefined; u.path = []; u.target = null; u.post = null; u.auto = false; u.guard = false; u.site = null; u.work = 0; u.build = null; u.goal = null; u.after = null; u.mode = 'idle'; }
@@ -588,12 +594,15 @@ export class Sim {
   }
   /** What kind of blow comes next. */
   protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }
-  protected begin(u: Unit, t: Unit) {
-    u.swing = CFG.strike[u.role]; u.blows++; const kind = this.manner(u, t), wind = CFG.wind[u.role];
-    const swing: Swing = { by: u, to: t, spot: { x: t.x, z: t.z }, kind, at: this.time + wind - 0.001 };
-    // A passing soldier can leave the circle while the arrow is in flight.
-    // Lock the shot only inside actual range, excluding the melee retention margin.
-    if (!this.hoods && kind === 'arrow' && !BUILT.has(t.role) && dist(u, t) <= this.reach(u, t)) {
+  protected begin(u: Unit, t: Unit, passing = false) {
+    u.swing = CFG.strike[u.role]; u.blows++;
+    const attack = this.manner(u, t), wind = CFG.wind[u.role];
+    // A passing cut cannot sweep or knock the other marcher off course.
+    const kind = passing && (attack === 'sweep' || attack === 'charge') ? 'blade' : attack;
+    const swing: Swing = { by: u, to: t, spot: { x: t.x, z: t.z }, kind, passing, at: this.time + wind - 0.001 };
+    // A passing blow commits at contact. Neither marcher has to stop for the
+    // animation. Stationary bows also lock shots inside true firing range.
+    if (passing || (!this.hoods && kind === 'arrow' && !BUILT.has(t.role) && dist(u, t) <= this.reach(u, t))) {
       swing.origin = { x: u.x, z: u.z };
     }
     this.swings.push(swing);
@@ -606,15 +615,18 @@ export class Sim {
   /** Resolve attacks after their delay. A released arrow keeps its launch position if the archer moves. */
   protected land() {
     const now = this.swings.filter((q) => q.at <= this.time); if (!now.length) return; this.swings = this.swings.filter((q) => q.at > this.time);
-    for (const { by, to, spot, kind, origin } of now) {
+    for (const { by, to, spot, kind, origin, passing } of now) {
       if (kind === 'stone' && (by.target !== to || this.friend(by.side, to.side) || !this.visibleTo(by.side, to) || dist(by,to) < CFG.siege.catapult.min)) continue;
       if (!by.alive || (!origin && by.mode !== 'fight')) continue;
       if (origin && (!to.alive || this.friend(by.side, to.side) || !this.visibleTo(by.side, to))) continue;
-      const from = origin ?? { x: by.x, z: by.z }, dmg = (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) * (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1), foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
+      const from = origin ?? { x: by.x, z: by.z };
+      const dmg = (passing ? CFG.siege.fray.passing : 1) * (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) *
+        (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1);
+      const foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
-      if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind });
-      else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; const p = this.hoods ? CFG.sweepPush : CFG.siege.fray.sweep; q.push = { x: ((q.x - by.x) / d) * p, z: ((q.z - by.z) / d) * p }; } }
-      else if (to.alive && (origin || dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to)))) { this.hits.push({ by, from, to, dmg, kind }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
+      if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind, passing });
+      else if (kind === 'sweep') for (const q of foes(to.alive ? to : spot, CFG.sweepRadius)) { this.hits.push({ by, from, to: q, dmg, kind, passing }); if (!BUILT.has(q.role) && q.role !== 'troll') { const d = dist(q, by) || 1; const p = this.hoods ? CFG.sweepPush : CFG.siege.fray.sweep; q.push = { x: ((q.x - by.x) / d) * p, z: ((q.z - by.z) / d) * p }; } }
+      else if (to.alive && (origin || dist(by, to) < this.reach(by, to) + Math.max(1.6, this.bulk(to)))) { this.hits.push({ by, from, to, dmg, kind, passing }); if (kind === 'charge' && !BUILT.has(to.role) && to.role !== 'spear' && to.role !== 'ram' && to.role !== 'troll') { const d = dist(to, by) || 1, p = CFG.siege.charge.push; to.push = { x: ((to.x - by.x) / d) * p, z: ((to.z - by.z) / d) * p }; } }
     }
   }
   /** How far apart these two stand. */
@@ -624,16 +636,74 @@ export class Sim {
   /** Figures keep a little distance, so that a group never melts into one. */
   protected spread() {
     const us = this.units.filter((u) => u.alive && u.mode !== 'work' && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u)), n = us.length;
+    if (!this.hoods && n >= 160) return this.spreadCrowd(us);
     // Nearly every pair is far apart, so positions lie side by side in plain arrays and most pairs cost one comparison.
     if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const ex = xs[i] - xs[j]; if (ex >= HORSES || ex <= -HORSES) continue; const ez = zs[i] - zs[j]; if (ez >= HORSES || ez <= -HORSES) continue;
       const d = Math.sqrt(ex * ex + ez * ez);
       if (d >= HORSES) continue;
-      const a = us[i], b = us[j], wide = this.room(a, b); if (d >= wide) continue;
-      const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1), ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang), dz = Math.sin(ang);
-      const p = this.shove(a, b, -dx, -dz, k), q = this.shove(b, a, dx, dz, k);
-      if (a.role !== 'tower' && !this.shut(a, p)) { xs[i] = a.x = p.x; zs[i] = a.z = p.z; } if (b.role !== 'tower' && !this.shut(b, q)) { xs[j] = b.x = q.x; zs[j] = b.z = q.z; }
+      const a = us[i], b = us[j];
+      if (!this.separate(a, b, d)) continue;
+      xs[i] = a.x; zs[i] = a.z; xs[j] = b.x; zs[j] = b.z;
+    }
+  }
+
+  private separate(a: Unit, b: Unit, d: number) {
+    const wide = this.room(a, b);
+    if (d >= wide) return false;
+    const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1);
+    const ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang), dz = Math.sin(ang);
+    const p = this.shove(a, b, -dx, -dz, k), q = this.shove(b, a, dx, dz, k);
+    if (a.role !== 'tower' && !this.shut(a, p)) { a.x = p.x; a.z = p.z; }
+    if (b.role !== 'tower' && !this.shut(b, q)) { b.x = q.x; b.z = q.z; }
+    return true;
+  }
+
+  // Scratch space only. The index is rebuilt every tick and never saved.
+  #bands = new Uint32Array(0);
+  /** One bit per unit in each axis band. A band includes its two neighbours,
+   * so intersecting X and Z gives every possible contact. Visit bits in the
+   * same order as the simple loop: each shove affects the following pairs. */
+  private spreadCrowd(us: Unit[]) {
+    const words = Math.ceil(us.length / 32), width = Math.ceil(HORSES);
+    const radius = Math.ceil(Math.max(W, H) / (2 * width)), axis = (2 * radius + 3) * words;
+    if (this.#bands.length < 2 * axis) this.#bands = new Uint32Array(2 * axis);
+    const bands = this.#bands;
+    bands.fill(0, 0, 2 * axis);
+    const band = (x: number) => (Math.max(-radius, Math.min(radius, Math.floor(x / width))) + radius + 1) * words;
+    const toggle = (slot: number, bit: number) => {
+      bands[slot - words] ^= bit;
+      bands[slot] ^= bit;
+      bands[slot + words] ^= bit;
+    };
+    for (let i = 0; i < us.length; i++) {
+      const word = i >>> 5, bit = 1 << (i & 31);
+      toggle(band(us[i].x) + word, bit);
+      toggle(axis + band(us[i].z) + word, bit);
+    }
+    for (let i = 0; i < us.length; i++) {
+      const a = us[i];
+      let x = band(a.x), z = axis + band(a.z);
+      for (let word = (i + 1) >>> 5; word < words; word++) {
+        let mask = word === (i >>> 5) ? -1 << ((i + 1) & 31) : -1;
+        while (true) {
+          const candidates = bands[x + word] & bands[z + word] & mask;
+          if (!candidates) break;
+          const bit = candidates & -candidates;
+          mask = ~(bit | (bit - 1)); // only indices above this one, even if a changes band
+          const b = us[word * 32 + 31 - Math.clz32(bit)];
+          const d = dist(a, b);
+          if (d >= HORSES) continue;
+          const bx = band(b.x), bz = axis + band(b.z);
+          if (!this.separate(a, b, d)) continue;
+          // Only b can be a candidate again. Re-read a's query position too.
+          x = band(a.x); z = axis + band(a.z);
+          const nx = band(b.x), nz = axis + band(b.z);
+          if (bx !== nx) { toggle(bx + word, bit); toggle(nx + word, bit); }
+          if (bz !== nz) { toggle(bz + word, bit); toggle(nz + word, bit); }
+        }
+      }
     }
   }
   private xs = new Float64Array(256); private zs = new Float64Array(256);
@@ -702,7 +772,7 @@ export class Sim {
       const t = h.to; if (!t.alive) continue;
       const n = h.dmg * this.scale(h) * (this.shielded(t) ? CFG.shield : 1) * (h.by && isPerson(h.by.role) ? CFG.handicap[this.levels[h.by.side]].deal : 1) * (isPerson(t.role) ? CFG.handicap[this.levels[t.side]].take : 1); t.hurt = this.time;
       // hurt also tracks the attacker for visibility. Only the recipient loses pace.
-      if (!this.hoods && n > 0 && isFighter(t.role)) t.struckAt = this.n;
+      if (!this.hoods && !h.passing && n > 0 && isFighter(t.role)) t.struckAt = this.n;
       for (const u of [h.by, t]) if (u && isPerson(u.role)) { u.masked = false; u.unseen = 0; u.hurt = this.time; }
       for (const [q, m] of this.parry(t, n)) {
         q.hp -= m; q.hurt = this.time;
