@@ -60,6 +60,21 @@ export function buildCrags(): THREE.Group {
       if (above - below < (much > 0.45 ? 1.2 : 3) && luck > (much > 0.45 ? 0.45 : 0.93)) { const tree = luck > 0.80, s = tree ? 0.28 + r() * 0.2 : 0.35 + r() * 0.4; if (!free(p.x, here, p.z, tree ? 3 : 1.6)) continue; o.position.set(p.x, here - 0.08, p.z); o.rotation.set(0, r() * 6.28, 0); o.scale.setScalar(s); const b = biomeAt(p); if (!tree) add(4, p.x, p.z); else if (b !== 'desert' && MAP !== 'wells') add(`t${b === 'snow' ? 13 : 2}`, p.x, p.z); }
     } else if (m < 1.2 && luck > (much > 0.3 ? 0.75 : 0.97) && g > 0.7 && g < 1.7) { const s = 0.35 + r() * r() * 1.1; if (!free(p.x, here, p.z, s * 3)) continue; o.position.set(p.x, here - s * 0.16, p.z); o.rotation.set(0, r() * 6.28, 0); o.scale.setScalar(s); add(4 + Math.floor(r() * 2), p.x, p.z); }
   }
+  if (MAP === 'eagles') {
+    // Trail cairns on the skyline. Batch them with the talus and firs of the same chunk.
+    for (const k of [-1, 1]) for (const [a,b] of [[-53,24],[-60,-20]]) {
+      const x=a*k, z=b*k;
+      let y=height(x,z)-.32;
+      for(let i=0; i<(b>0?5:3); i++){
+        const w=1.36-.21*i;
+        o.position.set(x+.17*Math.sin(i),y,z);
+        o.rotation.set(0,i*1.72,0);
+        o.scale.set(w,.54*w,w*.84);
+        add(4,x,z);
+        y+=w*.55;
+      }
+    }
+  }
   const stone = blockMat(), leaf = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 0.014 }), shapes = Array.from({ length: BLOCKS }, (_, k) => blockGeo(k));
   for (const [key, list] of put) { const kind = key.split(',')[0], tree = kind[0] === 't', mesh = new THREE.InstancedMesh(tree ? treeModels(true)[+kind.slice(1)] : shapes[+kind], tree ? leaf : stone, list.length); list.forEach((q, i) => mesh.setMatrixAt(i, q)); mesh.castShadow = mesh.receiveShadow = true; boundScenery(mesh); group.add(mesh); }
   return group;

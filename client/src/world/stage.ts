@@ -33,6 +33,7 @@ import { Outposts } from './outposts.ts';
 import { NightSources } from './night.ts';
 import { landscape, nightfall, setLandscape } from './turf.ts';
 import { buildCrags } from './crags.ts';
+import { cascade } from './cascade.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
@@ -102,6 +103,12 @@ export class Stage {
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
+    if(MAP==='eagles'){
+      const falls=cascade(), twin=falls.clone();
+      falls.position.x=-136;falls.rotation.y=Math.PI/4;
+      twin.position.x=136;twin.rotation.y=-3*Math.PI/4;
+      s.add(falls,twin);
+    }
     const terrain = buildTerrain(); terrain.matrixAutoUpdate = false; this.sea = new Sea(); const details = buildDetails(); s.add(terrain, this.sea.group, details.group, this.moths.mesh); const b = buildBuildings(); this.stands = this.stores = null; if (OPEN) { this.stands = new Stands(b); this.stores = new Stores(); s.add(this.stands.group, this.stores.group); const forts = civicForts(); this.forts = forts.tiers; s.add(forts.group); } else { const forts = buildForts(); this.forts = forts.tiers; s.add(forts.group); }
     this.wonders = new Wonders(b.glows); this.dogs = new Dogs(); this.life = new Life(details.yards); s.add(this.wonders.group); const n = buildNature(b.glows, details.footprints), vill = buildVillages(); n.group.matrixAutoUpdate = n.lush.matrixAutoUpdate = false; /* After the flowers: animals keep out of the tall ones. */ this.fauna = new Fauna(GROVES); this.fauna.settle(NESTS); this.woods = n.woods; this.birds = new Birds(n.woods); this.birds.show(); this.breeze = new Breeze(); s.add(this.breeze.mesh); this.lush = n.lush; this.cloth = vill.cloth; s.add(b.group, n.group, vill.group, buildCrags()); still(terrain); still(n.group);
     // In the valley a small fire burns next to every castle, off the road and clear of the trees.
@@ -246,7 +253,16 @@ export class Stage {
     const far = Math.min(1, (c.d - 20) / 110);
     let pitch = 0.6 + 0.3 * far, yaw = c.yaw; const x = c.x, z = c.z;
     if (this.orbit !== null) { yaw = Math.sin(this.orbit) * 0.45; pitch = 0.42; }
-    this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * c.d, 1 + Math.sin(pitch) * c.d, z + Math.cos(yaw) * Math.cos(pitch) * c.d); this.camera.lookAt(x, 1, z); this.camera.updateMatrixWorld();
+    const floor=MAP==='eagles' ? 1+Math.max(0,standY(x,z))*Math.min(1,120/c.d) : 1;
+    if(MAP==='eagles'){
+      // A ridge between the target and the camera must never swallow the near plane.
+      for(let i=1;i<=12;i++){
+        const d=c.d*i/12, run=Math.cos(pitch)*d;
+        const y=standY(x+Math.sin(yaw)*run,z+Math.cos(yaw)*run);
+        pitch=Math.max(pitch,Math.min(1.43,Math.atan2(y-floor+Math.min(4,d*.45),run)));
+      }
+    }
+    this.camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * c.d, floor + Math.sin(pitch) * c.d, z + Math.cos(yaw) * Math.cos(pitch) * c.d); this.camera.lookAt(x, floor, z); this.camera.updateMatrixWorld();
     return { x, z };
   }
 

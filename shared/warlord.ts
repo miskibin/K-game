@@ -124,7 +124,7 @@ export class Warlord {
     this.plan = buildingPlan(castleStyle(side,teams.length,seed), lord, teams.length);
   }
   private map: MapId;
-  private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
+  private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = this.map === 'eagles' ? a : c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   /** Everybody was in one team from the start: a match to build in peace, so nobody ends the pact. */
   private pals = true;

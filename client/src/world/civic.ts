@@ -1,3 +1,4 @@
+import { height } from './terrain.ts';
 import { keepSpire } from './roofs.ts';
 import type { FieldStyle } from './fields.ts';
 import * as THREE from 'three';
@@ -418,7 +419,7 @@ export function civicForts() {
   const tiers = CASTLES.map((p, side) => {
     const root = new THREE.Group(),
       team = ROOF[side];
-    root.position.set(p.x, 0, p.z);
+    root.position.set(p.x, height(p.x,p.z), p.z);
     root.rotation.y = p.rot;
     root.scale.setScalar(CASTLE_SCALE);
     group.add(root);

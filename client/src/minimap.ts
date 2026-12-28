@@ -1,4 +1,4 @@
-import { OPEN, ISLE, ORES, ROCKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
+import { MAP, mound, crag, OPEN, ISLE, ORES, ROCKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
 
 import { WORN } from './world/geo.ts';
 import { LAND } from './world/theme.ts';
@@ -20,6 +20,16 @@ function drawOpen(x: Pen, X: (v: number) => number, Z: (v: number) => number, k:
   const c = x.canvas, S = 4, tone = new Map<string, string>();
   const calm = (hex: string) => { let t = tone.get(hex); if (!t) { const n = parseInt(hex.slice(1), 16), mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * 0.5 + [158, 158, 122][i] * 0.5)); tone.set(hex, (t = `rgb(${mix})`)); } return t; };
   for (let j = 0; j < H / S; j++) for (let i = 0; i < W / S; i++) { x.fillStyle = calm(LAND[biomeAt({ x: (i + 0.5) * S - W / 2, z: (j + 0.5) * S - H / 2 })].ground); x.fillRect(i * S * k, j * S * k, S * k + 1, S * k + 1); }
+  if(MAP==='eagles'){
+    for(let z=-H/2;z<H/2;z+=2)for(let a=-W/2;a<W/2;a+=2){
+      const p={x:a+1,z:z+1},h=mound(p);
+      if(h<.2)continue;
+      x.fillStyle=crag(p)?'#544d45':'rgba(248,225,164,'+Math.min(.4,h/65)+')';
+      x.fillRect(X(a),Z(z),2*k+1,2*k+1);
+    }
+    x.strokeStyle='#e3cb96'; x.lineWidth=Math.max(1,3*k);
+    for(const road of ROADS){x.beginPath();for(const p of road)x.lineTo(X(p.x),Z(p.z));x.stroke();}
+  }
   x.fillStyle = '#4e6f48'; for (const f of FORESTS) for (const [a, b, r] of [[0, -0.35, 0.62], [-0.5, 0.3, 0.58], [0.5, 0.3, 0.58]]) { x.beginPath(); x.arc(X(f.x + a * f.r), Z(f.z + b * f.r), r * f.r * k, 0, 7); x.fill(); }
   x.fillStyle = '#d9bd62'; for (const q of FIELDS) { x.save(); x.translate(X(q.x), Z(q.z)); x.rotate(-q.rot); x.fillRect((-q.w / 2) * k, (-q.d / 2) * k, q.w * k, q.d * k); x.restore(); }
   water(x, k);
