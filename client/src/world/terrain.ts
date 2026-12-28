@@ -111,7 +111,8 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           float ridge = clamp(dot(paint - loose, LUM), -0.17, 0.17);
           bump = (surface.ba * 255.0 - 128.0) / 2048.0 + offset * ridge * 0.69;
           baked = true;
-          paint = mix(paint, loose, 0.74);
+          // Keep the broad brush strokes on grass without smearing stones and road edges.
+          paint = mix(paint, loose, mix(0.12, 0.74, green3));
           // Break up the edge of a drift into snow, slush and exposed earth.
           ice = uHasSnow ? smoothstep(0.15, 0.65, paint.b) : 0.0;
           float driftEdge = ice * (1.0 - ice) * 4.0;
@@ -125,7 +126,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           vec3 grass = mix(vec3(0.49, 0.64, 0.41), vec3(1.25, 1.19, 0.51), warmth);
           grass *= max(vec3(0.16), 1.0 + mot * 0.68 + straw * vec3(1.18, 0.90, 0.52));
           paint *= mix(vec3(1.0), grass, green3 * sun);
-          paint *= 1.0 + (mot * 0.48 + erosion * 0.23 + fleck * 0.21) * (1.0 - green3) * (1.0 - ice * 0.69);
+          paint *= 1.0 + (mot * 0.29 + erosion * 0.14 + fleck * 0.13) * (1.0 - green3) * (1.0 - ice * 0.69);
         } else {
           mot = patchNoise * 0.5 + grain * 0.3 * close3 + gn(vW.xz * vec2(11.0, 7.0)) * 0.2 * fine3 - 0.25 - 0.15 * close3 - 0.1 * fine3;
           paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
