@@ -191,6 +191,7 @@ export class Sim {
     if (o.t === 'upgrade') return this.upgrade(side, o.id);
     if (o.t === 'fort') return this.strengthen(side);
     if (o.t === 'develop' || o.t === 'policy' || o.t === 'trade' || o.t === 'standing' || o.t === 'production' || o.t === 'raze' || o.t === 'man' || o.t === 'propose' || o.t === 'offer' || o.t === 'pact' || o.t === 'answer' || o.t === 'betray' || o.t === 'choose') return;
+    if (!("ids" in o)) return;
     const us = this.mine(side, o.ids);
     if (!us.length) return;
     if (o.t === 'attack') {
@@ -623,7 +624,7 @@ export class Sim {
       if (origin && (!to.alive || this.friend(by.side, to.side) || !this.visibleTo(by.side, to))) continue;
       const from = origin ?? { x: by.x, z: by.z };
       const dmg = (passing ? CFG.siege.fray.passing : 1) * (by.role === 'tower' ? T.dmg[by.level] : CFG.dmg[by.role]) *
-        (kind === 'stab' ? CFG.stab : 1) * (by.kills >= CFG.vetKills ? CFG.vetDmg : 1) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1);
+        (kind === 'stab' ? CFG.stab : 1) * this.experience(by) * (this.blessed(by.side, 'might') ? CFG.boon.dmg : 1);
       const foes = (p: P, r: number) => this.units.filter((q) => q.alive && !this.friend(q.side, by.side) && dist(q, p) < r + Math.max(0, this.bulk(q) - 0.2) && q.role !== 'trap');
       if (kind === 'magic') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z) }); else if (kind === 'bomb') this.show(spot, { e: 'blast', x: round(spot.x), z: round(spot.z), small: true });
       if (kind === 'magic' || kind === 'bomb') for (const q of foes(spot, kind === 'bomb' ? CFG.siege.bomb.radius : CFG.fireRadius)) this.hits.push({ by, from, to: q, dmg, kind, passing });
@@ -768,6 +769,8 @@ export class Sim {
   protected minds(_u: Unit, _by: Unit) { return true; }
   protected observesLoss(side: Side, u: Unit) { return this.sees(side, u); }
   protected damaged(_h: Hit) {}
+  protected experience(by: Unit): number { return by.kills >= CFG.vetKills ? CFG.vetDmg : 1; }
+  protected worthy(_by:Unit,_victim:Unit) { return true; }
   protected resolve() {
     const dead = new Map<Unit, Hit>();
     for (const h of this.hits) {
@@ -793,7 +796,7 @@ export class Sim {
     const lost: Side[] = [];
     for (const [t, h] of dead) {
       const by = h.by; if (t.role === 'king') { t.hp = 0; lost.push(t.side); continue; }
-      if (by && by.side !== WILD && isPerson(by.role) && !BUILT.has(t.role) && ++by.kills === CFG.vetKills) { by.hp = Math.min(maxHp(by), by.hp + maxHp(by) * 0.4); this.emit(by.side, { e: 'vet', x: round(by.x), z: round(by.z), role: by.role }); }
+      if (by && by.side !== WILD && isPerson(by.role) && !BUILT.has(t.role) && this.worthy(by,t) && ++by.kills === CFG.vetKills) { by.hp = Math.min(maxHp(by), by.hp + maxHp(by) * 0.4); this.emit(by.side, { e: 'vet', x: round(by.x), z: round(by.z), role: by.role }); }
       if (by && t.load && by.alive && by.side !== WILD) this.pay(by.side, t.load, t.amount, by, true);
       for (const s of this.sides) if (s === t.side || this.observesLoss(s, t)) this.emit(s, { e: 'slain', x: round(t.x), z: round(t.z), mine: s === t.side, role: t.role, side: t.side });
       const won = by ? by.side : h.side ?? (this.sides.length === 2 && t.side !== WILD ? this.foesOf(t.side)[0] : undefined); if (isPerson(t.role) && won !== undefined && won !== WILD) this.log.kills[won]++; this.kill(t); if (BUILT.has(t.role)) this.toppled(t, by); if (t.side === WILD) this.tamed(t, by);
@@ -892,7 +895,7 @@ export class Sim {
     if (this.over) return; useMap(this.map); this.book();
     this.over = {
       winner, teams: [...this.sworn], reason, time: this.time, ...this.log,
-      units: [...this.fallen, ...this.units].filter((u) => isPerson(u.role) && u.folk < 0).sort((a, b) => a.id - b.id).map((u) => ({ side: u.side, role: u.role, lostAt: u.lostAt })),
+      units: [...this.fallen, ...this.units].filter((u) => isPerson(u.role) && u.folk < 0).sort((a, b) => a.id - b.id).map((u) => ({ side: u.side, role: u.role, lostAt: u.lostAt, ...(!this.hoods && isFighter(u.role) && u.kills ? {victories:u.kills} : {}) })),
       earned: this.earned.map(Math.round),
     };
   }
@@ -909,7 +912,7 @@ export class Sim {
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
   view(side: Side): Snapshot {
     useMap(this.map); const rivals = this.foesOf(side).filter((s) => !this.gone[s]), told = (u: Unit) => rivals.some((s) => this.names[s].has(u) && this.knows(s, u)), units: MyUnit[] = this.alive(side).map((u) => ({
-      id: u.id, role: u.role, ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
+      id: u.id, role: u.role, ...(!this.hoods && isFighter(u.role) ? {victories:u.kills} : {}), ...(u.kit ? {kit:u.kit} : {}), x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), masked: !told(u), guard: u.guard, shield: this.shielded(u), vet: u.kills >= CFG.vetKills,
       ...(u.facing !== undefined ? { facing: u.facing } : {}),
       ...(u.stance ? { stance: u.stance } : {}),
       crown: Math.ceil(u.crown), hidden: this.hidden(u), outside: round(u.outside), seen: this.spotted(u), site: u.site, load: u.load,

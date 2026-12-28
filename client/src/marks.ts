@@ -2,7 +2,7 @@ import type { Role } from '../../shared/types.ts';
 import { CORNER } from './world/geo.ts';
 
 /** A dot or a health bar above somebody's head. `side` is a kingdom, or -1 for beasts. */
-export interface Mark { x: number; y: number; side: number; role: Role | 'unknown'; hp: number | null; /** No dot, only the bar. */ bare?: boolean; faint?: boolean; sel?: boolean; warn?: boolean; shield?: boolean; vet?: boolean; /** Sheltered by a templar, shown while the pointer asks for it. */ ward?: boolean }
+export interface Mark { x: number; y: number; side: number; role: Role | 'unknown'; hp: number | null; /** No dot, only the bar. */ bare?: boolean; faint?: boolean; sel?: boolean; warn?: boolean; shield?: boolean; vet?: boolean; rank?:number; /** Sheltered by a templar, shown while the pointer asks for it. */ ward?: boolean }
 /** What a blow has cost. `k` runs from 0 to 1 while it fades. */
 export interface Loss { x: number; y: number; n: number; k: number; own: boolean; big: boolean }
 
@@ -38,7 +38,7 @@ export class Marks {
         c.fillStyle = hp < 0.35 && m.side >= 0 && m.faint ? '#ffb03a' : tone; c.fillRect(x, y, Math.max(1, wide * Math.min(1, hp)), high);
       }
       if (m.ward) this.crest(m.x, m.y - (m.vet ? 38 : 22));
-      if (m.vet) this.text('★', m.x, m.y - 20, 14, KING, 1);
+      if (m.vet || (m.sel && m.rank)) this.text(m.rank===3?'★★★':m.rank===2?'★★':'★', m.x, m.y - 20, 13, KING, 1);
     }
     for (const q of losses) this.text(String(q.n), q.x, q.y, q.big ? 17 : 13, q.own ? '#ff9a94' : q.big ? '#ffd98a' : '#f4ecdc', q.k < 0.6 ? 0.92 : (0.92 * (1 - q.k)) / 0.4);
   }

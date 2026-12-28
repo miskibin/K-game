@@ -98,6 +98,7 @@ export class Rider {
     for (let k = 0; k < 2; k++) { const o = wildPart(wildGeo(`hr${n}`, () => reinGeo(skin)), this.trunk); o.userData.small = true; o.rotation.order = 'YXZ'; this.reins.push(o); }
     this.seat = wildPart(wildGeo('hs', seatGeo), this.trunk); this.man = new Figure(side, skin); this.man.role = 'rider'; this.man.own = true; this.man.masked = false; this.man.root.position.set(0, 1.64, -0.1); this.trunk.add(this.man.root);
   }
+  protected draught() { this.horse.position.z=1.35; }
   show() { crowd.people.add(this); }
   hide() { crowd.people.delete(this); }
   strike(kind: Blow, wind: number) { this.man.strike(kind, wind); if (kind === 'charge') this.surge = 1; else if (Math.random() < 0.3) this.rear = 1; }

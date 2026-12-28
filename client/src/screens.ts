@@ -1,3 +1,5 @@
+import { houses } from './kingdoms.ts';
+import { CFG } from '../../shared/config.ts';
 import { Dressing } from './world/dressing.ts';
 import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Realm, Reckon, ServerMsg, Side, Summary } from '../../shared/types.ts';
 import { readSaves, type Save } from './saves.ts';
@@ -215,13 +217,31 @@ export class Screens {
         el('div', { class: 'stats' }, stat(tr('dobra'), s.earned[q], top((k) => s.earned[k])), stat(tr('pokonani'), s.kills[q], top((k) => s.kills[k])), stat(tr('wioski'), count(q), top(count))),
         el('div', { class: 'ulist' }, ...kinds.map((k) => { const of = mine.filter((u) => u.role === k), n = of.filter((u) => u.lostAt === null).length; return el('span', { class: n ? '' : 'none', title: tr('{role}: zostało {n} z {all}', { role: T.ROLE[k], n, all: of.length }) }, el('i', { html: ICON[k] }), el('b', {}, String(n)), `/${of.length}`); })));
     };
+    const colour=(q:Side)=>'--realm:'+uiOf(q);
+    const metric=(label:string, value:(q:Side)=>number)=>{
+      const values=list.map(value), max=Math.max(1,...values);
+      return el('tr',{},el('th',{scope:'row'},label),...list.map((q,i)=>el('td',{style:colour(q)},
+        values[i].toLocaleString(LANG),el('div',{},el('span',{style:'width:'+values[i]*100/max+'%'})))));
+    };
+    const report=el('div',{class:'score'},el('table',{},
+      el('thead',{},el('tr',{},el('th',{},tr('Królestwa')),...list.map(q=>{
+        const k=s.kingdoms?.[q];
+        return el('th',{scope:'col',style:colour(q)},el('strong',{},s.teams[q]===s.winner?'♛ ':'',name(q)),
+          el('small',{},[q===side?tr('Ty'):'',k?houses[k].name:''].filter(Boolean).join(' · ')));
+      }))),
+      el('tbody',{},metric(tr('Pokonani'),q=>s.kills[q]),metric(tr('Straty'),q=>s.units.filter(u=>u.side===q && u.lostAt!==null).length),
+        s.kingdoms && metric(tr('Weterani i elita'),q=>s.units.filter(u=>u.side===q && (u.victories??0)>=CFG.vetKills).length),
+        metric(tr('Zdobyte wioski'),count),s.spoils && metric(tr('Przejęte obozy'),q=>s.spoils![q]),
+        s.paved && metric(tr('Bruk (m)'),q=>s.paved![q]),metric(tr('Zebrane dobra'),q=>s.earned[q]))));
     const goods = ledger(s, all.map(name), list); goods.hidden = true; let front: HTMLElement;
-    const page = (n: number) => { front.hidden = n === 1; goods.hidden = n === 0; [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === n)); }, tabs = el('div', { class: 'pages' }, el('button', { type: 'button', class: 'on', onclick: () => page(0) }, tr('Królestwa')), el('button', { type: 'button', onclick: () => page(1) }, tr('Surowce')));
+    const page = (n: number) => { report.hidden=n!==0; front.hidden = n !== 1; goods.hidden = n !== 2; [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === n)); }, tabs = el('div', { class: 'pages' }, el('button', { type: 'button', class: 'on', onclick: () => page(0) }, tr('Wyniki')), el('button', { type: 'button', onclick: () => page(1) }, tr('Przebieg bitwy')), el('button', { type: 'button', onclick: () => page(2) }, tr('Surowce')));
     this.show('end', 'mid', el('div', { class: `panel sheet wide end ${s.winner === null ? '' : won ? 'won' : 'lost'}` }, el('h2', {}, s.winner === null ? tr('Remis') : won ? tr('Zwycięstwo') : tr('Porażka')), el('p', { class: 'lead' }, `${T.REASON[s.reason][won || s.winner === null ? 0 : 1]} ${tr('Partia trwała {time}.', { time: T.time(s.time) })}`),
-      tabs, front = el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, el('h3', {}, tr('Królestwa')), ...list.map(team))), goods,
+      tabs, report, front = el('div', { class: 'cols' }, el('div', {}, el('h3', {}, tr('Trasy władców')), c), el('div', { class: 'side' }, el('h3', {}, tr('Królestwa')), ...list.map(team))), goods,
       trek ? this.verdict(trek, won) : el('div', { class: 'row' }, btn(tr('Wróć do menu'), () => this.a.quit()), btn(tr('Zmień graczy'), () => { this.open = ''; this.a.table(); }), btn(tr('Rewanż'), () => { this.a.ready(true); }, 'main', { id: 'again' }), bot ? null : el('span', { class: 'hint', id: 'again-hint' }, tr('Po rewanżu zmieniają się miejsca na mapie.')))));
+    page(0);
     const x = c.getContext('2d')!, n = Math.max(...s.paths.map((p) => p.length)), col = [0, 1, 2, 3].map(uiOf), t0 = performance.now(), len = Math.min(14000, 5000 + n * 14);
     const draw = () => {
+      if(front.hidden){ this.replay=requestAnimationFrame(draw); return; }
       const k = Math.min(1, ((performance.now() - t0) % (len + 3500)) / len), at = k * (n - 1), time = at * 2; x.drawImage(bg, 0, 0);
       HAMLETS.forEach((h, i) => { const o = s.captures.filter((q) => q.hamlet === i && q.time <= time).pop(); x.fillStyle = o ? col[o.side] : '#e8dfd0'; x.strokeStyle = '#17142a'; x.lineWidth = 3; x.beginPath(); x.arc(X(h.x), Z(h.z), 10, 0, 7); x.fill(); x.stroke(); });
       s.paths.forEach((p, q) => { const m = Math.min(p.length - 1, Math.floor(at)); if (m < 0) return; x.strokeStyle = col[q]; x.lineWidth = 3.5; x.globalAlpha = 0.85; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i <= m; i++) x.lineTo(X(p[i].x), Z(p[i].z)); x.stroke(); x.globalAlpha = 1; x.fillStyle = '#ffd15c'; x.strokeStyle = col[q]; x.lineWidth = 4; x.beginPath(); x.arc(X(p[m].x), Z(p[m].z), 9, 0, 7); x.fill(); x.stroke(); });

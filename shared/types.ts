@@ -72,7 +72,13 @@ export interface Council { tax: Rate; ration: Rate; mood: number; target: number
 export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', 'post'] as const;
 export type VillageWork = typeof VILLAGE_WORKS[number];
 export interface Improvement { kind: VillageWork; left: number }
+export type Kingdom = 'march' | 'forge' | 'grove';
+export interface Road extends P { bx:number; bz:number; paved:boolean }
+export interface Camp extends P { taken?:true; progress?:number }
 export type Order =
+  | { t:'charter'; kind:Kingdom }
+  | ({ t:'road' } & P & { bx:number; bz:number })
+  | { t:'pave' | 'unroad'; index:number; x:number; z:number; bx:number; bz:number }
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }
   | { t: 'standing'; good: Commodity; buy: number; sell: number | null }
@@ -121,7 +127,7 @@ export type Order =
 export interface MyUnit extends P {
   facing?: number;
   kit?: Equipment;
-  id: number; role: Role; mode: Mode; hp: number; masked: boolean; guard: boolean; shield: boolean; vet: boolean;
+  id: number; role: Role; mode: Mode; hp: number; masked: boolean; guard: boolean; shield: boolean; vet: boolean; victories?: number;
   crown: number; hidden: boolean; outside: number; seen: boolean; site: number | null; load: Goods | null;
   /** Where this unit is heading, or whom it fights. */
   aim: { x: number; z: number; foe: boolean } | null;
@@ -190,7 +196,7 @@ export type GameEvent =
   | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
-export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }
+export interface Folk extends P { wagon?: true; id: number; mode: Mode; hp: number; load: Goods | null }
 export interface HamletView { works?: Improvement[]; owner: Side | null; flag: { side: Side; k: number; paused: boolean } | null; visible: boolean }
 
 export interface SitePlan extends P {
@@ -213,6 +219,9 @@ export interface Snapshot {
   castle: number; castles: (number | null)[]; limit: number;
   /** By side: whose king has fallen. */
   out: boolean[];
+  kingdom?: Kingdom;
+  roads?: Road[];
+  camps?: Camp[];
   hamlets: HamletView[];
   /** Forests in sight only: [index, trees felled]. */
   forests: [number, number][];
@@ -239,7 +248,10 @@ export type EndReason = 'king' | 'zone' | 'hamlets' | 'goods' | 'draw' | 'left' 
 export interface Summary {
   /** The team that won, and the team of every side. */
   winner: number | null; teams: number[]; reason: EndReason; time: number;
-  units: { side: Side; role: Role; lostAt: number | null }[];
+  units: { side: Side; role: Role; lostAt: number | null; victories?:number }[];
+  kingdoms?: (Kingdom|null)[];
+  spoils?: number[];
+  paved?: number[];
   paths: P[][];
   crowns: { side: Side; time: number; x: number; z: number }[];
   captures: { side: Side; time: number; hamlet: number }[];

@@ -114,53 +114,56 @@ export class Sfx {
     if (name === 'stamp') { const g = on(); this.play(g === 'grass' || g === 'mud' ? g : 'hoof', vol * 0.05, 0.85, 0.08, 0, pan, this.world); } else if (name === 'dig' || name === 'root') this.play('dirt', vol * 0.04, 0.9, 0.12, 0, pan, this.world); else if (name === 'dabble') this.play('pluck', vol * 0.045, 1, 0.1, 0, pan, this.world);
   }
   hood(vol: number) { this.play('hood', vol * 0.2); }
+  private combat(name: Name, volume: number, rate = 1, jitter = 0.05, delay = 0, pan = 0) {
+    this.play(name, volume * 1.5, rate, jitter, delay, pan);
+  }
   /** Share the impact budget between metal and wood. A volley or a sweep can hit many targets on one tick. */
   hit(vol: number, pan = 0, sweep = false) {
     if (vol < 0.05 || !this.free('impact', 0.105)) return;
-    if (sweep) this.play('swing', vol * 0.085, 0.89, 0.08, 0, pan);
+    if (sweep) this.combat('swing', vol * 0.085, 0.89, 0.08, 0, pan);
     const metal = sweep || Math.random() < 0.54;
-    this.play(metal ? 'parry' : 'shield', vol * (metal ? 0.16 : 0.19), sweep ? 0.84 : 1, 0.13, Math.random() * 0.035, pan);
+    this.combat(metal ? 'parry' : 'shield', vol * (metal ? 0.16 : 0.19), sweep ? 0.84 : 1, 0.13, Math.random() * 0.035, pan);
   }
   launch(vol:number, pan:number, seconds:number) {
     if (vol<0.05 || !this.free('launch',0.22)) return;
-    this.play('beam',vol*0.16,0.78,0.06,0,pan);
-    this.play('ram',vol*0.18,1.08,0.04,0.055,pan);
-    this.play('flight',vol*0.13,0.72,0.05,Math.min(seconds*0.3,0.24),pan);
+    this.combat('beam',vol*0.16,0.78,0.06,0,pan);
+    this.combat('ram',vol*0.18,1.08,0.04,0.055,pan);
+    this.combat('flight',vol*0.13,0.72,0.05,Math.min(seconds*0.3,0.24),pan);
   }
   boulder(vol:number, pan:number, stone:boolean) {
     if (vol<0.04 || !this.free('boulder',0.14)) return;
-    this.play('boom',vol*0.17,0.82,0.05,0,pan);
-    this.play(stone?'masonry':'timber',vol*0.28,stone?0.86:0.73,0.07,0.012,pan);
-    this.play(stone?'pick':'beam',vol*0.12,stone?1.22:0.86,0.1,0.13,pan);
-    this.play(stone?'stone':'wood',vol*0.09,0.79,0.08,0.29,pan);
+    this.combat('boom',vol*0.17,0.82,0.05,0,pan);
+    this.combat(stone?'masonry':'timber',vol*0.28,stone?0.86:0.73,0.07,0.012,pan);
+    this.combat(stone?'pick':'beam',vol*0.12,stone?1.22:0.86,0.1,0.13,pan);
+    this.combat(stone?'stone':'wood',vol*0.09,0.79,0.08,0.29,pan);
   }
   invasion() {
     this.play('bell',0.26,0.9,0);
     this.play('hum',0.15,0.9,0,0.16);
   }
-  ram(vol: number, pan: number) { this.play('ram', vol * 0.28, 1, 0.07, 0, pan); }
-  stab(vol: number) { this.play('stab', vol * 0.16); }
-  blast(vol: number) { this.play('boom', vol * 0.27); }
+  ram(vol: number, pan: number) { this.combat('ram', vol * 0.28, 1, 0.07, 0, pan); }
+  stab(vol: number) { this.combat('stab', vol * 0.16); }
+  blast(vol: number) { this.combat('boom', vol * 0.27); }
   shot(vol: number, magic: boolean, pan = 0) {
-    if (magic) this.play('fire', vol * 0.21);
+    if (magic) this.combat('fire', vol * 0.21);
     else {
-      this.play('bow', vol * 0.095, 1, 0.08, 0, pan);
-      this.play('flight', vol * 0.085, 1.24, 0.12, 0, pan);
+      this.combat('bow', vol * 0.095, 1, 0.08, 0, pan);
+      this.combat('flight', vol * 0.085, 1.24, 0.12, 0, pan);
     }
   }
   /** One audible release per volley, independent of the archers' cooldown. */
   /** Birds leave a tree. */
-  flutter(vol: number) { this.play('crows', vol * 0.05, 1.25); }
+  flutter(vol: number) { this.combat('crows', vol * 0.05, 1.25); }
   tower(vol: number, pan: number, fire = false) {
     if (vol < 0.08) return;
-    this.play('tower', vol * (fire ? 0.19 : 0.22), fire ? 0.78 : 1, 0.06, 0, pan);
-    if (fire) this.play('fire', vol * 0.22, 0.92, 0.04, 0.04, pan);
+    this.combat('tower', vol * (fire ? 0.19 : 0.22), fire ? 0.78 : 1, 0.06, 0, pan);
+    if (fire) this.combat('fire', vol * 0.22, 0.92, 0.04, 0.04, pan);
   }
   structure(vol: number, pan: number, stone: boolean) {
     if (vol < 0.06 || !this.free('structure', 0.14)) return;
-    this.play(stone ? 'masonry' : 'timber', vol * 0.19, 1, 0.1, 0, pan);
+    this.combat(stone ? 'masonry' : 'timber', vol * 0.19, 1, 0.1, 0, pan);
   }
-  fall(vol: number) { this.play('heavy', vol * 0.14); }
+  fall(vol: number) { this.combat('heavy', vol * 0.14); }
 
   private field = new Map<typeof FIELD[number], { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>();
   private engaged = false;
@@ -191,7 +194,7 @@ export class Sfx {
     }
     if (!front) this.engaged = false;
     const gain = near * (talk ? 0.52 : 1);
-    this.layer('battle-line', gain * (0.44 + 0.58 * size), pan, this.out);
+    this.layer('battle-line', gain * (0.56 + 0.74 * size), pan, this.out);
     this.layer('battle-crowd', this.voices.on ? gain * 0.46 * size : 0, pan, this.speech);
   }
 

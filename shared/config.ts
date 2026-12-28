@@ -91,6 +91,12 @@ export const CFG = {
 
   /** The stronghold mode, where it differs. */
   siege: {
+    logistics: {
+      section: 6, wood: 2, stone: 3, min: 3, max: 72, range: 120, village: 80, roads: 20, width: 2.4,
+      dirt: 1.18, paved: 1.38, wagon: 1.14, seasoned: 1, elite: 6, skill: [1,1.08,1.18,1.28],
+      industry: 1.15, specialty: 1.1, campDistance: 86, campRadius: 10, party: 2, wait: 8, purse: 30, weapons: 3,
+      roadReserve: 85, pavingReserve: 70, survey: 25, expedition: 7, retry: 100,
+    },
     /** Seconds. Weather rolls independently of the light cycle. */
     daylight: { cycle: 360, transition: 24, night: 24 },
     clearSeconds: [190, 290], badWeatherSeconds: [25, 40],
