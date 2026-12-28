@@ -11,13 +11,16 @@ export const STORES = ['barn','depot','armory'] as const;
 export type Storehouse = typeof STORES[number];
 export const EQUIPMENT = ['bows','shields','armor','gears'] as const;
 export type Equipment = typeof EQUIPMENT[number];
-export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground' | 'dog';
+export const YARD_SECTIONS = ['dogrun', 'dogpond'] as const;
+export type YardSection = typeof YARD_SECTIONS[number];
+export const isYardSection = (kind: string): kind is YardSection => kind === 'dogrun' || kind === 'dogpond';
+export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | 'playground';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'playground';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -181,7 +184,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; missing?: Bag; why: Goods | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { id: number; mode: Mode; hp: number; load: Goods | null }

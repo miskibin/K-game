@@ -113,14 +113,14 @@ const shots = {
 };
 const featured = ['citadel', 'stronghold', 'hussars', 'blossom', 'snowtown'];
 const src = (id) => 'images/' + id + '.webp';
-let lang = 0,
+let lang = 1,
   current = 0,
   chapter = 0,
   filter = 0,
   viewing,
   collection;
 try {
-  lang = Number(localStorage.getItem('language') === 'en');
+  if (localStorage.getItem('one-crown-left.language') === 'pl') lang = 0;
 } catch {}
 const tr = (pair) => pair[lang];
 const label = (id) => shots[id][1 + lang];
@@ -229,7 +229,7 @@ function render() {
 $('#language').onclick = () => {
   lang = 1 - lang;
   try {
-    localStorage.setItem('language', lang ? 'en' : 'pl');
+    localStorage.setItem('one-crown-left.language', lang ? 'en' : 'pl');
   } catch {}
   render();
 };

@@ -83,6 +83,18 @@ const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m 
 const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { const f = new Figure(side); f.role = role; f.own = !!role; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = turn; f.show(); live.push(f); });
 /** Part of the real valley, moved to the middle. */
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
+function dogPark(...sections: ('dogrun' | 'dogpond')[]): [number,number,number] {
+  const plots = (['playground', ...sections] as const).map(kind =>
+    ({kind, x:kind === 'playground' ? 0 : kind === 'dogrun' ? -8 : 8, z:0, rot:0}));
+  for (const {kind,x} of plots) {
+    const p = new Piece(0, kind, x, 0.08, 0, 0);
+    p.joinYard(plots);
+    p.set(0, 1, false);
+    p.litter?.set([4,0]);
+    live.push({ root: p.root, update: dt => { p.update(dt); }, hide: () => p.dispose() });
+  }
+  return [0.8, sections.length ? 38 : 19, 0.75];
+}
 const VIEWS: Record<string, () => [number, number, number]> = {
   ...Object.fromEntries((['barn','depot','armory','bakery','bowyer','armorer','shieldmaker','engineer','brewery','inn','hut','market','cottage','orchard','hopyard','farm'] as const)
     .map(kind => [kind, () => shop(kind, ['barn','depot','armory','market','cottage'].includes(kind) ? 0 : 1, 0)])),
@@ -117,7 +129,10 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   siege: () => { row(['king', 'knight', 'templar', 'thief', 'spear', 'peasant'] as Role[], 2.8, (role, x) => { const f = new Figure(1); f.role = role; f.own = true; f.masked = false; f.mode = 'fight'; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = 1.2; f.show(); let t = 0; live.push(f, { root: f.root, update: (dt) => { if ((t -= dt) < 0) { t = 1.3; f.strike('blade', 0.4, true); } } }); }); return [1.6, 23, 0.12]; },
   dogs: () => { row(['stand', 'sit', 'lie', 'sleep', 'belly', 'dig', 'bark', 'bow', 'sniff', 'sulk', 'shake', 'beg', 'scratch', 'stretch'] as Trick[], 2, (t, x) => { const i = Math.round(x / 2 + 6.5), q = new Dachshund(COATS[i % 4], 1.25, { side: WILD, plain: true, collar: '#4a9a8a' }); q.trick = t; q.root.position.set((i % 7 - 3) * 2.2, 0, i < 7 ? -1.6 : 1.4); q.face(0.8); q.show(); live.push(q); }); return [0.7, 15, 0.3]; },
   pack: () => { row([0, 1, 2, 3, 4, 5, 6], 2.3, (i, x) => { const q = defender(0, i); q.root.position.set(x, 0, 0); q.face(1.1); q.show(); if (i === 1) q.moving = 2; if (i === 2) q.moving = 7; if (i === 3) q.mode = 'fight'; if (i === 4) q.mode = 'work'; if (i === 5) q.surface(); if (i === 6) q.fall = 0; live.push(q); }); return [0.7, 15, 0.25]; },
-  yard: () => { const p = new Piece(0, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([4, 0]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
+  yard: () => dogPark(),
+  course: () => dogPark('dogrun'),
+  pond: () => dogPark('dogpond'),
+  park: () => dogPark('dogrun','dogpond'),
   ward: () => { const p = new Piece(1, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([1, 3]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
   birds: () => { row([0, 1, 2, 0, 1, 2], 1.1, (k, x) => { const q = new Bird(k, 3), i = Math.round(x / 1.1 + 2.5); q.root.position.set(x, 1, 0); q.root.rotation.y = 0.7; q.show(); live.push({ root: q.root, update: (dt) => { if (i < 3) q.sit(dt, performance.now() / 1000); else q.fly(dt, i === 5 ? -2 : 2); }, hide: () => q.hide() }); }); return [0.5, 7, 1]; },
   trees: () => { row(treeModels(true), 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },

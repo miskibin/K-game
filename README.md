@@ -7,9 +7,10 @@
 
 <p align="center">
   <a href="https://kaptury.onrender.com/"><strong>Play now</strong></a> ·
-  <a href="#pierwsza-partia">Pierwsza partia</a> ·
-  <a href="#uruchomienie">Run locally</a> ·
-  <a href="#dla-programisty">Development</a>
+  <a href="https://miskibin.github.io/one-crown-left/">Website</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="#development">Development</a> ·
+  <a href="README.pl.md">Polski</a>
 </p>
 
 [![One Crown Left — fortified town and army in the game](docs/images/stronghold.webp)](https://kaptury.onrender.com/)
@@ -30,166 +31,122 @@ Your miller needs grain. Your baker needs flour. Recruiting a knight takes bread
 
 These screenshots include staged scenes rendered in the game on Ultra. [Browse all screenshots](docs/images/).
 
-## Pierwsza partia
+## Your first match
 
-[Zagraj w przeglądarce](https://kaptury.onrender.com/). Po dłuższej przerwie serwer może potrzebować około minuty na start. To switch languages, select **English** in the main menu.
+[Open the game](https://kaptury.onrender.com/). The server may take a minute to wake up. If the menu opens in Polish, select **English**.
 
-1. Wybierz **Szybką potyczkę** z botem albo **Zagraj z kimś** i wyślij znajomym link do pokoju.
-2. Postaw darmowy skład blisko lasu, a spichlerz blisko przyszłych pól. Pierwszą chatę drwala też dostajesz za darmo.
-3. Uruchom produkcję chleba. Zbuduj farmę, młyn i piekarnię. Pod klawiszem **H** sprawdzisz zapasy, racje i podatki.
-4. Zanim wyślesz armię pod obcy zamek, zostaw kogoś przy królu. Gdy zginie, tracisz królestwo.
+1. Choose **Quick skirmish** to face a bot or **Play with someone** to invite friends. Share the room link and pick teams before starting.
+2. Place your free storehouse near the forest and your granary near the fields. Your first woodcutter’s hut is free too.
+3. Build a farm, mill and bakery. Press **H** to check food supplies, taxes and rations. Leave room for cottages as the town grows.
+4. Send archers to the walls and keep a reserve near the king. Losing your ruler costs you your kingdom.
 
-## Poradnik gracza
+## Field guide
 
 <details>
-<summary>Stół, gospodarka i rozbudowa osady</summary>
+<summary>Economy and settlement</summary>
 
-**Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Sojusz zawarty dopiero w trakcie partii nie daje wspólnego zwycięstwa: gdy zostaną sami sprzymierzeńcy, gra toczy się dalej, aż któryś go zerwie. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
+Workers walk between their homes, workshops and stores. A short route from the field to the mill can save more time than hiring another farmer. Capture villages to bring in extra grain and timber.
 
-**Twierdza.** Zaczynasz z samą wieżą na otwartej mapie. Spichlerz i skład stawiasz za darmo tam, gdzie chcesz: im bliżej farm i chat drwali, tym krótsza droga robotników. Pierwsza chata drwala też jest darmowa, tak samo każda, którą stawiasz, gdy nie masz żadnej. Skład jest dwa razy większy i ma wejścia z dwóch stron. Dach znika, gdy coś w nich leży, więc widać zapasy. Ludzie sami przychodzą do zamku i sami znajdują pracę w chatach drwali, na farmach, w kamieniołomie, kopalni, młynie, piekarni i kuźni. Zboże z farm młyn miele na mąkę, a piekarnia piecze z niej chleb, za który najmujesz żołnierzy. Kopalnia na złożu rudy daje żelazo, a kuźnia robi z niego i z drewna broń dla rycerzy i husarzy. Kamieniołom stoi tylko na jasnych skałach, a kopalnia tylko na rudzie. Małe złoże rudy leży przy każdym zamku, bogate między zamkami. Husarz z rozpędu rozbija łuczników, a tani włócznik zatrzymuje konnych. Na widocznej siatce stawiasz też mury, bramy, baszty, koszary i chaty, zajmujesz wioski, których mieszkańcy noszą Ci zboże i drewno, a mury rywala kruszysz taranem. Pod klawiszem V czeka dyplomacja: wymiana surowców, sojusze i, jeśli ktoś musi, zdrada. Co kilka minut doradca przychodzi z pytaniem, na które żadna odpowiedź nie jest całkiem dobra. Domy, jaskinie bestii i budynki można zburzyć. Partia trwa do śmierci króla. Łuczników wysyłasz na mury prawym przyciskiem, schodów nie potrzeba, a rywal może je rozbić taranem albo katapultą. Przy każdym zamku mieszkają dwa jamniki, które można pogłaskać. Kto postawi plac zabaw (klawisz /), wychowa cztery następne: gdy ktoś uderzy króla, jamniki wyskakują, gryzą napastnika i biorą ciosy na siebie, więc najpierw trzeba pokonać je, a dopiero potem króla.
+Place quarries on light rock and mines on iron deposits. Your smiths need both iron and timber to make weapons. Build an armory when you run out of storage space. Click a workshop to pause or resume production.
 
-**Świat żyje obok Ciebie.** Ptaki zrywają się z drzew, wiatr kładzie zboże, a wieczorem okna zapalają się jedno po drugim. Po bitwie zostają strzały i udeptana trawa, a wieśniacy cieszą się z nowego pana, dopóki nie zmienia się on zbyt często. Kto patrzy uważnie, zobaczy też jamnika z pętem kiełbas albo owcę na dachu.
+High taxes slow immigration. Extra rations, apples and a working inn improve morale. Check housing capacity before raising rations to attract more workers.
 
-**Rozwój osady.** Otwórz zamek klawiszem H albo kliknij jego nazwę pod paskiem surowców. Podatki dają złoto na rozbudowę i żołd, ale przy wysokich podatkach wolniej przybywa ludzi. Obfitsze racje, jabłka w diecie i działająca karczma poprawiają zadowolenie. Strzałka pokazuje, do jakiej wartości zmierza nastrój mieszkańców. Potrzebują też miejsca w chatach i jedzenia.
-
-W zakładce „Osada” możesz od razu założyć sad. Rozbudowa Grodu do Warowni odblokowuje husarię, targowisko i warzenie piwa. Zbuduj chmielnik i browar, zapewnij browarnikowi drewno i zatrudnij karczmarza. Towary kupujesz i sprzedajesz za złoto w zamku od początku gry (zakładka „Handel”), bez czekania. Targowisko handluje samo: ustawiasz, poniżej jakiego zapasu ma kupować i powyżej jakiego sprzedawać. Cytadela pozwala szkolić templariuszy, kupować katapulty i rozbudowywać baszty do ostatniego poziomu.
-
-**Produkcja w Twierdzy.** Kliknij gotowy zakład, żeby wstrzymać albo wznowić produkcję. Jeśli masz kilka takich budynków, przyciski w wierszu „Wszystkie” sterują wszystkimi ukończonymi zakładami tego typu. Nowe budynki ruszają normalnie. Załoga kończy opłaconą partię i odnosi towar, po czym może zmienić zajęcie.
-
-Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest mąka, mogą zacząć od piekarni. Młyn zostawia zboże na wyżywienie mieszkańców. Podczas niedoboru zboża nawet budowa murów zostawia na polu jednego rolnika, o ile jest dostępny. Wstrzymane zakłady czekają na Twój rozkaz wznowienia.
+Each castle starts with two dachshunds. Build a playground to train more defenders. Add an obstacle course or pond on an open side for 30 timber each. Each extension attracts two puppies and cuts 30 seconds from recovery time in peacetime.
 
 </details>
 
 <details>
-<summary>Dowodzenie, szyki i fortyfikacje</summary>
+<summary>Orders and fortifications</summary>
 
-**Dowodzenie w Twierdzy.** Prawy przycisk na minimapie wydaje rozkaz marszu. Przytrzymaj Shift i klikaj prawym, aby dodać do ośmiu kolejnych punktów trasy. Alt i prawy przycisk wyznaczają patrol dla żołnierzy między obecną pozycją a wskazanym miejscem. X lub zwykły rozkaz kończy trasę. Ctrl i prawy przycisk oznaczają miejsce dla sojuszników. Spacja przenosi kamerę do ostatniego zgłoszenia. Zaznacz gotowe koszary i kliknij prawym na ziemi, aby ustawić miejsce zbiórki dla wszystkich nowych rekrutów. Po kliknięciu koszar widać flagę zbiórki, a przycisk z flagą przenosi do niej widok. X przy zaznaczonych koszarach usuwa zbiórkę.
+| Control | Action |
+| --- | --- |
+| Right-click the minimap | Move the selected troops |
+| Shift + right-click | Queue up to eight waypoints |
+| Alt + right-click | Patrol between two positions |
+| Ctrl + right-drag | Set the center, facing and width of a formation |
+| X | Stop and briefly hold fire |
+| Shift + B | Plan construction before you have the materials |
+| Shift + C over a building | Select the same building type |
+| N / J | Draw a wall or place a gate |
+| V | Open diplomacy |
 
-**Rozkazy w walce.** W Szale żołnierze atakują po drodze. Gdy już maszerują albo walczą, wskaż im nowy cel na ziemi. Najpierw tam dotrą, a potem znów zaczną szukać wrogów. Rozkaz ustawienia szyku też ma pierwszeństwo. X zatrzymuje oddział i na 1,5 sekundy wstrzymuje samoczynne ataki. Nowy rozkaz możesz wydać od razu.
+Drag walls along the grid or diagonally. Hold Ctrl for a square corner or Shift to continue a wall. Right-click a wall to send selected archers onto it. Use rams to breach defenses and catapults to bombard buildings.
 
-**Ustawianie szyku.** Zaznacz wojsko, przytrzymaj Ctrl i prawy przycisk w środku docelowego szyku. Przeciągnij w stronę, w którą mają patrzeć żołnierze. Dłuższy ruch poszerza front. Małe strzałki wskazują miejsca, duża wskazuje przód. Puść przycisk, aby wysłać oddział. Zwykłe kliknięcie działa jak dotychczas. Bez Ctrl prawy przycisk zawsze przesuwa mapę, także z wybranym oddziałem. Shift+Q wybiera bezczynnych wojowników, pomijając wartowników, patrole, obsadę murów i oddziały z rozkazem pilnowania pozycji.
-
-**Planowanie.** Kliknij ikonę cyrkla w prawym dolnym rogu albo naciśnij Shift+B. Niebieskie zarysy czekają na drewno. Wyłączenie trybu dotyczy kolejnych kliknięć. Aby anulować plan, kliknij jego obrys i wybierz „Anuluj plan”. Kliknij kółkiem myszy na własny budynek lub najedź na niego i naciśnij Shift+C, aby wybrać ten sam typ do budowy. Ctrl+Z cofa ostatnią nieukończoną budowę, w tym cały przeciągnięty odcinek. Gotowe fragmenty zostają. Przed rozpoczęciem prac odzyskujesz całe drewno, później połowę zaokrągloną w dół.
-
-**Odbudowa i rekrutacja.** Pomarańczowe obrysy oznaczają zniszczone budynki i fortyfikacje. Kliknij obrys, aby odbudować jeden obiekt albo wszystkie po podanej cenie. Odbudowa przywraca poziom podstawowy, a ulepszenia zamawiasz osobno. Aby anulować konkretne szkolenie, wybierz koszary i kliknij rekruta w kolejce. Prawy przycisk na karcie żołnierza lub kliknięcie licznika × anuluje ostatnie szkolenie tego typu. Odzyskujesz pracownika oraz pobrane surowce i wyposażenie.
-
-**Naprawa w Twierdzy.** Mury, bramy i baszty zaczynają się naprawiać 15 sekund po ostatnim ciosie. Zużywają przy tym drewno, a wzmocnione także kamień: pełna naprawa kosztuje tyle co budowa z ulepszeniami. Bez zapasów naprawa stoi. Inne budynki naprawiają się za darmo. Odcięcie rywala od kamienia osłabia więc jego mury.
-
-**Granice i obracanie budynków.** Budujesz wewnątrz kwadratu wokół zamku. Chaty drwali, farmy, ogrody, chmielniki, kamieniołomy i kopalnie mogą stać także poza nim. Alt z kółkiem myszy albo klawisze `,` i `.` obracają stawiany budynek o ćwierć obrotu. Samo kółko zawsze przybliża widok. Widok obracasz, przeciągając z Altem albo z wciśniętym kółkiem. Skopiowany budynek zachowuje kierunek. Zarys i siatka są żółte, gdy miejsce jest dobre, ale brakuje drewna, a czerwone, gdy budować tam nie można. Pola łączą się w jedną uprawę tylko wtedy, gdy są zwrócone w tę samą stronę. Mury, bramy, baszty i wilcze doły się nie obracają. Dopóki nie postawisz spichlerza i składu, menu pokazuje tylko je. Potem znikają z menu i wracają dopiero po zburzeniu.
-
-**Mury w Twierdzy.** Wybierz mur (N) i przeciągnij wzdłuż siatki lub po przekątnej (45°). Gra łączy prosty odcinek ze skosem. Przytrzymaj Ctrl, żeby wyznaczyć narożnik 90°, lub Shift, żeby kontynuować od końca muru. Brama (J) zastępuje wskazany segment, również ukośny. Każdy segment kosztuje 4 sztuki drewna. Boty również budują ukośne odcinki.
-
-Drewniany mur jest tani i tylko spowalnia wroga. Kamienny kosztuje 10 kamienia za kawałek, ale wytrzymuje cztery razy więcej. Żołnierze bez taranów rozbijają mur kilofami, taran robi to jednak osiem razy szybciej.
-
-**Łucznicy pod murem.** Łucznik z ziemi trafia ludzi na murach z 19 m, a zwykłe cele z 15 m. Z muru strzela się na 21 m.
+Orange outlines mark destroyed structures. Click an outline to rebuild at the base level. Walls, towers and gates begin repairing after 15 seconds without damage, provided you have enough materials.
 
 </details>
 
 <details>
-<summary>Handel, dyplomacja i uzbrojenie</summary>
+<summary>Teams, diplomacy and game modes</summary>
 
-**Statek w Twierdzy.** Od piątej minuty wokół mapy krąży statek kupiecki, jedno okrążenie zajmuje mu cztery minuty. Widać go też na brzegu minimapy. Gdy mija władcę, który stoi do 45 m od krawędzi mapy i ponad 72 m od własnego zamku, załoga bije w dzwon, a jego miejsce przez 20 sekund widzą na minimapie wszyscy. W głębi lądu i na własnej ziemi władcy nie wyda.
+A team chosen in the lobby shares vision, gates and victory. A pact negotiated during play is temporary. If only allies remain, someone must break the pact before the match can end.
 
-**Żądania w Twierdzy.** W dyplomacji (`V`) wybierz „Żądaj”. Potrzebujesz trzech żołnierzy w promieniu 30 m od cudzej wsi, w tym jednego przy fladze. Przez 18 sekund twój postęp przy tej fladze stoi. Rywal może oddać wieś, zapłacić 30 drewna lub odmówić. Po ustępstwie przez 90 sekund nie przejmiesz pozostałych mu wsi objętych umową. Oddanej wsi nie może w tym czasie odbić. Walka i ataki innych królestw trwają. Maszyny oblężnicze same nie zajmują wsi i nie blokują flagi.
+Open diplomacy to trade, demand tribute or coordinate an attack. With eight soldiers, propose a joint attack and pick the target. Once accepted, both players see a 20-second countdown and retain command of their own troops.
 
-**Wspólny atak.** Mając ośmiu żołnierzy, wybierz „Atak” obok sojusznika i wskaż wspólnego wroga. Po akceptacji obaj widzicie odliczanie 20 sekund do wymarszu. Sam dowodzisz własną armią. Bot ocenia gotowość wojsk i zagrożenie zamku. Po wysłaniu żądania lub zaproszenia na następne czekasz trzy minuty.
+The **Skirmish trail** starts with five scenarios. Winning unlocks the next one. Progress is saved in this browser separately for each difficulty. In a bot match, press Pause to save the game.
 
-**Zbrojownia, medyk i templariusz.** Zapasową broń trzyma skład, ale mieści się w nim niewiele. Zbuduj zbrojownię, a rzemieślnicy będą odnosić broń do niej i zmieści się jej więcej. Medyk leczy rannych w pobliżu. Templariusz osłania sąsiadów, więc dostają mniej obrażeń, a po najechaniu na nich widać jego tarczę.
-
-**Katapulty i ogień.** W koszarach możesz zamówić do dwóch katapult, wliczając te w kolejce. Wskaż budynek przeciwnika prawym przyciskiem. Gdy budynek runie, katapulta sama celuje w następny, który ma w zasięgu, najpierw w baszty. Baszta trzeciego poziomu strzela dalej niż ona. Katapulta poniżej 12 metrów nie strzela i nie obroni się przed żołnierzami. Uszkodzone warsztaty, chaty i koszary mogą zapalić się po trafieniu kamieniem lub bombą. Ogień gaśnie po kilku sekundach albo z chwilą nadejścia deszczu.
+The experimental hooded mode is available in settings. Each player hides a king among identical hooded figures. Find your rival’s king before they find yours.
 
 </details>
 
 <details>
-<summary>Potyczki, boty, Kaptury i ustawienia grafiki</summary>
+<summary>Graphics and photo mode</summary>
 
-**Szlak potyczek.** Pierwszy rozdział to pięć potyczek z ustalonymi mapami, władcami i zapasami. Wygrana otwiera następną. Każdy z trzech poziomów trudności ma osobny postęp, zapisany w tej przeglądarce.
-
-**Gra z botami.** W menu głównym wybierz „Szybka potyczka”. Przycisk pauzy lub klawisz `Pause` zatrzymuje grę. W menu pauzy wybierz „Zapisz grę”. W menu głównym „Kontynuuj” wczytuje najnowszy zapis, a pod „Zapisy” znajdziesz ostatni zapis ręczny i osobny autozapis wykonywany co minutę gry. Zapisy są lokalne dla tej przeglądarki. W Twierdzy chata mieści 6, 8 lub 10 osób. Im bliżej zamku, tym więcej miejsc. Liczbę zobaczysz przed budową.
-
-**Kaptury (tryb eksperymentalny).** Włączysz go w Ustawieniach, potem wybierzesz przy stole. Zbieraj zboże i drewno, najmuj ludzi, zajmuj wioski i walcz. Każdy z was ukrywa króla wśród kapturów: wygrywa ten, kto pierwszy znajdzie i pokona króla rywala. Stawiaj strażnice, mury i wilcze doły, rozbudowuj zamek, szukaj skrzyń i kamiennych kręgów, uważaj na wilki i trolle. Armia liczy do 40 osób, a z największym zamkiem do 70. Partia trwa zwykle 12–16 minut.
-
-**Gdy jedno z was gra lepiej,** ustawcie w pokoju „Trudniej” jednej osobie, a „Łatwiej” drugiej. Z botami wybierasz to tak samo. Każdy bot ma też poziom (łatwy, normalny, trudny) i własny styl. Na poziomie normalnym i trudnym Gromisław wcześnie wysyła zwiad, napada na odsłonięte warsztaty i korzysta z okazji do ataku na króla. Hrabina obstawia przeprawy i ostrożniej wybiera drogę po stratach. Baron Lichwa wcześniej rozbudowuje produkcję chleba i szykuje katapultę, gdy zwiad doniesie o basztach.
-
-**Jakość obrazu** zmienisz w ustawieniach. „Wysoka” i „Ultra” mają tę samą, delikatną głębię ostrości. „Ultra” zwiększa dokładność efektów, dodaje snopy światła, odbicia w wodzie i gęstszą trawę, więc potrzebuje mocnej karty graficznej. Ultra zachowuje pełną jakość nawet przy spadku płynności. W trybie Twierdza gra może wtedy zaproponować przejście na „Wysoką”. Zmiana wymaga Twojej zgody.
+Ultra adds light shafts, water reflections and denser grass. Try High if the game slows down. In a bot match, press the key below Esc to enter photo mode. Use WASD to fly, Q and E to change altitude, P to pause, R to toggle fog of war and O to hide the hints.
 
 </details>
 
-## Uruchomienie
+## Run locally
 
-Potrzebny jest [Node.js](https://nodejs.org) 22.18 lub nowszy.
+Install [Node.js](https://nodejs.org/) 22.18 or later. From the repository root, run
 
 ```sh
-npm install
+npm ci
 npm run play
 ```
 
-Otwórz http://localhost:3000. Na Windowsie wystarczy dwukrotnie kliknąć `graj.bat`.
+Open [localhost:3000](http://localhost:3000). On Windows you can also double-click `graj.bat`.
 
-## Gra przez internet
+### Multiplayer
 
-**Najprościej, dziś wieczorem.** Jedna osoba uruchamia grę u siebie i wystawia ją tunelem Cloudflare, bez konta:
+Use the [hosted game](https://kaptury.onrender.com/) or share your local server with a temporary tunnel. On Windows, use `graj-online.bat` or run these commands while the game server is running.
 
 ```sh
 winget install --id Cloudflare.cloudflared
 cloudflared tunnel --url http://localhost:3000
 ```
 
-Cloudflared wypisze adres `https://….trycloudflare.com`. **Oboje otwórzcie grę pod tym adresem**, potem jedno wybiera „Zagraj z kimś” i wysyła link z pokoju. `graj-online.bat` robi to jednym kliknięciem. Adres działa, dopóki okno jest otwarte.
+Everyone, including the host, should open the same tunnel URL. Create a room and share its invite link. Closing the tunnel ends access.
 
-**Na stałe.** Gra działa na https://kaptury.onrender.com (Render, plan darmowy, Frankfurt). Push na `main` sam nie wgrywa nowej wersji, dopóki konto GitHub nie jest połączone z Render: w panelu usługi trzeba kliknąć „Manual Deploy”. Wgranie kończy trwające partie. Jeden proces Node obsługuje stronę i WebSocket na porcie z `PORT`, więc wystarczy dowolny hosting z Dockerem lub Node. W repozytorium jest `Dockerfile` i `render.yaml`. Pokoje żyją w pamięci: używaj jednej instancji, a restart serwera kończy trwające partie.
+The Node server serves HTTP and WebSocket traffic on `PORT`. Run one instance because rooms live in memory. Restarting it ends active matches. See [Dockerfile](Dockerfile) and [render.yaml](render.yaml).
 
-**Kto liczy partię.** Przy stole Twierdzy gospodarz wybiera „serwer” albo „komputer gospodarza”. W drugim przypadku zasady i boty działają u niego w osobnym wątku, a serwer trzyma stół i przekazuje wiadomości. Żaden port się nie otwiera i nikt nie widzi cudzego adresu IP. Komputer gospodarza zna jednak wszystkie tajemnice partii, więc to wybór do gry ze znajomymi. Gdy gospodarz wyjdzie albo odświeży stronę, partia przepada, a reszta wraca do stołu.
+The host can choose to run the simulation in a browser worker. Use that option with trusted friends, as the host has the entire game state. Closing or refreshing the host tab ends the match.
 
-## Aplikacja na Windows
+### Windows app
 
-Instalator jest w [wydaniach](https://github.com/miskibin/one-crown-left/releases/latest). Z botami gra się bez internetu, a partie ze znajomymi domyślnie liczy komputer gospodarza. Link od znajomego wkleja się w menu, a pełny ekran włącza `F11`. Nowe wersje pobierają się same i instalują po zamknięciu gry. Instalator nie jest podpisany, więc Windows może ostrzec przy pierwszym uruchomieniu.
+Download the installer from [Releases](https://github.com/miskibin/one-crown-left/releases/latest). Bot games work offline. Paste an invite link into the main menu to join friends. Press F11 for fullscreen. The unsigned installer may trigger a Windows warning.
 
-Aplikacja, strona i serwer muszą mieć te same zasady (`shared/`), inaczej serwer odmówi wejścia do stołu. **Przy wydaniu wgraj więc na Render ten sam commit.** Wydanie tworzy tag:
+To run the desktop client from source, run `npm run build` at the repository root, then `npm ci` and `npm start` in `desktop/`. A version tag matching `v*` triggers the Windows release workflow. The app and server must use matching rules from `shared/`.
 
-```sh
-git tag v1.0.1 && git push origin v1.0.1
-```
+## Development
 
-U siebie: `npm run build`, potem w folderze `desktop` `npm install` i `npm start`.
-
-## Dla programisty
-
-Strona promocyjna jest w [docs/](docs/). Uruchom ją osobno przez `python3 -m http.server 8080 --directory docs` i otwórz http://localhost:8080. Nie wymaga budowania. Okładka strony to ilustracja wygenerowana na podstawie screenów, a galeria zawiera ujęcia z gry.
-
-| Polecenie | Działanie |
+| Command | Purpose |
 | --- | --- |
-| `npm run dev` | serwer (3000) i klient z odświeżaniem na żywo (5173) |
-| `npm test` | zasady, tajność i połączenia |
-| `node scripts/compare-bots.ts fdd9ea9 2 910 normal` | Porównanie botów z zaufanego lokalnego commita z bieżącym kodem Twierdzy. Po dwa ziarna od 910, trzech władców, trzy mapy i zamiana stron dają 36 meczów. Ostatni argument po poziomie może ograniczyć mapy, np. `realm,pass`. |
-| `npm run balance -- 200` | 200 meczów bota z botem i statystyki; `-- 40 0 light heavy` sprawdza nierówne szanse, a `-- 20 0 even even siege` tryb Twierdza; dalej drużyny, np. `0011` albo `0123`, style botów `gromislaw,baron` i ich poziomy `hard,normal` |
-| `npm run balance -- 4 200 even even siege 01 baron,hrabina --room` | Próba z zasadami pokoju. Boty mogą wspólnie ruszyć na wroga, ale nie proponują sobie handlu, sojuszy ani trybutu. Wynik pokazuje również, ile razy na mecz wioska została odbita w mniej niż minutę. |
-| `npm run balance -- 4 1200 even even siege 0123 --rotate` | 16 gier na Koronie. Dla każdego z czterech ziaren władcy zamieniają się miejscami. Raport pokazuje m.in. pierwsze eliminacje, stan wsi po 8 minutach i wynik lidera. Opcja `--until=600` skraca próbę do 10 minut. |
-| `npm run balance -- 1 42 even even siege 01 gromislaw,hrabina normal,normal pass --rotate` | Dwa pojedynki na Białej Przełęczy z zamianą stron. Władca zabiera ze sobą swój poziom trudności. Opcja `--rotate` obsługuje także trzech graczy (`012`). |
-| `npm run balance -- 1 4500 even even siege 0123 --cross` | 16 gier na jednym ziarnie. Każdy z czterech uczestników gra na każdej pozycji każdym planem budowy. Raport osobno podaje starty i wygrane władców oraz planów na danej pozycji. |
-| `node scripts/skirmish.ts 20` | 200 potyczek z zamianą stron. Porównanie kontr w walce bez kosztów rozwoju osady. |
-| `node scripts/melee.ts 40 6` | Porządek w dużej walce, 40 na 40. Pokazuje, ile czasu ludzie walczą, a ile stoją, jak często zawracają i zmieniają przeciwnika oraz jak daleko od wroga stają łucznicy. |
-| `node scripts/pressure.ts 701` | Pojedynki z zamianą stron. Rekrutacja samych templariuszy lub husarzy, gospodarka oparta na wsiach i obrona zamku. |
-| `npm run bench -- 400` | ile kosztuje serwer bitwa i marsz 400 żołnierzy |
-| `python3 scripts/levels.py` | wyrównanie głośności po dodaniu dźwięków |
-| `npm run build` | kontrola typów i wersja produkcyjna w `dist/` |
+| `npm run dev` | Start the server on port 3000 and the live client on 5173 |
+| `npm test` | Check game rules, hidden information and connections |
+| `npm run build` | Type-check and build the production client in `dist/` |
+| `npm run balance -- 200` | Simulate 200 bot matches |
+| `npm run balance -- 4 1200 even even siege 0123 --rotate` | Rotate four rulers through every seat for four seeds |
+| `node scripts/skirmish.ts 20` | Test unit counters with mirrored positions |
+| `node scripts/melee.ts 40 6` | Measure fighting, movement and target switching |
+| `npm run bench -- 400` | Benchmark battles and marching with 400 soldiers |
+| `python3 scripts/levels.py` | Normalize levels after adding sounds |
 
-Przy porównywaniu władców sprawdzaj wyniki na tej samej mapie i pozycji (`bySeat`) dla wielu ziaren. Władcy mogą różnić się siłą, a pozycje startowe mogą dawać przewagę. W próbach z rotacją `withoutBarracksAt180` liczy żywe królestwa bez gotowych koszar po trzech minutach, również po zniszczeniu budynku. Opcja `--until=180` pozwala szybko sprawdzić otwarcia. Gry przerwane limitem trafiają do `unresolved`.
+For bot comparisons, use the same maps, seats and seeds. Check results by seat as well as overall wins. Matches stopped at the time limit are reported as `unresolved`.
 
-- `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
-- `shared/trail.ts` – potyczki szlaku: mapa, władcy, zapasy i czas spokoju dla każdego poziomu
-- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `balk` (Miedza) , nierówny `gorge` (Wąwóz, bez wiosek) oraz dwie małe krainy: `cherry` (Wiśniowa rzeka, bez żelaza) i `fen` (Rudne bagno, bez kamienia), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
-- `shared/march.ts` – szyk wojska w marszu, także z taranami. Szyk w walce i zachowania żołnierzy są w `shared/siege.ts`.
-- `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
-- `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.
-- `shared/config.ts` – **wszystkie liczby decydujące o balansie**.
-- `shared/engine.ts` – partia liczona u gospodarza: `Engine` u niego, `Far` w jej miejscu na serwerze.
-- `client/src/desk.ts` – partie na tym komputerze, w workerze: solo i u gospodarza.
-- `desktop/` – aplikacja (Electron) z własnym `package.json`.
-- `server/` – strona i WebSocket.
-- `client/gallery.html` – galeria modeli, przy włączonym `npm run dev` pod adresem http://localhost:5173/gallery.html.
-- `client/` – Three.js, interfejs i dźwięk. Teksty są w `client/src/text.ts` i `screens.ts`, a ich angielskie wersje w `client/src/en.ts`. Język zmienia się w menu, domyślny jest polski.
+- [shared/](shared/) contains simulation rules, map generation, bots and rooms. Start with [siege.ts](shared/siege.ts) for stronghold mode, [warlord.ts](shared/warlord.ts) for its AI and [config.ts](shared/config.ts) for balance.
+- [client/](client/) contains the Three.js renderer, interface and audio. Open the [model gallery](http://localhost:5173/gallery.html) with the dev server running.
+- [server/](server/) handles HTTP and WebSockets. [desktop/](desktop/) contains the Electron client.
+- [docs/](docs/) contains the standalone promotional site. Preview it with `python3 -m http.server 8080 --directory docs`. GitHub Pages serves the contents of that directory from the root of `gh-pages`. The website cover is AI artwork based on game screenshots. The gallery shows the game itself.
 
-Dźwięk: `client/public/audio/`, z podziałem na `music`, `ambient`, `sfx` i `voice` (angielskie głosy w `voice/en`). Dobór utworów i ich głośność są na początku `client/src/music.ts`, a efekty w `client/src/sfx.ts`.
-
-Decyzje projektowe opisuje [DECISIONS.md](DECISIONS.md), źródła dźwięków [CREDITS.md](CREDITS.md).
+[Design decisions](DECISIONS.md) · [Audio credits](CREDITS.md) · [Polish guide and additional benchmarks](README.pl.md)

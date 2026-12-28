@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HAMLETS, HOUSE_OF, GRANARIES, dist } from '../shared/map.ts';
-import { Siege } from '../shared/siege.ts';
+import { Siege, snap, besideYard } from '../shared/siege.ts';
 import { maxHp, type Unit, type Hit } from '../shared/sim.ts';
 import type { Build, Lord, VillageWork } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
@@ -184,4 +184,25 @@ test('a finished watchtower fires at a raider by the flag',()=>{
   const raider=s.add(1,'knight',HAMLETS[0]),hp=raider.hp;
   s.pass(2);
   assert.ok(raider.hp<hp);
+});
+
+test('a fed bot builds both sections on free edges of its playground', () => {
+  const s = village();
+  s.pass(S.investment.first + 1);
+  const yard = s.site('playground', 16, 16);
+  Object.assign(yard, snap('playground', yard));
+  s.site('bakery', -20);
+  const bot = new Warlord(0, 'normal', () => 0.5, [0, 1], 'gromislaw', s.map, 7);
+  for (const kind of ['dogrun','dogpond'] as const) {
+    Object.assign(s.stock[0], { wood: 90, stone: 30, bread: 80, food: 150 });
+    const orders = bot.think(s.view(0));
+    const order = orders.find(o => o.t === 'build' && o.what === kind);
+    assert.ok(order?.t === 'build', JSON.stringify(orders));
+    assert.ok(besideYard(yard, order));
+    s.order(0, order);
+    assert.equal(s.stock[0].wood, 90 - S.cost[kind].wood);
+    s.pass(60);
+    assert.equal(s.works(0).find(t => t.role === kind)?.built, 1, kind);
+  }
+  assert.deepEqual(s.view(0).towers.find(t => t.id === yard.id)?.pups, [S.pack.dogs, 0]);
 });

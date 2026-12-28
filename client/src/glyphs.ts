@@ -69,6 +69,8 @@ export const GLYPH = {
   shaft: p(SHADE, 'M1.500 30C2 10 9 3 16 3s14 7 14.500 27z') + p('#1d1512', 'M8 30V12h16v18z') + line(WOOD, 'M8 30V12M24 30V12M6 12h20', 2.400) + p('#7f9dc0', 'M11 21l3-4 3 2 3-1 1 3z') + p(STEEL, 'M10 21h12l-2 6h-8z') + dot(INK, 13, 28.500, 1.300) + dot(INK, 19, 28.500, 1.300),
   smithy: p('#8fa0b8', 'M2 15h6v-2h21c0 5-4 6-8 7v3l4 3v3H9v-3l4-3v-3C7 20 3 19 2 15z') + `<g transform="translate(5 -9) rotate(35 16 16)">${p(WOOD, 'M14.500 13h3v14h-3z') + p(STEEL, 'M10 8h12v6H10z')}</g>` + mark('#ffb02e', 'M10 9L7 6M14 7l-1-4M8 12H4', 2.200),
   cottage: p('#fff0d0', 'M5 14h22v16H5z') + p(BARK, 'M19 30v-9h5v9z') + p('#ffd873', 'M8 19h7v6H8z') + mark(INK, 'M11.500 19v6M8 22h7', 1.200) + p(BARK, 'M22 3h4v7h-4z') + roof('M1.500 17L16 3l14.500 14z'),
+  dogrun: p('#c2844c', 'M4 28V6h4v22zm20 0V6h4v22z') + p('#fff1bd','M2 12h28v6H2z') + p('#de593b','M9 12h5l-3 6H6zm11 0h5l-3 6h-5z') + p('#ffcc56','M3 3h6v5H3zm20 0h6v5h-6z'),
+  dogpond: p('#53c8dc','M2 20Q5 10 16 13Q30 11 30 21Q26 29 14 28Q2 28 2 20Z') + p('#fbdfa4','M7 17L4 5L10 17L13 3L13 17Z') + p('#ffca44','M20 17a6 6 0 1 1 1 0Z'),
   playground: p('#fff0d0', 'M4 14h24v16H4z') + p('#1d1512', 'M7 30v-7c0-7 11-7 11 0v7z') + roof('M1 16L11 3h10l10 13z') + `<g transform="translate(9 12) scale(.62)">${dachshund}</g>`,
   dog: dachshund,
   market: p('#fff0d0', 'M5 13h22v17H5z') + p(WOOD, 'M3 21h26v9H3z') + dot(RED, 9, 19, 2.800) + dot('#7fbf3f', 16, 19, 2.800) + dot(GOLD, 23, 19, 2.800) + p('#f6ecd8', 'M4 3h24l3 9c0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0 0 4-6 4-6 0z') + p(RED, 'M9.500 3h4L13 12c0 4-6 4-6 0zM18.500 3h4L25 12c0 4-6 4-6 0z'),
