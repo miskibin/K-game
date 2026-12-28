@@ -42,7 +42,7 @@ function order(o: any): Order | null {
     case 'road': case 'unroad': case 'pave': {
       if (![o.x,o.z,o.bx,o.bz].every(v=>num(v))) return null;
       const p={x:o.x,z:o.z,bx:o.bx,bz:o.bz};
-      return o.t==='road' ? {t:'road',...p} : Number.isInteger(o.index) && o.index>=0 && o.index<CFG.siege.logistics.roads ? {t:o.t,index:o.index,...p} : null;
+      return o.t==='road' ? {t:'road',...p,...(o.yard===true ? {yard:true as const} : {})} : Number.isInteger(o.index) && o.index>=0 && o.index<CFG.siege.logistics.roads ? {t:o.t,index:o.index,...p} : null;
     }
     case 'wall': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) && (o.diagonal === undefined || typeof o.diagonal === 'boolean') ? { t: 'wall', ...(o.plan ? {plan:true} : {}), ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, ...(o.diagonal ? { diagonal: true } : {}) } : null;
     case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;

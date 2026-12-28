@@ -1,4 +1,4 @@
-import { distanceToRoad, roadLength, roadSite, straight } from './frontier.ts';
+import { distanceToRoad, roadLength, roadSite, straight, yardAt, yardCost } from './frontier.ts';
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
@@ -174,6 +174,12 @@ export class Warlord {
       if((s.stock.stone??0)>=L.pavingReserve && s.castle>=1) {
         const best=roads.filter(r=>!r.paved).sort((a,b)=>roadLength(b)-roadLength(a))[0];
         if(best) out.push({t:'pave',index:roads.indexOf(best),x:best.x,z:best.z,bx:best.bx,bz:best.bz});
+        // With stone to spare the houses around the depot get a paved yard.
+        else if(store && roads.length && roads.length<L.roads && !roads.some(r=>r.yard)) for(const r of [8,4].map(k=>yardAt({x:store.x-k,z:store.z-k},{x:store.x+k,z:store.z+k}))) {
+          const c=yardCost(r,roads);
+          if(s.stock.wood<L.roadReserve+c.wood || (s.stock.stone??0)<L.pavingReserve+c.stone || !roadSite(r,this.side,s.hamlets)) continue;
+          out.push({t:'road',x:r.x,z:r.z,bx:r.bx,bz:r.bz,yard:true});break;
+        }
       }
     }
     const camps=s.camps?.filter(c=>!c.taken).sort((a,b)=>dist(a,home)-dist(b,home)) ?? [];

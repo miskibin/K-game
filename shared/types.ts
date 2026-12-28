@@ -73,12 +73,13 @@ export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', '
 export type VillageWork = typeof VILLAGE_WORKS[number];
 export interface Improvement { kind: VillageWork; left: number }
 export type Kingdom = 'march' | 'forge' | 'grove';
-export interface Road extends P { bx:number; bz:number; paved:boolean }
+/** `yard` is a paved rectangle between two corners, which may lie under houses as well. */
+export interface Road extends P { bx:number; bz:number; paved:boolean; yard?:true }
 export type CampKind = 'guard' | 'trade' | 'wood';
 export interface Camp extends P { kind:CampKind; taken?:true; progress?:number }
 export type Order =
   | { t:'charter'; kind:Kingdom }
-  | ({ t:'road' } & P & { bx:number; bz:number })
+  | ({ t:'road' } & P & { bx:number; bz:number; yard?:true })
   | { t:'pave' | 'unroad'; index:number; x:number; z:number; bx:number; bz:number }
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean }

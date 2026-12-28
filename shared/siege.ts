@@ -1,4 +1,4 @@
-import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadLength, roadSite, straight, strip } from './frontier.ts';
+import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadLength, roadSite, straight, strip, yardAt, yardCost } from './frontier.ts';
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
 import { CFG } from './config.ts';
@@ -306,10 +306,11 @@ export class Siege extends Sim {
   private roadOrder(side:Side,o:Extract<Order,{t:'road'|'pave'|'unroad'}>) {
     const all=this.roads[side];
     if(o.t==='road'){
-      const r=straight(o,{x:o.bx,z:o.bz}),cost=roadCost(r,all);
+      const r=o.yard ? yardAt(o,{x:o.bx,z:o.bz}) : straight(o,{x:o.bx,z:o.bz});
       if(all.length>=L.roads) return this.emit(side,{e:'denied',why:'many'});
       if(!roadSite(r,side,this.owners.map(owner=>({owner})),overbuilt(this.works(side).map(this.thing)))) return this.emit(side,{e:'denied',why:'place'});
-      if(cost && this.pay1(side,{wood:cost})) this.roads[side]=[...all,r];
+      const {wood,stone}=o.yard ? yardCost(r,all) : {wood:roadCost(r,all),stone:0};
+      if((wood || stone) && this.pay1(side,{wood,stone})) this.roads[side]=[...all,r];
       return;
     }
     const r=all[o.index];

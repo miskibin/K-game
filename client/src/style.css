@@ -616,6 +616,7 @@ bdi { display:inline-flex; align-items:center; }
 .service,.waybar.panel { padding:7px 12px; background:#291b12f5; color:#ffe3a2; border:1px solid #ab7941; border-radius:6px; font-size:13px; font-weight:700; }
 .waybar.panel { position:fixed; z-index:20; top:78px; left:50%; transform:translateX(-50%); max-width:94vw; width:max-content; display:flex; flex-wrap:wrap; align-items:center; gap:10px; pointer-events:auto; box-shadow:0 6px 16px #2113084d; }
 .waybar .poor { color:#ffa799; }
+.waybar .kinds [aria-pressed=true] { background:#ffe3a2; color:#3a2413; }
 .waybar button { padding:6px 10px; border:1px solid #af8757; color:#ffeac5; background:#523822; border-radius:4px; }
 .waybar button + button { margin-left:6px; }
 .waybar button:hover { background:#7e502d; }

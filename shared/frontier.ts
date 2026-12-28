@@ -23,8 +23,11 @@ export function roadLine(a:P,b:P):Road[] {
   const first=straight(a,b),to={x:middle(b.x),z:middle(b.z)},dx=to.x-first.bx,dz=to.z-first.bz;
   return dx||dz ? [first,straight({x:first.bx+Math.sign(dx)*G,z:first.bz+Math.sign(dz)*G},to)] : [first];
 }
+/** A paved yard between two corners. */
+export const yardAt=(a:P,b:P):Road=>({x:middle(Math.min(a.x,b.x)),z:middle(Math.min(a.z,b.z)),bx:middle(Math.max(a.x,b.x)),bz:middle(Math.max(a.z,b.z)),paved:true,yard:true});
 /** The middles of all squares of a road. Matches saved earlier have slanting ones as well. */
 export function roadCells(r:Road):P[] {
+  if(r.yard) { const all:P[]=[]; for(let z=r.z;z<=r.bz;z+=G) for(let x=r.x;x<=r.bx;x+=G) all.push({x,z}); return all; }
   const n=Math.max(1,Math.ceil(Math.hypot(r.bx-r.x,r.bz-r.z))),out:P[]=[];
   for(let i=0;i<=n;i++) {
     const x=middle(r.x+(r.bx-r.x)*i/n),z=middle(r.z+(r.bz-r.z)*i/n);
@@ -38,17 +41,26 @@ export const roadCost = (r:Road,others:readonly Road[]=[]) => {
   if(r.paved) return roadCells(r).length*L.stone;
   const old=others.flatMap(roadCells); return roadCells(r).filter(p=>!old.some(q=>q.x===p.x && q.z===p.z)).length*L.wood;
 };
+/** A yard comes paved: earth where nothing lies yet, and stone where no stone lies. */
+export function yardCost(r:Road,others:readonly Road[]=[]) {
+  const old=network(others); let wood=0,stone=0;
+  for(const p of roadCells(r)) { const q=old.get(`${p.x},${p.z}`); if(!q) wood+=L.wood; if(!q?.paved) stone+=L.stone; }
+  return {wood,stone};
+}
 export const nearRoad = (p:P,r:Road):P => {
+  if(r.yard) return {x:Math.min(r.bx,Math.max(r.x,p.x)),z:Math.min(r.bz,Math.max(r.z,p.z))};
   const x=r.bx-r.x,z=r.bz-r.z,t=Math.min(1,Math.max(0,((p.x-r.x)*x+(p.z-r.z)*z)/(x*x+z*z||1)));
   return {x:r.x+x*t,z:r.z+z*t};
 };
 export const distanceToRoad = (p:P,r:Road) => dist(p,nearRoad(p,r));
-/** `taken` tells where houses stand. */
+/** `taken` tells where houses stand. A road goes round them, a yard is laid about them. */
 export function roadSite(r:Road,side:Side,villages:readonly {owner:Side|null}[],taken:(p:P)=>boolean=()=>false) {
+  // Count before listing: the corners come from the player.
+  if(r.yard ? ((r.bx-r.x)/G+1)*((r.bz-r.z)/G+1)>L.yard : r.x!==r.bx && r.z!==r.bz) return false;
   const cells=roadCells(r);
-  if(cells.length>L.max || (r.x!==r.bx && r.z!==r.bz)) return false;
+  if(!r.yard && cells.length>L.max) return false;
   return cells.every(p=>{
-    if(Math.abs(p.x)>=W/2-2 || Math.abs(p.z)>=H/2-2 || taken(p) || [[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>blocked({x:p.x+x,z:p.z+z}))) return false;
+    if(Math.abs(p.x)>=W/2-2 || Math.abs(p.z)>=H/2-2 || (!r.yard && taken(p)) || [[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>blocked({x:p.x+x,z:p.z+z}))) return false;
     return dist(p,CASTLES[side])<=L.range || HAMLETS.some((h,k)=>villages[k]?.owner===side && dist(p,h)<L.village);
   });
 }
@@ -68,7 +80,9 @@ export function strip(roads:readonly Road[]):Uint8Array {
     for(const q of kinds.values()) for(let x=-2;x<2;x++) for(let z=-2;z<2;z++) {
       // The middle of the square, and an arm to every road beside it.
       const i=x<-1 ? -1 : x>0 ? 1 : 0,j=z<-1 ? -1 : z>0 ? 1 : 0;
-      if((i&&j) || ((i||j) && !kinds.has(`${q.x+i*G},${q.z+j*G}`))) continue;
+      // Corners belong to it only where four squares meet, so a yard has no gaps.
+      const on=(a:number,b:number)=>kinds.has(`${q.x+a*G},${q.z+b*G}`);
+      if((i || j) && !(on(i,0) && on(0,j) && on(i,j))) continue;
       out[cell({x:q.x+x+.5,z:q.z+z+.5})]=q.paved?2:1;
     }
   }

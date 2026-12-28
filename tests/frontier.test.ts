@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HOUSE_OF } from '../shared/map.ts';
 import { Siege, TOWN } from '../shared/siege.ts';
-import { distanceToRoad, roadCells, roadCost, roadLine, straight } from '../shared/frontier.ts';
+import { distanceToRoad, roadCells, roadCost, roadLine, straight, strip, yardAt, yardCost } from '../shared/frontier.ts';
 import { dist } from '../shared/map.ts';
 import type { Unit } from '../shared/sim.ts';
 import { parse } from '../shared/validate.ts';
@@ -149,4 +149,19 @@ test('workers leave the straight way for a road that is quicker, and only then',
   s.order(0,{t:'pave',index:0,...s.view(0).roads![0]});
   const now=arrive(from,to); assert.ok(now.n<bare.n*.85 && now.on>.7,`${now.n}/${bare.n} ${now.on}`);
   assert.ok(arrive(from,wide).n<=slow.n+1,'nobody makes a detour that costs time');
+});
+
+test('a paved yard is laid at once, pays only for what is missing, lies under houses and takes new ones',()=>{
+  const s=new Town(12),{x,z}=CASTLES[0],a={x:x+18,z:z-6},b={x:x+30,z:z+6};
+  s.stock[0].wood=s.stock[0].stone=200; s.order(0,{t:'road',...a,bx:a.x+8,bz:a.z}); const wood=s.stock[0].wood;
+  const house=s.add(0,'cottage',{x:x+24,z}); house.built=1;
+  s.order(0,{t:'road',...b,bx:a.x,bz:a.z,yard:true}); const [,yard]=s.view(0).roads!;
+  assert.ok(yard?.yard && yard.paved); assert.equal(roadCells(yard).length,16);
+  assert.equal(s.stock[0].wood,wood-13*L.wood); assert.equal(s.stock[0].stone,200-16*L.stone);
+  const on=strip(s.view(0).roads!).filter(v=>v===2).length; assert.ok(on>=14*14,`${on}: the inside has no gaps`);
+  s.order(0,{t:'road',...a,bx:b.x,bz:b.z,yard:true}); assert.equal(s.view(0).roads!.length,2,'nothing to lay any more');
+  s.order(0,{t:'road',x:-1e6,z:-1e6,bx:1e6,bz:1e6,yard:true}); assert.equal(s.view(0).roads!.length,2,'a yard has its limit');
+  assert.deepEqual(yardCost(yardAt(a,b),[]),{wood:16*L.wood,stone:16*L.stone});
+  const u=s.add(0,'peasant',{x:x+30,z:z+4}); s.order(0,{t:'build',ids:[u.id],x:x+32,z:z+6,what:'cottage'});
+  assert.ok(s.view(0).sites?.length || s.view(0).towers.some(t=>t.id!==house.id && t.kind==='cottage'),'a house may stand on it');
 });

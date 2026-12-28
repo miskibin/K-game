@@ -227,11 +227,11 @@ export class Wayworks {
   }
   /** Lays the whole network anew when it has changed, without what a house covers. Returns the squares that are new. */
   private known=new Set<string>();
-  pave(roads:Road[],hidden:(p:P)=>boolean){
-    const cells=[...network(roads).values()].filter(p=>!hidden(p)),key=cells.map(q=>`${q.x},${q.z},${+q.paved}`).join(' ');
+  pave(roads:Road[],hidden:(p:P & {paved:boolean})=>boolean){
+    const all=[...network(roads).values()],cells=all.filter(p=>!hidden(p)),key=cells.map(q=>`${q.x},${q.z},${+q.paved}`).join(' ');
     if(key===this.key)return [];
     this.key=key;if(this.ways){this.root.remove(this.ways);dropRoads(this.ways);this.ways=undefined;}
-    if(cells.length)this.root.add(this.ways=roadMesh(cells));
+    if(cells.length)this.root.add(this.ways=roadMesh(cells,false,all));
     const fresh=cells.filter(q=>!this.known.has(`${q.x},${q.z}`));this.known=new Set(cells.map(q=>`${q.x},${q.z}`));return fresh;
   }
   sync(camps:Camp[]=[]){

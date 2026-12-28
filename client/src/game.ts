@@ -166,8 +166,10 @@ export class Game {
   receive(s: Snapshot) {
     if(this.siege){
       this.roads.sync(s.camps);
+      // Paving goes on under a house up to its walls, earth does not. Fields and gardens keep their soil.
+      const under=overbuilt(s.towers),field=overbuilt(s.towers.filter(t=>t.kind==='farm'||t.kind==='orchard'||t.kind==='hopyard'||t.kind==='barracks')),covered=(p:P & {paved:boolean})=>(p.paved?field:under)(p);
       // Grass and flowers give way to a road, the trees of the woodcutters do not.
-      for(const p of this.roads.pave(s.roads??[],overbuilt(s.towers))) this.stage.woods.tidy(p.x,p.z,1.7,1.7,false);
+      for(const p of this.roads.pave(s.roads??[],covered)) this.stage.woods.tidy(p.x,p.z,1.7,1.7,false);
     }
     if (this.siege) {
       const inside = s.foes.some(q => q.role && FIGHTERS.includes(q.role) && dist(q,HOMES[this.side]) < S.defence.town);

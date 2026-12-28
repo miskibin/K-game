@@ -125,7 +125,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     // A small network: straight stretches, a corner, a crossing and an end, in dirt and in stone.
     stand.add(roadMesh([...network([
       {x:-10,z:-10,bx:-10,bz:10,paved:true},{x:-14,z:2,bx:-2,bz:2,paved:true},{x:-2,z:-10,bx:-2,bz:2,paved:true},
-      {x:2,z:2,bx:14,bz:2,paved:false},{x:6,z:-10,bx:6,bz:10,paved:false},{x:14,z:-6,bx:14,bz:2,paved:false}]).values()],true));
+      {x:2,z:2,bx:14,bz:2,paved:false},{x:6,z:-10,bx:6,bz:10,paved:false},{x:14,z:-6,bx:14,bz:2,paved:false},{x:-6,z:14,bx:-6,bz:14,paved:true},{x:-2,z:14,bx:-2,bz:14,paved:true},{x:14,z:10,bx:14,bz:10,paved:false},{x:-14,z:14,bx:-14,bz:14,paved:true},{x:18,z:-10,bx:30,bz:-2,paved:true,yard:true}]).values()],true));
     return [1.4,32,.59];
   },
   camps: () => {(['guard','trade','wood'] as const).forEach((k,i)=>mesh(campGeo(false,k),(i-1)*12));return [2,46,.42];},
