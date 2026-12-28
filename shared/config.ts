@@ -335,6 +335,7 @@ export const CFG = {
     },
     negotiation: { first: 180, reserve: 65, force: 8, ratio: 2, recover: 0.6, nearby: 70, decide: 3 },
     fronts: { review: 45, lead: 2, pressure: 36, switchCost: 12, nearer: 20 },
+    artillery: { walls: 8, towerWeight: 4, minimum: 6, second: 18, memory: 240, column: 14, surplus: 85 },
     siegePlan: { setbacks: 2, stand: 66, barrage: 60, approach: 5, /** From the meeting point the guns roll this much farther to get a wall in range. */ roll: 18, ramReach: 46, breach: 13, damaged: 16, gate: 6, escort: 2, screen: 9, danger: 29, hold: 4, supply: 10, tower: 18, economy: 12 },
     // Detachments for flags, regrouping after a failed assault and avoiding decoys.
     campaign: { flank: 1.15, escort: 6, commit: 6, raid: 6, sortie: 4, search: 23, relief: 90, muster: 600, reserve: 0.4, stalled: 330, siege: 840, force: 35, campaignGuard: 0.08, regroup: 50, bait: 2, outer: 36, recruits: 20, near: 110 },
