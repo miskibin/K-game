@@ -1,5 +1,5 @@
 import { CFG } from '../../shared/config.ts';
-import { ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
+import { isYardSection, ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
 import { enlist, isArsenal, isShop, priceOf, roomFor } from '../../shared/siege.ts';
 import type { Build, Buyable, Goods, Snapshot, Stock } from '../../shared/types.ts';
 import { isStore } from './world/stores.ts';
@@ -10,13 +10,13 @@ import { tr } from './lang.ts';
 import * as T from './text.ts';
 
 const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
-const KEY: Record<Place, string> = { barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', playground: '/' };
+const KEY: Record<Place, string> = { barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', dogrun:'', dogpond:'', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
 const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
   work: [['food', tr('Magazyny'), ['barn', 'depot']], ['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['iron', T.GOODS.iron[0], ['shaft']]],
   town: [['people', tr('Ludzie'), ['cottage']], ['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
-  guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground']]],
+  guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground','dogrun','dogpond']]],
 };
 const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Broń')], ['army', tr('Wojsko')]];
 const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.cottage, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
@@ -143,6 +143,9 @@ export class Forge {
     if (g.siege) this.found(g);
     if (g.siege) for (const k of Object.keys(KEY) as Place[]) {
       const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood), gift = S.gift.includes(k) && !p.wood; if (gift !== !!c.em.dataset.gift && S.gift.includes(k)) { const em = gift ? el('em', { 'data-gift': '1' }, tr('za darmo')) : price(p); c.em.replaceWith(em); c.em = em; } if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;
+      if (isYardSection(k)) {
+        c.b.hidden = !own.some(t => t.kind === 'playground' && t.built === 1);
+      }
       if(isArsenal(k) || isStore(k)) {
         c.b.classList.toggle('owned',n>0);
         if(n){ set(c,null); c.b.classList.remove('on'); continue; }
