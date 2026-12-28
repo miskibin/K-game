@@ -54,8 +54,8 @@ export class Column {
   /** One step. `fast` is how far a person walks in it, `look` whether to choose new places to head for, `bit` what stops one. */
   step(fast: number, look: boolean, fence: Uint8Array, bit: (u: Walker) => number, go: (u: Walker, p: P) => void) {
     this.men = this.men.filter((m) => { const ok = m.u.alive && m.u.goal === m.goal; if (!ok) this.by.delete(m.u); return ok; }); if (!this.men.length) return;
-    // Rams do not roll on alone while their people fight.
-    const all = this.men.reduce((v, m) => Math.min(v, own(m.u)), 2), busy = this.men.filter((m) => m.u.target).length * 3 > this.men.length;
+    // Rams do not roll on alone while their people fight. Close to the goal nobody waits: those behind are needed there.
+    const all = this.men.reduce((v, m) => Math.min(v, own(m.u)), 2), busy = this.total - this.at > M.press && this.men.filter((m) => m.u.target).length * 3 > this.men.length;
     this.at += fast * this.k * all * (busy ? M.busy : 1); const done = this.at >= this.total; let late = 0, n = 0;
     for (const m of this.men) {
       const { u } = m; if (u.target) { m.in = false; continue; }

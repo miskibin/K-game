@@ -78,15 +78,21 @@ function pop(): number {
   let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= f) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; }
   hk[i] = f; hv[i] = v; return top;
 }
-export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0): P[] {
+/** Does the straight line stay on the roads? */
+function along(a: P, b: P, on: Uint8Array): boolean {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.35); for (let k = 0; k <= n; k++) if (!on[cell({ x: a.x + ((b.x - a.x) * k) / (n || 1), z: a.z + ((b.z - a.z) * k) / (n || 1) })]) return false; return true;
+}
+/** `roads` are places where one walks faster, by kind, with the price of a metre on each. */
+export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0, roads?: { on: Uint8Array; ease: readonly number[] }): P[] {
   const b = beyond(nearestFree(goal), fence, bit & HARD), s = nearestFree(a);
-  if (clear(s, b, fence, bit)) return [b];
+  if (!roads && clear(s, b, fence, bit)) return [b];
   const S = cj(s.z) * W + ci(s.x), T = cj(b.z) * W + ci(b.x), hard = bit & HARD;
   // When there is no way in, people walk up to whatever is in the way and stop.
   const stop = !!fence && hard > 0 && (closed(S, T, fence, hard) || closed(T, S, fence, hard)); stamp++;
   const ti = T % W, tj = (T / W) | 0;
   const h = (c: number) => { const dx = Math.abs((c % W) - ti), dy = Math.abs(((c / W) | 0) - tj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-  g[S] = 0; mark[S] = stamp; from[S] = -1; size = 0; push(h(S) * 1.25, S);
+  const guess = roads ? Math.min(...roads.ease) : 1.25;
+  g[S] = 0; mark[S] = stamp; from[S] = -1; size = 0; push(h(S) * guess, S);
   while (size) {
     const c = pop();
     if (c === T) break;
@@ -100,8 +106,8 @@ export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0): P[] {
       const n = y * W + x;
       if (grid[n] || shut[n] === stamp || (di && dj && (grid[j * W + x] || grid[y * W + i]))) continue;
       if (!stop && fence && fence[n] & hard) continue;
-      const ng = g[c] + (di && dj ? 1.414 : 1) + (fence && fence[n] & bit ? (stop ? 3 : 16) : 0);
-      if (mark[n] !== stamp || ng < g[n]) { mark[n] = stamp; g[n] = ng; from[n] = c; push(ng + h(n) * 1.25, n); }
+      const ng = g[c] + (di && dj ? 1.414 : 1) * (roads ? roads.ease[roads.on[n]] : 1) + (fence && fence[n] & bit ? (stop ? 3 : 16) : 0);
+      if (mark[n] !== stamp || ng < g[n]) { mark[n] = stamp; g[n] = ng; from[n] = c; push(ng + h(n) * guess, n); }
     }
   }
   if (mark[T] !== stamp) return [];
@@ -112,6 +118,11 @@ export function findPath(a: P, goal: P, fence?: Uint8Array, bit = 0): P[] {
   let cur = s, k = 0;
   while (k < raw.length) {
     let n = Math.min(raw.length - 1, k + 60);
+    if (roads) {
+      // Straighten only as far as the ground stays the same, or a shortcut would leave the road that was worth the detour.
+      const way = roads.on[cell(raw[k])] > 0; let e = k; while (e < n && roads.on[cell(raw[e + 1])] > 0 === way) e++; n = e;
+      if (way) { if (clear(cur, raw[k], fence, bit)) { out.push(raw[k]); cur = raw[k]; } while (n > k && !along(cur, raw[n], roads.on)) n--; }
+    }
     while (n > k && !clear(cur, raw[n], fence, bit)) n--;
     out.push(raw[n]); cur = raw[n]; k = n + 1;
   }

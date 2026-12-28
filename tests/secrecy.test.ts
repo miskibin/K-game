@@ -353,7 +353,7 @@ test('a visible sentry never reveals an escort id or a defence point',()=>{
 test('enemy charters, roads, exact victories and wagon loads stay private',()=>{
   const s=new Siege(12,['king']), {x,z}=CASTLES[0];
   s.stock[0].wood=100;
-  s.order(0,{t:'road',x,z,bx:x+12,bz:z});
+  s.order(0,{t:'road',x,z,bx:x+8,bz:z});
   s.forts[0]=1;
   s.order(0,{t:'charter',kind:'forge'});
   const u=s.add(0,'knight',{x,z});u.kills=6;

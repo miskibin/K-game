@@ -15,7 +15,9 @@ import { Figure } from './world/figure.ts';
 import { assignDuty, approachStation, duty, toolOf, type Hand } from './world/trades.ts';
 import type { TowerView } from '../../shared/types.ts';
 import { cascade } from './world/cascade.ts';
-import { Wagon, campGeo, roadGeo } from './world/frontier.ts';
+import { Wagon, campGeo } from './world/frontier.ts';
+import { roadMesh } from './world/paving.ts';
+import { network } from '../../shared/frontier.ts';
 import { Rider } from './world/rider.ts';
 import { Beast, KIND, WILD, animal, caught, stroll } from './world/beasts.ts';
 import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
@@ -119,8 +121,11 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   freight: () => {
     for(const [i,load] of (['stone','iron','wood','food'] as const).entries()){
       const w=new Wagon(0,i,load);w.root.position.set(i*6-9,0,0);w.heading=w.root.rotation.y=0;w.moving=3;w.show();live.push(w);
-      mesh(roadGeo({x:i*6-9,z:-8,bx:i*6-9,bz:8,paved:i%2===0},true));
     }
+    // A small network: straight stretches, a corner, a crossing and an end, in dirt and in stone.
+    stand.add(roadMesh([...network([
+      {x:-10,z:-10,bx:-10,bz:10,paved:true},{x:-14,z:2,bx:-2,bz:2,paved:true},{x:-2,z:-10,bx:-2,bz:2,paved:true},
+      {x:2,z:2,bx:14,bz:2,paved:false},{x:6,z:-10,bx:6,bz:10,paved:false},{x:14,z:-6,bx:14,bz:2,paved:false}]).values()],true));
     return [1.4,32,.59];
   },
   camps: () => {(['guard','trade','wood'] as const).forEach((k,i)=>mesh(campGeo(false,k),(i-1)*12));return [2,46,.42];},
@@ -195,7 +200,19 @@ function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = inne
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
 const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Ram) q.strike('blade', q.role === 'catapult' ? CFG.wind.catapult : CFG.wind.ram); else if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
-for (const k of Object.keys(VIEWS)) add(k, () => show(k));
+// One narrow strip at the bottom, so nothing covers the model. The address picks the scene and the view:
+// #freight, #freight/90/0.5/40 (turned by 90 degrees, at half the distance, from 40 degrees above). ?bare leaves the strip out.
+const pick = document.createElement('select'), home = { yaw: 0, zoom: 1, tilt: 0 };
+for (const k of Object.keys(VIEWS).sort()) pick.add(new Option(k)); ui.append(pick); ui.hidden = new URLSearchParams(location.search).has('bare');
+const open = () => {
+  const [name, turn, near, up] = decodeURIComponent(location.hash.slice(1)).split('/'); const scene = name in VIEWS ? name : 'people'; pick.value = scene; show(scene);
+  yaw = (Number(turn) || 0) * Math.PI / 180; look = [look[0], look[1] * (Number(near) || 1), up ? Number(up) * Math.PI / 180 : look[2]]; Object.assign(home, { yaw, zoom: look[1], tilt: look[2] });
+};
+pick.onchange = () => { location.hash = pick.value; pick.blur(); };
+addEventListener('hashchange', open);
+renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons & 1) { yaw -= e.movementX * 0.008; look = [look[0], look[1], Math.min(1.5, Math.max(0.02, look[2] + e.movementY * 0.006))]; } });
+renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); look = [look[0], Math.min(300, Math.max(2, look[1] * Math.exp(e.deltaY * 0.001))), look[2]]; }, { passive: false });
+add('od nowa', () => { yaw = home.yaw; look = [look[0], home.zoom, home.tilt]; });
 add('cios', () => strike()); add('zamach', () => strike('sweep')); add('bieg', () => { for (const q of live) if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.moving = q.moving ? 0 : q instanceof Rider ? 9 : 6; }); add('strój', () => { wear([0, 1, 2, 3].map(() => dress({ skin: Math.floor(Math.random() * 8), trim: Math.floor(Math.random() * 5), hair: Math.floor(Math.random() * 7), extra: Math.floor(Math.random() * 6), queen: Math.random() < 0.5 }))); }); add('obrót', () => { yaw += 0.6; });
-addEventListener('resize', resize); show('people'); let last = performance.now(); renderer.setAnimationLoop(() => { const now = performance.now(); frame(Math.min(0.05, (now - last) / 1000)); last = now; });
+addEventListener('resize', resize); open(); let last = performance.now(); renderer.setAnimationLoop(() => { const now = performance.now(); frame(Math.min(0.05, (now - last) / 1000)); last = now; });
 Object.assign(window, { dbg: { show, frame, strike, renderer, cam, get live() { return live; }, set look(v: [number, number, number]) { look = v; }, set yaw(v: number) { yaw = v; } } });

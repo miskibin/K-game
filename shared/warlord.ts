@@ -1,8 +1,8 @@
-import { distanceToRoad, roadLength, roadSite } from './frontier.ts';
+import { distanceToRoad, roadLength, roadSite, straight } from './frontier.ts';
 import { CFG } from './config.ts';
 import { CASTLES, choice, HAMLETS, HOMES, ORES, ROCKS, dist, useMap, type MapId } from './map.ts';
 import { nearestFree } from './path.ts';
-import { yardSlots, enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
+import { yardSlots, enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, overbuilt, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
 import { approach, approachPoint, bottleneck, crossing, exposed, observe, route, supplyValue, village, type Reports } from './strategy.ts';
 import { Tactics } from './tactics.ts';
 import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
@@ -156,12 +156,18 @@ export class Warlord {
       const store=s.towers.find(t=>t.side===this.side && t.kind==='depot' && t.built===1);
       const roads=s.roads;
       if(store && s.stock.wood>=L.roadReserve && roads.length<3) {
+        const taken=overbuilt(s.towers.filter(t=>t.side===this.side));
         const destinations=[...s.towers.filter(t=>t.side===this.side && t.built===1 && (t.kind==='quarry'||t.kind==='shaft'||t.kind==='hut')),
           ...HAMLETS.filter((_,i)=>s.hamlets[i]?.owner===this.side)].sort((a,b)=>dist(b,store)-dist(a,store));
         for(const p of destinations) {
-          const d=dist(store,p); if(d<12) continue;
-          const k=Math.min(d-3,L.max)/d, r={x:store.x,z:store.z,bx:store.x+(p.x-store.x)*k,bz:store.z+(p.z-store.z)*k,paved:false};
-          if(!roadSite(r,this.side,s.hamlets) || roads.some(q=>distanceToRoad({x:r.bx,z:r.bz},q)<L.width)) continue;
+          // Straight along the longer way. The rest is walked across the grass, so a place at a sharp angle gains nothing from a road.
+          const dx=p.x-store.x,dz=p.z-store.z,flat=Math.abs(dx)>=Math.abs(dz),long=Math.max(Math.abs(dx),Math.abs(dz)),off=Math.min(Math.abs(dx),Math.abs(dz));
+          if(off>long*L.slant) continue;
+          const end=Math.min(long-off-4,L.max*CFG.siege.cell+4); let from=4; const at=(k:number)=>flat ? {x:store.x+Math.sign(dx)*k,z:store.z} : {x:store.x,z:store.z+Math.sign(dz)*k};
+          while(from<end && taken(at(from))) from+=CFG.siege.cell;
+          if(end-from<12) continue;
+          const r=straight(at(from),at(end));
+          if(!roadSite(r,this.side,s.hamlets,taken) || roads.some(q=>distanceToRoad({x:r.bx,z:r.bz},q)<L.width)) continue;
           out.push({t:'road',x:r.x,z:r.z,bx:r.bx,bz:r.bz});break;
         }
       }

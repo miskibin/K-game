@@ -49,7 +49,7 @@ These screenshots include staged scenes rendered in the game on Ultra. [Browse a
 
 **Kingdoms.** Pick once per match, in the window that opens after the first upgrade of the castle; a choice put off waits in the council. The March favours farms and spearmen, the Iron Hills smithies and knights, and Greenwood lumber camps and archers. Each kingdom gets 15% faster production in its specialty and 10% more damage for its signature troop.
 
-**Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads and drag along a worker route. Each started 6 m costs 2 wood. Click a road in this mode to remove it or pave it for 3 stone per 6 m. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.
+**Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads, then click a square or drag. A road fills one square of the building grid and runs straight along it, with one corner if you drag at an angle. Each square costs 1 wood. Click a road in this mode to remove it or pave it for 2 stone per square. Workers take a road whenever it saves them time. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.
 
 **Expeditions.** Keep two soldiers at a neutral camp for 8 uncontested seconds to claim its supplies once. Guards hold gold and weapons, merchants gold and bread, and loggers wood and stone. After 1, 3 and 6 combat victories a soldier deals 8%, 18% and 28% extra damage respectively. Peasants grant no experience.
 
@@ -156,7 +156,7 @@ To run the desktop client from source, run `npm run build` at the repository roo
 For bot comparisons, use the same maps, seats and seeds. Check results by seat as well as overall wins. Matches stopped at the time limit are reported as `unresolved`.
 
 - [shared/](shared/) contains simulation rules, map generation, bots and rooms. Start with [siege.ts](shared/siege.ts) for stronghold mode, [warlord.ts](shared/warlord.ts) for its AI and [config.ts](shared/config.ts) for balance.
-- [client/](client/) contains the Three.js renderer, interface and audio. Open the [model gallery](http://localhost:5173/gallery.html) with the dev server running.
+- [client/](client/) contains the Three.js renderer, interface and audio. Open the [model gallery](http://localhost:5173/gallery.html) with the dev server running. `#freight/90/0.5/40` in its address picks a scene, turn, distance and tilt, and `?bare` hides the buttons.
 - [server/](server/) handles HTTP and WebSockets. [desktop/](desktop/) contains the Electron client.
 - [docs/](docs/) contains the standalone promotional site. Preview it with `python3 -m http.server 8080 --directory docs`. GitHub Pages serves the contents of that directory from the root of `gh-pages`. The website cover is AI artwork based on game screenshots. The gallery shows the game itself.
 

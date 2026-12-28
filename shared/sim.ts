@@ -514,6 +514,11 @@ export class Sim {
         u.turnedAt = this.time; const end = u.goal ?? u.path[u.path.length - 1]; u.path = []; if (u.target) return moved; const goal = u.goal; this.go(u, end); u.goal = goal; if (!u.path.length) return moved; continue;
       }
       if (ahead & ~HARD) {
+        // Beside a breach a crowd easily pushes somebody against the wall. He walks round its end if there is a way, instead of hacking at it.
+        if (!this.hoods && this.time - (u.turnedAt ?? -9) > 1.5) {
+          u.turnedAt = this.time; const bit = this.bit(u), way = findPath(u, u.path[u.path.length - 1], this.fence, bit); let from: P = u;
+          if (way.length && way.every((q) => { const ok = clear(from, q, this.fence, bit); from = q; return ok; })) { u.path = way; const q = way[0], k = dist(u, q) || 1, m = Math.min(left, k); u.x += ((q.x - u.x) / k) * m; u.z += ((q.z - u.z) / k) * m; return moved + m; }
+        }
         // A wall in the way: break it, then carry on.
         const w = this.units.filter((q) => q.alive && (q.role === 'wall' || q.role === 'gate') && !this.friend(q.side, u.side) && dist(q, u) < 9).sort((a, b) => dist(a, u) - dist(b, u))[0];
         if (w && u.target !== w) { u.after = u.target; u.target = w; u.auto = false; u.path = []; u.repath = 0; return moved; }
@@ -597,7 +602,10 @@ export class Sim {
   protected spare = 0;
   protected chase(u: Unit, t: Unit) {
     const bit = this.bit(u); u.repath = dist(u, t) < 8 ? 0.2 : 0.6;
-    if (dist(u, t) < 45 && clear(u, t, this.fence, bit)) u.path = [{ x: t.x, z: t.z }]; else if (this.spare-- > 0) { u.path = findPath(u, this.bulk(t) > 1.6 ? this.by(u, t) : t, this.fence, bit); if (!u.path.length) u.repath = 1.5; } else u.repath = 0.1;
+    if (dist(u, t) < 45 && clear(u, t, this.fence, bit)) u.path = [{ x: t.x, z: t.z }];
+    // A way that still leads there is good enough. If the first ones looked for a new one again and again, those behind them would never get their turn and stand.
+    else if (!this.hoods && u.path.length && dist(u.path[u.path.length - 1], t) < this.bulk(t) + 2.5 + dist(u, t) * 0.15) return;
+    else if (this.spare-- > 0) { u.path = findPath(u, this.bulk(t) > 1.6 ? this.by(u, t) : t, this.fence, bit); if (!u.path.length) u.repath = 1.5; } else u.repath = 0.1;
   }
   /** What kind of blow comes next. */
   protected manner(u: Unit, t: Unit): Blow { return u.role === 'witch' ? 'magic' : u.role === 'archer' ? 'arrow' : u.role === 'bomber' ? 'bomb' : (u.role === 'knight' || u.role === 'templar') && u.blows % CFG.sweepEvery === 0 ? 'sweep' : u.role === 'thief' && (t.mode !== 'fight' || t.target !== u) && !BUILT.has(t.role) ? 'stab' : u.role === 'troll' ? 'sweep' : 'blade'; }

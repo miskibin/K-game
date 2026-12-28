@@ -4,7 +4,8 @@ import { CASTLES } from '../../../shared/map.ts';
 import { cell, findPath, newFence, refenced } from '../../../shared/path.ts';
 import { half, isWall, type Thing } from '../../../shared/siege.ts';
 import type { Road, Camp, Side, Goods, Bag, P } from '../../../shared/types.ts';
-import { roadLength } from '../../../shared/frontier.ts';
+import { network } from '../../../shared/frontier.ts';
+import { dropRoads, roadMesh } from './paving.ts';
 import { Geo, rng } from './geo.ts';
 import { standY } from './terrain.ts';
 import { wildGeo, wildPart } from './beasts.ts';
@@ -108,45 +109,6 @@ export class Caravans {
     }
   }
   dispose(){for(const j of this.journeys)j.cart.hide();this.journeys.length=0;}
-}
-
-// Narrow staggered joints, lighter edging stones and two sunken wheel tracks.
-export function roadGeo(r:Road,flat=false) {
-  const g=new Geo(77),random=rng(831),d=roadLength(r),dx=(r.bx-r.x)/d,dz=(r.bz-r.z)/d;
-  const at=(u:number,v:number,h:number)=>{
-    const x=r.x+dx*u-dz*v,z=r.z+dz*u+dx*v;
-    return [x,(flat?0:standY(x,z))+h,z];
-  };
-  const slab=(a:number,b:number,l:number,h:number,y:number,c:string)=>{
-    const t=[at(a,l,y),at(a,h,y),at(b,h,y),at(b,l,y)];
-    g.quad(t[0],t[1],t[2],t[3],c);
-  };
-  const rows=Math.ceil(d/.82);
-  for(let i=0;i<rows;i++){
-    const a=i*d/rows,b=(i+1)*d/rows;
-    slab(a,b,-2.02,2.02,.054,r.paved?'#726351':'#bb915a');
-    for(const k of [-1,1]){
-      const w=2.06+random()*.24;
-      slab(a,b,k<0?-w:1.98,k<0?-1.98:w,.044,'#b69a62');
-      if(!r.paved)slab(a,b,k*1.04-.19,k*1.04+.19,.072,i%3?'#a17a4d':'#aa8051');
-    }
-    if(!r.paved)continue;
-    const pattern=i%2?[.3,.55,.77,.71,.64,.74,.29]:[.30,.84,.84,.84,.88,.30];
-    let l=-2;
-    for(const width of pattern){
-      const curb=l< -1.99 || l+width>1.99,c=curb?'#d5bb94':['#998f84','#aca193','#c2ad92','#a59483','#b7ab9c'][Math.floor(random()*5)];
-      const y=curb?.155:.103+random()*.026;
-      const h=l+width;
-      slab(a+.024,b-.024,l+.022,h-.022,y,c);
-      const points=[[a+.024,l+.022],[a+.024,h-.022],[b-.024,h-.022],[b-.024,l+.022]];
-      for(let j=0;j<4;j++){
-        const [u,v]=points[j],[x,z]=points[(j+1)%4];
-        g.quad(at(u,v,y),at(u,v,.048),at(x,z,.048),at(x,z,y),c,j%2?.77:.87);
-      }
-      l=h;
-    }
-  }
-  return g.build();
 }
 
 export function campGeo(empty:boolean, kind:Camp['kind']) {
@@ -254,15 +216,25 @@ export class Wayworks {
   root=new THREE.Group();
   private material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   private parts=new Map<string,THREE.Mesh>();
-  private preview=new THREE.Mesh(new THREE.PlaneGeometry(4,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.58,depthTest:false,depthWrite:false}));
-  constructor(){this.preview.visible=false;this.preview.renderOrder=5;this.root.add(this.preview);}
-  ghost(r?:Road,ok=false){
-    this.preview.visible=!!r;if(!r)return;
-    const p=this.preview,x=(r.x+r.bx)/2,z=(r.z+r.bz)/2;
-    p.position.set(x,standY(x,z)+.2,z);p.scale.z=roadLength(r);p.rotation.y=Math.atan2(r.bx-r.x,r.bz-r.z);
-    p.material.color.set(ok?'#a1f097':'#ed6e5e');
+  private preview=new THREE.InstancedMesh(new THREE.PlaneGeometry(3.8,3.8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.5,depthTest:false,depthWrite:false}),64);
+  private ways?:THREE.Group; private key='';
+  constructor(){this.preview.visible=false;this.preview.frustumCulled=false;this.preview.renderOrder=5;this.root.add(this.preview);}
+  /** The squares a road would fill. */
+  ghost(cells:P[]=[],ok=false){
+    const m=this.preview,at=new THREE.Matrix4();m.visible=cells.length>0;m.count=Math.min(64,cells.length);
+    for(let i=0;i<m.count;i++)m.setMatrixAt(i,at.makeTranslation(cells[i].x,standY(cells[i].x,cells[i].z)+.2,cells[i].z));
+    m.instanceMatrix.needsUpdate=true;m.material.color.set(ok?'#a1f097':'#ed6e5e');
   }
-  sync(roads:Road[]=[],camps:Camp[]=[]){
+  /** Lays the whole network anew when it has changed, without what a house covers. Returns the squares that are new. */
+  private known=new Set<string>();
+  pave(roads:Road[],hidden:(p:P)=>boolean){
+    const cells=[...network(roads).values()].filter(p=>!hidden(p)),key=cells.map(q=>`${q.x},${q.z},${+q.paved}`).join(' ');
+    if(key===this.key)return [];
+    this.key=key;if(this.ways){this.root.remove(this.ways);dropRoads(this.ways);this.ways=undefined;}
+    if(cells.length)this.root.add(this.ways=roadMesh(cells));
+    const fresh=cells.filter(q=>!this.known.has(`${q.x},${q.z}`));this.known=new Set(cells.map(q=>`${q.x},${q.z}`));return fresh;
+  }
+  sync(camps:Camp[]=[]){
     const keep=new Set<string>();
     const put=(key:string,geo:()=>THREE.BufferGeometry,c?:Camp)=>{
       keep.add(key);if(this.parts.has(key))return;
@@ -270,9 +242,8 @@ export class Wayworks {
       if(c){m.position.set(c.x,standY(c.x,c.z),c.z);m.castShadow=true;}
       this.parts.set(key,m);this.root.add(m);
     };
-    for(const r of roads)put(JSON.stringify(r),()=>roadGeo(r));
     for(const c of camps)put([c.x,c.z,c.kind,c.taken].join('/'),()=>campGeo(!!c.taken,c.kind),c);
     for(const [k,m] of this.parts)if(!keep.has(k)){this.root.remove(m);m.geometry.dispose();this.parts.delete(k);}
   }
-  dispose(){this.sync();this.preview.material.dispose();this.preview.geometry.dispose();this.material.dispose();this.root.removeFromParent();}
+  dispose(){this.sync();this.pave([],()=>false);this.preview.material.dispose();this.preview.geometry.dispose();this.material.dispose();this.root.removeFromParent();}
 }

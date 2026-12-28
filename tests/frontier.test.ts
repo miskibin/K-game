@@ -5,12 +5,16 @@ import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HOUSE_OF } from '../shared/map.ts';
 import { Siege, TOWN } from '../shared/siege.ts';
+import { distanceToRoad, roadCells, roadCost, roadLine, straight } from '../shared/frontier.ts';
+import { dist } from '../shared/map.ts';
 import type { Unit } from '../shared/sim.ts';
 import { parse } from '../shared/validate.ts';
 import { Packer, Unpacker } from '../shared/wire.ts';
 
 class Town extends Siege {
   pace(u:Unit){u.path=[{x:u.x+2,z:u.z}];return this.walk(u,.25)}
+  walkTo(u:Unit,p:{x:number,z:number}){this.go(u,p)}
+  stepOne(u:Unit){this.walk(u,CFG.speed*this.stride(u)/CFG.tick)}
   pass(seconds:number){for(let i=0;i<seconds*CFG.tick;i++)this.step()}
   skill(u:Unit){return this.experience(u)}
   damage(by:Unit,to:Unit){return this.scale({by,to,from:by,kind:"blade",dmg:10})}
@@ -19,7 +23,7 @@ class Town extends Siege {
 const L=CFG.siege.logistics;
 test('road orders reject malformed coordinates, unknown charters and stale segments',()=>{
   const read=(o:unknown)=>parse(JSON.stringify({m:'order',o}));
-  const s=new Town(12),{x,z}=CASTLES[0], segment={x,z,bx:x+12,bz:z};
+  const s=new Town(12),{x,z}=CASTLES[0], {paved,...segment}=straight({x,z},{x:x+8,z});
   assert.ok(read({t:'road',...segment}));
   for(const bad of [{t:'road',...segment,x:null},{t:'charter',kind:'constructor'},{t:'pave',...segment,index:-1}])assert.equal(read(bad),null);
   const wood=s.stock[0].wood=100, stone=s.stock[0].stone=100;
@@ -31,7 +35,7 @@ test('road orders reject malformed coordinates, unknown charters and stale segme
   check();
   s.order(0,{t:'road',...segment,bx:x+100});
   assert.equal(s.stock[0].wood,wood);
-  const u=s.add(0,'peasant',{x:x+4,z});
+  const u=s.add(0,'peasant',{x:segment.x+1,z:segment.z});
   u.folk=TOWN;
   const pace=s.pace(u);
   u.load='iron';
@@ -39,13 +43,13 @@ test('road orders reject malformed coordinates, unknown charters and stale segme
   assert.ok(Math.abs(s.pace(u)-pace*L.wagon)<1e-5);
   for(let i=0;i<2;i++)s.order(0,{t:'road',...segment});
   check();
-  assert.equal(s.stock[0].wood,wood-2*L.wood);
+  assert.equal(s.stock[0].wood,wood-3*L.wood);
   assert.ok(Math.abs(s.pace(u)-pace*L.wagon*L.dirt)<1e-5);
   for(let i=0;i<2;i++)s.order(0,{t:'pave',index:0,...segment});
   check();
-  assert.equal(s.stock[0].stone,stone-2*L.stone);
+  assert.equal(s.stock[0].stone,stone-3*L.stone);
   assert.ok(Math.abs(s.pace(u)-pace*L.wagon*L.paved)<1e-5);
-  s.order(0,{t:'unroad',index:0,...segment,bx:x+10});
+  s.order(0,{t:'unroad',index:0,...segment,bx:segment.bx+1});
   assert.equal(s.view(0).roads?.length,1);
   s.order(0,{t:'unroad',index:0,...segment});
   assert.equal(s.view(0).roads?.length,0);
@@ -92,7 +96,7 @@ test('a hard bot invests surplus stone in an existing transport corridor',()=>{
   const s=new Town(12),{x,z}=CASTLES[0];
   stores(s); s.forts[0]=1;
   Object.assign(s.stock[0],{wood:150,food:200,stone:100});
-  s.order(0,{t:'road',x,z,bx:x+12,bz:z});
+  s.order(0,{t:'road',x,z,bx:x+8,bz:z});
   const bot=new Warlord(0,'hard',()=>.4,[0,1],'baron',s.map,12);
   for(const order of bot.think(s.view(0)))s.order(0,order);
   assert.equal(s.view(0).kingdom,'forge');
@@ -117,4 +121,32 @@ test('both sides see the same camp types, only the capturing side receives each 
       assert.equal(Math.floor((s.stock[0][good]??0)-(stock[good]??0)),n);
     }
   }
+});
+
+test('a road fills whole squares, runs straight along the grid and turns once',()=>{
+  const G=CFG.siege.cell;
+  for(const b of [{x:31,z:3},{x:-9,z:44},{x:17,z:-18},{x:1,z:1}]) {
+    const legs=roadLine({x:1,z:1},b),cells=legs.flatMap(roadCells);
+    assert.ok(legs.length<=2 && legs.every(r=>r.x===r.bx || r.z===r.bz));
+    for(const q of cells) assert.ok((q.x/G)%1!==0 && (q.x/G*2)%1===0 && (q.z/G*2)%1===0);
+    for(let i=1;i<cells.length;i++) assert.equal(Math.abs(cells[i].x-cells[i-1].x)+Math.abs(cells[i].z-cells[i-1].z),G);
+    assert.ok(dist(cells[cells.length-1],b)<G*.71);
+  }
+  const a=straight({x:1,z:1},{x:21,z:1}),b=straight({x:9,z:-7},{x:9,z:9});
+  assert.equal(roadCost(b,[a]),(roadCells(b).length-1)*L.wood,'a crossing is paid for once');
+});
+
+test('workers leave the straight way for a road that is quicker, and only then',()=>{
+  const s=new Town(12),{x,z}=CASTLES[0],o={x:Math.floor(x/4)*4+2,z:Math.floor(z/4)*4+2+12};
+  s.stock[0].wood=s.stock[0].stone=500;
+  const arrive=(from:{x:number,z:number},to:{x:number,z:number})=>{
+    const u=s.add(0,'peasant',from); u.folk=TOWN; s.walkTo(u,to); let n=0,on=0;
+    while(dist(u,to)>1 && n++<2000) { s.stepOne(u); if(s.view(0).roads!.some(r=>distanceToRoad(u,r)<1.3)) on++; }
+    u.alive=false; return {n,on:on/n};
+  };
+  const from={x:o.x,z:o.z+3},to={x:o.x+44,z:o.z+3},wide={x:o.x+4,z:o.z+40},bare=arrive(from,to),slow=arrive(from,wide);
+  s.order(0,{t:'road',...o,bx:o.x+44,bz:o.z}); assert.equal(s.view(0).roads!.length,1);
+  s.order(0,{t:'pave',index:0,...s.view(0).roads![0]});
+  const now=arrive(from,to); assert.ok(now.n<bare.n*.85 && now.on>.7,`${now.n}/${bare.n} ${now.on}`);
+  assert.ok(arrive(from,wide).n<=slow.n+1,'nobody makes a detour that costs time');
 });

@@ -69,7 +69,7 @@ export class Forge {
   constructor() {
     for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
     for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
-    const road=el('button',{type:'button',class:'card','data-tip':tr('2 drewna za 6 m · Przeciągnij, aby zbudować. Kliknij drogę, aby położyć bruk.'),onclick:()=>this.game?.layRoad()},
+    const road=el('button',{type:'button',class:'card','data-tip':tr('1 drewno za kratkę · Kliknij lub przeciągnij, pionowo albo poziomo. Kliknij drogę, aby położyć bruk.'),onclick:()=>this.game?.layRoad()},
       el('i',{html:'<svg viewBox="0 0 40 40"><path fill="#81502e" d="M3 36L15 4H26L37 36Z"/><path fill="#ddaf69" d="M7 34L16 5H25L33 34Z"/><path d="M19 6L14 34M22 6L26 34" stroke="#996333" stroke-width="2"/></svg>'}),el('span',{},tr('Drogi')),price({wood:S.logistics.wood}));
     this.pages.get('town')!.append(el('div',{class:'prod-line',style:'--n:1'},el('div',{class:'prod-name'},tr('Transport')),el('div',{class:'prod-houses'},road)));
     this.pages.set('arsenal', this.arsenal());

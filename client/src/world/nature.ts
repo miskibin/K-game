@@ -205,7 +205,7 @@ export class Woods {
     }
     return false;
   }
-  tidy(x: number, z: number, w: number, d: number) {
+  tidy(x: number, z: number, w: number, d: number, trees = true) {
     const none = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const q of this.around(x, z, w + this.radius, d + this.radius)) {
       if (Math.abs(q.x - x) >= w + q.r || Math.abs(q.z - z) >= d + q.r) continue;
@@ -214,7 +214,7 @@ export class Woods {
       this.gone.push({ m: q.m, i: q.i, was });
       q.m.setMatrixAt(q.i, none); q.m.instanceMatrix.needsUpdate = true;
     }
-    this.trees.forEach((q, i) => { if (Math.abs(q.x - x) < w && Math.abs(q.z - z) < d) { q.gone = true; this.moving.delete(i); this.hits.delete(i); this.bare(q, 0); } });
+    if (trees) this.trees.forEach((q, i) => { if (Math.abs(q.x - x) < w && Math.abs(q.z - z) < d) { q.gone = true; this.moving.delete(i); this.hits.delete(i); this.bare(q, 0); } });
   }
   /** Is something loose still at this place? */
   has(m: THREE.InstancedMesh, i: number) { return m.instanceMatrix.array[i * 16] !== 0; }

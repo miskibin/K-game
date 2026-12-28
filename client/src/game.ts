@@ -44,7 +44,7 @@ import { WILD } from './world/crowd.ts';
 import { Spacing } from './world/spacing.ts';
 import { CART, Clearance, HORSE, PERSON } from './world/clearance.ts';
 import { height, standY } from './world/terrain.ts';
-import { isArsenal, isEquipment, isShop, kept, roomFor } from '../../shared/siege.ts';
+import { isArsenal, isEquipment, isShop, kept, overbuilt, roomFor } from '../../shared/siege.ts';
 import { isStore } from './world/stores.ts';
 import { strike, strikeHouse } from './aim.ts';
 import { villagePlots } from '../../shared/plots.ts';
@@ -164,7 +164,11 @@ export class Game {
   /** Where the rival king was last known to be. */
   kingSeen: { at: P; time: number; name: string } | null = null; private pops: { x: number; z: number; t: number; el: string; kind: string }[] = []; private kingHurt = -99; private crownAt: { at: P; time: number } | null = null; private dayAt = -9;
   receive(s: Snapshot) {
-    if(this.siege)this.roads.sync(s.roads,s.camps);
+    if(this.siege){
+      this.roads.sync(s.camps);
+      // Grass and flowers give way to a road, the trees of the woodcutters do not.
+      for(const p of this.roads.pave(s.roads??[],overbuilt(s.towers))) this.stage.woods.tidy(p.x,p.z,1.7,1.7,false);
+    }
     if (this.siege) {
       const inside = s.foes.some(q => q.role && FIGHTERS.includes(q.role) && dist(q,HOMES[this.side]) < S.defence.town);
       if (inside && !this.invaded && s.time-this.lastBell > 35 && !this.ended) {
@@ -843,7 +847,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, on: false, turn: e.altKey }; el.setPointerCapture(e.pointerId); }
     }, o);
     addEventListener('pointermove', (e) => {
-      if(this.roads.active && this.snap && (e.buttons&1)) this.roads.drag(this.stage.pick(e.clientX,e.clientY),this.snap);
+      if(this.roads.active && this.snap) this.roads.drag(this.stage.pick(e.clientX,e.clientY),this.snap);
       this.mouse = { x: e.clientX, y: e.clientY, in: true };
       if (this.pan) {
         const q = this.pan;

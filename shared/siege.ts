@@ -1,4 +1,4 @@
-import { campsites, charters, distanceToRoad, rank, roadCost, roadLength, roadSite } from './frontier.ts';
+import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadLength, roadSite, straight, strip } from './frontier.ts';
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
 import { CFG } from './config.ts';
@@ -6,7 +6,7 @@ import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAML
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { sailing, shipAt, spotted } from './ship.ts';
-import { HARD, blocked, cell, clear, nearestFree } from './path.ts';
+import { HARD, blocked, cell, clear, findPath, nearestFree } from './path.ts';
 import { BUILT, QUIET, Sim, WILD, isFighter, isPerson, maxHp, round, share, spot, type Hit, type Unit, type Work } from './sim.ts';
 import type { ArsenalShop, Equipment, Storehouse, Council, Standing, Commodity, Bag, Build, Buyable, Card, Fate, FateNews, Foe, Folk, Goods, Level, Offer, Order, P, Role, Side, SitePlan, Snapshot, Stock, Terms } from './types.ts';
 import { isYardSection, ARSENAL, EQUIPMENT, STORES, VILLAGE_WORKS, type VillageWork, type Improvement, GARDEN_CROPS, type GardenCrop, KINDS_OF_GOODS } from './types.ts';
@@ -126,6 +126,8 @@ function joined(a: Unit, b: Unit) {
   }
   return false;
 }
+/** Where a road cannot run, because a house stands there. Walls and gates let it through. */
+export const overbuilt = (all: readonly Thing[]) => (p: P) => all.some((t) => !isWall(t.kind) && t.kind !== 'trap' && Math.abs(t.x - p.x) < 20 && Math.abs(t.z - p.z) < 20 && gap(t, p) < 1);
 /** Would it stand on a slope? The larger it is, the more the ground under it may differ; a wall follows the land a little. */
 export function steep(t: Thing): boolean {
   const [w, d] = footprint(t); let low = Infinity, high = -Infinity;
@@ -304,17 +306,22 @@ export class Siege extends Sim {
   private roadOrder(side:Side,o:Extract<Order,{t:'road'|'pave'|'unroad'}>) {
     const all=this.roads[side];
     if(o.t==='road'){
-      const r={x:o.x,z:o.z,bx:o.bx,bz:o.bz,paved:false};
+      const r=straight(o,{x:o.bx,z:o.bz}),cost=roadCost(r,all);
       if(all.length>=L.roads) return this.emit(side,{e:'denied',why:'many'});
-      if(!roadSite(r,side,this.owners.map(owner=>({owner})))) return this.emit(side,{e:'denied',why:'place'});
-      if(all.some(q=>distanceToRoad(r,q)<1 && distanceToRoad({x:r.bx,z:r.bz},q)<1)) return;
-      if(this.pay1(side,{wood:roadCost(r)})) all.push(r);
+      if(!roadSite(r,side,this.owners.map(owner=>({owner})),overbuilt(this.works(side).map(this.thing)))) return this.emit(side,{e:'denied',why:'place'});
+      if(cost && this.pay1(side,{wood:cost})) this.roads[side]=[...all,r];
       return;
     }
     const r=all[o.index];
     if(!r || r.x!==o.x || r.z!==o.z || r.bx!==o.bx || r.bz!==o.bz) return;
-    if(o.t==='unroad') all.splice(o.index,1);
-    else if(!r.paved && this.pay1(side,{stone:roadCost({...r,paved:true})})) all[o.index]={...r,paved:true};
+    if(o.t==='unroad') this.roads[side]=all.filter((_,i)=>i!==o.index);
+    else if(!r.paved && this.pay1(side,{stone:roadCost({...r,paved:true})})) this.roads[side]=all.map((q,i)=>i===o.index ? {...r,paved:true} : q);
+  }
+  /** Workers take a road when it saves them time, even if it is a little longer. */
+  protected override go(u:Unit,p:P) {
+    const roads=u.folk>=0 && u.side!==WILD ? this.roads[u.side] : [];
+    if(!roads.length || !helps(u,p,roads)) return super.go(u,p);
+    u.path=findPath(u,p,this.fence,this.bit(u),{on:strip(roads),ease:EASE}); u.mode=u.path.length ? 'walk' : 'idle';
   }
 
   private surveyCamps() {
@@ -783,16 +790,17 @@ export class Siege extends Sim {
       const t = this.aimed(side, o.target);
       if (!t?.alive || this.friend(side,t.side) || !this.visibleTo(side,t)) return;
       const building = BUILT.has(t.role);
-      let i = 0;
+      let i = 0; const follow: number[] = [];
       for (const u of this.mine(side, o.ids)) {
-        if (u.role === 'ram' && !building) continue;
-        if (u.role === 'catapult' && (!building || t.side === WILD || t.role === 'trap')) continue;
+        // Engines cannot strike people. They roll along with the others, unless they are at a building already.
+        if ((u.role === 'ram' && !building) || (u.role === 'catapult' && (!building || t.side === WILD || t.role === 'trap'))) { if (!(u.target?.alive && u.mode === 'fight')) follow.push(u.id); continue; }
         this.duties.delete(u);
         this.routes.delete(u);
         this.care.delete(u);
         if (this.climbs.has(u)) { this.descend(u, o, i++); continue; }
         this.attack(u, t);
       }
+      if (follow.length) this.order(side, { t: 'move', ids: follow, x: t.x, z: t.z });
       return;
     }
     if (o.t === 'stop') {
@@ -1055,7 +1063,7 @@ export class Siege extends Sim {
       this.shelter.set(u, { x: u.x + (x / d) * 6, z: u.z + (z / d) * 6 });
     }
   }
-  private stride(u: Unit): number {
+  protected stride(u: Unit): number {
     const slowed = u.struckAt !== undefined && this.n - u.struckAt <= S.stagger.seconds * CFG.tick;
     const village = u.folk >= 0 && u.folk !== TOWN ? HOUSE_OF[u.folk] : -1;
     const cart = u.load && this.owners[village] === u.side && this.completed(village, 'stable');
@@ -1164,7 +1172,7 @@ export class Siege extends Sim {
   /** A medic without other orders walks up to the wounded around him. Under way, or beside his ruler, he stays with what he was told. */
   private tend(u: Unit, dt: number) {
     const M = S.medic, up = this.above(u); if (u.target && dist(u, u.target) < M.behind + this.bulk(u.target)) this.drop(u);
-    if (this.halted(u) || u.target || this.climbs.get(u) && !up || (u.mode === 'walk' && !u.guard && !this.care.has(u))) return; const least = up || u.guard ? M.reach : M.seek;
+    if (this.halted(u) || u.target || this.climbs.get(u) && !up || (u.mode === 'walk' && !u.guard && !u.goal && !this.care.has(u))) return; const bound = u.guard || !!u.goal, least = up || bound ? M.reach : M.seek;
     let q = this.care.get(u); if (q && (!this.wounded(u, q) || dist(u, q) > least * 1.3)) q = undefined;
     if (!q || (this.n + u.id) % 10 === 0) {
       // The worst wounds first, the closer ones before the others, and nobody whom another medic already looks after.
@@ -1173,9 +1181,10 @@ export class Siege extends Sim {
         let k = share(f) + d / 30 - (f === q ? 0.15 : 0); for (const [m, t] of this.care) if (m !== u && m.alive && t === f) k += 0.4; if (k < low) { low = k; q = f; }
       }
     }
-    if (!q) { if (this.care.delete(u) && !u.guard) { u.path = []; u.mode = 'idle'; } return; } this.care.set(u, q);
-    if (dist(u, q) > M.reach) { if (!u.guard && !up && (!u.path.length || (this.n + u.id) % 6 === 0)) this.go(u, q); return; }
-    if (!u.guard || !u.path.length) { u.path = []; u.mode = 'work'; u.still = 0; }
+    if (!q) { if (this.care.delete(u) && !bound) { u.path = []; u.mode = 'idle'; } return; } this.care.set(u, q);
+    if (dist(u, q) > M.reach) { if (!bound && !up && (!u.path.length || (this.n + u.id) % 6 === 0)) this.go(u, q); return; }
+    // On the march he binds wounds in passing: an order to go comes first.
+    if (!bound || !u.path.length && !u.goal) { u.path = []; u.mode = 'work'; u.still = 0; }
     q.hp = Math.min(maxHp(q), q.hp + (this.time - q.hurt < M.fresh ? M.rush : M.heal) * dt); if ((this.n + u.id) % CFG.tick === 0) this.show(q, { e: 'cure', x: round(q.x), z: round(q.z) });
   }
   /** Is a friendly templar close enough to shelter him? */

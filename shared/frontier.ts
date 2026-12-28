@@ -1,6 +1,6 @@
 import { CFG } from './config.ts';
 import { CASTLES, HAMLETS, W, H, bank, dist, FIELDS, FORESTS, OUTCROPS, PACKS, HOUSES } from './map.ts';
-import { blocked } from './path.ts';
+import { blocked, cell } from './path.ts';
 import type { P, Road, Side, Kingdom } from './types.ts';
 
 const L = CFG.siege.logistics;
@@ -10,23 +10,76 @@ export const charters = {
   grove: { shop:'hut', soldier:'archer' },
 } as const satisfies Record<Kingdom,unknown>;
 export const rank = (kills:number) => kills >= L.elite ? 3 : kills >= CFG.vetKills ? 2 : kills >= L.seasoned ? 1 : 0;
-export const roadLength = (r:Road) => Math.hypot(r.bx-r.x,r.bz-r.z);
-export const roadCost = (r:Road) => Math.ceil(roadLength(r)/L.section)*(r.paved ? L.stone : L.wood);
-export function distanceToRoad(p:P,r:Road) {
-  const x=r.bx-r.x,z=r.bz-r.z,t=Math.min(1,Math.max(0,((p.x-r.x)*x+(p.z-r.z)*z)/(x*x+z*z||1)));
-  return Math.hypot(p.x-r.x-x*t,p.z-r.z-z*t);
+const G = CFG.siege.cell;
+/** The middle of a square of the building grid. A road fills whole squares, so that it lines up with houses and walls. */
+const middle = (v:number) => (Math.floor(v/G)+.5)*G;
+/** A stretch straight along the grid between the squares of these two points, the way that is longer. */
+export function straight(a:P,b:P):Road {
+  const x=middle(a.x),z=middle(a.z),bx=middle(b.x),bz=middle(b.z);
+  return Math.abs(bx-x)>=Math.abs(bz-z) ? {x,z,bx,bz:z,paved:false} : {x,z,bx:x,bz,paved:false};
 }
-export function roadSite(r:Road,side:Side,villages:readonly {owner:Side|null}[]) {
-  const n=roadLength(r);
-  if (!(n>=L.min && n<=L.max)) return false;
-  const steps=Math.ceil(n);
-  for(let i=0;i<=steps;i++){
-    const p={x:r.x+(r.bx-r.x)*i/steps,z:r.z+(r.bz-r.z)*i/steps};
-    if(Math.abs(p.x)>=W/2-2 || Math.abs(p.z)>=H/2-2 || blocked(p)) return false;
-    if(dist(p,CASTLES[side])>L.range && !HAMLETS.some((h,k)=>villages[k]?.owner===side && dist(p,h)<L.village)) return false;
+/** From one square to another: straight, or round one corner. The legs share no square. */
+export function roadLine(a:P,b:P):Road[] {
+  const first=straight(a,b),to={x:middle(b.x),z:middle(b.z)},dx=to.x-first.bx,dz=to.z-first.bz;
+  return dx||dz ? [first,straight({x:first.bx+Math.sign(dx)*G,z:first.bz+Math.sign(dz)*G},to)] : [first];
+}
+/** The middles of all squares of a road. Matches saved earlier have slanting ones as well. */
+export function roadCells(r:Road):P[] {
+  const n=Math.max(1,Math.ceil(Math.hypot(r.bx-r.x,r.bz-r.z))),out:P[]=[];
+  for(let i=0;i<=n;i++) {
+    const x=middle(r.x+(r.bx-r.x)*i/n),z=middle(r.z+(r.bz-r.z)*i/n);
+    if(!out.some(q=>q.x===x && q.z===z)) out.push({x,z});
   }
-  return true;
+  return out;
 }
+export const roadLength = (r:Road) => roadCells(r).length*G;
+/** Paving costs the same for every square, a new road nothing where another one already lies. */
+export const roadCost = (r:Road,others:readonly Road[]=[]) => {
+  if(r.paved) return roadCells(r).length*L.stone;
+  const old=others.flatMap(roadCells); return roadCells(r).filter(p=>!old.some(q=>q.x===p.x && q.z===p.z)).length*L.wood;
+};
+export const nearRoad = (p:P,r:Road):P => {
+  const x=r.bx-r.x,z=r.bz-r.z,t=Math.min(1,Math.max(0,((p.x-r.x)*x+(p.z-r.z)*z)/(x*x+z*z||1)));
+  return {x:r.x+x*t,z:r.z+z*t};
+};
+export const distanceToRoad = (p:P,r:Road) => dist(p,nearRoad(p,r));
+/** `taken` tells where houses stand. */
+export function roadSite(r:Road,side:Side,villages:readonly {owner:Side|null}[],taken:(p:P)=>boolean=()=>false) {
+  const cells=roadCells(r);
+  if(cells.length>L.max || (r.x!==r.bx && r.z!==r.bz)) return false;
+  return cells.every(p=>{
+    if(Math.abs(p.x)>=W/2-2 || Math.abs(p.z)>=H/2-2 || taken(p) || [[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>blocked({x:p.x+x,z:p.z+z}))) return false;
+    return dist(p,CASTLES[side])<=L.range || HAMLETS.some((h,k)=>villages[k]?.owner===side && dist(p,h)<L.village);
+  });
+}
+/** Every square with a road once, paved if any of its roads is. */
+export function network(roads:readonly Road[]) {
+  const out=new Map<string,P & {paved:boolean}>();
+  for(const r of roads) for(const p of roadCells(r)) { const k=`${p.x},${p.z}`,q=out.get(k); if(q) q.paved||=r.paved; else out.set(k,{...p,paved:r.paved}); }
+  return out;
+}
+/** The middle strip of every road, one byte a metre: 1 for dirt, 2 for paving. A list of roads is never changed in place, so each has its own. */
+const strips=new WeakMap<readonly Road[],Uint8Array>();
+export function strip(roads:readonly Road[]):Uint8Array {
+  let out=strips.get(roads);
+  if(!out) {
+    strips.set(roads,out=new Uint8Array(W*H));
+    const kinds=network(roads);
+    for(const q of kinds.values()) for(let x=-2;x<2;x++) for(let z=-2;z<2;z++) {
+      // The middle of the square, and an arm to every road beside it.
+      const i=x<-1 ? -1 : x>0 ? 1 : 0,j=z<-1 ? -1 : z>0 ? 1 : 0;
+      if((i&&j) || ((i||j) && !kinds.has(`${q.x+i*G},${q.z+j*G}`))) continue;
+      out[cell({x:q.x+x+.5,z:q.z+z+.5})]=q.paved?2:1;
+    }
+  }
+  return out;
+}
+/** Is the way along some road quicker than the straight one? */
+export const helps = (a:P,b:P,roads:readonly Road[]) => {
+  const d=dist(a,b); return d>8 && roads.some(r=>{ const p=nearRoad(a,r),q=nearRoad(b,r); return dist(a,p)+dist(p,q)/(r.paved?L.paved:L.dirt)+dist(q,b)<d*.98; });
+};
+/** What a metre costs on the grass, on dirt and on paving. */
+export const EASE = [1,1/L.dirt,1/L.paved] as const;
 /** Find clear, public sites on the flanks, away from starts, resources and flags. */
 export function campsites() {
   const sites:P[]=[];
