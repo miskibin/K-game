@@ -2,6 +2,7 @@ import { H, W } from '../../shared/map.ts';
 import { el } from './dom.ts';
 import { tr } from './lang.ts';
 import type { Local } from './net.ts';
+import { shine } from './world/figure.ts';
 import type { Stage } from './world/stage.ts';
 import { standY } from './world/terrain.ts';
 
@@ -22,6 +23,7 @@ export class Photo {
     // Heard before the match, which would give orders with the same keys.
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.code === 'Backquote' && e.shiftKey) return; // The debug window.
       if (e.code === 'Backquote' && !e.repeat) { e.preventDefault(); if (this.on) this.close(); else this.open(); return; }
       if (!this.on || e.code === 'F3' || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopImmediatePropagation(); this.keys.add(e.code); if (e.repeat) return;
       if (e.code === 'Escape') this.close(); else if (e.code === 'KeyR') this.reveal(!this.all); else if (e.code === 'KeyO') this.hint.hidden = !this.hint.hidden; else if (e.code === 'KeyP') { this.still = !this.still; this.local().speed = this.still ? 0 : this.pace; }
@@ -33,10 +35,10 @@ export class Photo {
   private open() {
     const s = this.q.stage(); if (!s || !this.q.ready()) return; if (!this.q.link()?.solo) return this.q.refuse(tr('Tryb fotograficzny działa tylko w grze z samymi botami'));
     this.on = true; this.still = false; this.speed = 1; this.pace = this.local().speed || 1; this.was = { ...s.goal }; const at = s.camera.position, far = Math.min(1, (s.cam.d - 20) / 110);
-    s.photo = { x: at.x, y: at.y, z: at.z, yaw: s.cam.yaw, pitch: -(0.6 + 0.3 * far), all: true }; this.reveal(true); this.pane.hidden = false; this.hint.hidden = false; this.root.classList.add('shooting');
+    s.photo = { x: at.x, y: at.y, z: at.z, yaw: s.cam.yaw, pitch: -(0.6 + 0.3 * far), all: true }; this.reveal(true); this.pane.hidden = false; this.hint.hidden = false; this.root.classList.add('shooting'); shine(false);
   }
   close() {
-    if (!this.on) return; this.on = false; this.keys.clear(); this.pane.hidden = true; this.root.classList.remove('shooting'); const s = this.q.stage(), link = this.q.link(); if (s) { s.photo = null; Object.assign(s.goal, this.was); Object.assign(s.cam, this.was); }
+    if (!this.on) return; this.on = false; this.keys.clear(); this.pane.hidden = true; this.root.classList.remove('shooting'); shine(true); const s = this.q.stage(), link = this.q.link(); if (s) { s.photo = null; Object.assign(s.goal, this.was); Object.assign(s.cam, this.was); }
     if (link?.solo) { this.local().photo(false); if (this.still) this.local().speed = this.pace; }
   }
   /** Flies on. Called once a frame. */

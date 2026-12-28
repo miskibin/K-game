@@ -13,7 +13,7 @@ const SKIES: [Weather | '', string][] = [['', tr('jak w meczu')], ['sun', tr('s�
 /** Which graphics card the browser really uses. A name with "SwiftShader" or "Basic Render" means none: hardware acceleration is off. */
 function card(r: Stage['renderer']): string { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
 
-/** F3: light, weather and speed under one's fingers. What changes the match itself works only in training. */
+/** F3 or Shift with the key under Escape: light, weather and speed under one's fingers. What changes the match itself works only in training. */
 export class Debug {
   private box = el('div', 'debug'); private stat = el('pre'); private cheats = el('div', 'row'); private n = 0; private sum = 0; private worst = 0; private card?: string; private stage: Stage; private link: () => unknown; private fill: (() => void)[] = [];
   constructor(root: HTMLElement, stage: Stage, link: () => unknown) {
@@ -25,7 +25,7 @@ export class Debug {
     this.box.append(this.row([[tr('Domyślne'), () => { Object.assign(t, DEFAULTS); stage.applyTune(); this.refresh(); }], [tr('Kopiuj ustawienia'), () => { const s = JSON.stringify(t); say.value = s; say.hidden = false; say.select(); navigator.clipboard?.writeText(s).catch(() => undefined); }], [tr('Ukryj interfejs'), () => root.classList.toggle('bare')]]), say);
     const gift = (what: 'stock' | 'sky') => () => { const q = this.link() as Local | null; if (q?.solo) q.cheat(what); }, speed = (v: number) => () => { const q = this.link() as Local | null; if (q?.solo) q.speed = v; };
     this.cheats.append(el('span', '', tr('Trening:')), ...this.row([[tr('Pauza'), speed(0)], ['1×', speed(1)], ['3×', speed(3)], [tr('+200 zapasów'), gift('stock')], [tr('Zmień pogodę'), gift('sky')], [tr('Odsłoń krajobraz'), () => { stage.bare = !stage.bare; }]]).children); this.box.append(this.cheats);
-    addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); this.toggle(); } });
+    addEventListener('keydown', (e) => { if (e.code === 'F3' || (e.code === 'Backquote' && e.shiftKey && !(e.target instanceof HTMLInputElement && e.target.type === 'text'))) { e.preventDefault(); this.toggle(); } });
   }
   toggle() { this.box.hidden = !this.box.hidden; this.refresh(); }
   private refresh() { for (const f of this.fill) f(); }

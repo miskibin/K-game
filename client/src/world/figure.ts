@@ -623,6 +623,8 @@ const mats: THREE.Material[] = rims.map((_, s) => duskify(new THREE.MeshLambertM
 /** Drawn only where scenery is in the way, so that nobody is lost behind a tree. */
 const ghosts = [0, 1, 2, 3, WILD].reduce<THREE.MeshBasicMaterial[]>((all, s) => { all[s] = ( new THREE.MeshBasicMaterial({ color: TEAM[s] ?? '#e8c890', blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: 0.32, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false })); return all; }, []);
 crowd.setup(mats, ghosts);
+/** Whether people shine through what hides them. Pictures do without. The shapes stay, because they cast the shadows as well. */
+export function shine(on: boolean) { for (const m of Object.values(ghosts)) m.colorWrite = on; }
 /** Call after the skins change. */
 export function tintFigures() { for (let s = 0; s < 4; s++) { rims[s].set(TEAM[s]).multiplyScalar(0.8); ghosts[s].color.set(TEAM[s]).multiplyScalar(0.8); } crowd.clear(); }
 
