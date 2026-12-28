@@ -26,6 +26,8 @@ function order(o: any): Order | null {
       if (f !== undefined && (o.append || !num(f?.angle, Math.PI) || !Number.isInteger(f.files) || f.files < 1 || f.files > CFG.siege.march.maxFiles)) return null;
       return { t:'move', ids:o.ids, x:o.x, z:o.z, ...(o.append ? {append:true} : {}), ...(f ? {formation:{angle:f.angle,files:f.files}} : {}) };
     }
+    case 'escort': return ids(o.ids) && ids([o.id]) ? {t:'escort', ids:o.ids, id:o.id} : null;
+    case 'defend': return ids(o.ids) && num(o.x) && num(o.z) ? {t:'defend', ids:o.ids, x:o.x, z:o.z} : null;
     case 'patrol': return ids(o.ids) && num(o.x) && num(o.z) ? { t: 'patrol', ids: o.ids, x: o.x, z: o.z } : null;
     case 'rally': return o.point === null ? { t:'rally', point:null } : num(o.point?.x) && num(o.point?.z) ? { t:'rally', point:{ x:o.point.x, z:o.point.z } } : null;
     case 'ping': return num(o.x) && num(o.z) ? { t:'ping', x:o.x, z:o.z } : null;

@@ -774,20 +774,27 @@ export class Warlord {
     const home = CASTLES[this.side], foe = foes.filter((f) => f.role !== 'peasant' && dist(f, home) < 90)[0] ?? HOMES[this.foe], w = own.filter((t) => isWall(t.kind) && t.built === 1 && t.id !== null).sort((a, b) => dist(a, foe) - dist(b, foe))[0]; if (w) out.push({ t: 'man', ids: idle.map((u) => u.id), id: w.id! });
   }
   private free(u: MyUnit, s: Snapshot, hold: number) { if ((this.busy.get(u.id) ?? 0) > s.time) return false; this.busy.set(u.id, s.time + hold); return true; }
-  private send(s: Snapshot, us: MyUnit[], out: Order[], o: Extract<Order, { t: 'move' | 'attack' }>, hold: number) { const ids = us.filter((u) => hold === 0 || this.free(u, s, hold)).map((u) => u.id).slice(0, 80); if (ids.length) out.push({ ...o, ids }); }
+  private send(s: Snapshot, us: MyUnit[], out: Order[], o: Extract<Order, { t: 'move' | 'attack' | 'defend' | 'escort' }>, hold: number) { const ids = us.filter((u) => hold === 0 || this.free(u, s, hold)).map((u) => u.id).slice(0, 80); if (ids.length) out.push({ ...o, ids }); }
 
   private attack(s: Snapshot, men: MyUnit[], army: MyUnit[], rams: MyUnit[], out: Order[], pressed:boolean) {
     const there = HOMES[this.foe], keep = CASTLES[this.foe];
     const foe = s.foes.find(f => f.role === 'king' && f.side === this.foe && dist(f,keep) < CFG.bots.campaign.outer);
     const walls = s.towers.filter(t => t.side === this.foe && t.kind !== 'trap');
     const plan = CFG.bots.siegePlan;
-    // Leave a small screen only when a gun is actually threatened. The screen
-    // intercepts nearby cavalry without recalling the army from the breach.
+    // One idle guard follows each gun. Reinforce only when the enemy closes in.
     const guns = s.units.filter(u => u.role === 'catapult');
     if (this.war?.on) for (const gun of guns) {
       const threat = s.foes.filter(f => f.role && FALLS.has(f.role) && !f.high && dist(f,gun)<plan.danger)
         .sort((a,b) => dist(a,gun)-dist(b,gun))[0];
-      if (!threat) continue;
+      if (!threat) {
+        const escort = army.find(q => (q.role === 'spear' || q.role === 'knight') && !q.high &&
+          (q.duty?.escort === gun.id || (q.mode === 'idle' && dist(q,gun) < CFG.siege.defence.aid)));
+        if (escort && army.length > plan.escort+2) {
+          if (escort.duty?.escort !== gun.id) this.send(s,[escort],out,{t:'escort',id:gun.id,ids:[]},0);
+          army = army.filter(u => u !== escort);
+        }
+        continue;
+      }
       const score = (u: MyUnit) => dist(u,gun) - (threat.role === 'rider' && u.role === 'spear' ? plan.screen : 0);
       const screen = army.filter(u => u.role !== 'archer' && !u.high && dist(u,gun)<plan.danger)
         .sort((a,b) => score(a)-score(b)).slice(0,plan.escort);
@@ -981,7 +988,7 @@ export class Warlord {
       if (!h.flag && !s.foes.some(u=>dist(u,HAMLETS[i])<villageRules.reach*2)) continue;
       const guards = s.units.filter(u=>FIGHT.includes(u.role) && u.mode==='idle' && !u.guard)
         .sort((a,b)=>dist(a,HAMLETS[i])-dist(b,HAMLETS[i]));
-      if (guards.length >= plan.ready) this.send(s,guards.slice(0,villageRules.defenders),out,{t:'move',ids:[],...HAMLETS[i]},plan.interval);
+      if (guards.length >= plan.ready) this.send(s,guards.slice(0,villageRules.defenders),out,{t:'defend',ids:[],...HAMLETS[i]},plan.interval);
     }
     const hungry = stock.food < civic.bot.low;
     const expand = (kind:Build) => {

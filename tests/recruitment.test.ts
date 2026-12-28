@@ -31,7 +31,7 @@ test('select idle soldiers leaves guards, garrisons, patrols, reserves and march
   assert.ok(availableSoldier(soldier));
   assert.ok(!availableSoldier(units.find(u=>u.role==='king')!));
   const assignments: Partial<typeof soldier>[] = [
-    {guard:true}, {high:true}, {patrol:true}, {route:[{x:1,z:2}]}, {stance:'hold'}, {mode:'walk'}, {mode:'fight'},
+    {guard:true}, {duty:{x:1,z:2}}, {duty:{x:1,z:2,escort:3}}, {high:true}, {patrol:true}, {route:[{x:1,z:2}]}, {stance:'hold'}, {mode:'walk'}, {mode:'fight'},
   ];
   for (const assignment of assignments) assert.ok(!availableSoldier({...soldier,...assignment}));
 });

@@ -94,6 +94,23 @@ export class Sfx {
     const metal = sweep || Math.random() < 0.54;
     this.play(metal ? 'parry' : 'shield', vol * (metal ? 0.16 : 0.19), sweep ? 0.84 : 1, 0.13, Math.random() * 0.035, pan);
   }
+  launch(vol:number, pan:number, seconds:number) {
+    if (vol<0.05 || !this.free('launch',0.22)) return;
+    this.play('beam',vol*0.16,0.78,0.06,0,pan);
+    this.play('ram',vol*0.18,1.08,0.04,0.055,pan);
+    this.play('flight',vol*0.13,0.72,0.05,Math.min(seconds*0.3,0.24),pan);
+  }
+  boulder(vol:number, pan:number, stone:boolean) {
+    if (vol<0.04 || !this.free('boulder',0.14)) return;
+    this.play('boom',vol*0.17,0.82,0.05,0,pan);
+    this.play(stone?'masonry':'timber',vol*0.28,stone?0.86:0.73,0.07,0.012,pan);
+    this.play(stone?'pick':'beam',vol*0.12,stone?1.22:0.86,0.1,0.13,pan);
+    this.play(stone?'stone':'wood',vol*0.09,0.79,0.08,0.29,pan);
+  }
+  invasion() {
+    this.play('bell',0.26,0.9,0);
+    this.play('hum',0.15,0.9,0,0.16);
+  }
   ram(vol: number, pan: number) { this.play('ram', vol * 0.28, 1, 0.07, 0, pan); }
   stab(vol: number) { this.play('stab', vol * 0.16); }
   blast(vol: number) { this.play('boom', vol * 0.27); }

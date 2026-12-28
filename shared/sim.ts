@@ -185,7 +185,7 @@ export class Sim {
   order(side: Side, o: Order) {
     if (this.over || this.out[side]) return; useMap(this.map);
     if (o.t === 'undo' || o.t === 'unqueue' || o.t === 'dismiss' || o.t === 'rebuild') return;
-    if (o.t === 'patrol' || o.t === 'ping' || o.t === 'rally' || (o.t === 'move' && o.append)) return;
+    if (o.t === 'escort' || o.t === 'defend' || o.t === 'patrol' || o.t === 'ping' || o.t === 'rally' || (o.t === 'move' && o.append)) return;
     if (o.t === 'buy') return this.buy(side, o.role);
     if (o.t === 'crown') return this.crown(side, o.id);
     if (o.t === 'upgrade') return this.upgrade(side, o.id);

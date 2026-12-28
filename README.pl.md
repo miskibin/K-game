@@ -43,6 +43,10 @@ Gdy brakuje rąk do pracy, ludzie pilnują zapasu zboża i chleba. Jeśli jest m
 
 **Rozkazy w walce.** W Szale żołnierze atakują po drodze. Gdy już maszerują albo walczą, wskaż im nowy cel na ziemi. Najpierw tam dotrą, a potem znów zaczną szukać wrogów. Rozkaz ustawienia szyku też ma pierwszeństwo. X zatrzymuje oddział i na 1,5 sekundy wstrzymuje samoczynne ataki. Nowy rozkaz możesz wydać od razu.
 
+**Obrona i eskorta.** Zaznacz żołnierzy, wybierz „Broń terenu” (Shift+G) i kliknij środek okręgu. Po walce oddział wróci na pozycję. Aby eskortować własną jednostkę, kliknij ją prawym przyciskiem. X kończy służbę. Shift+Q pomija obrońców i eskortę.
+
+**Wydajność zakładów.** Przytrzymaj Shift, aby porównać, przez jaką część czasu zakłady pracują. Kliknij zakład, żeby sprawdzić dostawy, czas pracy i transportu z ostatniej minuty. Najedź na pasek, by zobaczyć przestój. Niewykorzystane stanowiska też wliczają się do przestoju.
+
 **Ustawianie szyku.** Zaznacz wojsko, przytrzymaj Ctrl i prawy przycisk w środku docelowego szyku. Przeciągnij w stronę, w którą mają patrzeć żołnierze. Dłuższy ruch poszerza front. Małe strzałki wskazują miejsca, duża wskazuje przód. Puść przycisk, aby wysłać oddział. Zwykłe kliknięcie działa jak dotychczas. Bez Ctrl prawy przycisk zawsze przesuwa mapę, także z wybranym oddziałem. Shift+Q wybiera bezczynnych wojowników, pomijając wartowników, patrole, obsadę murów i oddziały z rozkazem pilnowania pozycji.
 
 **Planowanie.** Kliknij ikonę cyrkla w prawym dolnym rogu albo naciśnij Shift+B. Niebieskie zarysy czekają na drewno. Wyłączenie trybu dotyczy kolejnych kliknięć. Aby anulować plan, kliknij jego obrys i wybierz „Anuluj plan”. Kliknij kółkiem myszy na własny budynek lub najedź na niego i naciśnij Shift+C, aby wybrać ten sam typ do budowy. Ctrl+Z cofa ostatnią nieukończoną budowę, w tym cały przeciągnięty odcinek. Gotowe fragmenty zostają. Przed rozpoczęciem prac odzyskujesz całe drewno, później połowę zaokrągloną w dół.

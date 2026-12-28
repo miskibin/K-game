@@ -7,7 +7,7 @@ import type { P, Role } from './types.ts';
 export interface Walker extends P { id: number; role: Role; path: P[]; goal: P | null; target: unknown; alive: boolean; mode: string }
 const M = CFG.siege.march;
 /** Who walks where: spears in front, then swords, bows behind them, horses last, where they do not tread on anybody. */
-const RANK: Partial<Record<Role, number>> = { spear: 0, knight: 1, templar: 1, thief: 2, king: 2, bomber: 3, archer: 4, medic: 4, rider: 5 };
+const RANK: Partial<Record<Role, number>> = { spear: 0, knight: 1, templar: 1, thief: 2, king: 2, bomber: 3, archer: 4, medic: 2, rider: 5 };
 /** Rams and catapults need more room than people. */
 const GEAR: ReadonlySet<Role> = new Set<Role>(['ram', 'catapult']);
 const own = (u: Walker) => CFG.siege.pace[u.role] ?? 1;
@@ -23,6 +23,8 @@ export function ranks(us: readonly Pick<Walker, 'x' | 'z' | 'id' | 'role'>[], a:
   for (const { row, gap, back } of rows) {
     // Nobody crosses the way of his neighbour, except for the king, who walks in the middle.
     row.sort((p, q) => side(p) - side(q)); const king = row.findIndex((i) => us[i].role === 'king'); if (king >= 0) row.splice(row.length >> 1, 0, row.splice(king, 1)[0]);
+    const medic = row.findIndex(i => us[i].role === 'medic');
+    if (medic >= 0 && king < 0) row.splice(row.length >> 1, 0, row.splice(medic, 1)[0]);
     // Not a parade: everybody is a little off his place.
     row.forEach((i, c) => { const id = us[i].id; out[i] = [mid - back + (files ? 0 : Math.sin(id * 2.4) * 0.3), (c - (row.length - 1) / 2) * gap + (files ? 0 : Math.cos(id * 1.7) * 0.25)]; });
   }

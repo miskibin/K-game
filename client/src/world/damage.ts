@@ -17,7 +17,7 @@ function flameShape() {
   return shape;
 }
 
-type Chunk = { colour: THREE.Color; x:number; z:number; dx:number; dz:number; height:number; wood:boolean; t:number; ground:number };
+type Chunk = { chip?: boolean; colour: THREE.Color; x:number; z:number; dx:number; dz:number; height:number; wood:boolean; t:number; ground:number };
 
 /** Visible damage belongs to this match. The debris is scenery and cannot block a breach. */
 export class Damage {
@@ -51,6 +51,15 @@ export class Damage {
     }
     return this.burning;
   }
+  impact(x:number,z:number,stone:boolean) {
+    const n = Math.min(9,CAP-this.chunks.length);
+    for (let i=0;i<n;i++) {
+      const a=i*2.4+this.clock, r=1.6+Math.random()*3;
+      const dx=Math.cos(a)*r, dz=Math.sin(a)*r;
+      this.chunks.push({chip:true,colour:new THREE.Color(stone?'#b8ab99':'#b37a46'),
+        x,z,dx,dz,wood:!stone,ground:standY(x+dx,z+dz),height:2+Math.random()*2,t:0});
+    }
+  }
   collapse(v: TowerView) {
     const wall = v.kind === 'wall' || v.kind === 'gate';
     const wood = v.kind !== 'tower' && (!wall || !v.level);
@@ -78,14 +87,14 @@ export class Damage {
     });
     if (this.flame.count) this.flame.instanceMatrix.needsUpdate = true;
     if (!this.chunks.length) { this.timber.count = 0; return; }
-    this.chunks = this.chunks.filter(c => (c.t += dt) < 14);
+    this.chunks = this.chunks.filter(c => (c.t += dt) < (c.chip ? 2 : 14));
     this.timber.count = this.chunks.length;
     this.chunks.forEach((c,i) => {
       const flight = Math.sqrt(2*c.height/9.81), k = Math.min(1,c.t/flight), age = Math.max(0,c.t-flight);
-      const y = c.height*(1-k*k) + Math.max(0,2*age-4.9*age*age);
+      const y = c.height*(1-k*k) + (c.chip ? 5*k*(1-k) : 0) + Math.max(0,2*age-4.9*age*age);
       d.position.set(c.x+k*c.dx,c.ground+0.16+y,c.z+k*c.dz);
       d.rotation.set(c.wood?0.12:0.36,c.dx*4, (1-k)*4 + 0.1*c.dz);
-      d.scale.set(c.wood ? 1.15+Math.abs(c.dx)*0.38 : 0.8, c.wood ? 0.28 : 0.55, c.wood ? 0.34 : 0.74).multiplyScalar(Math.min(1,14-c.t));
+      d.scale.set(c.wood ? 1.15+Math.abs(c.dx)*0.38 : 0.8, c.wood ? 0.28 : 0.55, c.wood ? 0.34 : 0.74).multiplyScalar(c.chip ? 0.46*Math.min(1,2-c.t) : Math.min(1,14-c.t));
       d.updateMatrix(); this.timber.setMatrixAt(i,d.matrix);
       this.timber.setColorAt(i,c.colour);
     });
