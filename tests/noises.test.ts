@@ -4,7 +4,7 @@ import test from 'node:test';
 import { recorded } from '../client/src/levels.ts';
 import { Fauna, KIND, animal } from '../client/src/world/beasts.ts';
 import { HABITS, WAYS, bites, cues, habit } from '../client/src/world/habits.ts';
-import { CALLS, FEET, SLOTS, STEPS, footfalls, singer, voiceOf } from '../client/src/world/noises.ts';
+import { CALLS, FEET, SLOTS, STEPS, footfalls, singer, takesOf, voiceOf } from '../client/src/world/noises.ts';
 import { useMap } from '../shared/map.ts';
 
 const TURN = Math.PI * 2;
@@ -22,7 +22,18 @@ test('feet are heard once for every beat of a gait, however long a frame takes',
 });
 
 test('every animal has a voice or is known to have none, and every walker has feet', () => {
-  for (const kind of Object.keys(KIND)) { assert.ok(recorded(`voice/${voiceOf(kind)}-1`) || ['cow', 'cowred', 'meerkat', 'eagle', 'fish'].includes(kind), kind); if (!['fish', 'eagle'].includes(kind)) assert.ok(FEET[kind], kind); }
+  for (const kind of Object.keys(KIND)) { assert.ok(recorded(`voice/${voiceOf(kind)}-1`) || kind === 'fish', kind); if (!['fish', 'eagle'].includes(kind)) assert.ok(FEET[kind], kind); }
+});
+
+test('young animals have their own calls and each movement has audio', () => {
+  for (const cow of ['cow', 'cowred']) assert.equal(voiceOf(cow, true), 'beast-calf');
+  assert.equal(voiceOf('sheep', true), 'beast-lamb');
+  assert.ok(recorded('voice/beast-purr-1'));
+  for (const slot of Object.keys(SLOTS) as (keyof typeof SLOTS)[]) {
+    const takes = takesOf(slot);
+    assert.ok(takes.length, slot);
+    for (const take of takes) assert.equal(readFileSync(new URL('../client/public/audio/sfx/' + take + '.ogg', import.meta.url)).toString('ascii', 0, 4), 'OggS');
+  }
 });
 
 test('the closest animal sings most, the same kind seldom twice', () => {

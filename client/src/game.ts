@@ -486,7 +486,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const p = this.stage.pick(px, py); if (!p || this.stage.cam.d > 120) return false; const v = this.sfx.voices;
     const pet = this.stage.life.poke(p); if (pet) { if (pet.kind === 'cat') this.pops.push({ x: pet.x, z: pet.z, t: performance.now(), el: '♥', kind: 'love' }); else this.stage.fx.burst(pet.x, pet.z, '#f6ecd8', 7, 3); v.world(pet.kind === 'cat' && v.has('beast-purr') ? 'beast-purr' : `beast-${pet.kind}`, 0.4, 0.4, 0.95 + Math.random() * 0.12); return true; }
     // Somebody who is giving orders is not looking for hedgehogs.
-    const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { if (belled(wild.kind)) this.sfx.cowbell(2); v.world(voiceOf(wild.kind), 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
+    const wild = this.selected.size ? null : this.stage.fauna.poke(p); if (wild) { if (belled(wild.kind)) this.sfx.cowbell(2); v.world(voiceOf(wild.kind, wild.young), 0.36, 0.4, 0.95 + Math.random() * 0.1); return true; }
     return false;
   }
   private drills = new Map<Piece, Drill>(); private creak = 4;

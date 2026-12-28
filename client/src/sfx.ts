@@ -29,7 +29,7 @@ type Name = keyof typeof TAKES;
 export type Surface = 'grass' | 'dirt' | 'mud' | 'wood' | 'stone';
 
 export class Sfx {
-  private ctx = new AudioContext(); private out = this.ctx.createGain(); private bank = new Map<string, AudioBuffer>(); private last = new Map<Name, number>(); private at = new Map<string, number>(); private base: string; private loading = false; readonly voices: Voices;
+  private ctx = new AudioContext(); private out = this.ctx.createGain(); private bank = new Map<string, AudioBuffer>(); private last = new Map<Name | Slot, number>(); private at = new Map<string, number>(); private base: string; private loading = false; readonly voices: Voices;
   private world = this.ctx.createGain();
   private speech = this.ctx.createGain();
   constructor(base = '/audio/') {
@@ -60,11 +60,17 @@ export class Sfx {
   }
   /** True when a sound of this kind may start now. */
   private free(kind: string, gap: number) { const t = this.ctx.currentTime; if (t - (this.at.get(kind) ?? -Infinity) < gap) return false; this.at.set(kind, t); return true; }
+  private take(name: Name | Slot, files: readonly string[]) {
+    const prev = this.last.get(name);
+    let i = Math.floor(Math.random() * files.length);
+    if (i === prev && files.length > 1) i = (i + 1) % files.length;
+    this.last.set(name, i);
+    return files[i];
+  }
   private play(name: Name, vol: number, rate = 1, jitter = 0.05, delay = 0, pan = 0, out = this.out) {
     if (vol < 0.01 || !this.free(name, GAP[name] ?? 0.04)) return;
-    const t = TAKES[name], prev = this.last.get(name) ?? -1; let i = Math.floor(Math.random() * t.length); if (i === prev && t.length > 1) i = (i + 1) % t.length; this.last.set(name, i);
-    const b = this.bank.get(t[i]); if (!b) return;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * (name === 'click' ? 1 : 1.4) * level(`sfx/${t[i]}`); s.connect(g);
+    const file = this.take(name, TAKES[name]), b = this.bank.get(file); if (!b) return;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 2 * jitter); g.gain.value = vol * (name === 'click' ? 1 : 1.4) * level(`sfx/${file}`); s.connect(g);
     if (pan) {
       const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(out);
     } else g.connect(out);
@@ -91,7 +97,7 @@ export class Sfx {
   /** A small noise of an animal. False when nobody has recorded it yet. Small ones sound higher. */
   critter(name: Slot, vol: number, weight = 0.5, pan = 0) {
     const all = takesOf(name); if (!all.length) return false; const q = SLOTS[name], v = vol * q.vol * (0.5 + 0.5 * weight); if (v < 0.008 || (q.gap && !this.free(`animal-${name}`, q.gap))) return true;
-    const f = all[Math.floor(Math.random() * all.length)], b = this.bank.get(f); if (!b) return true; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+    const f = this.take(name, all), b = this.bank.get(f); if (!b) return true; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
     s.buffer = b; s.playbackRate.value = (1.12 - weight * 0.2) * (0.93 + Math.random() * 0.14); g.gain.value = v * 1.4 * level(`sfx/${f}`); p.pan.value = pan; s.connect(g).connect(p).connect(this.world); s.start(); return true;
   }
   /** An animal puts a foot down: heavy ones low, small ones high and hardly heard. Hooves ring only on hard ground, elsewhere the grass rustles. */

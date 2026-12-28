@@ -7,8 +7,8 @@ import { recorded } from '../levels.ts';
  */
 export const SLOTS = {
   graze: { gap: 0.45, vol: 0.05 }, chew: { gap: 0.8, vol: 0.05 }, lick: { gap: 0.6, vol: 0.045 }, shake: { gap: 0.7, vol: 0.07 }, snort: { gap: 0.8, vol: 0.09 }, stamp: { gap: 0.3, vol: 0.09 }, root: { gap: 0.8, vol: 0.07 }, scratch: { gap: 0.8, vol: 0.05 }, dig: { gap: 0.6, vol: 0.06 }, thump: { gap: 0.4, vol: 0.07 }, sniff: { gap: 0.7, vol: 0.05 },
-  flap: { gap: 0.4, vol: 0.08 }, preen: { gap: 0.7, vol: 0.04 }, peck: { gap: 0.16, vol: 0.05 }, dabble: { gap: 0.6, vol: 0.07 }, takeoff: { gap: 0.8, vol: 0.09 }, bell: { gap: 1.2, vol: 0.035 },
-  'hoof-soft': { gap: 0, vol: 0.052 }, 'hoof-hard': { gap: 0, vol: 0.045 }, paw: { gap: 0, vol: 0.05 }, pad: { gap: 0, vol: 0.055 }, web: { gap: 0, vol: 0.05 }, hop: { gap: 0, vol: 0.05 },
+  flap: { gap: 0.4, vol: 0.08 }, preen: { gap: 0.7, vol: 0.04 }, peck: { gap: 0.16, vol: 0.05 }, dabble: { gap: 0.6, vol: 0.07 }, takeoff: { gap: 0.8, vol: 0.09 }, bell: { gap: 2.8, vol: 0.025 },
+  'hoof-soft': { gap: 0, vol: 0.036 }, 'hoof-hard': { gap: 0, vol: 0.037 }, paw: { gap: 0, vol: 0.05 }, pad: { gap: 0, vol: 0.055 }, web: { gap: 0, vol: 0.05 }, hop: { gap: 0, vol: 0.05 },
 } as const;
 export type Slot = keyof typeof SLOTS;
 /** Files recorded for a place. */

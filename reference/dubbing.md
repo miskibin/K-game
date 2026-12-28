@@ -375,9 +375,9 @@ These are temporary and will be replaced. Keep the file name, put the new `.ogg`
 | `sfx/crane-1.ogg` | the crane of the quarry, every 6 to 13 s | about 2 s |
 | `sfx/clack-1.ogg`, `sfx/clack-2.ogg` | a wooden sword hits a straw man | about 0.3 s |
 
-## Sounds of animals (wanted)
+## Animal sounds
 
-The game has places for these and stays silent or borrows another sound until they are there. Put the files (mono `.ogg`, dry, close, no reverb, no music) in the folder named above each table, number the takes from 1 without gaps, and run `python3 scripts/levels.py`. Nothing has to be changed in the code: the game plays what `levels.ts` lists. More or fewer takes are fine. The places are `SLOTS` in `client/src/world/noises.ts`; who does what is in `client/src/world/habits.ts`. Name the source in `CREDITS.md`.
+All movement cues and the six new animal voices have audio. The tables give suggested lengths and take counts for future recording sessions. The last column describes the fallback if a sound is removed. Put the files (mono `.ogg`, dry, close, no reverb, no music) in the folder named above each table, number the takes from 1 without gaps, and run `python3 scripts/levels.py`. Nothing has to be changed in the code: the game plays what `levels.ts` lists. More or fewer takes are fine. The places are `SLOTS` in `client/src/world/noises.ts`; who does what is in `client/src/world/habits.ts`. Name the source in `CREDITS.md`.
 
 **Voices**: `client/public/audio/voice/<name>.ogg`
 

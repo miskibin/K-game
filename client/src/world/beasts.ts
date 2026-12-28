@@ -417,9 +417,9 @@ export class Fauna {
     }
   }
   /** Somebody touches the animal at this place: it is startled in its own way. */
-  poke(p: P): { kind: string; x: number; z: number } | null {
+  poke(p: P): { kind: string; x: number; z: number; young: boolean } | null {
     let a: Creature | null = null, bd = 2.2; for (const q of this.all) { const d = q.root.visible ? Math.hypot(q.root.position.x - p.x, q.root.position.z - p.z) : 9; if (d < bd) { bd = d; a = q; } } if (!a) return null;
-    const at = a.root.position, out = { kind: a.kind, x: at.x, z: at.z }; a.hop = 0.5;
+    const at = a.root.position, out = { kind: a.kind, x: at.x, z: at.z, young: a.root.scale.x < a.k.s * 0.75 }; a.hop = 0.5;
     if (TRICK[a.kind] && !['fox', 'penguin', 'heron'].includes(a.kind)) { a.act = 0; a.hop = 0; } else if (a.kind === 'turtle') { a.gape = 3.5; a.hop = 0; } else if (a.kind === 'sheep' || a.kind === 'camel' || a.kind === 'packcamel' || cattle(a)) a.gape = 1.8; else if (a.kind === 'hedgehog') { a.gape = 3.5; a.hop = 0; } else this.startle(a, p); return out;
   }
   private startle(a: Creature, f: P) {
