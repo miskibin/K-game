@@ -1,3 +1,4 @@
+import { makeStrata, strata } from './strata.ts';
 import * as THREE from 'three';
 import type { Tier } from './post.ts';
 import { rng } from '../../../shared/relief.ts';
@@ -12,6 +13,7 @@ export function setLandscape(open: boolean, tier: Tier) {
   const enabled = open && tier === 'ultra';
   landscape.value = enabled;
   if (enabled && !turf.value) turf.value = makeTurf();
+  if (enabled && !strata.value) strata.value = makeStrata();
 }
 
 /** Two tileable brush patterns in a single texture. Red holds the grass,
