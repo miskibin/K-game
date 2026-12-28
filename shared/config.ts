@@ -157,7 +157,9 @@ export const CFG = {
      * The times below are for 1. Walking stays as fast as ever, so a worker
      * makes up for his ways at his place: a whole round takes this much longer, whether he walks a lot or not. Marches, fights, repairs and prices know nothing about it.
      */
-    slow: 1.1,
+    slow: 1,
+    /** On top of that, one round of work takes this many times as long and brings as many times more, so people move calmly and a town gets no less. Whole goods only: the rest waits for a later load. */
+    toil: 1.1,
     /** Peasants walk to a site and build it. Seconds of work for one of them. */
     sec: { wall: 1.2, gate: 4, tower: 9, barracks: 9, cottage: 6, trap: 3, hut: 5, farm: 6, quarry: 8, mill: 8, bakery: 7, shaft: 9, smithy: 8, orchard: 9, hopyard: 9, brewery: 13, inn: 14, market: 14, bowyer: 8, shieldmaker: 8, armorer: 11, engineer: 13, barn: 5, depot: 4, armory: 9, playground: 8, dogrun: 8, dogpond: 8 }, max: { wall: 160, gate: 12, tower: 14, barracks: 1, cottage: 18, trap: 10, hut: 20, farm: 10, quarry: 6, mill: 6, bakery: 6, shaft: 6, smithy: 4, orchard: 4, hopyard: 3, brewery: 3, inn: 1, market: 1, bowyer: 1, shieldmaker: 1, armorer: 1, engineer: 1, barn: 1, depot: 1, armory: 1, playground: 1, dogrun: 1, dogpond: 1 },
     /** The ground under a building may differ by `base` metres and `size` more for each metre of its longer side; under a piece of wall by `wall`. */

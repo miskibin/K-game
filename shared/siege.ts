@@ -271,6 +271,8 @@ function arsenalBlock(role: ArsenalShop, stock: Stock, armory: boolean) {
     if ((stock[k] ?? 0)<job.also[k]!) return k;
   }
 }
+/** How much longer one round of work takes, the way included. */
+const pace = () => S.slow * S.toil;
 export const isShop = (r: string): r is Shop => r in S.jobs;
 /** Prefer the longest common edge, then the northernmost and westernmost neighbour.
  * A bridge never replants either of the existing gardens. Used for previews and construction. */
@@ -1863,17 +1865,25 @@ export class Siege extends Sim {
     const w = S.jobs[j.at.role as Shop]; if (j.stage === 'home' || j.stage === 'get') { this.carry(u); j.aim = u.path[u.path.length - 1] ?? j.aim; return; }
     if (j.stage === 'fetch' && j.at.role === 'hut' && (j.wood < 0 || this.felled[j.wood] >= CFG.trees)) { j.dry = j.wood < 0; if ((j.t += dt) > 3) this.fetch(u, j); return; }
     // A harvest goes along the rows, not all in one place.
-    if (j.at.role === 'farm' && j.t > S.slow * w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = this.thing(j.at), at = localOffset(b, u.x - b.x, u.z - b.z); j.aim = onPlot(b, Math.max(-4.6, Math.min(4.6, at.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), Math.max(-1.4, Math.min(4.6, at.z + 1.4))); this.go(u, j.aim); if (u.path.length) return; }
+    if (j.at.role === 'farm' && j.t > pace() * w.sec * (j.row === 0 ? 0.34 : 0.67) && j.row < 2) { j.row++; const b = this.thing(j.at), at = localOffset(b, u.x - b.x, u.z - b.z); j.aim = onPlot(b, Math.max(-4.6, Math.min(4.6, at.x + (j.row === 1 ? 2.2 : -1.2) * (u.id % 2 ? 1 : -1))), Math.max(-1.4, Math.min(4.6, at.z + 1.4))); this.go(u, j.aim); if (u.path.length) return; }
     sample.work++;
-    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * (this.specialty(u.side)?.shop===j.at.role ? L.industry : 1) * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < S.slow * (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec) + (S.slow - 1) * (j.way ?? 0)) return; j.t = j.way = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
-    if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
+    if (w.from) u.load = null; u.mode = 'work'; u.still = 0; if ((j.t += dt * (this.specialty(u.side)?.shop===j.at.role ? L.industry : 1) * CFG.handicap[this.levels[u.side]].gain * (j.at.role === 'hut' ? this.zeal(u.side) : 1)) < pace() * (j.stage === 'saw' ? S.saw : j.at.role === 'shaft' && !oreAt(j.at)?.rich ? w.sec * S.lean : w.sec) + (pace() - 1) * (j.way ?? 0)) return; j.t = j.way = 0; u.mode = 'idle'; u.amount = w.load + (j.at.role === 'mill' && j.at.level ? S.extraFlour : 0);
+    if (j.stage === 'fetch' && j.at.role === 'hut') { this.felled[j.wood]++; this.show(u, { e: 'tree', x: round(u.x), z: round(u.z), forest: j.wood }); u.load = 'wood'; this.heap(u); j.stage = 'saw'; j.aim = this.door(u, j.at); this.go(u, j.aim); return; }
     if (j.at.role === 'inn') {
       sample.output++;
-      this.servedUntil[u.side] = this.time + S.civic.serve * S.slow;
+      this.servedUntil[u.side] = this.time + S.civic.serve * pace();
       j.stage = 'home';
       return;
     }
-    u.load = w.makes; j.stage = 'home'; this.carry(u); j.aim = u.path[u.path.length - 1] ?? this.by(u, j.at);
+    u.load = w.makes; j.stage = 'home'; this.heap(u); this.carry(u); j.aim = u.path[u.path.length - 1] ?? this.by(u, j.at);
+  }
+  /** What longer rounds of work have earned beyond whole goods, for each kind. */
+  private leftover: Bag[] = this.sides.map(() => ({}));
+  /** A slower round brings more. Kits and arms for which there is no room wait. */
+  private heap(u: Unit) {
+    const kind = u.load!, over = this.leftover[u.side], due = (over[kind] ?? 0) + u.amount * (S.toil - 1);
+    const room = kind === 'arms' || isEquipment(kind) ? Math.max(0, roomFor(kind, this.armed(u.side)) - (this.stock[u.side][kind] ?? 0) - u.amount) : Infinity;
+    const more = Math.min(room, Math.floor(due + 1e-6)); over[kind] = Math.min(due - more, 1); u.amount += more;
   }
   private zeal(side: Side) { const r = this.rested[side]; return r.rest > this.time ? 0 : r.haste > this.time ? F.haste[0] : 1; }
   /** The yard in front of a workplace. */
@@ -1939,8 +1949,8 @@ export class Siege extends Sim {
   protected override gather(u: Unit, dt: number) {
     if (!u.path.length && u.load) { if ((u.repath -= dt) > 0) return; this.carry(u); u.repath = u.path.length ? 0 : 2; return; }
     // The way counts as well, as in `toil`: it is owed before the work begins.
-    if (u.path.length) u.work -= dt * (1 - 1 / S.slow);
-    super.gather(u, dt / S.slow);
+    if (u.path.length) u.work -= dt * (1 - 1 / pace());
+    const had = u.load; super.gather(u, dt / pace()); if (!had && u.load) this.heap(u);
   }
 
   // ---------- diplomacy ----------

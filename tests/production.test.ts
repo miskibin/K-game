@@ -61,7 +61,7 @@ test('one worker at the population cap changes from wood to wheat, milling and b
     for(const shop of [farm,mill,bakery]) if(crew(shop.id)) seen.add(shop.role);
     assert.ok(st.food>=0 && st.flour!>=0);
   }
-  assert.equal(st.bread,S.jobs.bakery.load);
+  assert.equal(st.bread,Math.floor(S.jobs.bakery.load*S.toil));
   assert.deepEqual([...seen],['farm','mill','bakery']);
   assert.equal(s.view(0).folk.length,1);
   st.bread=100;st.food=160;
@@ -75,7 +75,7 @@ test('no flour means no priority for a bakery, and manual pauses win even during
   run(s,1);assert.equal(crew(hut.id),1);
   s.stock[0].flour=S.jobs.bakery.take;
   run(s,1);assert.equal(crew(bakery.id),1);
-  run(s,45);assert.equal(s.stock[0].bread,S.jobs.bakery.load);
+  run(s,45);assert.equal(s.stock[0].bread,Math.floor(S.jobs.bakery.load*S.toil));
   assert.equal(crew(farm.id),0);assert.equal(crew(mill.id),0);
 });
 
@@ -104,13 +104,33 @@ test('a slower town slows a whole round of work alike, whether its workers walk 
   } finally { rules.slow=usual; }
 });
 
+test('calmer work brings as much more as it takes longer, in whole goods and across a save',()=>{
+  const rules=S as {toil:number}, usual=rules.toil;
+  const dig=(toil:number,saved=false)=>{
+    rules.toil=toil;
+    let s=new Siege(7,['king','peasant','peasant']);const g=GRANARIES[0];stores(s);
+    s.add(0,'quarry',{x:g.x,z:g.z+30});s.stock[0].stone=0;
+    for(let n=0;n<1200*CFG.tick;n++){
+      s.stock[0].food=100;s.stock[0].wood=0;s.step();
+      if(saved && n===300*CFG.tick){const copy=new Siege(7);copy.restore(structuredClone(s.checkpoint()));s=copy;}
+    }
+    assert.ok(Number.isInteger(s.stock[0].stone));
+    return s.stock[0].stone!;
+  };
+  try {
+    const plain=dig(1),calm=dig(1.1);
+    assert.ok(Math.abs(calm/plain-1)<0.04,`${calm} against ${plain}`);
+    assert.equal(dig(1.1,true),calm);
+  } finally { rules.toil=usual; }
+});
+
 test('a starving town reserves a farmer even when builders have been requested',()=>{
   const {s,farm,crew}=household(2);
   s.stock[0].food=15;
   const site=s.add(0,'tower',{x:CASTLES[0].x+34,z:CASTLES[0].z+28});
   site.built=0.1;
   run(s,2);assert.ok(crew(farm.id)>0);
-  run(s,40*S.slow);assert.ok(s.stock[0].food>15);assert.equal(site.built,1);
+  run(s,40*S.slow*S.toil);assert.ok(s.stock[0].food>15);assert.equal(site.built,1);
 });
 
 test('pausing after a smith has withdrawn both inputs finishes exactly one batch, even across a save and repeated orders',()=>{

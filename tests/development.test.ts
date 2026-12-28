@@ -134,7 +134,7 @@ test('upgraded mill actually brings the extra flour to the store',()=>{
   mill.hp=maxHp(mill);
   s.stock[0].food=200;
   for(let i=0;i<100 && !s.stock[0].flour;i++)s.pass(1);
-  assert.equal(s.stock[0].flour,S.jobs.mill.load+S.extraFlour);
+  assert.equal(s.stock[0].flour,Math.floor((S.jobs.mill.load+S.extraFlour)*S.toil));
 });
 
 test('bots spend on a second training slot, tempered weapons, housing or the limiting food workshop',()=>{

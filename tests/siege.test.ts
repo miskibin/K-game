@@ -420,5 +420,5 @@ test('a raid interrupts a baker without losing the batch, then production resume
   assert.ok(dist(u,start)>1 && u.mode==='walk');
   for(const q of raiders) q.alive=false;
   run(s,40);
-  assert.equal(s.stock[0].bread,S.jobs.bakery.load);
+  assert.equal(s.stock[0].bread,Math.floor(S.jobs.bakery.load*S.toil));
 });
