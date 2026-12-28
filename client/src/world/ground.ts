@@ -4,6 +4,7 @@ import { ponds } from '../../../shared/relief.ts';
 import { GROUND, rng } from './geo.ts';
 import type { P } from '../../../shared/types.ts';
 import { SAND, noise2, shore } from './coast.ts';
+import { gardens, pastureSites } from './pastureSites.ts';
 import { GROVE, LAND } from './theme.ts';
 import { themeOf } from './villages.ts';
 
@@ -106,6 +107,24 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, MAP === 'wells' ? 'rgba(236,176,118,.7)' : 'rgba(246,218,158,.75)', MAP === 'wells' ? 'rgba(156,88,52,.45)' : 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
   // The floor of a forest reaches as far as its trees do, gravel lies around the rocks, bare earth before a lair, mud around still water.
   for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
+  if (MAP === 'bells') {
+    const rural = rng(170);
+    // Faint tracks in the grass, distinct from paved player roads.
+    const path = (a: P, b: P) => {
+      const mid = { x: (a.x+b.x)/2, z: (a.z+b.z)/2 + 1.85 };
+      cover(x,rural,mid,dist(a,b)/2+5,p=>Math.min(along(a,mid,p),along(mid,b,p))-.56,shades('#ac9c63'),1.8,.47);
+    };
+    for (const [i,q] of pastureSites().entries()) {
+      cover(x,rural,q,18,p=>dist(p,q)-11.8,shades('#80a54b'),4.6);
+      cover(x,rural,q,14,p=>Math.abs(dist(p,q)-9.8)-.25,shades('#9c9b50'),1.8,.62);
+      path(HOMES[i],{x:q.x+Math.sign(q.x)*8.8,z:q.z+2.7});
+    }
+    for (const [i,q] of gardens().entries()) {
+      const soil = q.kind === 'vineyard' ? '#aa844e' : '#84983b';
+      cover(x,rural,q,q.r+3,p=>dist(p,q)-q.r*.82,shades(soil),3.7);
+      if (q.kind === 'orchard' && !q.hillside) path(HOMES[i],{x:q.x-Math.sign(q.x)*4,z:q.z+2});
+    }
+  }
   if (MAP === 'balk') {
     // Mown stubble follows the turn of a plough. Keep full, harvestable wheat distinct.
     const reaped = rng(614);
