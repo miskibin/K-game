@@ -129,9 +129,9 @@ export const CFG = {
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
       /** The highest amount one may tell a market to keep. */ standing: 900,
       // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
-      prices: { food:[30,26,5], wood:[40,60,4], stone:[20,36,6], flour:[16,30,6],
-        bread:[22,50,10], iron:[10,34,6], arms:[3,52,10], apples:[20,20,4],
-        hops:[9,20,4], ale:[12,38,7] } as Record<Commodity,[number,number,number]>,
+      prices: { food:[30,26,7], wood:[40,60,6], stone:[20,36,8], flour:[16,30,8],
+        bread:[22,50,13], iron:[10,34,8], arms:[3,52,13], apples:[20,20,5],
+        hops:[9,20,5], ale:[12,38,9] } as Record<Commodity,[number,number,number]>,
     },
     start: ['king', 'knight', 'knight', 'bomber', 'peasant', 'peasant', 'peasant', 'peasant', 'peasant'], stock: { food: 60, wood: 110, stone: 20, bread: 50, arms: 3 },
     /** Everything is built on a grid of this many metres. */
@@ -181,7 +181,7 @@ export const CFG = {
       hopyard: { crew: 1, sec: 11, load: 3, makes: 'hops', from: null, take: 0 },
       brewery: { crew: 1, sec: 14, load: 4, makes: 'ale', from: 'hops', take: 3, also: { wood: 4 } },
       inn: { crew: 1, sec: 15, load: 0, makes: 'ale', from: 'ale', take: 3 },
-      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 4, makes: 'stone', from: null, take: 0 },
+      hut: { crew: 1, sec: 4, load: 12, makes: 'wood', from: null, take: 0 }, farm: { crew: 2, sec: 8, load: 5, makes: 'food', from: null, take: 0 }, quarry: { crew: 2, sec: 10, load: 5, makes: 'stone', from: null, take: 0 },
       mill: { crew: 1, sec: 9.5, load: 8, makes: 'flour', from: 'food', take: 16 }, bakery: { crew: 1, sec: 11.5, load: 11, makes: 'bread', from: 'flour', take: 8 },
       shaft: { crew: 2, sec: 10, load: 4, makes: 'iron', from: null, take: 0 }, smithy: { crew: 1, sec: 13, load: 1, makes: 'arms', from: 'iron', take: 3, also: { wood: 5 } },
     } as Record<import('./types.ts').ArsenalShop | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn', { crew: number; sec: number; load: number; makes: Goods; from: 'wood' | 'food' | 'flour' | 'iron' | 'hops' | 'ale' | null; take: number; also?: Bag }>, saw: 7, /** Income is averaged over about this many seconds. */ flowOver: 40, /** The mill leaves this much wheat for the people to eat. */ spare: 40,
@@ -190,7 +190,7 @@ export const CFG = {
     /** Somebody new comes to the castle this often while there is room and food. Everybody eats one measure in `eat` seconds; when there is nothing left, people leave. */
     arrive: 9, /** Nobody new comes while this many already wait for something to do. */ waiting: 10, /** So many build at one site, the second one adds `hand` of the first. When everybody has a place, up to `draft` workers leave theirs to build. */ hands: 2, hand: 0.5, draft: 2, eat: 60, starve: 12,
     /** Seconds until one felled tree of a forest comes back. Busy huts gradually exhaust nearby groves. */
-    regrow: 45,
+    regrow: 36,
     /** Buildings mend themselves some time after the last blow: share of full strength a second. Nobody builds this close to rival soldiers. */
     mendAfter: 15, mend: 0.012, /** Walls, gates and towers cost this part of their whole price for a full repair, and wait while there is nothing to pay with. */ mendPrice: 1, foeGap: 18,
     /** A share of the price comes back when an own building is taken down. */
