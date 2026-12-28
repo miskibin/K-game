@@ -9,15 +9,25 @@ import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
 import { shore, steepness } from './coast.ts';
 import { LAND } from './theme.ts';
+import type { P } from '../../../shared/types.ts';
 
 const hash = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+const AROUND = Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 4 + (i > 7 ? 0.39 : 0), r = i > 7 ? 6.4 : 3.2; return { x: Math.sin(a) * r, z: Math.cos(a) * r }; });
+/** A mountain as it is seen. The rules give it a horn every ten metres, which the net of the ground turned into thin splinters like folded paper.
+ * Here they melt into broad summits and long ridges with shoulders. Nobody walks there, so the rules need not know. */
+function summit(p: P, a: number): number {
+  let sum = a; for (const q of AROUND) sum += alp({ x: p.x + q.x, z: p.z + q.z });
+  const body = sum / 17, high = smooth(4, 17, body), x = p.x + 6 * noise(p.x * 0.05, p.z * 0.05 + 31), z = p.z + 6 * noise(p.x * 0.05 + 17, p.z * 0.05);
+  const ribs = (k: number, at: number) => 1 - Math.min(1, Math.hypot(2 * noise(x * k + at, z * k + at * 3) - 1, 0.07) * 1.7), main = ribs(0.062, 3), small = ribs(0.13, 11);
+  return body + high * ((main - 0.42) * 11 + (small - 0.4) * 3.6 * (0.4 + main));
+}
 /** Ground height: rolling land with level roads and yards, rock walls outside the valley. */
 export function height(x: number, z: number): number {
   const p = { x, z }; let y = lift(x, z);
   // Only steepen the crests inside the impassable footprint. Ramps, quarries and yards stay level.
-  if ((MAP === 'pass' || MAP === 'gorge') && y > 3) {
-    const crest = Math.max(0, alp(p) - 3);
-    if (MAP === 'pass') y += crest * .66 * (.72 + .62 * noise(x*.082,z*.082));
+  if (OPEN && y > 3) {
+    const rock = alp(p), crest = Math.max(0, rock - 3);
+    if (MAP !== 'gorge') { if (rock > 3) { const seen = summit(p, rock); y += smooth(3, 8, rock) * (seen - rock); if (MAP === 'pass') y += Math.max(0, seen - 3) * .66 * (.78 + .5 * noise(x*.03,z*.03)) * smooth(3, 8, rock); } }
     else if (crest > 0) {
       // Broad sandstone shoulders interrupted by narrow washes. Vary the cap
       // along the ridge so adjacent spurs do not all end in the same point.
@@ -126,10 +136,12 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         float pitch = 1.0 - hill.y + scatter * 0.21, bank = (1.0 - smoothstep(-1.22, 0.01, vW.y)) * smoothstep(0.035, 0.16, 1.0 - hill.y);
         vRock = max(bank, smoothstep(0.09 + 0.09 * ice, 0.245 + 0.09 * ice, pitch));
         // High up snow lies on every shoulder and leaves only the steep ribs bare. Lower down it is turf that climbs between them.
-        float cap = uHasSnow ? smoothstep(4.0, 10.0, vAlp + scatter * 7.0) : 0.0, hold = cap * smoothstep(0.585, 0.65, hill.y + scatter * 0.26 + smoothstep(14.0, 26.0, vW.y) * 0.08);
+        float cap = uHasSnow ? smoothstep(4.0, 10.0, vAlp + scatter * 7.0) : 0.0, hold = cap * smoothstep(0.585, 0.65, hill.y + scatter * 0.34 + (texture2D(uRock, vW.xz * 0.028 + vW.y * 0.011).a - 0.5) * 0.42 + smoothstep(14.0, 26.0, vW.y) * ${land === 'pass' ? '0.02 - 0.05' : '0.08'});
         vRock *= 1.0 - 0.92 * (1.0 - bank) * (1.0 - smoothstep(5.0, 14.0, vW.y + scatter * 9.0)) * smoothstep(0.70, 0.77, hill.y + scatter * 0.34);
         // Paint comes from above and would run down a wall in streaks, so what is truly steep is stone, whatever the smooth slope says.
         vec3 wall = cross(dFdx(vW), dFdy(vW)); vRock = max(vRock, 1.0 - smoothstep(0.50, 0.68, abs(wall.y) / max(length(wall), 1e-5) + scatter * 0.16));
+        // One gentle corner among steep faces would wear a star of snow.
+        hold *= smoothstep(0.44, 0.60, abs(wall.y) / max(length(wall), 1e-5) + scatter * 0.3);
         paint = mix(paint, vec3(0.69, 0.78, 0.89), hold); vRock *= 1.0 - hold; ice = max(ice, cap);
         ${land === 'wells' ? `
         float beach = smoothstep(.08,.72,vBaseRock + .18*erosion + .13*mot);
@@ -141,7 +153,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           vec4 rock = rockOf(vW, hill, uCliff, ice);
           ${land === 'pass' ? `
           float frost = smoothstep(5.,16.,vAlp)*(1.-smoothstep(.25,.68,hill.y));
-          rock.rgb = mix(rock.rgb,vec3(.11,.28,.41)*(.36+rock.w),frost*.69);` : ''}
+          rock.rgb = mix(rock.rgb,vec3(.20,.25,.31)*(.36+rock.w),frost*.45);` : ''}
           vec3 silt = mix(vec3(0.155, 0.097, 0.049), vec3(0.064, 0.088, 0.069), bank) * (0.5 + rock.w);
           rockPaint = mix(rock.rgb, silt, bank) * vSlope.w * mix(1.0, 0.72, uWet);
           paint *= 1.0 - 0.26 * smoothstep(0.03, 0.18, pitch);

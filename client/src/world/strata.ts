@@ -91,7 +91,14 @@ export const STRATA_GLSL = /* glsl */ `
   }
   /** The one rock of the open lands, the same at every quality: beds with fine cracks, large faces of different tone, rust in patches, grit from close by. x..z colour, w relief; rockSlope says how it slopes. */
   vec4 rockOf(vec3 at, vec3 n, vec3 base, float ice) {
-    vec3 size = vec3(0.050, 0.066, 0.050), p = at * size; p.y += dot(p.xz, vec2(0.15, -0.23)); vec3 dx = dFdx(p), dy = dFdy(p);
+    
+    #ifdef GRANITE
+      // Big broken blocks that lean, instead of level beds, which looked like the folds of a cloth on a tall face.
+      vec3 size = vec3(0.036, 0.026, 0.036), p = at * size; p.y += dot(p.xz, vec2(0.42, -0.36));
+    #else
+      vec3 size = vec3(0.050, 0.066, 0.050), p = at * size; p.y += dot(p.xz, vec2(0.15, -0.23));
+    #endif
+    vec3 dx = dFdx(p), dy = dFdy(p);
     float fault = textureGrad(uRock, p.xz * 0.33, dx.xz * 0.33, dy.xz * 0.33).a - 0.5; p.y += fault * 0.07;
     vec3 w = n * n; w *= w; w /= max(0.001, w.x + w.y + w.z); w = max(w - 0.02, 0.0); w /= w.x + w.y + w.z;
     vec4 slab = carved(p, w, dx, dy), broad = carved(p * 0.23 + 0.37, w, dx * 0.23, dy * 0.23), grit = vec4(0.5, 0.0, 0.0, 0.0);
@@ -118,5 +125,5 @@ export const STRATA_GLSL = /* glsl */ `
 
 /** Use the same rock face on the terrain and the individual projecting ledges. */
 export function cliffShader(map: string) {
-  return (map === 'gorge' || map === 'wells' ? '#define SANDSTONE\n' : '') + STRATA_GLSL;
+  return (map === 'gorge' || map === 'wells' ? '#define SANDSTONE\n' : map === 'pass' ? '#define GRANITE\n' : '') + STRATA_GLSL;
 }
