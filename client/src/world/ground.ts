@@ -106,6 +106,32 @@ function meadow(x: CanvasRenderingContext2D, r: () => number, AREA: number, tree
   for (let i = 0; i < AREA * 2600; i++) { const p = any(), k = ground(p.x, p.z); if ((k !== 'desert' && k !== 'snow') || noise2(p.x * 0.05 + 20, p.z * 0.07) < 0.52 || borderAt(p).m < 8 || ground(p.x - 3, p.z) !== k || ground(p.x + 3, p.z) !== k) continue; if (k === 'desert') dune(p.x, p.z, 3 + r() * 5, MAP === 'wells' ? 'rgba(236,176,118,.7)' : 'rgba(246,218,158,.75)', MAP === 'wells' ? 'rgba(156,88,52,.45)' : 'rgba(190,140,82,.5)'); else dune(p.x, p.z, 2.5 + r() * 4, 'rgba(252,254,255,.9)', 'rgba(170,192,220,.6)'); }
   // The floor of a forest reaches as far as its trees do, gravel lies around the rocks, bare earth before a lair, mud around still water.
   for (const f of FORESTS) { const own = trees.filter((t) => dist(t, f) < f.r + 6); cover(x, r, f, f.r + 9, (p) => { let d = dist(f, p) - f.r * 0.72; for (const t of own) d = Math.min(d, dist(t, p) - 2.7 * t.s); return d; }, shades(hex(GROVE[f.grove].ground)), 5.5); }
+  if (MAP === 'balk') {
+    // Mown stubble follows the turn of a plough. Keep full, harvestable wheat distinct.
+    const reaped = rng(614);
+    for (const mill of WONDERS) if (mill.kind === 'mill') {
+      cover(x, reaped, mill, 12, p=>dist(p,mill)-5.8, shades('#a48458'),4);
+      x.save();
+      x.translate(mill.x,mill.z);
+      x.rotate(mill.x<0 ? .32 : 2.92);
+      for (let strip=0; strip<3; strip++) {
+        const half=7+reaped()*6, start=-18+strip*10;
+        for(let i=0;i<11;i++) {
+          const u=start+i*.77, top=-half+reaped()*.6, bottom=half-1.2*strip+reaped();
+          const furrow = (off:number, colour:string, width:number) => {
+            x.strokeStyle=colour; x.lineWidth=width; x.beginPath();
+            x.moveTo(u+off,top); x.bezierCurveTo(u+off-1,top*.6,u+off+1,bottom*.5,u+off+.5,bottom);
+            x.stroke();
+          };
+          x.save(); x.translate(-19,0);
+          furrow(0,strip%2?'#bb873e80':'#e0b44985',.86);
+          furrow(.14,'#79522e77',.12);
+          x.restore();
+        }
+      }
+      x.restore();
+    }
+  }
   // The market town is worn bare in the middle and green again before its walls would stand.
   if (MAP === 'market') cover(x, r, { x: 0, z: 0 }, 70, (p) => Math.hypot(p.x, p.z) - 46, shades(blend('#b3a294', LAND.blossom.ground, 0.25)), 18);
   if (MAP === 'wells') for (const q of WONDERS) if (q.kind === 'well') cover(x, r, q, 16, (p) => dist(q, p) - 7, shades(blend('#c09a68', LAND.meadow.ground, 0.15)), 5);

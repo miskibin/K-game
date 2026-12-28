@@ -324,6 +324,19 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (let k = 0; k < 1 + Math.floor(r() * 4); k++) { const x = cx + (r() - 0.5) * 8, z = cz + (r() - 0.5) * 8; if (free(x, z, 1) && far(x, z, 3.2)) spots.push({ x, z, kind: any(l.trees) }); }
   }
   for (let i = 0; i < 1150 * AREA; i++) { const x = (r() - 0.5) * (W + 80), z = -H / 2 - 40 + r() * (H + 66); if ((Math.abs(x) > W / 2 - 2 || Math.abs(z) > H / 2 - 2) && shore(x, z) > 7.5 && bank({ x, z }) > 2 && alp({ x, z }) < 1.5 && far(x, z, 5) && Math.sin(x * 0.12) + Math.cos(z * 0.15 + x * 0.05) > -0.4) spots.push({ x, z, kind: any(LAND[biomeAt({ x, z })].trees) }); }
+  // Trees follow the outside bank in broken runs. Preserve both the bridge sightlines
+  // and the small clearings occupied by flower beds, mills and village houses.
+  if (MAP === 'cherry') {
+    const petals = rng(1103);
+    for(let i=0, planted=0;i<3200 && planted<68;i++){
+      const x=(petals()-.5)*(W-20), z=(petals()-.5)*(H-20), p={x,z}, d=bank(p);
+      if(d<3 || d>10 || Math.sin(.093*x+.18*z)<-.36 || !far(x,z,4.7) || !firm(p) ||
+         !clear(p,1.8) || !clearOf(footprints,p,2.4) || roadDist(p)<5 || onBridge(p,5) ||
+         !grows(x,z) || CASTLES.some(c=>dist(c,p)<43)) continue;
+      const tree={x,z,kind:petals()<.63?10:11};
+      spots.push(tree); sizes.set(tree,.65+petals()*.44); planted++;
+    }
+  }
   // Leave the tents and pennants clear of decorative trees, without pruning resource forests.
   if (OPEN) {
     const sites = campsites();

@@ -7,7 +7,8 @@ import { WILD, wildGeo, wildPart } from './beasts.ts';
 import { C, Geo, glowMat, rng, solidMat } from './geo.ts';
 import { LAND } from './theme.ts';
 import { crown } from './nature.ts';
-import { fountain, mill, well } from './scenes.ts';
+import { mill, rotor } from './windmill.ts';
+import { fountain, well } from './scenes.ts';
 import { door, ivy } from './parts.ts';
 import { height, standY } from './terrain.ts';
 
@@ -91,9 +92,21 @@ const LOOK: Record<keyof typeof DRAW, [number, string]> = { oak: [0.8, '#ffd27a'
 /** Great landmarks, stone circles of the four shrines and the caves of beasts. */
 export class Wonders {
   group = new THREE.Group(); private stones: { mats: THREE.MeshBasicMaterial; light: THREE.Mesh; k: number }[] = []; private chests = new Map<string, { root: THREE.Group; lid: THREE.Object3D; plain: true; side: typeof WILD; tint: number; ring: null; t: number; open: boolean }>(); private t = 0;
+  private rotors: THREE.Mesh[] = [];
   constructor(glows: Glow[]) {
     const mat = solidMat(), glow = glowMat(); mat.side = THREE.DoubleSide;
-    for (const q of WONDERS) { const g = new Geo(17), l = new Geo(1), y = height(q.x, q.z), rot = q.x < 0 ? 0.25 : -0.25, [k, color] = LOOK[q.kind]; g.at(q.x, y - 0.25, q.z, rot, () => l.at(q.x, y - 0.25, q.z, rot, () => DRAW[q.kind](g, l), k), k); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; this.group.add(m, new THREE.Mesh(l.build(), glow)); glows.push({ x: q.x, y: 0, z: q.z + 5, r: 6, color, k: 0.4 }); }
+    for (const q of WONDERS) { const g = new Geo(17), l = new Geo(1), y = height(q.x, q.z), rot = q.x < 0 ? 0.25 : -0.25, [k, color] = LOOK[q.kind]; g.at(q.x, y - 0.25, q.z, rot, () => l.at(q.x, y - 0.25, q.z, rot, () => DRAW[q.kind](g, l), k), k); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; this.group.add(m, new THREE.Mesh(l.build(), glow)); glows.push({ x: q.x, y: y, z: q.z + 5, r: 6, color, k: 0.4 });
+      if (q.kind === 'mill') {
+        const pivot = new THREE.Group();
+        pivot.position.set(q.x, y - .25, q.z);
+        pivot.rotation.y = rot;
+        const blades = rotor();
+        blades.rotation.z = q.x*.32;
+        pivot.add(blades);
+        this.rotors.push(blades);
+        this.group.add(pivot);
+      }
+    }
     for (const p of SHRINES) {
       const g = new Geo(23), l = new Geo(2); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39, x = p.x + Math.cos(a) * 7.6, z = p.z + Math.sin(a) * 7.6, y = height(x, z), h = 1.9 + (i % 2) * 0.6; g.at(x, y, z, -a, () => { g.box(0.85, h, 1.1, i % 2 ? '#b0aca6' : '#c2bcb0', 0, h / 2 - 0.1, 0, [0, 0, 0.05]); g.box(1.05, 0.3, 1.3, '#cfc9bc', 0, h, 0); }); l.at(x, y, z, -a, () => { l.box(0.06, 0.75, 0.3, '#ffffff', -0.45, h * 0.55, 0, undefined, 0); l.box(0.06, 0.2, 0.75, '#ffffff', -0.45, h * 0.55, 0, undefined, 0); }); }
       const m = new THREE.Mesh(g.build(), mat), mats = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), light = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 5, 40, 1, true).translate(0, 2.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 } }, vertexShader: 'varying float h; void main() { h = position.y / 5.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform float uK; void main() { gl_FragColor = vec4(vec3(1.0, 0.82, 0.42) * pow(clamp(1.0 - h, 0.0, 1.0), 2.2) * uK, 1.0); }' })); light.position.set(p.x, height(p.x, p.z), p.z); m.castShadow = true; this.group.add(m, new THREE.Mesh(l.build(), mats), light); this.stones.push({ mats, light, k: 0 });
@@ -113,6 +126,7 @@ export class Wonders {
   chestKeys() { return [...this.chests].filter(([, c]) => !c.open).map(([k]) => k); }
   clear() { for (const c of this.chests.values()) crowd.people.delete(c); this.chests.clear(); this.shine(this.stones.map(() => ({ rest: 0, k: 0 }))); }
   update(dt: number) {
+    for (const blades of this.rotors) blades.rotation.z -= dt*.54;
     this.t += dt; for (const q of this.stones) { const u = (q.light.material as THREE.ShaderMaterial).uniforms.uK, v = q.k * (0.85 + 0.15 * Math.sin(this.t * 2)); u.value += (v - u.value) * Math.min(1, dt * 3); q.light.visible = u.value > 0.01; q.mats.color.setRGB(0.4 + u.value * 1.1, 0.4 + u.value * 0.9, 0.42 + u.value * 0.35); }
     for (const [k, c] of this.chests) { c.t += dt; if (c.open) { c.lid.rotation.x = -Math.min(1, c.t * 5) * 1.9; if (c.t > 1.6) c.root.scale.setScalar(Math.max(0.01, 1 - (c.t - 1.6) * 3)); if (c.t > 1.95) { crowd.people.delete(c); this.chests.delete(k); } } else { c.lid.rotation.x = -0.08 - Math.max(0, Math.sin(this.t * 2.4 + c.root.position.x)) * 0.12; const s = 1.15 * Math.min(1, c.t * 3); c.root.scale.setScalar(Math.max(0.01, s)); } }
   }

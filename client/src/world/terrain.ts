@@ -1,5 +1,6 @@
+import { riverLantern, snag } from './landmarks.ts';
 import { landscape, turf } from './turf.ts';
-import { rockFace, strata, STRATA_GLSL } from './strata.ts';
+import { cliffShader, rockFace, strata } from './strata.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
 import { MAP, OPEN, alp, BRIDGES, H, W, MOUNDS, bank, biomeAt, crag, mound, onBridge } from '../../../shared/map.ts';
@@ -13,12 +14,36 @@ const hash = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.
 /** Ground height: rolling land with level roads and yards, rock walls outside the valley. */
 export function height(x: number, z: number): number {
   const p = { x, z }; let y = lift(x, z);
+  // Only steepen the crests inside the impassable footprint. Ramps, quarries and yards stay level.
+  if ((MAP === 'pass' || MAP === 'gorge') && y > 3) {
+    const crest = Math.max(0, alp(p) - 3);
+    if (MAP === 'pass') y += crest * .66 * (.72 + .62 * noise(x*.082,z*.082));
+    else if (crest > 0) {
+      // Broad sandstone shoulders interrupted by narrow washes. Vary the cap
+      // along the ridge so adjacent spurs do not all end in the same point.
+      const bend = noise(x*.051, z*.061) - .5;
+      const seam = noise(x*.054 + z*.023 + bend*.45, z*.032 + 8);
+      const wash = 1 - smooth(.01, .13, Math.abs(seam - .48));
+      const cap = 9 + 17 * noise(x*.027 + 13, z*.031) + 3 * bend;
+      const rise = crest * (1.65 + .5 * bend);
+      const shoulder = Math.min(rise, cap) + .13 * Math.max(0, rise - cap);
+      y += shoulder * (1 - .49 * wash) - crest;
+    }
+  }
   // The land ends in beaches, and here and there in cliffs that fall straight into the sea.
   const s = shore(x, z); if (s < 13) {
     const cut = steepness(x, z), up = y + cut * (0.8 + noise(x * 0.09, z * 0.09) * 2.2) * smooth(13, 7, s), beach = s > 0 ? THREE.MathUtils.lerp(-1.32, y + 0.15, smooth(0, 11, s)) : -1.32 - Math.min(3.4, -s * 0.3), edge = s > 1.6 + noise(x * 0.3, z * 0.3) * 2.4 ? up : -4.2;
     y = cut > 0.5 ? edge : beach + (cut > 0 && s > 5 ? (up - beach) * cut * smooth(5, 9, s) : 0);
   }
   const d = bank(p);
+  // Pin the shallows to the water plane even where the surrounding meadow
+  // rises. The sand fans out farther on sheltered sides of each spring.
+  if (MAP === 'wells' && d < 6) {
+    const width = 2.8 + 3.2 * noise(x*.09 + 18, z*.093);
+    const edge = d + .2 + .75 * (noise(x*.34, z*.31) - .5);
+    const bed = -1.25 + .37 * edge;
+    return THREE.MathUtils.lerp(Math.max(-2.6, bed), y, smooth(.25, width, d));
+  }
   return THREE.MathUtils.lerp(Math.min(-2.6, y), y, smooth(-0.6, 0.75, d + (hash(Math.floor(x * 0.7), Math.floor(z * 0.7)) - 0.5) * 0.5));
 }
 /** Height a unit stands at, bridges included. */
@@ -28,10 +53,10 @@ export function standY(x: number, z: number): number {
 }
 
 /** Colour of the rock of a land. */
-export const cliffTone = () => new THREE.Color(MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#b36743' : MAP === 'gorge' ? '#996c61' : MAP === 'pass' ? '#7c818b' : '#887467');
+export const cliffTone = () => new THREE.Color(MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#a96143' : MAP === 'gorge' ? '#90604b' : MAP === 'pass' ? '#566d89' : MAP === 'fen' ? '#705049' : MAP === 'cherry' ? '#777685' : '#887467');
 /** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
 function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
-  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey(), land = MAP;
   mat.onBeforeCompile = (s, r) => {
     base.call(mat, s, r);
     s.uniforms.uStrata = strata; s.uniforms.uRock = rockFace;
@@ -44,7 +69,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
     s.uniforms.uTurf = turf;
     s.uniforms.uCliff = { value: cliffTone() };
     s.vertexShader = s.vertexShader.replace('vBaseRock = step(0.5, aRock.x);', 'vBaseRock = aRock.x;');
-    s.fragmentShader = STRATA_GLSL + 'varying vec4 vSlope; varying float vAlp; uniform vec3 uCliff; uniform sampler2D uWear, uTurf; uniform bool uLandscape, uHasSnow;\n' + s.fragmentShader
+    s.fragmentShader = cliffShader(land) + 'varying vec4 vSlope; varying float vAlp; uniform vec3 uCliff; uniform sampler2D uWear, uTurf; uniform bool uLandscape, uHasSnow;\n' + s.fragmentShader
       .replace('#include <normal_fragment_maps>\n normal =', '#include <normal_fragment_maps>\n if (vRock > 0.05) normal = chipped(normal, -vViewPosition, 1.1 * vRock); normal =')
       .replace('vec3 paint = texture2D(uGround, gu).rgb;', `vec3 paint = texture2D(uGround, gu).rgb;
         float wide3 = length(fwidth(vW.xz)), close3 = 1.0 - smoothstep(0.10, 0.24, wide3), fine3 = 1.0 - smoothstep(0.05, 0.16, wide3), green3 = smoothstep(0.0, 0.05, paint.g - max(paint.r, paint.b));
@@ -89,6 +114,13 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           paint *= mix(vec3(1.0), 1.0 + mot * vec3(0.62, 0.46, 0.30), green3);
           erosion = texture2D(uStrata, vW.xz * 0.126).g - 0.5; scatter = erosion * 0.8 + mot * 0.6; ice = uHasSnow ? smoothstep(0.15, 0.65, paint.b) : 0.0;
         }
+        ${land === 'wells' ? `
+        float sand = smoothstep(.01,.14,paint.r-paint.g);
+        float ripples = sin(5.2*vW.x + 2.3*vW.z + 14.*gn(vW.xz*.08) + 2.*erosion);
+        paint *= 1. + sand * (.19*ripples*close3 + .24*(gn(vW.xz*.056)-.5));` : ''}
+        ${land === 'fen' ? `
+        float rust = smoothstep(.59,.87,gn(vW.xz*.14)+.15*erosion);
+        paint = mix(paint, vec3(.26,.084,.031)*(.84+mot), rust*.58*(1.-smoothstep(-.4,.62,vW.y)));` : ''}
         // Snow settles on ledges, earth climbs in sheltered pockets.
         vec3 hill = normalize(vSlope.xyz);
         float pitch = 1.0 - hill.y + scatter * 0.21, bank = (1.0 - smoothstep(-1.22, 0.01, vW.y)) * smoothstep(0.035, 0.16, 1.0 - hill.y);
@@ -99,9 +131,17 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         // Paint comes from above and would run down a wall in streaks, so what is truly steep is stone, whatever the smooth slope says.
         vec3 wall = cross(dFdx(vW), dFdy(vW)); vRock = max(vRock, 1.0 - smoothstep(0.50, 0.68, abs(wall.y) / max(length(wall), 1e-5) + scatter * 0.16));
         paint = mix(paint, vec3(0.69, 0.78, 0.89), hold); vRock *= 1.0 - hold; ice = max(ice, cap);
+        ${land === 'wells' ? `
+        float beach = smoothstep(.08,.72,vBaseRock + .18*erosion + .13*mot);
+        vec3 dune = mix(vec3(.30,.206,.109),vec3(.69,.49,.245),smoothstep(-1.25,-.52,vW.y+.2*mot));
+        paint = mix(paint,dune*(.95+.42*mot+.17*erosion),beach);
+        vRock *= 1.-beach;` : ''}
         paint *= vSlope.w;
         if (vRock > 0.001) {
           vec4 rock = rockOf(vW, hill, uCliff, ice);
+          ${land === 'pass' ? `
+          float frost = smoothstep(5.,16.,vAlp)*(1.-smoothstep(.25,.68,hill.y));
+          rock.rgb = mix(rock.rgb,vec3(.11,.28,.41)*(.36+rock.w),frost*.69);` : ''}
           vec3 silt = mix(vec3(0.155, 0.097, 0.049), vec3(0.064, 0.088, 0.069), bank) * (0.5 + rock.w);
           rockPaint = mix(rock.rgb, silt, bank) * vSlope.w * mix(1.0, 0.72, uWet);
           paint *= 1.0 - 0.26 * smoothstep(0.03, 0.18, pitch);
@@ -126,7 +166,7 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
           + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
         gl_FragColor.rgb = dusk(`);
   };
-  mat.customProgramCacheKey = () => `${key}i`; return mat;
+  mat.customProgramCacheKey = () => `${key}i-${land}`; return mat;
 }
 export function buildTerrain(): THREE.Object3D {
   const group = new THREE.Group(), r = rng(3), step = OPEN ? 1.5 : 1.25;
@@ -162,6 +202,9 @@ export function buildTerrain(): THREE.Object3D {
   const stone = (n: number) => {
     const at = n * 4; if (own[at] >= 0) return at; const x = px[n], z = pz[n], d = bank({ x, z }), s = slopeAt(n), g = Math.hypot(s[0], s[2]) / s[1], river = smooth(3, 1.5, d) * (Math.abs(x) < W / 2 ? 1 : 0), inside = Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4, e = 0.6; let k = 0;
     if (MOUNDS.length) k = smooth(0.35, 1.15, Math.hypot(mound({ x: x + e, z }) - mound({ x: x - e, z }), mound({ x, z: z + e }) - mound({ x, z: z - e })) / (2 * e)); if (!inside) k = Math.max(k, smooth(0.7, 1.3, g)); if (d < 2.5) k = Math.max(k, smooth(0.4, 0.9, g), smooth(0.1, -0.5, d));
+    // The open-land shader computes rock from slope. On Three Wells use
+    // the spare base mask for the damp sand around the inland pools.
+    if (MAP === 'wells') k = smooth(5, .7, d);
     const v = noise(x * 0.05 + 40, z * 0.05) * 3, i = Math.min(2, Math.floor(v)); out.copy(rock[i]).lerp(rock[i + 1], v - i); blend.copy(soil[i]).lerp(soil[i + 1], v - i); out.lerp(blend, river).multiply(tint(x, z)); own.set([k, out.r, out.g, out.b], at); return at;
   };
   const face = (a: number, b: number, c: number) => {
@@ -261,7 +304,14 @@ function water() {
         }
         ${MAP === 'mire' ? '// Still water full of peat, with duckweed in the lee.\n float weed = smoothstep(0.56, 0.72, noise(vW.xz * 0.07 + 3.0) * 0.72 + noise(vW.xz * 0.5) * 0.28) * smoothstep(-26.0, -7.0, vB) * smoothstep(1.0, -0.6, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 1.12, 0.74), 0.62); c = mix(c, mix(vec3(0.115, 0.215, 0.055), vec3(0.05, 0.085, 0.06), uDusk) * (0.8 + 0.5 * noise(vW.xz * 2.2)), weed * 0.72);' : ''}
         ${MAP === 'fen' ? '// Bog water, brown as tea, with a rusty skin near the rim.\n float skin = smoothstep(0.5, 0.75, noise(vW.xz * 0.12 + 5.0) * 0.7 + noise(vW.xz * 0.6 + uTime * 0.02) * 0.3) * smoothstep(-9.0, -1.0, vB); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.50, 0.33, 0.13), 0.93 * (1.0 - vS)); c = mix(c, mix(vec3(0.30, 0.125, 0.035), vec3(0.11, 0.06, 0.035), uDusk), skin * 0.6 * (1.0 - vS));' : ''}
-        ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = smoothstep(-0.5, -8.0, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), smoothstep(-0.2, -1.7, vB + (mid2 - 0.5) * 0.7)); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
+        ${MAP === 'wells' ? '// The clear water of an oasis: sand at the rim, turquoise over it, deep in the middle.\n float sink = 1.0 - smoothstep(-8.0, -0.5, vB + (broad - 0.5) * 3.0); vec3 pool = mix(vec3(0.30, 0.255, 0.15) * (0.8 + 0.4 * pebble), mix(vec3(0.060, 0.335, 0.300), vec3(0.012, 0.150, 0.190), sink), (1.0 - smoothstep(-3.2, -0.15, vB + (mid2 - 0.5) * 1.3))); pool *= 1.0 + lit * 0.22; pool += vec3(0.10, 0.15, 0.13) * smoothstep(0.35, 0.95, lit); pool = mix(pool, vec3(0.50, 0.56, 0.47), clamp(hem * 0.5 + trail * 0.2, 0.0, 0.7)); pool = mix(pool, pool * vec3(0.26, 0.29, 0.44), uDusk); c = mix(pool, c, vS);' : ''}
+        ${MAP === 'cherry' ? `
+        // Pale petals travel with the river in loose rafts near its banks.
+        vec2 drift = vec2(u*.88-t*.48,v*1.26+sin(.4*u-.23*t)*.32);
+        float petal = length((fract(drift)-.5)*vec2(.73,1.32));
+        float raft = noise(drift*.17)*.65 + hash(floor(drift))*.35;
+        c *= mix(vec3(.59,1.15,.85),vec3(1.),vS);
+        c = mix(c,vec3(.95,.49,.59)*(1.-.72*uDusk),(1.-smoothstep(.045,.126,petal))*smoothstep(.65,.81,raft)*(1.-vS)*crisp);` : ''}
         vec3 cool = dusk(c, vW);
         // Zero alpha tells the last pass where to draw reflections.
         gl_FragColor = vec4(cool, uPlain);
@@ -288,17 +338,37 @@ function water() {
 
 function bridges() {
   const g = new Geo(8);
+  if (MAP === 'fen') {
+    // Water-only scenery, kept back from the three dry crossings.
+    const r = rng(405);
+    for (let i=0;i<680;i++) {
+      const x = (r()-.5)*68, z = (r()-.5)*148;
+      const d = bank({x,z});
+      if (d > -1.65 || d < -4.5) continue;
+      if (r()<.32) g.at(x,-1.34,z,r()*6,()=>snag(g,450+i),.46+r()*.71);
+      for(let j=0;j<12;j++){
+        const a=r()*6.28, X=x+Math.sin(a)*r(), Z=z+Math.cos(a)*r(), h=.54+r()*1.14;
+        g.cyl(.023,.055,h+.34,4,j%3?'#8f722f':'#a98c3f',X,-1.5+h*.5,Z);
+        if(j%3===0)g.cyl(.062,.076,.31,6,'#653724',X,h-1.25,Z);
+      }
+    }
+  }
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
+    const lacquer = MAP === 'cherry';
     const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
       const l = -L / 2 + (L * (i + 0.5)) / n, tilt = Math.atan((-2 * 1.15 * l) / (L / 2) ** 2);
       g.box(b.w, 0.2, L / n - 0.07, C.timber, 0, y(l), l, [-tilt, 0, 0], 0.12);
     }
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= m; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / m; g.box(0.26, 1.35, 0.26, C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
+      if(lacquer) for(const end of [-1,1]){
+        const z=end*(L/2-.4);
+        g.at(s*(b.w/2+.24),y(z),z,0,()=>riverLantern(g),.81);
+      }
+      for (let i = 0; i <= m; i++) { const l = -L / 2 + 0.3 + ((L - 0.6) * i) / m; g.box(0.26, 1.35, 0.26, lacquer ? '#99291c' : C.timberDark, s * (b.w / 2 - 0.1), y(l) + 0.6, l); }
       for (let i = 0; i < m; i++) {
         const a = -L / 2 + 0.3 + ((L - 0.6) * i) / m, c = a + (L - 0.6) / m, t = Math.atan2(y(c) - y(a), c - a);
-        for (const h of [1.12, 0.62]) g.box(0.16, 0.17, (c - a) * 1.06, C.timber, s * (b.w / 2 - 0.1), (y(a) + y(c)) / 2 + h, (a + c) / 2, [-t, 0, 0]);
+        for (const h of [1.12, 0.62]) g.box(0.16, lacquer ? .25 : .17, (c - a) * 1.06, lacquer ? '#d33e22' : C.timber, s * (b.w / 2 - 0.1), (y(a) + y(c)) / 2 + h, (a + c) / 2, [-t, 0, 0]);
       }
       const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }

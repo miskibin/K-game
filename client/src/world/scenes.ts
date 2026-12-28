@@ -1,3 +1,4 @@
+import { hayBarrack, bloomery, blossomShrine, lookout, snowBell, windTower } from './landmarks.ts';
 import * as THREE from 'three';
 import { MAP, type Biome, type MapId } from '../../../shared/map.ts';
 import { C, Geo, rng } from './geo.ts';
@@ -151,13 +152,6 @@ function plough(): Scene { const g = new Geo(444), t = '#8a6240', d = '#5f4632';
 /** Home of the storks: an old wheel on a pole. */
 const NEST = 4.5;
 function nest(): Scene { const g = new Geo(445); g.cyl(0.15, 0.22, NEST, 7, '#7a5f48', 0, NEST / 2 - 0.1, 0); for (const k of [-1, 1]) g.box(0.1, 1.1, 0.1, '#6a503c', k * 0.36, NEST - 0.6, 0, [0, 0, k * -0.75]); g.cyl(0.95, 0.95, 0.09, 12, '#6a503c', 0, NEST - 0.1, 0); for (let i = 0; i < 46; i++) { const a = i * 2.4, d = 0.68 + (i % 4) * 0.1; g.box(1, 0.06, 0.06, ['#8f7654', '#a78c64', '#6f5a42'][i % 3], Math.cos(a) * d, NEST + 0.02 + (i % 5) * 0.085, Math.sin(a) * d, [0.1 * ((i % 3) - 1), -a + Math.PI / 2 + ((i % 5) - 2) * 0.14, 0.12 * ((i % 3) - 1)]); } g.cyl(0.72, 0.6, 0.14, 10, '#c9ad78', 0, NEST + 0.12, 0); return { body: g, home: { kind: 'stork', y: NEST + 0.1 } }; }
-/** A great windmill over the fields. */
-export function mill(g: Geo, l: Geo) {
-  g.cyl(4.3, 4.6, 0.6, 10, C.stoneDark, 0, 0.1, 0); g.loft([[0, 0.3, 0, 3.7], [0, 4, 0, 3], [0, 8.6, 0, 2.3]], 10, '#e4d8c0', undefined, 0.05); g.cyl(3.1, 3.3, 0.3, 10, C.timber, 0, 3.8, 0); ring(10, (c, s) => g.box(0.1, 0.9, 0.1, C.timberDark, c * 3.2, 4.3, s * 3.2)); g.loft([[0, 8.5, 0, 2.6], [0, 9.8, 0, 1.9], [0, 11, 0, 0.1]], 10, '#a5502f'); g.box(1.3, 2.3, 0.3, '#6a4630', 0, 1.6, 3.45); for (const [x, y] of [[0, 5.6], [-1.2, 5], [1.2, 5]]) { l.box(0.5, 0.7, 0.1, '#ffd98a', x, y, 2.85 - Math.abs(x) * 0.22, undefined, 0); g.box(0.75, 0.12, 0.2, C.timberDark, x, y - 0.42, 2.9 - Math.abs(x) * 0.2); }
-  g.cyl(0.24, 0.3, 2, 7, C.timberDark, 0, 8.6, 2.6, [Math.PI / 2, 0, 0]); for (let i = 0; i < 4; i++) { const a = 0.5 + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); g.box(0.2, 5.6, 0.16, C.timberDark, c * 2.8, 8.6 + s * 2.8, 3.55, [0, 0, a - Math.PI / 2]); for (let k = 0; k < 5; k++) { const d = 1.5 + k * 0.85; g.box(1.15, 0.74, 0.06, k % 2 ? '#f1e6cc' : '#e2d3b2', c * d - s * 0.65, 8.6 + s * d + c * 0.65, 3.62, [0, 0, a - Math.PI / 2]); } }
-  for (const [x, z] of [[3.6, 2.6], [4.2, 1.7], [-3.8, 2.4]]) g.loft([[x, 0, z, 0.42], [x, 0.6, z, 0.46], [x, 0.95, z, 0.2]], 7, '#cdb98e');
-}
-
 // ---------- the heath ----------
 function cairn(): Scene { const g = new Geo(461); for (let i = 0; i < 6; i++) g.lump(0.75 - i * 0.1, ['#8d8894', '#a39dab', '#77727e'][i % 3], (i % 2 ? 0.08 : -0.06), 0.25 + i * 0.42, 0, 0.12, 1, 0.42); g.cyl(0.04, 0.05, 2, 5, C.timberDark, 0.2, 3, 0, [0, 0, -0.12]); g.tri([0.35, 3.9, 0], [0.3, 3.3, 0], [1.3, 3.5, 0.1], '#b04a8a'); g.tri([0.3, 3.3, 0], [0.35, 3.9, 0], [1.3, 3.5, 0.1], '#8f3a70'); return { body: g }; }
 /** What is left of a watchtower. */
@@ -188,14 +182,14 @@ type Lot = [() => Scene, Biome, number, number][];
 const ALL: Lot = [[arch, 'desert', 2, 5], [obelisk, 'desert', 4, 2], [tent, 'desert', 4, 3.4], [ribs, 'desert', 2, 4], [spires, 'snow', 8, 2], [frozen, 'snow', 2, 2], [snowfort, 'snow', 2, 3], [camp, 'snow', 3, 3], [wisps, 'swamp', 10, 1.2], [totem, 'swamp', 4, 1.2], [cauldron, 'swamp', 2, 2.2], [cairn, 'heath', 7, 1.2], [ruin, 'heath', 2, 3.6], [sheaves, 'autumn', 7, 1.4], [rolls, 'autumn', 3, 2.4], [plough, 'autumn', 2, 2], [lamps, 'blossom', 4, 2.9]];
 const SCENES: Partial<Record<MapId, Lot>> = {
   realm: ALL, crown: ALL,
-  pass: [[spires, 'snow', 15, 2], [frozen, 'snow', 3, 2], [snowfort, 'snow', 3, 3], [camp, 'snow', 5, 3], [thaw, 'meadow', 14, 1.5], [logs, 'autumn', 3, 2.8], [toadstools, 'autumn', 4, 1.9], [cairn, 'heath', 5, 1.2], [ruin, 'heath', 1, 3.6]],
+  pass: [[snowBell, 'snow', 9, 3], [spires, 'snow', 15, 2], [frozen, 'snow', 3, 2], [snowfort, 'snow', 3, 3], [camp, 'snow', 5, 3], [thaw, 'meadow', 14, 1.5], [logs, 'autumn', 3, 2.8], [toadstools, 'autumn', 4, 1.9], [cairn, 'heath', 5, 1.2], [ruin, 'heath', 1, 3.6]],
   mire: [[stilts, 'swamp', 4, 3], [planks, 'swamp', 4, 2.6], [nets, 'swamp', 4, 2.4], [cauldron, 'swamp', 3, 2.2], [totem, 'swamp', 5, 1.2], [wisps, 'swamp', 14, 1.2], [nets, 'autumn', 3, 2.4], [wisps, 'autumn', 5, 1.2], [cairn, 'heath', 4, 1.2], [totem, 'heath', 2, 1.2], [toadstools, 'autumn', 3, 1.9]],
   market: [[theatre, 'blossom', 2, 2.9], [stall(0), 'blossom', 4, 2.8], [stall(1), 'blossom', 4, 2.8], [stall(2), 'blossom', 4, 2.8], [stall(3), 'blossom', 4, 2.8], [torii, 'blossom', 7, 3.2], [lamps, 'blossom', 14, 2.9], [crates, 'blossom', 9, 1.6], [sheaves, 'autumn', 6, 1.4], [rolls, 'autumn', 4, 2.4], [lamps, 'heath', 6, 2.9], [crates, 'heath', 3, 1.6]],
-  wells: [[colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2], [tent, 'autumn', 3, 3.4], [hoodoo, 'autumn', 3, 2.8], [burrow, 'autumn', 3, 2.2], [hoodoo, 'heath', 3, 2.8], [ribs, 'heath', 1, 4]],
+  wells: [[windTower, 'desert', 8, 3], [colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2], [tent, 'autumn', 3, 3.4], [hoodoo, 'autumn', 3, 2.8], [burrow, 'autumn', 3, 2.2], [hoodoo, 'heath', 3, 2.8], [ribs, 'heath', 1, 4]],
   eagles: [[eyrie, 'heath', 6, 2.4], [ruin, 'heath', 3, 3.6], [cairn, 'heath', 10, 1.8]],
-  gorge: [[eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9], [rolls, 'meadow', 3, 2.4], [cairn, 'meadow', 2, 1.2]],
-  cherry: [[torii, 'blossom', 5, 3.2], [lamps, 'blossom', 12, 2.9], [nest, 'meadow', 2, 1.8], [crates, 'blossom', 4, 1.6], [cairn, 'heath', 3, 1.2], [ruin, 'heath', 1, 3.6], [rolls, 'meadow', 2, 2.4]],
-  fen: [[stilts, 'swamp', 2, 3], [planks, 'swamp', 4, 2.6], [totem, 'swamp', 4, 1.2], [wisps, 'swamp', 12, 1.2], [cauldron, 'swamp', 2, 2.2], [kiln, 'heath', 2, 3], [logs, 'swamp', 3, 2.8], [crates, 'heath', 2, 1.6], [toadstools, 'swamp', 4, 1.9]],
-  balk: [[nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4], [cairn, 'heath', 3, 1.2], [crates, 'blossom', 3, 1.6]],
+  gorge: [[lookout, 'autumn', 3, 3], [lookout, 'heath', 3, 3], [eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9], [rolls, 'meadow', 3, 2.4], [cairn, 'meadow', 2, 1.2]],
+  cherry: [[blossomShrine, 'blossom', 5, 3], [torii, 'blossom', 5, 3.2], [lamps, 'blossom', 12, 2.9], [nest, 'meadow', 2, 1.8], [crates, 'blossom', 4, 1.6], [cairn, 'heath', 3, 1.2], [ruin, 'heath', 1, 3.6], [rolls, 'meadow', 2, 2.4]],
+  fen: [[bloomery, 'heath', 6, 3], [stilts, 'swamp', 2, 3], [planks, 'swamp', 4, 2.6], [totem, 'swamp', 4, 1.2], [wisps, 'swamp', 12, 1.2], [cauldron, 'swamp', 2, 2.2], [kiln, 'heath', 2, 3], [logs, 'swamp', 3, 2.8], [crates, 'heath', 2, 1.6], [toadstools, 'swamp', 4, 1.9]],
+  balk: [[hayBarrack, 'meadow', 8, 3], [nest, 'meadow', 6, 1.8], [rolls, 'meadow', 6, 2.4], [plough, 'meadow', 4, 2], [sheaves, 'autumn', 5, 1.4], [cairn, 'heath', 3, 1.2], [crates, 'blossom', 3, 1.6]],
 };
 export const scenes = (of: MapId = MAP) => SCENES[of] ?? [];

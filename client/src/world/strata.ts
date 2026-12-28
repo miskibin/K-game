@@ -98,6 +98,14 @@ export const STRATA_GLSL = /* glsl */ `
     float close = 1.0 - smoothstep(0.10, 0.30, length(fwidth(at))); if (close > 0.0) grit = mix(grit, carved(p.yzx * 3.7 + 0.21, w.yzx, dx.yzx * 3.7, dy.yzx * 3.7), close);
     vec3 c = mix(base, vec3(0.205, 0.218, 0.250), ice * 0.8);
     c = mix(c, c * vec3(1.42, 0.98, 0.66), smoothstep(0.54, 0.76, broad.x + fault * 0.5) * mix(0.5, 0.26, ice));
+    #ifdef SANDSTONE
+      // The beds dip under one another. Some crop out in long pale seams,
+      // others break off where weathering has exposed the underlying rock.
+      float layer = at.y + 3.8*fault + dot(at.xz,vec2(.052,-.026)) + .61*(slab.x-.5);
+      float band = sin(layer*.93 + sin(.57*layer)) + .48*sin(layer*2.35+.85);
+      float seam = smoothstep(.44,1.34,band+1.6*(broad.x-.5));
+      c *= mix(vec3(.91,.83,.85),vec3(1.34,1.57,1.48),seam);
+    #endif
     rockSlope = (slab.yzw * 0.55 + broad.yzw * 0.45 * 0.23 + grit.yzw * 0.10 * 3.7) * size * 200.0;
     return vec4(c * max(0.34, 1.06 + (slab.x - 0.5) * 0.85 + (broad.x - 0.5) * 0.6 + (grit.x - 0.5) * 0.5 + fault * 0.4), slab.x * 0.55 + broad.x * 0.45);
   }
@@ -107,3 +115,8 @@ export const STRATA_GLSL = /* glsl */ `
     return normalize(n - k * (g - dot(g, n) * n));
   }
 `;
+
+/** Use the same rock face on the terrain and the individual projecting ledges. */
+export function cliffShader(map: string) {
+  return (map === 'gorge' || map === 'wells' ? '#define SANDSTONE\n' : '') + STRATA_GLSL;
+}

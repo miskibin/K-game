@@ -4,7 +4,7 @@ import { boundScenery } from './bounds.ts';
 import { Geo, duskify, rng } from './geo.ts';
 import { groundTexture } from './ground.ts';
 import { treeModels } from './nature.ts';
-import { STRATA_GLSL, rockFace, strata } from './strata.ts';
+import { cliffShader, rockFace, strata } from './strata.ts';
 import { cliffTone, height } from './terrain.ts';
 
 /** Kinds of blocks a cliff is built of: long, square and small ones, and boulders that rolled down. */
@@ -27,10 +27,10 @@ export function blockGeo(kind: number): THREE.BufferGeometry {
 }
 /** The rock of the cliffs, with whatever covers the ground lying on top. */
 export function blockMat() {
-  const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), base = mat.onBeforeCompile, tone = cliffTone();
+  const mat = duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), base = mat.onBeforeCompile, tone = cliffTone(), land = MAP;
   mat.onBeforeCompile = (s, q) => {
     base.call(mat, s, q); s.uniforms.uStrata = strata; s.uniforms.uRock = rockFace; s.uniforms.uGround = groundTexture; s.uniforms.uCliff = { value: tone };
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uGround; uniform vec4 uPaint; uniform vec3 uCliff; float cover;\n${STRATA_GLSL}\nvoid main() {`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D uGround; uniform vec4 uPaint; uniform vec3 uCliff; float cover;\n${cliffShader(land)}\nvoid main() {`)
       .replace('#include <color_fragment>', `vec3 up = inverseTransformDirection(normalize(vNormal), viewMatrix); if (up.y < -0.2) up = -up;
         vec3 soil = texture2D(uGround, (vW.xz + uPaint.zw) / uPaint.xy).rgb; float ice = smoothstep(0.15, 0.65, soil.b); vec4 rock = rockOf(vW, up, uCliff, ice);
         // Snow lies thick. Turf holds in patches and in the cracks between them, so a ledge is never one flat plate of paint.
@@ -39,7 +39,7 @@ export function blockMat() {
         diffuseColor.rgb = mix(rock.rgb * vColor.rgb * 1.12, soil * 1.04, cover);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = chipped(normal, -vViewPosition, 0.9 * (1.0 - cover));');
   };
-  mat.customProgramCacheKey = () => 'crags'; return mat;
+  mat.customProgramCacheKey = () => 'crags-' + land; return mat;
 }
 /** Blocks along every ledge, boulders below and a few small trees that found a hold. They only dress a slope nobody can climb. */
 export function buildCrags(): THREE.Group {
