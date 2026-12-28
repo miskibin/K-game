@@ -13,6 +13,8 @@ test('Eagle Nests has a complete saddle and two continuous flank approaches on e
   for(const c of CASTLES)assert.equal(mound(c),22);
   assert.equal(mound({x:0,z:0}),0);
   for(const k of [-1,1]){
+    const road=mound({x:-50*k,z:0});
+    for(const z of [-21,24])assert.ok(mound({x:-50*k,z:z*k})>road+7,'high walls flanking the saddle');
     assert.ok(blocked({x:-96*k,z:40*k}),'spring');
     assert.ok(blocked({x:-79*k,z:57*k}),'plunge pool');
     assert.ok(blocked({x:-208*k,z:0}),'cliff');
@@ -24,6 +26,8 @@ test('Eagle Nests has a complete saddle and two continuous flank approaches on e
       assert.ok(!blocked(p),JSON.stringify(p));
     }
   }
+  // A column of siege engines needs more than a walkable centre line.
+  for(let x=-100;x<=100;x+=.5)for(const z of [-7,7])assert.ok(!blocked({x,z}), JSON.stringify({x,z}));
   const camps=campsites();
   assert.equal(camps.length,2);
   for(const home of HOMES)for(const p of [...HAMLETS,...camps]){

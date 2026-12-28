@@ -1,70 +1,122 @@
 import * as THREE from 'three';
-import { Geo, U, rng, solidMat } from './geo.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { U, rng, solidMat } from './geo.ts';
+import { treeModels } from './nature.ts';
+import { blockGeo, blockMat } from './crags.ts';
 
-/** Local +z runs out from the spring, over the lip and into the tarn. */
-export function cascade(){
-  const group=new THREE.Group(), stone=new Geo(457), r=rng(754);
-  const lip=61, top=22.36;
-  for(const k of [-1,1]){
-    for(let i=0;i<13;i++){
-      const d=i*.85;
-      stone.lump(.7+r()*1.25,i%2?'#60696c':'#77776f',k*(3.25+r()*.9),21.66-Math.max(0,d-6)**2*.36,55+d,.35,1,1+r());
+const drops = [
+  { start: 53, lip: 63, end: 66.5, y: 22.25, base: 16, x: .6, width: 2.45 },
+  { start: 65, lip: 69, end: 71.4, y: 16, base: 10, x: -.65, width: 2 },
+  { start: 70, lip: 74, end: 77, y: 10, base: -1.25, x: 0, width: 2.8 },
+];
+
+/** Local +z runs out from the spring, over successive shelves and into the tarn. */
+export function cascade() {
+  const group = new THREE.Group(), r = rng(754);
+  const ledges: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [];
+  function bed(x: number, y: number, z: number, w: number, h: number, depth: number, turn = 0) {
+    const layers = Math.ceil(h / 4.8);
+    for (let i=0; i<layers; i++) {
+      const size = 1 + .26 * i / layers;
+      ledges.push(blockGeo(1).scale(w * size / 6.6, (h/layers + .38) / 4.6, depth * size / 3.8)
+        .rotateY(turn + (r()-.5)*.24).translate(x, y - i*h/layers, z + .3*i));
     }
-    for(let i=0;i<13;i++)stone.lump(.7+r()*1.6,'#626463',k*(4+r()*2),-.18,68+i*.86,.31,1,.6+r());
   }
-  for(let i=0;i<6;i++)stone.lump(1+r(),i%2?'#828478':'#5d655b',i*1.35-3.4,21.95,54+r(),.32,1,1.3);
-  const outcrop=new THREE.Mesh(stone.build(),solidMat());outcrop.castShadow=outcrop.receiveShadow=true;group.add(outcrop);
-  // Equal time intervals yield a parabolic sheet. UVs follow the water rather than world height.
-  const sheet=new THREE.PlaneGeometry(1,1,24,38),pos=sheet.attributes.position;
-  for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)*2,t=.5-pos.getY(i),f=Math.max(0,(t-.28)/.72);
-    pos.setXYZ(i,u*(3.06-.65*f+.32*Math.sin(t*7)+.12*Math.cos(21*u)),top-23.1*f*f+.11*Math.cos(29*u)+.07*r(),
-      lip+Math.min(0,t-.28)*25+15*f+.29*Math.sin(u*19)*f);
+  bed(0, 22.7, 53, 8, 3, 3);
+  for (const {start, lip, end, y, base, x, width} of drops) {
+    // Recess the rock under each lip. The same strata shader continues across the adjoining cliff.
+    bed(x, y - .23, lip - 3.8, 10, y - base + 2, 8);
+    for (const k of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const rise = r() * 1.65 + (k === 1 ? .75 : 0);
+        bed(x + k * (width + 2.25 + .6 * r()), y + rise, lip - j * 3.2,
+          5.6, y - base + rise + 2, 5, k * (.12 + r() * .23));
+      }
+      bed(k * (8 + r()), y - r() * 3, lip - 1, 6, y - base + 3, 7, k * .35);
+    }
+    const sheet = new THREE.PlaneGeometry(1, 1, 36, 36), pos = sheet.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) * 2, t = .5 - pos.getY(i), f = Math.max(0, (t - .36) / .64);
+      const rib = .13 * Math.sin(17*u) + .09 * Math.cos(31*u);
+      pos.setXYZ(i, x + u * (width + .8 * (1 - t) + .16 * Math.sin(8*t)) + .2 * Math.sin(t*5),
+        y - (y - base + .35) * f*f + rib * .23, lip + Math.min(0, t/.36 - 1) * (lip - start) + (end - lip) * f + rib);
+    }
+    sheets.push(sheet);
   }
-  sheet.computeVertexNormals();
-  const mat=new THREE.ShaderMaterial({
-    uniforms:{clock:U.uTime,dusk:U.uDusk},side:THREE.DoubleSide,
-    vertexShader:`varying vec2 v;
-      void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float clock,dusk;
-      void main(){
-        float x=v.x+.006*sin(21.*v.y+clock*5.);
-        float a=sin(174.*x+sin(54.*x)*2.);
-        float streak=sin(v.y*33.+clock*10.+sin(93.*x)*2.);
-        streak+=.46*sin(v.y*94.+clock*29.+sin(61.*x));
-        float foam=smoothstep(.72,1.75,streak+.94*a)+.52*smoothstep(.58,.8,v.y)*(1.-smoothstep(.76,.87,v.y));
-        foam+=(1.-smoothstep(.0,.23,v.y))*.68;
-        vec3 c=mix(vec3(.045,.31,.36),vec3(.28,.64,.76),.42+.2*a+.26*(1.-v.y));
-        gl_FragColor=vec4(mix(c,vec3(.89,.99,1.),clamp(foam,0.,.78))*(1.-.77*dusk),1.);
-        #include <colorspace_fragment>
-      }`
-  });
-  group.add(new THREE.Mesh(sheet,mat));
-  const froth=new Geo(87);
-  for(let i=0;i<66;i++){
-    const a=r()*Math.PI*2,d=Math.sqrt(r())*4.6;
-    froth.lump(.58+r()*.95,i%3?'#d3eef0':'#72bec4',Math.sin(a)*d,.14,76+Math.cos(a)*d*.69,.28,0,.26+(1-d/5)*.8);
+  // Small firs root on the outlying shelves, well clear of the playable bank.
+  const trees = [];
+  for (const [x,y,z,s] of [[-7, 16, 69, .66], [6.8, 11, 73, .8], [8, 11, 72, .46], [-6, 4, 75, .5], [6, 22.8, 60, .75]]) {
+    bed(x,y,z,4.7,y+2,4.6,x*.07);
+    trees.push(treeModels(true)[2].clone().scale(s,s,s).translate(x,y-.2,z));
   }
-  group.add(new THREE.Mesh(froth.build(),solidMat()));
-  // The spray follows short ballistic arcs above the foam. One draw call for both fine and coarse droplets.
-  const spray=new THREE.BufferGeometry(), seeds=[];
-  for(let i=0;i<180;i++)seeds.push(r()*2-1,r(),r());
+  const firs = new THREE.Mesh(mergeGeometries(trees), solidMat());
+  firs.castShadow = firs.receiveShadow = true;
+  group.add(firs);
+  const cliff = new THREE.Mesh(mergeGeometries(ledges), blockMat());
+  cliff.castShadow = cliff.receiveShadow = true;
+  group.add(cliff);
+  const uniforms = {clock: U.uTime, dusk: U.uDusk};
+  const vertexShader = `varying vec2 v;
+    void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+  const noise = `varying vec2 v; uniform float clock, dusk;
+    float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+    float n(vec2 p){
+      vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+    }`;
+  group.add(new THREE.Mesh(mergeGeometries(sheets),new THREE.ShaderMaterial({
+    uniforms, vertexShader, side: THREE.DoubleSide,
+    fragmentShader: noise + `
+    void main(){
+      float fall=1.-smoothstep(.59,.71,v.y);
+      vec2 p=vec2(v.x,v.y+clock*.91);
+      p.x+=.035*(n(p*vec2(8.,6.))-.5);
+      float flow=n(p*vec2(13.,3.))*.54+n(p*vec2(41.,6.))*.3+n(p*vec2(88.,15.))*.16;
+      float edge=abs(v.x-.5)*2.;
+      float foam=smoothstep(.57,.86,flow+.17*exp(-abs(v.y-.64)*25.)+.17*(1.-smoothstep(.0,.22,v.y)));
+      vec3 c=mix(vec3(.012,.097,.14),vec3(.065,.29,.34),flow+fall*.23);
+      c=mix(c,vec3(.83,.94,.96),foam*.86+fall*.09);
+      gl_FragColor=vec4(c*(1.-.73*dusk)*(1.-.4*edge*edge),1.);
+      #include <colorspace_fragment>
+    }`
+  })));
+  const pools = drops.map(({x,base,end,width}) => new THREE.PlaneGeometry(width*3.6,base<0?8:4)
+    .rotateX(-Math.PI/2).translate(x,base+.14,end));
+  group.add(new THREE.Mesh(mergeGeometries(pools),new THREE.ShaderMaterial({
+    uniforms, vertexShader, transparent:true, depthWrite:false,
+    fragmentShader: noise + `
+    void main(){
+      vec2 q=v*2.-1.;
+      float d=length(q), a=n(q*6.-clock*.7)*.6+n(q*16.+clock)*.4;
+      float foam=1.-smoothstep(.23,.77,d+.56*(a-.5));
+      float ripple=smoothstep(.78,1.,sin(d*31.-clock*4.+a*4.));
+      gl_FragColor=vec4(mix(vec3(.14,.43,.49),vec3(.87,.97,1.),smoothstep(.12,.75,a+foam*.43))*(1.-.73*dusk),
+        (foam+.47*ripple)*(1.-smoothstep(.72,1.,d)));
+      #include <colorspace_fragment>
+    }`
+  })));
+  const spray = new THREE.BufferGeometry(), seeds = [], origins = [];
+  for (const {x,base,end,width} of drops) for(let i=0;i<85;i++){
+    seeds.push((r()*2-1)*width,r(),r());
+    origins.push(x,base,end);
+  }
   spray.setAttribute('position',new THREE.Float32BufferAttribute(seeds,3));
-  spray.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,2,76),9);
+  spray.setAttribute('origin',new THREE.Float32BufferAttribute(origins,3));
+  spray.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,9,71),16);
   group.add(new THREE.Points(spray,new THREE.ShaderMaterial({
-    uniforms:{clock:U.uTime,dusk:U.uDusk},transparent:true,depthWrite:false,
-    vertexShader:`uniform float clock; varying float opacity;
+    uniforms, transparent:true, depthWrite:false,
+    vertexShader:`uniform float clock; attribute vec3 origin; varying float opacity;
       void main(){
-        float t=fract(position.z+clock*(.75+position.y));
-        vec3 p=vec3(position.x*(2.5+t*2.),.6+(6.+10.*position.y)*t*(1.-t),75.+3.*t+sin(28.*position.z));
+        float t=fract(position.z+clock*(.8+position.y));
+        vec3 p=origin+vec3(position.x*(1.+t*.55),.14+(2.+5.*position.y)*t*(1.-t),1.6*t+.36*sin(28.*position.z));
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
-        gl_PointSize=clamp(170./max(1.,-eye.z),1.,9.);
-        opacity=.75*(1.-t);
+        gl_PointSize=clamp(580./max(1.,-eye.z),1.,32.);
+        opacity=.62*(1.-t);
       }`,
     fragmentShader:`uniform float dusk; varying float opacity;
       void main(){
-        float a=1.-smoothstep(.2,.5,length(gl_PointCoord-.5));
+        float a=1.-smoothstep(.0,.5,length(gl_PointCoord-.5));
         gl_FragColor=vec4(vec3(.82,.96,1.)*(1.-.7*dusk),a*opacity);
         #include <colorspace_fragment>
       }`

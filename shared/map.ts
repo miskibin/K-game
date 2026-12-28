@@ -298,7 +298,7 @@ export function solid(p: P): boolean {
   if (onBridge(p, 0.2)) return !onBridge(p, -0.4) && bank(p) < 0.8;
   if (bank(p) < 0.6 || crag(p)) return true;
   if (MAP==='eagles'){
-    // The lip and the boulders flanking each spring occupy the top of the cliff.
+    // The lip and the ledges flanking each spring occupy the top of the cliff.
     const x=136-Math.abs(p.x),z=p.x<0?p.z:-p.z;
     if(x+z>74 && x+z<108 && Math.abs(x-z)<8)return true;
   }
@@ -435,7 +435,14 @@ function eyrie(p:P, broken:boolean) {
     const t=ease((along-65)/67);
     y=Math.max(y,22*(1-t)*(1-ease((across-width)/11)));
   };
-  ramp(x,Math.abs(z),11);
+  // Buttresses on either side of the saddle leave the road clear down the ravine.
+  if(x>56 && x<106 && Math.abs(z)<40){
+    const t=(x-56)/50, ridge=22+3*Math.sin(x*.18)+2*Math.sign(z);
+    const u=Math.min((12-Math.abs(Math.abs(z)-ridge))/7, t*4, (1-t)*4);
+    const h=28+4*Math.sin(t*4+1)+3*Math.cos(.32*x+.14*z);
+    y=Math.max(y,h*(broken?steps(u,h,x,z):ease(u)));
+  }
+  ramp(x,Math.abs(z),8);
   ramp(Math.abs(z),Math.abs(x-Math.sign(z)*bendPass(Math.abs(z))),9);
   return y;
 }
@@ -448,13 +455,14 @@ function eagles(){
   LAKES=[lake,lake.map(p=>({...p,...mirror(p)}))];
   HAMLETS=both([{x:-66,z:-111},{x:-29,z:92}]);VILLAGE_R=HAMLETS.map(()=>15);
   FIELDS=both([field(-102,-26,18,12,.12,false)]);
-  groves([[-177,-24,12,'pine','pine'],[-183,83,14,'birch','birch'],[-44,-144,10,'pine','pine'],[-54,26,10,'autumn','autumn']]);
+  groves([[-177,-24,12,'pine','pine'],[-183,83,14,'pine','pine'],[-44,-144,10,'pine','pine'],[-54,-49,10,'pine','pine']]);
   ROCKS=both([{x:-161,z:39},{x:-66,z:106}]);
   ORES=both([{x:-113,z:-43,rich:false},{x:-22,z:31,rich:true}]);
   PACKS=both([{x:-188,z:-118},{x:-85,z:138}]);
   WONDERS=both([{x:-203,z:138,kind:'beacon' as const}]);
-  mostly('heath',both([{x:-136,z:0,b:'meadow'},{x:-160,z:26,b:'meadow'},{x:-60,z:54,b:'autumn'},
-    {x:-40,z:18,b:'autumn'},{x:0,z:138,b:'snow'},{x:-60,z:-110,b:'meadow'}]));
+  mostly('heath',both([{x:-136,z:0,b:'meadow'},{x:-160,z:26,b:'meadow'},{x:-60,z:65,b:'autumn'},
+    {x:-96,z:42,b:'meadow'},{x:-102,z:-31,b:'meadow'},{x:-140,z:-54,b:'meadow'},
+    {x:-40,z:18,b:'heath'},{x:0,z:138,b:'snow'},{x:-60,z:-110,b:'meadow'}]));
   const flank=(k:number)=>Array.from({length:24},(_,i)=>({x:-136+k*bendPass(42+i*4),z:k*(42+i*4)}));
   const roads=[flank(1),flank(-1),curve([{x:-136,z:-134},{x:-96,z:-130},HAMLETS[0],{x:-40,z:-93},{x:29,z:-92}]),
     curve([{x:-136,z:134},{x:-106,z:115},{x:-72,z:90},HAMLETS[1],{x:-7,z:74},{x:0,z:0}])];
