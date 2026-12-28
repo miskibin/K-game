@@ -23,7 +23,7 @@ kbd { font: 700 12px/1 'Plus Jakarta Sans Variable', sans-serif; background: rgb
 .screens { position: fixed; inset: 0; pointer-events: none; display: flex; z-index: 5; } .screens.on { pointer-events: auto; }
 .screens.left { align-items: center; padding: 0 clamp(24px, 7vw, 120px); background: linear-gradient(90deg, rgba(24, 20, 44, .82), rgba(24, 20, 44, .42) 36%, transparent 60%); }
 .screens.mid { align-items: center; justify-content: center; padding: 16px; background: rgba(16, 11, 32, .5); }
-.hero { width: min(430px, 100%); max-height: 100%; overflow: auto; padding: 6px; } .hero h1 { font-size: clamp(42px, 4.6vw, 62px); line-height: 1.02; max-width: 350px; } .hero h2 { font-size: 36px; }
+.hero { width: min(430px, 100%); max-height: 100%; overflow: auto; padding: 6px; } .hero h1 { font-size: clamp(42px, 3.7vw, 54px); line-height: 1.02; max-width: 350px; } .hero h2 { font-size: 36px; }
 .lead { font-size: 18px; color: var(--soft); margin: 10px 0 26px; }
 .btn.big { display: grid; gap: 1px; padding: 13px 20px; background: var(--panel); } .btn.big b { font-size: 18px; } .btn.big span { font-size: 13px; font-weight: 500; opacity: .78; } .btn.big.main { background: var(--gold); padding: 17px 20px; } .btn.big.main b { font: 700 23px/1.2 var(--head); } .btn.wide { width: 100%; }
 body.home #view { visibility: hidden; } body.home::before { content: ''; position: fixed; inset: -4%; background: #2b2542 url('./menu.webp') center / cover no-repeat; animation: drift 60s ease-in-out infinite alternate; }
@@ -566,3 +566,5 @@ bdi { display:inline-flex; align-items:center; }
 .screens .team { background:#ffdf970f; border-radius:5px; } .screens .end.lost h2 { color:#f5a090; }
 .screens input:is([type=range],[type=checkbox]) { accent-color:#b5452f; } .screens .sheet { scrollbar-color:#956338 transparent; }
 .veil { font-family:var(--head); }
+.screens .fittings button[aria-pressed=true], .screens .fittings button.on { background:var(--garnet); color:#fff1b9; border-color:#f4c368; }
+@media (max-width: 760px) { .chart .road, .places { position:absolute; inset:0 26px; } }

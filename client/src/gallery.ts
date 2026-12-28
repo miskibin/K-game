@@ -16,10 +16,11 @@ import { Rider } from './world/rider.ts';
 import { Beast, KIND, WILD, animal, caught } from './world/beasts.ts';
 import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
 import { Bird } from './world/birds.ts';
-import { Ram } from './world/strong.ts';
+import { setLandscape } from './world/turf.ts';
+import { Ram, lairGeo } from './world/strong.ts';
 import { Piece } from './world/fort.ts';
 import { crowd } from './world/crowd.ts';
-import { U, Geo, solidMat, wear } from './world/geo.ts';
+import { U, Geo, solidMat, stoneMat, wear } from './world/geo.ts';
 import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
@@ -122,6 +123,11 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
   castle: () => site(CASTLES[0], [8, 74, 0.45]), village: () => site(HAMLETS[0], [2, 62, 0.5]), snow: () => site(HAMLETS[3], [2, 56, 0.5]), sand: () => site(HAMLETS[2], [2, 62, 0.5]), swamp: () => site(HAMLETS[4], [2, 56, 0.5]), house: () => site(HOUSES[0], [2.5, 26, 0.3]), windmill: () => site(HOUSES[13], [4, 34, 0.25]),
   waysideLamp: () => { mesh(waysideLamp()); return [2.28, 12, .18]; },
+  lairs: () => {
+    const rock = stoneMat();
+    row(['#cfc8bc', '#e6edf5', '#e8b890'], 10, (color, x) => { mesh(lairGeo(color).build(), x).material = rock; });
+    return [1.6, 34, 0.33];
+  },
   lantern: () => { mesh(lanternModel()); return [.42, 2.8, .25]; },
   well: () => { const g = new Geo(17), l = new Geo(1); DRAW.well(g, l); mesh(g.build(), 0); mesh(l.build(), 0); return [3, 21, 0.42]; },
   wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); mesh(l.build(), x); }); return [6, 88, 0.22]; },
@@ -129,6 +135,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
 let look: [number, number, number] = [2, 14, 0.12], yaw = 0;
 function show(name: string) { for (const q of live) q.hide?.(); live = []; stand.clear(); stand.rotation.y = 0;
   useMap(['castle', 'village', 'snow', 'sand', 'swamp', 'house', 'forts', 'towers', 'trees', 'wonders', 'well'].includes(name) ? 'valley' : 'crown');
+  setLandscape(name === 'lairs', 'ultra');
   look = VIEWS[name](); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */

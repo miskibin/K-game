@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { strata } from '../client/src/world/strata.ts';
 import { landscape, setLandscape, turf } from '../client/src/world/turf.ts';
 import { QualityPace, qualityAt, type Quality } from '../client/src/world/quality.ts';
 
@@ -45,20 +46,23 @@ test('each adaptive step can only reduce or maintain cost settings', () => {
   }
 });
 
-test('only full Ultra on open maps uses the meadow and reuses its mipmaps after a manual switch to High', () => {
+test('only full Ultra on open maps uses the terrain textures and reuses their mipmaps after a manual switch to High', () => {
   const full = qualityAt('ultra', 0).tier;
   setLandscape(false, full);
   setLandscape(true, qualityAt('high', 0).tier);
   assert.equal(landscape.value, false);
   assert.equal(Boolean(turf.value), false);
+  assert.equal(Boolean(strata.value), false);
   setLandscape(true, full);
   assert.equal(landscape.value, true);
-  const texture = turf.value;
+  const texture = turf.value, rock = strata.value;
   assert.ok(texture && texture.generateMipmaps);
+  assert.ok(rock && rock.generateMipmaps);
   setLandscape(true, qualityAt('high', 0).tier);
   assert.equal(landscape.value, false);
   setLandscape(true, full);
   assert.equal(turf.value, texture);
+  assert.equal(strata.value, rock);
   setLandscape(false, full);
   assert.equal(landscape.value, false);
 });
