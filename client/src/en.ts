@@ -242,6 +242,8 @@ export const EN: Record<string, string> = {
   'Wróć na szlak': 'Back to the trail',
   'Wszystkie dwory w okolicy są twoje. Możesz spróbować na wyższym poziomie.': 'Every manor around is yours. You can try a harder level.',
   'i': 'and',
+  'Orle Gniazda': 'Eagle Nests',
+  'Dwie twierdze nad wodospadami. Szturmuj środkowe siodło albo obejdź obronę serpentynami.': 'Two strongholds above waterfalls. Storm the central saddle or flank the defenders on the winding passes.',
   'Nierówna: jeden zamek w wąwozie z kamieniem, drugi wysoko, z miejscem i lasem. Bez wiosek.': 'Uneven: one castle in a gorge with stone, the other high up with room and timber. No villages.',
   'Poczekaj na kupca': 'Wait for the merchant',
   'Potrzebna Warownia (H)': 'Requires a stronghold (H)',

@@ -170,8 +170,8 @@ test('spies are not for hire in the stronghold mode', () => {
   const s = world(), n = s.queue[0].length; s.stock[0] = { food: 400, wood: 400, stone: 400, bread: 400, arms: 40 }; s.order(0, { t: 'buy', role: 'thief' }); assert.equal(s.queue[0].length, n);
 });
 
-test('the pass and the balk are fair, open and fit for a castle', () => {
-  for (const id of ['pass', 'balk'] as const) {
+test('the pass, the balk and the eagle nests are fair, open and fit for a castle', () => {
+  for (const id of ['pass', 'balk', 'eagles'] as const) {
     useMap(id); const n = Math.floor(HAMLETS.length / 2), far = (a: { x: number; z: number }, b: { x: number; z: number }) => { let at = a, d = 0; for (const p of findPath(a, b)) { d += dist(at, p); at = p; } return d; };
     assert.ok(findPath(HOMES[0], HOMES[1]).length); for (const h of HAMLETS) assert.ok(findPath(HOMES[0], h).length); for (const q of ROCKS) assert.ok(fits(snap('quarry', q)), `${id}: ${q.x},${q.z}`);
     for (let i = 0; i < n; i++) { assert.deepEqual([HAMLETS[i].x, HAMLETS[i].z], [-HAMLETS[i + n].x, -HAMLETS[i + n].z]); assert.equal(SITES[siteOf(i)].kind, SITES[siteOf(i + n)].kind); const [a, b] = [far(CASTLES[0], HAMLETS[i]), far(CASTLES[1], HAMLETS[i + n])]; assert.ok(Math.abs(a - b) < 25, `${id}: ${a} and ${b}`); }

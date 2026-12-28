@@ -45,6 +45,8 @@ These screenshots include staged scenes rendered in the game on Ultra. [Browse a
 <details>
 <summary>Economy and settlement</summary>
 
+**Eagle Nests.** Two castles stand 22 m above the valley. Attack along the central saddle or use either winding flank to capture villages and bypass the defences. Archers gain range from above. Knights, templars, rams and catapults slow by up to 22% on climbs.
+
 **Kingdoms.** Pick once in the council. The March favours farms and spearmen, the Iron Hills smithies and knights, and Greenwood lumber camps and archers. Each kingdom gets 15% faster production in its specialty and 10% more damage for its signature troop.
 
 **Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads and drag along a worker route. Each started 6 m costs 2 wood. Click a road in this mode to remove it or pave it for 3 stone per 6 m. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.

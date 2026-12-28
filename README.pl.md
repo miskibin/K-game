@@ -22,6 +22,8 @@ Strategia czasu rzeczywistego dla 2–4 graczy. Zbuduj osadę, wyszkol armię i 
 
 **Stół.** Każde z czterech miejsc zajmuje gracz albo bot, a drużyny wybiera się dowolnie: 1 na 1, razem na dwa boty albo każdy na każdego. Sojusznicy widzą to samo, przechodzą przez swoje bramy i wygrywają razem. Sojusz zawarty dopiero w trakcie partii nie daje wspólnego zwycięstwa: gdy zostaną sami sprzymierzeńcy, gra toczy się dalej, aż któryś go zerwie. Przy trzech i czterech graczach gra toczy się na większej, kwadratowej mapie. W „Wyglądzie postaci” wybierasz króla albo królową, kolory, włosy i dodatek dla całej drużyny.
 
+**Orle Gniazda.** W pojedynku dwóch graczy zamki stoją na płaskowyżach 22 m nad doliną. Środkiem prowadzi krótka droga szturmu. Północne i południowe serpentyny dają dostęp do wiosek oraz możliwość obejścia fortyfikacji. Łucznicy zyskują zasięg z góry. Rycerze, templariusze, tarany i katapulty zwalniają na podejściach do 22%.
+
 **Królestwo.** W Radzie wybierasz raz na partię. Marchia specjalizuje się w farmach i pikinierach, Żelazne Wzgórza w kuźniach i gwardzistach, Zielony Bór w drwalach i łowcach. Zakład pracuje 15% szybciej, a odpowiedni rodzaj wojska zadaje o 10% więcej obrażeń.
 
 **Transport.** Wozy konne przewożą kamień, żelazo i dostawy z podległych wiosek. W zakładce Osada wybierz Drogi i przeciągnij odcinek wzdłuż trasy pracowników. Za każde rozpoczęte 6 m płacisz 2 drewna. Kliknij odcinek w tym samym trybie, żeby go usunąć albo wybrukować za 3 kamienia na 6 m. Droga przyspiesza pracowników o 18%, bruk o 38%. Wozy handlowe pokazują wymianę między graczami. Towar trafia do magazynu w chwili podpisania umowy.
@@ -164,7 +166,7 @@ Przy porównywaniu władców sprawdzaj wyniki na tej samej mapie i pozycji (`byS
 
 - `shared/` – zasady, mapa, bot i pokój. Czysta logika, bez grafiki i sieci.
 - `shared/trail.ts` – potyczki szlaku: mapa, władcy, zapasy i czas spokoju dla każdego poziomu
-- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `balk` (Miedza) , nierówny `gorge` (Wąwóz, bez wiosek) oraz dwie małe krainy: `cherry` (Wiśniowa rzeka, bez żelaza) i `fen` (Rudne bagno, bez kamienia), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
+- `shared/map.ts` – krainy: dolina Kapturów i otwarta kraina Twierdzy, a dla 3–4 graczy kwadratowe `glen` i `crown`. Twierdza dla dwóch ma do wyboru `realm`, `pass` (Biała przełęcz), `eagles` (Orle Gniazda), `balk` (Miedza), nierówny `gorge` (Wąwóz, bez wiosek) oraz dwie małe krainy: `cherry` (Wiśniowa rzeka, bez żelaza) i `fen` (Rudne bagno, bez kamienia), dla trzech `mire` (Rozlewisko), `wells` (Trzy studnie) i `crown`, dla czterech `crown` i `market` (Targowisko). Modele z każdej krainy i sztuczki zwierząt pokazuje `/gallery.html`.
 - `shared/march.ts` – szyk wojska w marszu, także z taranami. Szyk w walce i zachowania żołnierzy są w `shared/siege.ts`.
 - `shared/room.ts` – stół z czterema miejscami, drużynami i botami.
 - `shared/siege.ts` – zasady Twierdzy, `shared/warlord.ts` – jej bot, `client/src/world/strong.ts` – jej modele, `client/src/world/details.ts` – drobiazgi krajobrazu, `client/src/world/trades.ts` – kto co robi i gdzie stoi, `client/src/world/life.ts` – życie wiosek.

@@ -164,7 +164,7 @@ export const CFG = {
     /** A wall that ends this close to a rock or to water, where no further piece fits, is closed up to it. */ seam: 5.7,
     slope: { base: 0.5, size: 0.08, wall: 1.3 },
     /** High ground: from `least` metres up to `full` metres the higher one deals up to `deal` more and the lower one as much less, and archers and bombers above shoot up to `reach` metres farther. */
-    hill: { least: 0.7, full: 3, deal: 0.25, reach: 4 },
+    hill: { heavyClimb: 0.22, least: 0.7, full: 3, deal: 0.25, reach: 4 },
     /** On a poor deposit a mine needs this many times longer for a load. */ lean: 2.2,
     /** Stone for one piece of wall, and the price of a better tower. */
     wallStone: 10, towerUp: [{ wood: 10, stone: 15 }, { wood: 15, stone: 30 }, { wood: 30, stone: 55 }],

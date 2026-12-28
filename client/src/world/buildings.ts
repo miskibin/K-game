@@ -23,7 +23,7 @@ function tower(g: Geo, r: () => number, x: number, z: number, h: number, w: numb
 
 export function castle(out: Built, side: number) {
   const { x, z, rot } = CASTLES[side], g = new Geo(20 + side), l = new Geo(1), r = rng(5), team = ROOF[side], root = new THREE.Group();
-  root.position.set(x, 0, z); root.rotation.y = rot; root.scale.setScalar(CASTLE_SCALE); root.updateMatrixWorld();
+  root.position.set(x, OPEN ? height(x,z) : 0, z); root.rotation.y = rot; root.scale.setScalar(CASTLE_SCALE); root.updateMatrixWorld();
   const T = 9.7, corners: [number, number][] = [[-T, -T], [T, -T], [-T, T], [T, T]];
   // In the realm only the keep stands ready. The rest is for the players to build.
   const bare = OPEN; if (!bare) for (const [a, b] of corners) tower(g, r, a, b, b < 0 ? 8.6 : 7.4, 4);
@@ -96,7 +96,7 @@ export function castle(out: Built, side: number) {
   const torch = (px: number, py: number, pz: number, ground = true) => {
     g.cyl(0.32, 0.16, 0.42, 7, '#2a2733', px, py, pz); g.cyl(0.36, 0.36, 0.07, 7, '#4a4654', px, py + 0.2, pz); g.cyl(0.06, 0.05, 0.9, 6, C.timberDark, px, py - 0.55, pz); g.box(0.09, 0.09, 0.5, '#2a2733', px, py - 0.45, pz - 0.22);
     const p = new THREE.Vector3(px, py + 0.25, pz).applyMatrix4(root.matrixWorld); out.flames.push(p); out.torches.add(p);
-    if (ground) out.glows.push({ x: p.x, y: 0, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55, dusk: true });
+    if (ground) out.glows.push({ x: p.x, y: root.position.y, z: p.z, r: 4.6, color: '#ff9a4a', k: 0.55, dusk: true });
   };
   torch(-1.9, 3, -1.4); torch(1.9, 3, -1.4); if (!bare) { torch(-3.6, 3.4, T + 1.5); torch(3.6, 3.4, T + 1.5); torch(-T, 9.9, T, false); torch(T, 9.9, -T, false); }
   const mesh = new THREE.Mesh(g.ground(0.6, 4.5).build(), facadeMat()); mesh.castShadow = mesh.receiveShadow = true;

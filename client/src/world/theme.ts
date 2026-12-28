@@ -27,6 +27,11 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
 };
 /** Some lands have a palette of their own, so that no two of them look alike. */
 const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
+  eagles: {
+    meadow: {ground:'#779551', spots:['157,169,94','102,133,66'], trees:[8,8,2], flowers:['#dfb76e','#f6eed5']},
+    heath: {ground:'#697f61', spots:['99,126,87','147,147,108'], trees:[8,8,9], tuft:'#93a565', cliff:'#737983'},
+    autumn: {ground:'#849053', trees:[6,6,9,8], cliff:'#827565'}
+  },
   pass: { autumn: { ground: '#a08a62', spots: ['206,192,164', '150,118,72'], tuft: '#d6a850', clumps: 1.4, trees: [6, 9, 6], bush: '#c98a3c', cliff: '#e4e0e2', flowers: ['#f6a35c', '#fff3e0'] }, heath: { ground: '#8f9690', spots: ['206,212,218', '136,120,140'], tuft: '#a98cae', trees: [0, 1, 18], bush: '#8f6a90', cliff: '#dcebff' } },
   wells: { heath: { ground: '#b67f74', spots: ['210,150,148', '178,114,82'], tuft: '#e08ab0', tufts: 1, trees: [15], clumps: 0.6, bush: '#c86a9a', cliff: '#ff9560', rock: '#d08a5c', flowers: ['#f0a0c4', '#f6d0dc', '#f2c84c'] }, autumn: { ground: '#b0935a', spots: ['208,180,116', '150,126,76'], tuft: '#d8b860', tufts: 1.2, trees: [15, 4, 15], clumps: 0.7, bush: '#a8964a', cliff: '#ff9560', rock: '#d08a5c', flowers: ['#f2c84c', '#f0785c'] }, desert: { ground: '#c98652', spots: ['224,162,104', '172,102,62'], tuft: '#c2a04c', cliff: '#ff9560', rock: '#d08a5c', trees: [15, 15, 15] }, meadow: { ground: '#6b9a48', spots: ['142,176,88', '78,128,70'], tuft: '#8fb654', bush: '#5c9a4a', trees: [14, 14, 4], flowers: ['#f0785c', '#fff3e0', '#f2c84c'] } },
   gorge: { meadow: { ground: '#768a54', spots: ['150,160,96', '100,122,82'], tuft: '#9aac62', trees: [8, 8, 0], bush: '#7f9a58', flowers: ['#fff3e0', '#d88ad8', '#f2d45c'] }, heath: { ground: '#8b8186', spots: ['170,136,164', '112,114,92'], tuft: '#c288b8', bush: '#a45c9a', cliff: '#c4b2c8', flowers: ['#d88ad8', '#e6b8e0', '#f3ead8'] }, autumn: { ground: '#9f7644', spots: ['196,148,84', '130,94,60'], tuft: '#dc923c', clumps: 1.7, bush: '#c4562f', cliff: '#dcb8a8', flowers: ['#e8685a', '#f6a35c'] } },

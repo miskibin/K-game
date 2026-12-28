@@ -2,7 +2,7 @@ import { campsites, charters, distanceToRoad, rank, roadCost, roadLength, roadSi
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
 import { CFG } from './config.ts';
-import { SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
+import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { shipAt, spotted } from './ship.ts';
@@ -1358,7 +1358,13 @@ export class Siege extends Sim {
       for (let i = 0; i < S.archers; i++) this.hits.push({ by: null, side: s, from: fromCastle(s, { x: i * 1.6 - 3.2, z: -3 }), to: at[i % at.length], dmg: S.arrow, kind: 'arrow' });
     }
   }
-  protected override walk(u: Unit, left: number) { if (this.columns.length && u.goal) for (const c of this.columns) if (c.has(u)) { left *= c.pace(u); break; } left *= this.stride(u) * (this.tempo.get(u) ?? 1); const moved = super.walk(u, left); if (u.role === 'rider') u.run = moved > 0 ? (u.run ?? 0) + moved : 0; return moved; }
+  protected override walk(u: Unit, left: number) {
+    if(this.map==='eagles' && u.path.length && (u.role==='ram'||u.role==='catapult'||u.role==='templar'||u.role==='knight')){
+      const p=u.path[0],d=dist(u,p),k=Math.min(1,2/(d||1));
+      const rise=mound({x:u.x+(p.x-u.x)*k,z:u.z+(p.z-u.z)*k})-mound(u);
+      if(rise>0)left*=1-S.hill.heavyClimb*Math.min(1,rise);
+    }
+    if (this.columns.length && u.goal) for (const c of this.columns) if (c.has(u)) { left *= c.pace(u); break; } left *= this.stride(u) * (this.tempo.get(u) ?? 1); const moved = super.walk(u, left); if (u.role === 'rider') u.run = moved > 0 ? (u.run ?? 0) + moved : 0; return moved; }
   protected override toppled(t: Unit, by: Unit | null) {
     this.refence();
     if (by && t.side !== WILD && isWall(t.role) && t.built >= 1 && !this.friend(t.side,by.side)) {

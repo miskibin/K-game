@@ -28,7 +28,7 @@ export function standY(x: number, z: number): number {
 }
 
 /** Colour of the rock of a land. */
-export const cliffTone = () => new THREE.Color(MAP === 'wells' ? '#b36743' : MAP === 'gorge' ? '#996c61' : MAP === 'pass' ? '#7c818b' : '#887467');
+export const cliffTone = () => new THREE.Color(MAP === 'eagles' ? '#777d80' : MAP === 'wells' ? '#b36743' : MAP === 'gorge' ? '#996c61' : MAP === 'pass' ? '#7c818b' : '#887467');
 /** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
 function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();

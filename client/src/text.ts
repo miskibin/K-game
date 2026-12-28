@@ -44,6 +44,7 @@ export const LANDS: Record<Land, [string, string]> = table({
   crown: ['Korona', 'Cztery krainy wokół wyspy.'], valley: ['Dolina', 'Kręta rzeka i wyspa pośrodku.'], glen: ['Rozstaje', 'Dwie rzeki, które się krzyżują.'],
   mire: ['Rozlewisko', 'Prawie sama woda. Każdy ma wyspę, a las, skały i wioska są za mostami.'],
   wells: ['Trzy studnie', 'Czerwona pustynia. Przy zamku rośnie garść palm, reszta drewna jest w oazach.'],
+  eagles: ['Orle Gniazda', 'Dwie twierdze nad wodospadami. Szturmuj środkowe siodło albo obejdź obronę serpentynami.'],
   gorge: ['Wąwóz', 'Nierówna: jeden zamek w wąwozie z kamieniem, drugi wysoko, z miejscem i lasem. Bez wiosek.'],
   cherry: ['Wiśniowa rzeka', 'Mała dolina i jedna wioska na wyspie. Drewno i kamień są, żelaza nie ma wcale.'],
   fen: ['Rudne bagno', 'Małe bagno z trzema suchymi przejściami. Pełno żelaza i ani jednej skały.'],
