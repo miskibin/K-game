@@ -941,7 +941,8 @@ export class Sim {
       foes.push(f);
     }
     foes.sort((a, b) => (a.id < b.id ? -1 : 1));
-    const mates: Foe[] = this.units.filter((u) => u.alive && u.side !== side && u.side !== WILD && this.friend(u.side, side) && isPerson(u.role)).map((u) => ({ id: `a${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: u.load, role: u.role, hp: share(u), ...(u.kills >= CFG.vetKills ? { vet: true } : {}) }));
+    const allies = this.sides.filter(s => s !== side && this.friend(s, side));
+    const mates: Foe[] = !allies.length ? [] : this.units.filter((u) => u.alive && u.side !== side && u.side !== WILD && this.friend(u.side, side) && isPerson(u.role)).map((u) => ({ id: `a${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: u.load, role: u.role, hp: share(u), ...(u.kills >= CFG.vetKills ? { vet: true } : {}) }));
     const towers: TowerView[] = [];
     const tv = (t: Unit, key: string, id: number | null): TowerView => {
       const shown: TowerView = {
@@ -953,7 +954,7 @@ export class Sim {
       return shown;
     };
     for (const t of this.works(side)) towers.push(tv(t, `t${t.id}`, t.id));
-    for (const s of this.sides) if (s !== side && this.friend(s, side)) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
+    for (const s of allies) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
     for (const [u, id] of this.names[side]) if (u.alive && BUILT.has(u.role)) towers.push(tv(u, id, null));
     const prints: Print[] = [];
     // Strongholds leave no footprints. Skip the per-player grid and army scan

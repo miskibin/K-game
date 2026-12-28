@@ -1205,10 +1205,13 @@ export class Siege extends Sim {
     if (!bound || !u.path.length && !u.goal) { u.path = []; u.mode = 'work'; u.still = 0; }
     q.hp = Math.min(maxHp(q), q.hp + (this.time - q.hurt < M.fresh ? M.rush : M.heal) * dt); if ((this.n + u.id) % CFG.tick === 0) this.show(q, { e: 'cure', x: round(q.x), z: round(q.z) });
   }
-  /** Is a friendly templar close enough to shelter him? */
-  private warded(u: Unit) {
+  private templars() {
     if (this.guardians.n !== this.n) this.guardians = { n: this.n, all: this.units.filter((q) => q.role === 'templar') };
-    return this.guardians.all.length > 0 && isPerson(u.role) && !['king', 'templar', 'ram', 'catapult'].includes(u.role) && this.guardians.all.some((q) => q.alive && this.friend(q.side, u.side) && dist(q, u) < S.ward.radius);
+    return this.guardians.all;
+  }
+  /** Is a friendly templar close enough to shelter him? */
+  private warded(u: Unit, templars = this.templars()) {
+    return templars.length > 0 && isPerson(u.role) && !['king', 'templar', 'ram', 'catapult'].includes(u.role) && templars.some((q) => q.alive && this.friend(q.side, u.side) && dist(q, u) < S.ward.radius);
   }
   private guardians: { n: number; all: Unit[] } = { n: -1, all: [] };
   /** Both sides have moved. A brief encounter uses the weapon's normal
@@ -2207,8 +2210,12 @@ export class Siege extends Sim {
     if (signed.length) v.accords=signed.map(a=>({from:a.from,to:a.to,terms:{...a.terms},protected:[...a.protected],
       left:Math.ceil(a.until-this.time), marchIn:Math.max(0,Math.ceil(a.march-this.time))}));
     if (rally && works.some(u => u.role === 'barracks' && u.built >= 1)) v.rally = { ...rally };
-    const near = new Set<number>(); for (const u of this.units) if (u.side === side && u.alive && u.folk < 0 && this.warded(u)) near.add(u.id);
-    if (near.size) for (const u of v.units) if (near.has(u.id)) u.ward = true;
+    const templars = this.templars();
+    if (templars.length) {
+      const near = new Set<number>();
+      for (const u of this.units) if (u.side === side && u.alive && u.folk < 0 && this.warded(u, templars)) near.add(u.id);
+      if (near.size) for (const u of v.units) if (near.has(u.id)) u.ward = true;
+    }
     if (this.duties.size) {
       const owned = new Map(v.units.map(u => [u.id,u]));
       for (const [u,{center,leader}] of this.duties) {
