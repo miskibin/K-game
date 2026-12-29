@@ -709,5 +709,5 @@ bdi { display:inline-flex; align-items:center; }
   .depot-goods i { width:18px; height:18px; }
   .stronghold .tabs { overflow-x:auto; }
 }
-.sheet.table .lobby-actions { position:sticky; bottom:0; z-index:1; padding-block:6px; flex-wrap:wrap; background:var(--panel); }
+.sheet.table .lobby-actions { position:sticky; bottom:0; z-index:1; padding-block:6px; flex-wrap:wrap; background:#35241b; }
 .sheet.table .lobby-actions .btn { padding:9px 12px; font-size:14px; }

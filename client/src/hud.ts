@@ -284,7 +284,6 @@ export class Hud {
     }
   }
 
-  /** Lands differ in shape, so the canvas is cut anew for each of them. Otherwise it loses the south of a square land and clicks miss. */
   private resources = el('div', { class:'panel map-resources' });
   /** Locations on the public map, independent of who works them or what is in sight. */
   private resourceButton(g: Game, kind: 'wood' | 'stone' | 'iron', sites: readonly P[], name: string) {
@@ -300,6 +299,7 @@ export class Hud {
       this.ping(p, '#ffdc77');
     } }, el('i', { html:ICON[kind] }), el('b', {}, String(points.length))));
   }
+  /** Lands differ in shape, so the canvas is cut anew for each of them. Otherwise it loses the south of a square land and clicks miss. */
   private survey() { const t = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height; return t; }
   private drawMap(s: Snapshot, g: Game) {
     const x = this.map.getContext('2d')!, { X, Z, k } = this.mapT, now = performance.now(); x.drawImage(this.mapBg, 0, 0);
