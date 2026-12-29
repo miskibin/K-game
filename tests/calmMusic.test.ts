@@ -22,6 +22,25 @@ test('river is in the ordinary Siege rotation; autumn only on maps with autumn l
   assert.deepEqual(Array.from({ length: 3 }, () => music.next()), ['council', 'hymn', 'bed']);
 });
 
+test('some nights have music, a silent night makes the next one likelier, and pieces alternate', () => {
+  const music = new CalmRotation(), at = (dusk: number, now: number, roll: number, free = true) => music.night(dusk, now, free, () => roll);
+  music.reset(true, true, 0, yes);
+  assert.equal(at(0.9, 0, 0), null, 'joining at night is not a nightfall');
+  at(0, 10, 0); assert.equal(at(0.1, 280, 0), null, 'still light');
+  const first = at(0.4, 290, 0.7); assert.ok(first === 'mist' || first === 'dread'); assert.equal(music.asleep, true);
+  assert.equal(at(1, 300, 0), null, 'one piece a night');
+  at(0, 360, 0); assert.equal(music.asleep, false);
+  assert.equal(at(0.4, 650, 0.7), null, 'a second night in a row is less likely');
+  at(0, 720, 0); const next = at(0.4, 1010, 0.7); assert.ok(next && next !== first);
+  at(0, 1080, 0); assert.equal(at(0.4, 1370, 0, false), null, 'not in a battle');
+  assert.ok(at(1, 1380, 0), 'but soon after it');
+  at(0, 1440, 0); at(0.4, 1730, 0, false); assert.equal(at(1, 1770, 0), null, 'too late');
+  let nights = 0, played = 0; const r = new CalmRotation(); r.reset(true, false, 0);
+  for (; nights < 4000; nights++) { r.night(0, 0, true); if (r.night(1, 0, true)) played++; }
+  assert.ok(played > 2100 && played < 2500, `${played} of ${nights}`);
+  music.reset(false, true, 0, yes); at(0, 0, 0); assert.equal(at(1, 1, 0), null, 'hoods unchanged'); assert.equal(music.asleep, false);
+});
+
 test('fog music is an occasional onset cue after at least a minute of silence', () => {
   const music = new CalmRotation();
   music.reset(true, true, 0, yes);
@@ -101,10 +120,17 @@ test('Music uses snapshot weather to play a finite mist cue and then resumes the
     await tick(101, 'fog');
     assert.equal(requested.length, 2);
     MockContext.current.currentTime = 153; media[1].onended!();
-    await tick(247, 'sun');
+    await tick(192, 'sun');
     assert.equal(requested.length, 2);
-    await tick(248, 'sun');
+    await tick(193, 'sun');
     assert.equal(requested.at(-1), '/audio/music/day-hymn-2.ogg');
+    // Nightfall: a night piece takes over from the day piece.
+    MockContext.current.currentTime = 220; music.setTension(0, false, 'sun', 0.5); await flush();
+    assert.equal((music as unknown as { calm: string }).calm, 'mist');
+    const before = requested.length;
+    MockContext.current.currentTime = 340; music.setTension(0, false, 'sun', 0.5); await flush(); assert.equal(requested.length, before, 'no day piece in the dark');
+    music.setTension(0, false, 'sun', 0.1); await flush(); assert.equal((music as unknown as { resting: boolean }).resting, true, 'it fades at daybreak');
+    MockContext.current.currentTime = 380; music.setTension(0, false, 'sun', 0); await flush(); assert.match(requested.at(-1)!, /music-bed|autumn-road|river-keeper/);
   } finally {
     if (oldContext === undefined) delete globals.AudioContext; else globals.AudioContext = oldContext;
     if (oldAudio === undefined) delete globals.Audio; else globals.Audio = oldAudio;

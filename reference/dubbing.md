@@ -20,11 +20,37 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-village-1` | Wioska jest nasza. Entuzjazm ludności wymaga jeszcze pracy. |
 | `news-village-2` | Nowi poddani, panie. Podatki już znają, Ciebie dopiero poznają. |
 | `news-village-3` | Wioska wyzwolona, panie. O zdanie nie pytaliśmy. |
+| `news-village-4` | Wioska zdobyta, panie. Kury uciekły, ale resztę mamy. |
+| `news-village-5` | Mamy wioskę, panie. Sołtys już ćwiczy ukłony. |
+| `news-village-6` | Przywitali nas chlebem i solą, panie. Sól każą zwrócić. |
+| `news-village-7` | Kolejna wioska, panie. Mapa robi się coraz ładniejsza. |
+| `news-village-8` | Wioska zajęta. Wiwatowali, gdy im o tym przypomnieliśmy. |
+| `news-village-9` | Chorągiew nad wioską wisi, panie. Krzywo, ale nasza. |
+| `news-village-10` | Wioska jest nasza. Chłopi pytają, czy ten pan jest na stałe. |
+| `news-village-11` | Wioska należy do ciebie, panie. Razem z błotem i teściowymi. |
+| `news-village-12` | Zdobyliśmy wioskę. Opór stawiała jedna gęś. |
 | `news-lostvillage-1` | Straciliśmy wioskę, panie. Ludność zniosła to podejrzanie dobrze. |
 | `news-lostvillage-2` | Wróg ma naszą wioskę. Podobno obiecał im mniej Ciebie. |
+| `news-lostvillage-3` | Wioska stracona, panie. Nasza chorągiew robi tam za ścierkę. |
+| `news-lostvillage-4` | Zabrali nam wioskę. Proszę chwilowo nie patrzeć na mapę, panie. |
+| `news-lostvillage-5` | Nie mamy już tej wioski, panie. Podatki niestety odeszły razem z nią. |
+| `news-lostvillage-6` | Wioska przeszła do wroga. Sołtys kłania się teraz w drugą stronę. |
+| `news-lostvillage-7` | Wróg zajął wioskę, panie. Prosił, żeby nie przeszkadzać. |
+| `news-lostvillage-8` | Straciliśmy wioskę. Mogę udawać, że nigdy jej nie lubiliśmy. |
 | `news-raid-1` | Atakują naszą wioskę, panie. Można pomóc albo wysłać kondolencje. |
+| `news-raid-2` | Wróg w naszej wiosce, panie! Sołtys negocjuje spod łóżka. |
+| `news-raid-3` | Panie, napadli na wioskę! Chłopi bronią się głównie wyzwiskami. |
+| `news-raid-4` | Wioska prosi o pomoc, panie. Tym razem nawet grzecznie. |
+| `news-raid-5` | Atak na wioskę! Goście przyszli bez zapowiedzi i nie wytarli butów. |
+| `news-raid-6` | Ktoś zabiera nam wioskę, panie. Wypadałoby zaprotestować. Mieczem. |
+| `news-raid-7` | W wiosce biją dzwony, panie. To nie jest wesele. |
+| `news-raid-8` | Nasza wioska walczy, panie! Na razie widłami i nadzieją. |
+| `news-raid-9` | Oblegają wioskę, panie. Jeszcze chwila i będzie ich. |
 | `news-danger-1` | [urgently] Król krwawi, panie! Następcy już pytają o szczegóły. |
 | `news-danger-2` | [urgently] Biją króla! [dryly] Straż obiecała się tym zainteresować. |
+| `news-danger-3` | [urgently] Panie, ranią króla! [dryly] Proponuję mniej odwagi, a więcej biegania. |
+| `news-danger-4` | [urgently] Król w niebezpieczeństwie! [dryly] Koronę już ktoś przymierza. |
+| `news-danger-5` | [urgently] Ratujcie króla! [dryly] Drugiego nie mamy na składzie. |
 | `news-pack-1` | [urgently] Biją króla! [proudly] Jamniki już biegną. Biegną, jak umieją. |
 | `news-pack-2` | [urgently] Zamach, panie! [dryly] Straż śpi, ale jamniki nie. |
 | `news-packdown-1` | [gravely] Jamniki pokonane, panie. Teraz już naprawdę proszę uważać. |
@@ -46,6 +72,9 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-nostone-3` | Brakuje kamienia. [dryly] Kamieniarze szlifują na razie wymówki. |
 | `news-nostone-4` | Kamienia nie starczy, panie. [dryly] Mur z dobrych chęci już raz mieliśmy. |
 | `news-full-1` | Brak miejsc, panie. Zwykle rozwiązuje to wojna. |
+| `news-full-2` | Nie ma gdzie ich położyć, panie. Śpią już na zmiany. |
+| `news-full-3` | Komplet, panie. Więcej ludzi się nie zmieści. |
+| `news-full-4` | Osada pełna, panie. Nawet kury mają współlokatorów. |
 | `news-won-1` | Zwycięstwo, panie. Kronikarz pominie, jak blisko było. |
 | `news-won-2` | Wrogi król nie żyje. Jego doradca już szuka pracy. |
 | `news-lost-1` | Przegraliśmy, panie. W kronikach napiszą, że padało. |
