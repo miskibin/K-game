@@ -42,7 +42,7 @@ Zrzuty z gry na ustawieniach Ultra obejmują też sceny przygotowane do zdjęć.
 
 **Transport.** W zakładce Osada wybierz drogę gruntową lub kamienną. Kliknij kratkę albo przeciągnij prostokąt. Grunt kosztuje 1 drewno za kratkę, a bruk dodatkowo 2 kamienie. Kliknij gotowy odcinek, żeby go usunąć albo ulepszyć. Płacisz tylko za brakujące warstwy. Pracownicy i wozy chętnie korzystają z pobliskich dróg. Po drodze gruntowej poruszają się o 18% szybciej, po kamiennej o 38%. Wozy handlowe pokazują wymianę między graczami. Towar trafia do magazynu w chwili podpisania umowy.
 
-**Surowce.** Ikony nad minimapą pokazują liczbę lasów i złóż na mapie. Klikaj ikonę, aby odwiedzać kolejne miejsca, zaczynając od najbliższego zamku. Kliknij skład, aby handlować na dolnym pasku. Możesz kupić 10 drewna za 15 złota albo 40 za 60.
+**Surowce.** Ikony nad minimapą pokazują liczbę lasów i złóż na mapie. Klikaj ikonę, aby odwiedzać kolejne miejsca, zaczynając od najbliższego zamku. Kliknij skład albo licznik złota, aby otworzyć okno handlu. Kliknięcie ilości od razu kupuje lub sprzedaje towar. Możesz kupić 10 drewna za 15 złota albo 40 za 60.
 
 **Łup.** Gdy zginie woźnica lub tragarz, jego ładunek zostaje na ziemi przez 10 sekund. Zaznacz żołnierza i kliknij skrzynię prawym przyciskiem. Obie strony mogą zabrać towar.
 

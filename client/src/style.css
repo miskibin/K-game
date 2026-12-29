@@ -312,21 +312,35 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .fort-up u { width:18px; height:18px; }
 .fort-up i { width:30px; height:30px; }
 .decrees small { display:block; text-align:center; font-size:11px; margin-top:5px; }
-.treasury { margin-bottom:6px; }
+/* Shared by the gold counter, storehouse and council shortcut. */
+.trade-window { width:min(556px,100vw - 24px); left:50%; top:clamp(58px,calc(50dvh - 312px),30dvh); transform:translateX(-50%); max-height:calc(100dvh - 72px); }
+.trade-window:not([hidden]) ~ .base .chosen { display:none; }
+.trade-window header { height:48px; background:var(--oak); padding:0 48px 0 12px; color:#ffe6ae; gap:9px; }
+.trade-window header strong { text-shadow:0 1px 2px #1a1008; }
+.trade-window header>i { width:32px; height:32px; }
+.trade-window header button { top:50%; translate:0 -50%; right:8px; }
+.trade-window .treasury { margin-left:auto; gap:6px; font-size:17px; color:#ffdc84; }
+.trade-window .ledger { padding:10px 14px; }
+.trade-window .trade-mode button { min-height:34px; }
+.trade-window .trade-mode { margin-bottom:8px; }
+
 .trade-mode small { font-size:10.5px; color:#78311c; }
 .trade-mode small:empty { display:none; }
 .trade-mode button:disabled { background:#a5753d20; border-color:#a5753d70; color:#87613c; cursor:default; }
-.civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 12% repeat(3,18%); gap:4px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
-.civic-lots .lot-head { color:#783c1b; font-size:11px; }
+.civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 10% repeat(3,18%); gap:6px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
+.civic-lots .lot-head { color:#783c1b; font-size:12px; padding-block:6px; }
 .lot-head span:not(:first-child) { justify-content:center; }
 .civic-lots button { height:27px; font-size:12px; }
 .civic-lots>div>span:first-child { text-align:left; }
 .civic-lots .buy-heading { grid-column:span 2; }
-.civic-lots button.by-hand b span { display:none !important; }
-.civic-lots button.by-hand bdi { gap:1px; }
-.civic-lots button.by-hand bdi i { width:13px; height:13px; }
-.civic-lots button.by-hand { padding:0; gap:2px; font-size:11px; }
-.civic-lots.auto>div { grid-template-columns:86px 32px minmax(0,1fr); gap:6px; }
+.civic-lots button.by-hand bdi { gap:3px; }
+.civic-lots button.by-hand bdi i { width:16px; height:16px; }
+.civic-lots button.by-hand { padding:0 7px; justify-content:space-between; gap:2px; font-size:13px; }
+.civic-lots button:last-of-type:not(.poor) { background:var(--vine); border-color:#45311a; color:#fff5ce; box-shadow:inset 0 0 0 1px #d6aa59; }
+.civic-lots>div:not(.lot-head):hover { background:#fff3bf63; }
+.civic-lots>div>span:first-child i { width:25px; height:25px; }
+
+.civic-lots.auto>div { grid-template-columns:30% 10% minmax(0,1fr); }
 .civic-lots.auto .by-hand,.civic-lots:not(.auto) .by-itself { display:none; }
 .lot-head .by-itself { display:flex; justify-content:space-between; }
 .lot-head .by-itself span:first-child { color:#2f5c34; }
@@ -356,7 +370,7 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .civic-lots button.poor { box-shadow:none; background:#a5753d20; border-color:#a5753d70; color:#87613c; }
 .civic-lots button.poor i { opacity:.58; }
 @media (max-height:810px) {
-  .council header { height:65px; }
+  .council:where(:not(.trade-window)) header { height:65px; }
   .council .standard { height:56px; }
   .decrees,.ledger { padding-block:8px; }
   .rates { margin:7px 0; }
@@ -540,17 +554,29 @@ bdi { display:inline-flex; align-items:center; }
   .prod-name i { display:none; }
 }
 .stronghold .card s { height:2px; }
-.stronghold .civic-lots button.by-hand, .stronghold .fort-up { flex-wrap:wrap; align-content:center; row-gap:0; }
-.stronghold .civic-lots button.by-hand { height:36px; }
-.stronghold .civic-lots button .deficit, .stronghold .fort-up .deficit { flex-basis:100%; }
-.stronghold .civic-lots button .deficit i { opacity:1; }
+.stronghold .fort-up { flex-wrap:wrap; align-content:center; row-gap:0; }
+.stronghold .civic-lots button.by-hand { height:32px; }
+@media (max-height:650px) {
+  .trade-window header { height:39px; }
+  .trade-window .ledger { padding-block:6px; }
+  .stronghold .civic-lots button.by-hand { height:28px; }
+  .civic-lots .lot-head { padding-block:3px; }
+}
+@media (max-width:540px) {
+  .trade-window .ledger { padding-inline:6px; }
+  .civic-lots>div { gap:3px; font-size:11px; }
+  .civic-lots button.by-hand { padding:0 1px; font-size:11px; }
+  .civic-lots button.by-hand bdi { gap:0; }
+  .civic-lots button.by-hand bdi i { width:12px; height:12px; }
+}
+.stronghold .fort-up .deficit { flex-basis:100%; }
 .stronghold .fort-up .deficit { color:#ffdf91; }
 .stronghold .fort-up.poor { filter:none; background:#4a392c; }
 .stronghold .better.poor { opacity:1; }
 .stronghold .plot-cost { display:grid; justify-items:center; }
 .stronghold .owned .plot-cost { display:none; }
-.stronghold .keep .deficit strong, .stronghold .civic-lots .deficit strong, .stronghold .manor .deficit strong { display:none; }
-.stronghold :is(.keep,.civic-lots,.manor) .deficit bdi::before { content:'−'; }
+.stronghold .keep .deficit strong, .stronghold .manor .deficit strong { display:none; }
+.stronghold :is(.keep,.manor) .deficit bdi::before { content:'−'; }
 @container (max-width: 103px) {
   .stronghold .card .deficit:has(bdi + bdi) strong { display:none; }
   .stronghold .card .deficit:has(bdi + bdi) bdi::before { content:'−'; }
@@ -679,38 +705,8 @@ bdi { display:inline-flex; align-items:center; }
 @media (max-width:1000px) { .map-resources i { width:16px; height:16px; } .map-resources button { font-size:11px; gap:1px; } }
 
 /* Manual trade at a selected storehouse. */
-.stronghold .forge:has(.depot-trade:not([hidden])) { height:176px; }
-.stronghold .page.depot-trade { display:grid; grid-template-columns:auto repeat(10,minmax(0,1fr)); gap:5px; padding:4px 7px 7px; align-items:stretch; font-size:12px; font-variant-numeric:tabular-nums; }
-.depot-item,.depot-labels { display:grid; grid-template-rows:44px repeat(3,1fr); gap:3px; min-width:0; }
-.depot-labels { align-items:center; padding-inline:4px; color:var(--soft); }
-.depot-stock { display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center; column-gap:5px; }
-.depot-stock i { width:24px; height:24px; }
-.depot-stock b { font-size:14px; }
-.depot-stock span { width:100%; text-align:center; font-weight:600; }
-.depot-item button { display:flex; align-items:center; justify-content:space-between; padding:0 6px; border-radius:4px; border:1px solid #ffdfa3; background:var(--leaf); color:var(--sepia); font-weight:750; font-size:13px; }
-.depot-item button:last-child { background:#3a5137; border-color:#95ae76; color:#f5efc2; }
-.depot-item button.poor { background:#49352a; border-color:#70513a; color:#d5bea1; }
-.depot-item button.poor i { opacity:.65; }
-.depot-item button b span,.depot-item .deficit { display:none; }
-.depot-item bdi { display:flex; align-items:center; gap:2px; }
-.depot-item button i { width:15px; height:15px; }
-.depot-item button:hover { border-color:#ffdb73; filter:brightness(1.16); }
-.depot-item button:active { transform:translateY(1px); }
-@media (max-width:1100px) {
-  .stronghold .tab { padding-inline:4px; }
-  .stronghold .page.depot-trade { gap:3px; padding-inline:3px; font-size:11px; }
-  .depot-item button { padding:0 3px; font-size:12px; }
-  .depot-stock i { width:20px; height:20px; }
-}
-@media (max-width:940px) {
-  .stronghold .forge:has(.depot-trade:not([hidden])) { height:191px; }
-  .depot-item button { flex-direction:column; justify-content:center; line-height:1.15; gap:1px; }
-  .depot-stock { column-gap:2px; }
-  .depot-stock b { font-size:11px; }
-  .depot-labels { padding:0; }
-  .stronghold .page.depot-trade { grid-template-columns:auto repeat(10,minmax(44px,1fr)); justify-content:start; overflow-x:auto; }
-  .stronghold .tabs { overflow-x:auto; }
-}
+@media (max-width:1100px) { .stronghold .tab { padding-inline:4px; } }
+@media (max-width:940px) { .stronghold .tabs { overflow-x:auto; } }
 .screens .btn.quit-game { position:absolute; top:20px; right:22px; display:flex; align-items:center; gap:9px; font-size:15px; padding:10px 16px; }
 .screens .quit-game::before { content:""; width:16px; height:16px; background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff1b9' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M10 2v8M5.5 5a7.5 7.5 0 1 0 9 0'/%3E%3C/svg%3E"); }
 .sheet.table .lobby-actions { position:sticky; bottom:0; z-index:1; padding-block:6px; flex-wrap:wrap; background:#35241b; }

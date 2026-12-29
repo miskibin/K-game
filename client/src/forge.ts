@@ -1,7 +1,7 @@
 import { charters } from '../../shared/frontier.ts';
 import { houses, keys } from './kingdoms.ts';
-import { CFG, smallPurchase } from '../../shared/config.ts';
-import { isYardSection, ARSENAL, shortfall, type Bag, type Commodity, type Order, type Equipment } from '../../shared/types.ts';
+import { CFG } from '../../shared/config.ts';
+import { isYardSection, ARSENAL, shortfall, type Bag, type Equipment } from '../../shared/types.ts';
 import { enlist, isArsenal, isShop, priceOf, roomFor } from '../../shared/siege.ts';
 import type { Build, Buyable, Goods, Snapshot, Stock } from '../../shared/types.ts';
 import { el } from './dom.ts';
@@ -10,7 +10,7 @@ import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
 import * as T from './text.ts';
 
-const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army' | 'trade';
+const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
 const KEY: Record<Place, string> = { well:'', barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', dogrun:'', dogpond:'', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
@@ -19,8 +19,8 @@ const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
   town: [['people', tr('Ludzie'), ['cottage','well']], ['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
   guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground','dogrun','dogpond']]],
 };
-const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Broń')], ['army', tr('Wojsko')], ['trade', tr('Handel')]];
-const TAB_ICON: Record<Tab, string> = { trade: ICON.market, arsenal: ICON.arms, town: ICON.cottage, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
+const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Broń')], ['army', tr('Wojsko')]];
+const TAB_ICON: Record<Tab, string> = { arsenal: ICON.arms, town: ICON.cottage, work: ICON.farm, guard: ICON.wall, army: ICON.fight };
 export const nameOf = (k: Place) => (k === 'tower' ? tr('Baszta') : T.ROLE[k]);
 /** Everything that something may cost, in the order of the price. */
 const COINS = ['gold','bread', 'arms', 'food', 'wood', 'stone'] as const;
@@ -54,64 +54,11 @@ type Tip = () => (Node | string | null)[];
 export const TIPS = new WeakMap<Element, Tip>();
 interface Card { deficit: HTMLElement; kit?: Equipment; b: HTMLButtonElement; em: HTMLElement; n: HTMLElement; bar: HTMLElement; why: string | Bag | null }
 
-// The council and the storehouse quote and submit the same three deals.
-export function tradeButtons(item: Commodity, send: (order: Order, cost: Bag) => void) {
-  const [lot, bid, ask] = S.civic.prices[item], part = smallPurchase(item);
-  const offer = (buy: boolean, n: number, gold: number, small = false) => {
-    const verb = buy ? tr('Kup') : tr('Sprzedaj');
-    const label = verb + ' · ' + T.GOODS[item][0] + ' ×' + n + ' · ' + gold + ' ' + T.GOODS.gold[0];
-    const cost: Bag = buy ? { gold } : { [item]: n };
-    const deficit = deficitRow();
-    const button = el('button', { type:'button', class:'by-hand', 'aria-label':label, title:label,
-      onclick:() => send({ t:'trade', good:item, buy, ...(small ? { small:true as const } : {}) }, cost) },
-      el('b', {}, el('span', {}, verb), '×' + n), el('bdi', {}, el('i', { html:ICON.gold }), String(gold)), deficit);
-    return { button, update(stock: Stock) {
-      const missing = shortfall(stock, cost);
-      button.classList.toggle('poor', !!missing);
-      showDeficit(deficit, missing);
-    } };
-  };
-  return [offer(true, part.amount, part.gold, true), offer(true, lot, bid), offer(false, lot, ask)];
-}
-
 /** The bar at the bottom: houses and walls to build, and people to hire. One page at a time, each thing with its name, key and price. */
 export class Forge {
   readonly root = el('div', { class: 'panel forge' }); private tabs = new Map<Tab, HTMLButtonElement>(); private pages = new Map<Tab, HTMLElement>(); private head = el('div', { class: 'tabs' });
   private cards = new Map<string, Card>(); private game: Game | null = null; private hint = '';
   private supply = new Map<Equipment,HTMLElement>();
-  private wares = new Map<Commodity, { count: HTMLElement; offers: ReturnType<typeof tradeButtons> }>();
-  private beforeTrade: Tab = 'work';
-  private tradePage() {
-    const labels = el('div', { class:'depot-labels' }, ...[tr('Zapas'), tr('Kup'), tr('Kup'), tr('Sprzedaj')].map(t => el('b', {}, t)));
-    const page = el('div', { class:'page depot-trade' }, labels);
-    for (const item of ['wood','stone','iron','arms','ale','food','flour','bread','apples','hops'] as const) {
-      const name = T.GOODS[item][0], count = el('b');
-      const offers = tradeButtons(item, (o, cost) => {
-        if (this.game && !this.game.short(cost)) this.game.send(o);
-      });
-      const heading = el('div', { class:'depot-stock', 'data-tip':name }, el('i', { html:ICON[item] }), count,
-        el('span', {}, item === 'apples' ? tr('Owoce') : name));
-      this.wares.set(item, { count, offers });
-      page.append(el('div', { class:'depot-item', role:'group', 'aria-label':name }, heading, ...offers.map(o => o.button)));
-    }
-    return page;
-  }
-  private updateTrade(stock: Stock) {
-    for (const [k,{count,offers}] of this.wares) {
-      const text = String(stock[k] ?? 0);
-      if (count.textContent === text && this.lastGold === stock.gold) continue;
-      count.textContent = text;
-      for (const o of offers) o.update(stock);
-    }
-    this.lastGold = stock.gold;
-  }
-  private lastGold?: number;
-  showTrade() {
-    if (this.pages.get('trade')!.hidden) {
-      this.beforeTrade = [...this.pages].find(([,p]) => !p.hidden)?.[0] ?? 'work';
-    }
-    this.open('trade');
-  }
   private training = tr('Sprzęt pobierany przy rekrutacji. Szkolenie krótsze o {n}%.',{n:Math.round(100*(1-S.arsenal.training))});
   /** One workshop for each kind of equipment, under its name and how much of it is in store. */
   private arsenal() {
@@ -120,7 +67,7 @@ export class Forge {
     }));
   }
   constructor() {
-    for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { if (k === 'trade') this.showTrade(); else this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
+    for (const [k, name] of TABS) { const b = el('button', { type: 'button', class: 'tab', onclick: () => { this.open(k); this.game?.refresh(); } }, el('i', { html: TAB_ICON[k] }), name); this.tabs.set(k, b); this.head.append(b); }
     for (const k of ['work', 'town', 'guard'] as const) this.pages.set(k, el('div', { class: 'page' }, ...PAGES[k].map((q) => this.chain(q))));
     const roads = [false,true].map(paved => {
       const label = paved ? tr('Kamienna') : tr('Gruntowa');
@@ -133,7 +80,6 @@ export class Forge {
     });
     this.pages.get('town')!.append(el('div',{class:'prod-line',style:'--n:2'},el('div',{class:'prod-name'},tr('Drogi')),el('div',{class:'prod-houses'},...roads)));
     this.pages.set('arsenal', this.arsenal());
-    this.pages.set('trade', this.tradePage());
     this.pages.set('army', el('div', { class: 'page' }, this.house('barracks'), el('hr'), ...BUY.map((r) => this.card(r, T.ROLE[r], '', price(wage(r, false)), () => this.game?.buy(r))))); this.root.append(this.head, ...this.pages.values()); this.open('work');
   }
   private chain([out, name, way]: Chain) {
@@ -142,9 +88,8 @@ export class Forge {
   }
   /** Only the first two houses, then everything but them. If one falls, it comes back. */
   private found(g: Game) {
-    const { left, only } = g.founding(), page = this.pages.get('work')!; if (only && this.pages.get('trade')!.hidden) this.open('work');
-    this.head.hidden = only && this.tabs.get('trade')!.hidden;
-    for (const [k, tab] of this.tabs) if (k !== 'trade') tab.hidden = only && k !== 'work';
+    const { left, only } = g.founding(), page = this.pages.get('work')!; if (only) this.open('work');
+    this.head.hidden = only;
     [...page.children].forEach((row, i) => { (row as HTMLElement).hidden = i ? only : !left.length; });
     (page.children[0] as HTMLElement).style.setProperty('--n', String(left.length || 1));
     for (const k of ['barn', 'depot'] as const) this.cards.get(k)!.b.hidden = !left.includes(k);
@@ -214,15 +159,7 @@ export class Forge {
       return g.siege && need>s.castle ? (need===1 ? T.DENIED.keep : T.DENIED.citadel) : null;
     };
     const lack = (c: Bag) => shortfall(s.stock, c);
-    if (g.siege) {
-      const depot = g.tower !== null && !g.selected.size && own.some(t => t.id === g.tower && t.kind === 'depot' && t.built === 1);
-      this.tabs.get('trade')!.hidden = !depot;
-      if (!this.pages.get('trade')!.hidden) {
-        if (depot) this.updateTrade(s.stock);
-        else this.open(this.beforeTrade);
-      }
-      this.found(g);
-    }
+    if (g.siege) this.found(g);
     if (g.siege) for (const k of Object.keys(KEY) as Place[]) {
       const c = this.cards.get(k)!, n = count(k), p = priceOf(k, n), text = String(p.wood), gift = S.gift.includes(k) && !p.wood; if (gift !== !!c.em.dataset.gift && S.gift.includes(k)) { const em = gift ? el('em', { 'data-gift': '1' }, tr('za darmo')) : price(p); c.em.replaceWith(em); c.em = em; } if (p.wood && c.em.lastChild!.textContent !== text) c.em.lastChild!.lastChild!.textContent = text; const num = n && k !== 'wall' ? `×${n}` : ''; if (c.n.textContent !== num) c.n.textContent = num;
       if (isYardSection(k)) {

@@ -55,7 +55,7 @@ Ultra screenshots include staged scenes rendered in the game. [Browse all screen
 
 **Transport.** Under Town, choose a dirt or stone road. Click a square or drag a rectangle. Dirt costs 1 wood per square and paving costs another 2 stone. Click a road to remove or upgrade it. You only pay for missing layers. Workers and wagons favour nearby roads and move 18% faster on dirt and 38% faster on stone. Caravans between players illustrate trades, which settle as soon as both parties agree.
 
-**Resources.** The icons above the minimap count forests and deposits. Click repeatedly to visit them, starting with the one closest to your castle. Select the storehouse to trade in the bottom bar. Buy 10 wood for 15 gold or 40 for 60.
+**Resources.** The icons above the minimap count forests and deposits. Click repeatedly to visit them, starting with the one closest to your castle. Click the storehouse or gold counter to open the trade window. Pick a quantity to buy or sell immediately. Buy 10 wood for 15 gold or 40 for 60.
 
 **Loot.** When a cart driver or porter dies, their cargo stays on the ground for 10 seconds. Select a soldier and right-click the chest. Either side can claim the goods.
 

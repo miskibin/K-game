@@ -43,7 +43,7 @@ function production(g: Game, id: number, paused: boolean, count: number, stopped
 
 export class Hud {
   private council = new CouncilPanel();
-  govern(market = false, grow = false) { this.tipBox.classList.remove('on'); this.villages.close(); this.council.open(true, market); if (grow) this.council.point(); }
+  govern(market = false, grow = false) { this.tipBox.classList.remove('on'); this.villages.close(); if (market) this.council.trade(true); else this.council.open(); if (grow) this.council.point(); }
   closeCouncil() { return this.council.charter.close() || this.council.close(); }
 
   root = el('div', { class: 'hud' });
@@ -56,10 +56,13 @@ export class Hud {
     root.addEventListener('pointerenter', () => { if (this.game?.siege) this.forge.glow(k); }); root.addEventListener('pointerleave', () => this.forge.glow(null)); return root;
   }
   private fill(k: string, text: string, flow?: number) { const p = this.purses.get(k)!, d = flow ? (flow > 0 ? `+${flow}` : `−${-flow}`) : ''; if (p.n.textContent !== text) p.n.textContent = text; if (p.d.textContent !== d) p.d.textContent = d; p.d.classList.toggle('down', (flow ?? 0) < 0); p.root.classList.toggle('falls', (flow ?? 0) < 0); }
-  /** What a ruler looks at most often, so it comes first. A click opens the council, where the taxes are. */
+  /** What a ruler looks at most often, so it comes first. Gold opens manual trade. The mood button opens the council. */
   private treasury() {
-    const p = this.purse('gold', ICON.gold, ...T.GOODS.gold); p.addEventListener('click', () => this.govern());
-    TIPS.set(p, () => [el('b', {}, T.GOODS.gold[0]), T.GOODS.gold[1], this.game?.snap ? el('em', {}, tr('Z podatków na minutę: +{n}', { n: income(this.game.snap) })) : null]); return p;
+    const p = this.purse('gold', ICON.gold, ...T.GOODS.gold); p.addEventListener('click', () => this.showTrade());
+    p.setAttribute('role','button'); p.tabIndex = 0;
+    p.setAttribute('aria-label', tr('Handel'));
+    p.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this.showTrade(); } };
+    TIPS.set(p, () => [el('b', {}, T.GOODS.gold[0] + ' · ' + tr('Handel')), T.GOODS.gold[1], this.game?.snap ? el('em', {}, tr('Z podatków na minutę: +{n}', { n: income(this.game.snap) })) : null]); return p;
   }
   private flags = el('div', { class: 'purse flags', 'data-tip': tr('Twoje wioski') }, el('i', { html: ICON.village }), el('div', {}, el('b')));
   villages = new VillagePanel();
@@ -127,7 +130,7 @@ export class Hud {
       this.corner = el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
         el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, this.kits, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
         this.realmLine)), this.goal, this.tutorial, this.parley.cards, this.toasts),
-      this.council.root, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.speedButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
+      this.council.root, this.council.exchange, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.speedButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.resources, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);
@@ -144,7 +147,7 @@ export class Hud {
     if (on) this.toasts.after(this.portrait.root);
     else this.root.after(this.portrait.root);
   }
-  showTrade() { this.council.close(); this.forge.showTrade(); }
+  showTrade() { this.tipBox.classList.remove('on'); this.villages.close(); this.council.trade(); }
   showArmy() { this.forge.show('barracks'); }
   /** Opens the page of the build menu that holds this building. */
   showCard(k: Place) { this.forge.show(k); }
