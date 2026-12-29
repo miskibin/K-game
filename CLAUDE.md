@@ -21,4 +21,5 @@ Browser game for two to four players. Read README.md for commands and DECISIONS.
 - Balance numbers live only in `shared/config.ts`, except what a single skirmish gives, which is in `shared/trail.ts`. After changing rules run `npm test` and `npm run balance`.
 - Player-facing text is written in Polish inside `tr()` or `table()`, and its English goes to `client/src/en.ts`; `tests/lang.test.ts` checks both. Polish is the default. Code and comments are English.
 - Visual reference: `reference/dolina.png`.
+- Never generate music or sound effects with ElevenLabs (or any other generator). Use what is already in `client/public/audio`. Only voice lines may be generated, and only when the user asks for them.
 - No Claude Code footers in commits or pull requests.

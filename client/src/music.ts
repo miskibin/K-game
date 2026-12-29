@@ -51,7 +51,7 @@ export class Music {
   private speaking = false;
   private stronghold = false;
   private loops = {} as Record<Id, Loop>;
-  private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm: CalmId = 'bed'; private rotation = new CalmRotation();
+  private scene: Scene = 'none'; /** Music comes and goes: a piece, then a shorter while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm: CalmId = 'bed'; private rotation = new CalmRotation();
 
   constructor(base = '/audio/') {
     this.shops = new Workshops(this.ctx, this.nature, base);
@@ -80,10 +80,12 @@ export class Music {
   /** Silence under the final moment. */
   hush() { this.scene = 'none'; this.mix(1.2); }
   /** Call only with what this player can perceive: music must never betray a hidden rival. */
-  setTension(level: Level, closing: boolean, weather: Weather) {
+  setTension(level: Level, closing: boolean, weather: Weather, dusk = 0) {
     if (this.scene !== 'match') return;
     const changed = level !== this.level || closing !== this.closing;
     this.level = level; this.closing = closing;
+    const night = this.rotation.night(dusk, this.ctx.currentTime, level < 2 && !closing); if (night) { this.startCalm(night); return; }
+    if (this.rotation.daybreak() && !this.resting) this.nextCalm(this.calm);
     if (this.rotation.fog(weather, this.ctx.currentTime, this.resting && level === 0 && !closing)) { this.startCalm('mist'); return; }
     if (changed) this.mix(this.stronghold ? (level === 2 ? 3 : 5) : (level === 2 ? 0.9 : 3.5));
     else this.breathe();
@@ -93,20 +95,20 @@ export class Music {
     if (this.scene !== 'match' || this.resting || id !== this.calm) return;
     this.resting = true;
     this.rotation.rest(this.ctx.currentTime);
-    this.turn = this.ctx.currentTime + 95 + Math.random() * 55;
+    this.turn = this.ctx.currentTime + 40 + Math.random() * 30;
     this.mix(9);
   }
   private breathe() {
     const t = this.ctx.currentTime;
     if (this.scene !== 'match' || this.closing || (this.level === 2 && (!this.stronghold || this.resting)) || t < this.turn) return;
     if (!this.resting) return this.nextCalm(this.calm);
-    this.startCalm(this.rotation.next());
+    if (!this.rotation.asleep) this.startCalm(this.rotation.next());
   }
   private startCalm(id: CalmId) {
     this.resting = false;
     this.calm = id;
     this.loops[id].rewind();
-    this.turn = this.ctx.currentTime + 65 + Math.random() * 35;
+    this.turn = this.ctx.currentTime + 90 + Math.random() * 40;
     this.mix(8);
   }
   sawPlaying() { return this.shops.sawPlaying(); }
