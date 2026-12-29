@@ -9,7 +9,8 @@ import type { Skin } from '../skins.ts';
 import { C, Geo, TEAM, U, painted, unpaint, duskify, solidMat, wear } from './geo.ts';
 import { GROVES, NESTS, buildNature, type Woods } from './nature.ts';
 import { Fauna } from './beasts.ts';
-import { Glide, lean } from './glide.ts';
+import { horizon } from './horizon.ts';
+import { Glide, lean, photoDistance } from './glide.ts';
 import { Dogs } from './dachshund.ts';
 import { Birds } from './birds.ts';
 import { Scenes, type Loan, type Noise } from './skits.ts';
@@ -43,6 +44,7 @@ import { buildTerrain, height, standY } from './terrain.ts';
 
 export type { Quality } from './quality.ts';
 
+const AIR = ['#759bb6', '#8e7194', '#91a0b0'].map((c) => new THREE.Color(c));
 const HAZE = ['#dbe6ea', '#a892b8', '#aab4c0'].map((c) => new THREE.Color(c));
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 const VW = 128, VH = 96;
@@ -53,6 +55,8 @@ const widest = () => (OPEN ? 380 : 210);
 export interface Tune { day: number | null; weather: Weather | null; sun: number; sky: number; turn: number; height: number; shadow: number; clouds: number; haze: number; blur: number; light: number; colour: number }
 export const DEFAULTS: Readonly<Tune> = { day: null, weather: null, sun: 1, sky: 1, turn: 299, height: 40, shadow: 0.8, clouds: 1, haze: 1, blur: 1, light: 1, colour: 1 };
 /** Where the light comes from. */
+const COOL_FILL = new THREE.Color('#a9c4ff'), WARM_FILL = new THREE.Color('#ffdec2'), SKY_BOUNCE = new THREE.Color('#ffecd4');
+const BOUNCE_FROM = new THREE.Vector3(-80, 55, 120);
 const SUN = new THREE.Vector3(-165, 160, 93), UP = new THREE.Vector3(0, 1, 0);
 /** Renderer, light, camera and everything in the valley that is not a player. */
 /** The background asks and never tells: whether something is built at a place, where the cursor is, whether an own knight is idle, and to play a small sound. */
@@ -75,8 +79,8 @@ export class Stage {
   clock = 0;
   private lamps?: NightSources;
   private city?: ReturnType<typeof sunkenCity>;
-  private fill: THREE.DirectionalLight;
-  private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
+  private fill: THREE.DirectionalLight; private skyColour = new THREE.Color();
+  private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private siege = { value: OPEN }; private post!: Post; private day = 0;
   private fading = false; private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
   private flags: { cloth: THREE.Mesh; base: THREE.Mesh; mats: THREE.MeshLambertMaterial; y: number; phase: number }[] = [];
   private quality: Quality = 'medium'; woods!: Woods; private cloth!: THREE.MeshLambertMaterial[];
@@ -92,8 +96,8 @@ export class Stage {
     const s = this.scene; s.matrixAutoUpdate = false; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
     s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
-    this.fill = new THREE.DirectionalLight('#a9c4ff', 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
-    s.add(this.sky()); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
+    this.fill = new THREE.DirectionalLight(COOL_FILL, 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
+    s.add(horizon(this.sunOffset, this.siege)); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
     this.light();
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
   }
@@ -106,6 +110,7 @@ export class Stage {
     unpaint(this.paint[0], this.paint[1]); this.flags = []; this.scenery = new THREE.Group(); this.vis.fill(0); this.visGoal.fill(0); (this.visTex.image.data as Uint8Array).fill(0); this.visTex.needsUpdate = true; this.build(); this.setQuality(q); this.fx.warm();
   }
   private build() {
+    this.siege.value = OPEN;
     const s = this.scenery, from = painted(); s.matrixAutoUpdate = false; this.scene.add(s);
     // Settle the height grid for this map before any props sample it.
     this.outposts=new Outposts(); s.add(this.outposts.group);
@@ -136,11 +141,6 @@ export class Stage {
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; birds!: Birds; breeze!: Breeze; scenes!: Scenes; traces!: Traces; /** What the background may ask a match. */ hooks: Hooks = { ...QUIET }; /** Do people fight in the picture? Then the background keeps still. */ brawl: () => boolean = () => false; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Object3D[][]; folk: Iterable<P> = [];
   /** Shows the additions of a castle up to its level. */
   setFort(side: Side, level: number) { this.forts[side]?.forEach((t, i) => { t.visible = i < level; }); }
-  private sky() {
-    this.skyMat = new THREE.ShaderMaterial({ uniforms: { uDusk: U.uDusk, uLandscape: landscape }, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying float h; void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform float uDusk; uniform bool uLandscape; void main() { vec3 a = mix(vec3(0.98, 0.80, 0.56), vec3(0.62, 0.38, 0.46), uDusk), b = mix(vec3(0.62, 0.74, 0.86), vec3(0.45, 0.30, 0.56), uDusk), c = mix(vec3(0.26, 0.46, 0.74), vec3(0.13, 0.09, 0.27), uDusk); gl_FragColor = vec4(h < 0.12 ? mix(a, b, smoothstep(-0.05, 0.12, h)) : mix(b, c, smoothstep(0.12, 0.6, h)), 1.0); if (uLandscape) gl_FragColor.rgb *= mix(vec3(1.),vec3(.06,.13,.26),smoothstep(.47,1.,uDusk)); }' });
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1350, 24, 12), this.skyMat); m.renderOrder = -20; m.onBeforeRender = (_r, _s, cam) => { m.position.set(cam.position.x, 0, cam.position.z); };
-    m.frustumCulled = false; return m;
-  }
   private buildFlags() {
     HAMLETS.forEach((h) => {
       const y = height(h.x, h.z), g = new Geo(9); g.cyl(1.5, 1.75, 0.35, 9, C.stone, 0, 0.12, 0); g.cyl(1.0, 1.1, 0.3, 9, C.stoneLight, 0, 0.42, 0); g.cyl(0.1, 0.14, 7.2, 6, C.timberDark, 0, 3.9, 0); g.ball(0.26, C.gold, 0, 7.6, 0);
@@ -180,7 +180,7 @@ export class Stage {
   /** Moves the sun: 0 is a golden afternoon, 1 is dusk. */
   setTime(k: number) {
     k = this.tune.day ?? k; this.day = k; const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    U.uDusk.value = k; this.sun.color.copy(mix('#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix('#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899'));
+    U.uDusk.value = k; this.sun.color.copy(mix(OPEN ? '#ffdbab' : '#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.skyColour.copy(mix(OPEN ? '#bed6ff' : '#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899'));
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
@@ -281,7 +281,7 @@ export class Stage {
     const near = this.photo ? 0.6 : 3; if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.photo) {
       // Everything else asks how far the view is and what lies in the middle of it, so that follows the free camera.
-      const p = this.photo, s = -Math.sin(p.pitch), d = Math.max(15, Math.min(widest(), s > 0.05 ? p.y / s : widest())), run = Math.min(d, 200) * Math.cos(p.pitch);
+      const p = this.photo, s = -Math.sin(p.pitch), d = OPEN ? photoDistance(p, widest(), standY) : Math.max(15, Math.min(widest(), s > 0.05 ? p.y / s : widest())), run = Math.min(d, 200) * Math.cos(p.pitch);
       Object.assign(c, { x: p.x - Math.sin(p.yaw) * run, z: p.z - Math.cos(p.yaw) * run, d, yaw: p.yaw }); Object.assign(this.goal, c);
       this.camera.position.set(p.x, p.y, p.z); this.camera.lookAt(p.x - Math.sin(p.yaw) * Math.cos(p.pitch), p.y + Math.sin(p.pitch), p.z - Math.cos(p.yaw) * Math.cos(p.pitch)); this.camera.updateMatrixWorld(); return { x: c.x, z: c.z };
     }
@@ -309,7 +309,15 @@ export class Stage {
     if (this.orbit !== null) this.orbit += dt * 0.025;
     if (MAP === 'eagles' && !this.photo) this.glide.update(dt, c.x, c.z, c.d, this.orbit !== null ? Math.sin(this.orbit) * 0.45 : c.yaw, standY);
     const { x, z } = this.aim(); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
-    const f = this.scene.fog as THREE.Fog; f.near = c.d + 80; f.far = c.d + 400;
+    // Siege composites air once from depth, including water and custom materials.
+    // Low draws straight to screen so it still needs the material fog.
+    const f = this.scene.fog as THREE.Fog;
+    if (OPEN && this.quality !== 'low') {
+      f.near = this.camera.far; f.far = f.near + 1;
+    } else {
+      f.near = c.d + 80; f.far = c.d + (OPEN ? 590 : 400);
+      if (OPEN) f.color.copy(this.haze);
+    }
     const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();
 
     if (this.fading) {
@@ -337,13 +345,21 @@ export class Stage {
     // Lift open ground and shadowed units with skylight. Keep the moon
     // and local lamps at their normal strength to avoid blown highlights.
     const night = nightfall(this.day);
-    this.fill.intensity = .35 * (1 + .83 * night);
+    // At low sun angles the keep can cast a shadow across the entire town.
+    // Reuse the fill light to bring warm ground bounce onto the shaded walls.
+    const daylight = clear * (1 - night);
+    const bounce = daylight * (1 - THREE.MathUtils.smoothstep(this.sunOffset.y / SUN.length(), .40, .61));
+    this.fill.position.set(60, 40, -50).lerp(BOUNCE_FROM, bounce);
+    this.fill.color.copy(COOL_FILL).lerp(WARM_FILL, bounce);
+    this.fill.intensity = .35 * (1 + .83 * night) + .49 * bounce;
+    this.hemi.color.copy(this.skyColour).lerp(SKY_BOUNCE, .60 * daylight);
     this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.36) * (1 + .25 * night);
-    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .70 * night);
-    this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18));
+    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .70 * night) * (1 + .19 * daylight + .16 * bounce);
+    this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18) * (1 - .09 * daylight));
     this.sun.shadow.radius = 3 + 2.45 * clear;
-    this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); this.haze.copy(HAZE[0]).lerp(HAZE[1], this.day).lerp(HAZE[2], gl * 0.75);
-    this.haze.multiplyScalar(1 - .55 * night);
+    this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); const palette = OPEN ? AIR : HAZE;
+    this.haze.copy(palette[0]).lerp(palette[1], this.day).lerp(palette[2], gl * 0.75);
+    this.haze.multiplyScalar(1 - (OPEN ? .87 : .55) * night);
     const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
     this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
   }
@@ -369,5 +385,5 @@ export class Stage {
   }
   render(fast = false) { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows(fast);
     this.lamps?.update(nightfall(this.day));
-    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
+    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ siege: OPEN, photo: !!this.photo, dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
 }

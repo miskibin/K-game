@@ -385,7 +385,10 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   const place = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; z: number; s: number; y?: number; c?: string; rot?: number; /** Gives way together with something else: its place and radius. */ r?: number; of?: { x: number; z: number } }[], shadow = true, trees = false, to = group, far = 1e9, low: THREE.BufferGeometry | null = null, sink = 0.12, lean = false) => {
     // Split by area for culling.
     const cells = new Map<string, typeof list>(), seats: { x: number; z: number; m: THREE.InstancedMesh; i: number }[] = [];
-    for (const p of list) { const D = far < 1e9 ? 70 : 105, k = `${Math.floor((p.x + 280) / D)},${Math.floor((p.z + 280) / D)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(p); }
+    // A 70 m grass batch can cover the entire view even at close zoom.
+    // Only subdivide the dense blades. Keep sparse props and tree batches large.
+    const D = wide && mat === grassMat ? 35 : far < 1e9 ? 70 : 105;
+    for (const p of list) { const k = `${Math.floor((p.x + 280) / D)},${Math.floor((p.z + 280) / D)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(p); }
     for (const c of cells.values()) {
       const m = new THREE.InstancedMesh(geo, mat, c.length), tint = new THREE.Color();
       c.forEach((p, i) => { dummy.position.set(p.x, (p.y ?? height(p.x, p.z)) - sink, p.z); dummy.rotation.set(0, p.rot ?? r() * 6.283, 0); if (lean) dummy.quaternion.premultiply(slant.setFromUnitVectors(UP, normal.set(height(p.x - 0.8, p.z) - height(p.x + 0.8, p.z), 1.6, height(p.x, p.z - 0.8) - height(p.x, p.z + 0.8)).normalize())); dummy.scale.set(p.s, p.s * (0.92 + r() * 0.2), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint.set(p.c ?? '#ffffff').multiplyScalar(0.86 + r() * 0.28)); });

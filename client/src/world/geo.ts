@@ -234,10 +234,14 @@ vec3 dusk(vec3 c, vec3 w) {
   // Out of sight: darker and a little cooler, but never pale.
   vec3 far = mix(c * 0.6, mix(vec3(0.70, 0.82, 0.98), vec3(0.70, 0.62, 0.94), uDusk) * (0.02 + l * 0.58), 0.35);
   c = mix(far, c, vis);
-  float d = length(w.xz) + sin(w.x * 0.35 + uTime * 0.7) * 1.2 + cos(w.z * 0.31 - uTime * 0.5) * 1.2;
-  float z = smoothstep(uZone - 0.5, uZone + 7.0, d);
-  float edge = smoothstep(uZone - 3.0, uZone, d) * (1.0 - smoothstep(uZone, uZone + 3.0, d));
-  c = mix(c, vec3(0.20, 0.07, 0.34) * (0.45 + l * 1.4), z * 0.88) + vec3(0.42, 0.16, 0.7) * edge * 0.5;
+  // The disabled zone ends at 999 m, but the ocean extends to 1500 m.
+  // Skip both the purple tint and its moving border when no zone is active.
+  if (uZone < 999.) {
+    float d = length(w.xz) + sin(w.x * 0.35 + uTime * 0.7) * 1.2 + cos(w.z * 0.31 - uTime * 0.5) * 1.2;
+    float z = smoothstep(uZone - 0.5, uZone + 7.0, d);
+    float edge = smoothstep(uZone - 3.0, uZone, d) * (1.0 - smoothstep(uZone, uZone + 3.0, d));
+    c = mix(c, vec3(0.20, 0.07, 0.34) * (0.45 + l * 1.4), z * 0.88) + vec3(0.42, 0.16, 0.7) * edge * 0.5;
+  }
   // Without the final colour pass, colours are toned down here.
   return mix(c, mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.76) * 0.92, uPlain);
 }`;

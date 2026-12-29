@@ -109,7 +109,8 @@ export class Screens {
       main ? null : el('div', { class: 'guest' }, this.nameField(), btn(tr('Dołącz do gry'), () => this.a.join(invite!), 'main')),
       el('nav', {}, big(tr('Szlak potyczek'), done ? tr('Rozdział I ukończony') : tr('Rozdział I, potyczka {i} z {n}', { i: n + 1, n: TRAIL.length }), () => this.trail(again), main ? 'main' : ''),
         save ? big(tr('Kontynuuj'), `${trek ? T.TRAIL_TEXT[TRAIL[trek.stage].id as keyof typeof T.TRAIL_TEXT][0] : T.LANDS[save.data.sim.map as MapId]?.[0] ?? ''} · ${T.time(save.data.sim.time)}`, () => this.a.load(save)) : null,
-        big(tr('Szybka potyczka'), tr('Ty, boty i mapa do wyboru'), () => this.a.solo('solo')), SOLO || invite ? null : big(tr('Zagraj ze znajomymi'), tr('Od dwóch do czterech osób, z botami albo bez'), () => this.friends(again))),
+        big(tr('Szybka potyczka'), tr('Ty, boty i mapa do wyboru'), () => this.a.solo('solo')), SOLO || invite ? null : big(tr('Zagraj ze znajomymi'), tr('Od dwóch do czterech osób, z botami albo bez'), () => this.friends(again)),
+        big(tr('Otwórz mapę demo'), tr('Koronne Wzgórze · swobodne zwiedzanie'), () => location.assign('?demo'))),
       el('div', { class: 'minor' }, small(tr('Ustawienia'), () => this.settings(again)), small(tr('Pomoc'), () => this.rules(again)), small(tr('Postać'), () => this.skins(again, 'siege', true)), save ? small(tr('Zapisy'), () => void this.saves(invite)) : null, this.tongue())));
     const known = this.latest === undefined ? null : JSON.stringify(this.latest?.date); void this.peek().then(() => { if (this.open === 'menu' && known !== JSON.stringify(this.latest?.date)) this.menu(invite, note); });
   }

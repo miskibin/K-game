@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Glide, lean } from '../client/src/world/glide.ts';
+import { Glide, lean, photoDistance } from '../client/src/world/glide.ts';
 import { standY } from '../client/src/world/terrain.ts';
 import { H, W, useMap } from '../shared/map.ts';
 
@@ -26,4 +26,23 @@ test('the camera glides over the cliffs of the eagles instead of being thrown up
     if (process.env.SHOW) console.log(d, 'old', old.toFixed(4), 'new', now.toFixed(4), 'buried', buried, '/', frames);
     assert.ok(now < 0.006, `a jerk of ${now.toFixed(4)} of the distance from ${d} m`); assert.ok(old > now * 8, 'the bare ground is far rougher'); assert.equal(buried, 0, 'the camera stays out of the rock');
   }
+});
+
+test('photo focus finds the first plateau, with a near limit and a sky fallback', () => {
+  const view = { x: 0, y: 34, z: 50, pitch: -Math.asin(.2), yaw: 0 };
+  const hill = (_x: number, z: number) => z > -20 ? 22 : 0;
+  assert.ok(Math.abs(photoDistance(view, 380, hill) - 60) < .001);
+  assert.equal(photoDistance({ ...view, y: 24 }, 380, hill), 15);
+  assert.equal(photoDistance({ ...view, pitch: .2 }, 380, hill), 380);
+  assert.ok(Math.abs(photoDistance(view, 380, () => -2) - 170) < .001);
+});
+
+test('low photo angles retain foreground detail even when aimed at the sky', () => {
+  const view = { x: 0, y: 9.2, z: 0, pitch: .13, yaw: 0 };
+  const hill = () => 7;
+  assert.equal(photoDistance(view, 380, hill), 15);
+  assert.equal(photoDistance({ ...view, pitch: -.01 }, 380, hill), 15);
+  const mid = photoDistance({ ...view, y: 13 }, 380, hill);
+  assert.ok(mid > 15 && mid < 380);
+  assert.equal(photoDistance({ ...view, y: 21 }, 380, hill), 380);
 });

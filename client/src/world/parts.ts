@@ -1,3 +1,4 @@
+import { shingles } from './roofs.ts';
 import * as THREE from 'three';
 import { OPEN } from '../../../shared/map.ts';
 import type { Skin } from '../skins.ts';
@@ -112,7 +113,12 @@ export function masonry(g: Geo, r: () => number, w: number, d: number, y0: numbe
 /** Roof with flared eaves and courses of tiles, ending in a golden finial. `y` is the height of the eaves. */
 export function spire(g: Geo, x: number, y: number, z: number, r: number, h: number, n: number, col: string, turn = 0, tip = true) {
   const rows = n > 4 ? 6 : 7, ring = (t: number, grow = 0) => { const q = (r + grow) * (1 - t) * (1 + 0.16 * (1 - t) ** 3) + 0.03; return Array.from({ length: n }, (_, i) => { const a = turn + (i / n) * Math.PI * 2; return [x + Math.sin(a) * q, y + h * t, z + Math.cos(a) * q]; }); };
-  for (let k = 0; k < rows; k++) { const a = ring(k / rows, 0.07), b = ring((k + 1) / rows, 0.015), low = a.map((p) => [p[0], p[1] - 0.09, p[2]]); for (let i = 0; i < n; i++) { const j = (i + 1) % n, s = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.96 : 1.03); g.quad(low[i], low[j], a[j], a[i], col, 0.72); g.quad(a[i], a[j], b[j], b[i], col, OPEN ? s * (0.78 + 0.5 * k / (rows - 1)) : s); if (k === 0) g.tri(low[j], low[i], [x, y - 0.05, z], C.timberDark, 0.8); } }
+  if (OPEN && n === 4 && r >= 3) {
+    // Match the keep's staggered roof tiles on the broad watchtower canopy.
+    shingles(g, col, Array.from({ length: rows + 1 }, (_, k) => ring(k / rows)), true, .74, .068);
+    const rim = ring(0);
+    for (let i = 0; i < n; i++) g.tri(rim[(i+1)%n], rim[i], [x, y-.05, z], C.timberDark, .8);
+  } else for (let k = 0; k < rows; k++) { const a = ring(k / rows, 0.07), b = ring((k + 1) / rows, 0.015), low = a.map((p) => [p[0], p[1] - 0.09, p[2]]); for (let i = 0; i < n; i++) { const j = (i + 1) % n, s = (k % 2 ? 0.93 : 1.05) * (i % 2 ? 0.96 : 1.03); g.quad(low[i], low[j], a[j], a[i], col, 0.72); g.quad(a[i], a[j], b[j], b[i], col, OPEN ? s * (0.78 + 0.5 * k / (rows - 1)) : s); if (k === 0) g.tri(low[j], low[i], [x, y - 0.05, z], C.timberDark, 0.8); } }
   if (tip) { g.cyl(0.05, 0.08, 0.7, 6, C.gold, x, y + h + 0.2, z); g.ball(0.17, C.gold, x, y + h + 0.35, z, 1); g.cone(0.07, 0.45, 5, '#f0cb70', x, y + h + 0.72, z); }
 }
 /** Hanging cloth with a swallow tail and a device. The top edge is the origin. */

@@ -1,8 +1,4 @@
 import { Debug } from './debug.ts';
-import '@fontsource/cinzel/600.css';
-import '@fontsource/cinzel/latin-ext-600.css';
-import '@fontsource-variable/plus-jakarta-sans';
-import './style.css';
 import type { Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
 import { HAMLETS, NEAR_WOOD, SITES, dist, useMap, type MapId } from '../../shared/map.ts';
 import { el } from './dom.ts';

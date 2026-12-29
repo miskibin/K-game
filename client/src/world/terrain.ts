@@ -327,8 +327,23 @@ function water() {
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float ripple(vec2 q, float crisp) { return noise(q) * 0.58 + noise(q * vec2(1.9, 2.4) + 3.7) * 0.30 + (uLandscape ? noise(q * vec2(4.1, 5.6) + 1.3) * 0.17 * crisp : 0.0); }
       void main() { float u = 0.8 * vW.x - 0.6 * vW.z, v = 0.6 * vW.x + 0.8 * vW.z, t = uTime * 0.55;
+        float foot = length(fwidth(vW.xz));
+        ${OPEN ? `// Deep open sea needs neither river-bed detail nor breaking surf.
+        if (vS > .999 && vB < -24.) {
+          float swell = noise(vW.xz * .035 + vec2(t*.12,t*.07));
+          float ripples = noise(vW.xz * vec2(.22,.5) + vec2(.5*t,-.35*t));
+          vec3 sea = mix(vec3(.018,.115,.215),vec3(.03,.06,.14),uDusk);
+          // Grazing views pick up the light over the distant shore.
+          float horizon = smoothstep(280.,1350.,distance(vW,cameraPosition));
+          vec3 sky = mix(vec3(.29,.335,.37),vec3(.09,.059,.17),uDusk);
+          sea = mix(sea,sky,horizon*(.74+.18*swell));
+          sea *= .76 + .39*swell + .24*(ripples-.5);
+          gl_FragColor = vec4(dusk(sea,vW),uPlain);
+          #include <colorspace_fragment>
+          return;
+        }` : ''}
         // A painted river: the bed shows through at the bank, the middle is deep and green, and a broken current runs along it.
-        const float CALM = ${still ? '0.38' : split ? '0.66' : '1.0'}; vec2 way = vec2(u, v); float foot = length(fwidth(vW.xz)), crisp = 1.0 - smoothstep(0.09, 0.42, foot), broad = noise(way * 0.13 + 4.0), mid2 = noise(way * vec2(0.5, 0.8) + vec2(-t * 0.12, 9.0));
+        const float CALM = ${still ? '0.38' : split ? '0.66' : '1.0'}; vec2 way = vec2(u, v); float crisp = 1.0 - smoothstep(0.09, 0.42, foot), broad = noise(way * 0.13 + 4.0), mid2 = noise(way * vec2(0.5, 0.8) + vec2(-t * 0.12, 9.0));
         vec2 q0 = ${still ? 'vec2(u * 0.30 - t * 0.16, v * 0.46 + t * 0.07)' : split ? 'vec2(u * 0.40 - t * 0.34, v * 0.46 - t * 0.16)' : 'vec2(u * 0.24 - t * 0.62, v * 0.72)'} + (vec2(broad, noise(way.yx * 0.12)) - 0.5) * 2.6;
         float h0 = ripple(q0, crisp), hu = ripple(q0 + vec2(0.16, 0.0), crisp) - h0, hv = ripple(q0 + vec2(0.0, 0.16), crisp) - h0;
         float depth = smoothstep(-0.1, -3.7, vB + (broad - 0.5) * 2.0 + (mid2 - 0.5) * 0.9);

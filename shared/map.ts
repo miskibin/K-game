@@ -244,7 +244,7 @@ export function crag(p: P): boolean {
 
 /** Regions of the valley. They differ in looks only, so both sides play the same map. */
 export type Biome = 'meadow' | 'snow' | 'desert' | 'swamp' | 'autumn' | 'blossom' | 'heath';
-let LANDS: (P & { b: Biome })[] = [];
+export let LANDS: (P & { b: Biome })[] = [];
 /** The land at a point, with wavy borders. */
 const wavy = (p: P): P => ({ x: p.x + 9 * Math.sin(p.z * 0.085) + 3 * Math.sin(p.z * 0.31), z: p.z + 9 * Math.sin(p.x * 0.077 + 1) + 3 * Math.sin(p.x * 0.29) });
 export function biomeAt(p: P): Biome {

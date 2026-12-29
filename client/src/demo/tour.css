@@ -1,0 +1,5 @@
+.tour { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:rgba(20,18,38,.85); padding:8px; border:1px solid var(--line); border-radius:14px; text-align:center; width:max-content; max-width:96vw; }
+.tour > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:center; }
+.tour select, .tour .btn { padding:7px 10px; height:38px; border:1px solid var(--line); border-radius:8px; background:#302b44; color:var(--ink); cursor:pointer; font-size:14px; }
+.tour .btn:hover, .tour select:hover { border-color:var(--gold); }
+.tour small {display:block; margin:6px 6px 0; color:var(--soft);font-size:12px;}

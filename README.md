@@ -13,7 +13,7 @@
   <a href="README.pl.md">Polski</a>
 </p>
 
-[![One Crown Left — fortified town and army in the game](docs/images/stronghold.webp)](https://kaptury.onrender.com/)
+[![Crown Hill — the castle, orchards and market square on the demo map](docs/images/crown-hill.webp)](https://kaptury.onrender.com/)
 
 Your miller needs grain. Your baker needs flour. Recruiting a knight takes bread. Build a town that can feed an army, then decide who guards the gate when that army marches out.
 
@@ -21,21 +21,23 @@ Your miller needs grain. Your baker needs flour. Recruiting a knight takes bread
 - **Fight for the crossings.** Send archers to the walls, screen them with spearmen and flank the enemy with winged hussars.
 - **Choose your allies.** Play a duel, team up against bots or fight a four-way battle. Teammates share vision and victory.
 
-| [![Hussars](docs/images/hussars.webp)](docs/images/hussars.webp) | [![Cherry River](docs/images/blossom.webp)](docs/images/blossom.webp) |
-|:---:|:---:|
-| *Hussars at the gate* | *Cherry River* |
-| [![Snowy settlement](docs/images/snowtown.webp)](docs/images/snowtown.webp) | [![The city at dusk](docs/images/night.webp)](docs/images/night.webp) |
-| *Winter settlement* | *Night watch* |
-| [![Battle outside the walls](docs/images/clash.webp)](docs/images/clash.webp) | [![Crossing the bridge](docs/images/bridge.webp)](docs/images/bridge.webp) |
-| *Battle outside the walls* | *The crossing* |
+[**Explore Crown Hill**](https://kaptury.onrender.com/?demo) or choose **Open demo map** in the game menu. Fly around the staged town without starting a match. Press **1–9** to jump between views, **O** to hide the controls and **Esc** to leave.
 
-These screenshots include staged scenes rendered in the game on Ultra. [Browse all screenshots](docs/images/).
+| [![Farmer carrying grain to the mill](docs/images/miller.webp)](docs/images/miller.webp) | [![Deer by the apple trees](docs/images/stag.webp)](docs/images/stag.webp) |
+|:---:|:---:|
+| *On the way to the mill* | *At the orchard* |
+| [![Hussars](docs/images/hussars.webp)](docs/images/hussars.webp) | [![The castle and orchards](docs/images/orchards.webp)](docs/images/orchards.webp) |
+| *Hussars at the gate* | *The castle orchards* |
+| [![Battle outside the walls](docs/images/clash.webp)](docs/images/clash.webp) | [![The castle by the river at dusk](docs/images/riverside.webp)](docs/images/riverside.webp) |
+| *Battle outside the walls* | *The towers at dusk* |
+
+Ultra screenshots include staged scenes rendered in the game. [Browse all screenshots](docs/images/).
 
 ## Your first match
 
 [Open the game](https://kaptury.onrender.com/). The server may take a minute to wake up. If the menu opens in Polish, select **English**.
 
-1. Choose **Quick skirmish** to face a bot or **Play with someone** to invite friends. Share the room link and pick teams before starting.
+1. Choose **Quick skirmish** to face a bot or **Play with friends** to invite friends. Share the room link and pick teams before starting.
 2. Place your free storehouse near the forest and your granary near the fields. Your first woodcutter’s hut is free too.
 3. Build a farm, mill and bakery. Press **H** to check food supplies, taxes and rations. Leave room for cottages as the town grows.
 4. Send archers to the walls and keep a reserve near the king. Losing your ruler costs you your kingdom.
