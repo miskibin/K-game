@@ -1,6 +1,7 @@
 # Credits
 
-- Music, ambience and some sound effects: from [Warbell](https://github.com/miskibin/warbell), used by its author in his own game. They are not covered by a free licence; ask before reusing them.
+- Original context-sensitive music (Autumn Road, Lanterns in the Mist, The River Keeper): generated locally for this game with ACE Music V1 Flash v0.4.3 from original text prompts, with light equalisation and Ogg Vorbis encoding. No external song references were used.
+- Other music, ambience and some sound effects: from [Warbell](https://github.com/miskibin/warbell), used by its author in his own game. They are not covered by a free licence; ask before reusing them.
 - Sound effects of tools, buildings, bows, fire, chests, coins, armour, hoods and the short fanfare (`axe`, `pick`, `nail`, `saw`, `mow`, `pluck`, `beam`, `tree-fall`, `collapse`, `bow`, `fire`, `boom`, `stab`, `hood`, `knock`, `chest-lid`, `coins`, `armour`, `fanfare`): generated for this game with ElevenLabs on a paid plan.
 - English voices (`client/public/audio/voice/en`): generated with ElevenLabs for Warbell, together with the animal calls in `voice/`. Same terms as above. The English Baron (`baron`) was recorded for this game on a paid plan.
 - Polish voices of the troll (`troll-spot`), the king, the spy (`thief`), the archer (`archer`), the witch, the knight, the advisor (`news`), the peasant (`peasant`, `life-village`, `news-timber`) Baron Lichwa (`baron`, stock voice "Silas"), Gromisław (`gromislaw`) and Countess Żałoba (`hrabina`): written for this game and generated with ElevenLabs, the earlier ones on its free plan and the later ones on a paid plan. Check its licence before any commercial use. The script is in `reference/dubbing.md`.

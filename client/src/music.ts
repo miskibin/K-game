@@ -1,19 +1,19 @@
 import { Workshops, TownMix } from './workshops.ts';
-import type { Snapshot, P, Side } from '../../shared/types.ts';
+import type { Snapshot, P, Side, Weather } from '../../shared/types.ts';
 import { level } from './levels.ts';
+import { CALM, CalmRotation, type CalmId } from './calmMusic.ts';
 /** Music and ambience: long loops that fade in and out. Audio elements keep them compressed in memory. */
 type Level = 0 | 1 | 2; // 0 calm, 1 someone is near, 2 fight
 type Scene = 'menu' | 'match' | 'none';
 
 /** Every file is levelled by `level`, so the mix below is all that decides what is louder. */
 const TRACKS = {
-  menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
+  menu: 'music/menu-theme', bed: 'music/music-bed', hymn: 'music/day-hymn-2', council: 'music/quiet-council', autumn: 'music/autumn-road', mist: 'music/lanterns-in-the-mist', river: 'music/the-river-keeper', drums: 'music/war-drums', combat: 'music/music-combat', dread: 'music/soot-banner-dread',
   forest: 'ambient/forest-ambient', water: 'ambient/water', castle: 'ambient/castle-ambient', wind: 'ambient/wind',
   rain: 'ambient/rain', desert: 'ambient/desert', meadow: 'ambient/meadow', night: 'ambient/night', dawn: 'ambient/dawn',
   swamp: 'ambient/swamp', market: 'ambient/market', snow: 'ambient/snow', windmill: 'ambient/windmill',
 } as const;
 type Id = keyof typeof TRACKS;
-const CALM: Id[] = ['bed', 'council', 'hymn'];
 const AMBIENT = ['forest', 'water', 'castle', 'wind', 'rain', 'desert', 'meadow', 'night', 'dawn', 'swamp', 'market', 'snow', 'windmill'] as const;
 const isAmbient = (id: Id) => (AMBIENT as readonly Id[]).includes(id);
 
@@ -51,12 +51,12 @@ export class Music {
   private speaking = false;
   private stronghold = false;
   private loops = {} as Record<Id, Loop>;
-  private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm = 0;
+  private scene: Scene = 'none'; /** Music comes and goes: a piece, then a while of birds and wind only. */ private resting = false; private turn = 0; private level: Level = 0; private closing = false; private calm: CalmId = 'bed'; private rotation = new CalmRotation();
 
   constructor(base = '/audio/') {
     this.shops = new Workshops(this.ctx, this.nature, base);
     this.score.connect(this.master); this.master.connect(this.ctx.destination); this.nature.connect(this.ctx.destination);
-    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, isAmbient(id) ? this.nature : this.score, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), CALM.includes(id) ? () => this.nextCalm(id) : null);
+    for (const id of Object.keys(TRACKS) as Id[]) this.loops[id] = new Loop(this.ctx, isAmbient(id) ? this.nature : this.score, `${base}${TRACKS[id]}.ogg`, level(TRACKS[id]), (CALM as readonly Id[]).includes(id) ? () => this.nextCalm(id) : null);
   }
   async unlock() { if (this.ctx.state !== 'running') { await this.ctx.resume(); for (const l of Object.values(this.loops)) l.play(); } }
   setVolume(music: number, world: number) { this.master.gain.setTargetAtTime(music * 0.7, this.ctx.currentTime, 0.1); this.nature.gain.setTargetAtTime(world * 0.8, this.ctx.currentTime, 0.1); }
@@ -68,39 +68,45 @@ export class Music {
     this.score.gain.setTargetAtTime(on ? 0.58 : 1, this.ctx.currentTime, on ? 0.06 : 0.42);
   }
   menu() { this.scene = 'menu'; this.mix(2.5); }
-  match(stronghold: boolean) {
+  match(stronghold: boolean, autumn: boolean) {
     this.dialogue(false);
     this.settlement = new TownMix();
     this.stronghold = stronghold;
     this.scene = 'match'; this.level = 0; this.closing = false;
     // Leave the opening to the town and the lord's greeting.
     this.resting = true; this.turn = this.ctx.currentTime + 12 + Math.random() * 10;
-    this.calm = Math.floor(Math.random() * CALM.length); this.mix(3);
+    this.calm = this.rotation.reset(stronghold, autumn, this.ctx.currentTime); this.mix(3);
   }
   /** Silence under the final moment. */
   hush() { this.scene = 'none'; this.mix(1.2); }
   /** Call only with what this player can perceive: music must never betray a hidden rival. */
-  setTension(level: Level, closing: boolean) {
+  setTension(level: Level, closing: boolean, weather: Weather) {
     if (this.scene !== 'match') return;
-    if (level === this.level && closing === this.closing) { this.breathe(); return; }
+    const changed = level !== this.level || closing !== this.closing;
     this.level = level; this.closing = closing;
-    this.mix(this.stronghold ? (level === 2 ? 3 : 5) : (level === 2 ? 0.9 : 3.5));
+    if (this.rotation.fog(weather, this.ctx.currentTime, this.resting && level === 0 && !closing)) { this.startCalm('mist'); return; }
+    if (changed) this.mix(this.stronghold ? (level === 2 ? 3 : 5) : (level === 2 ? 0.9 : 3.5));
+    else this.breathe();
   }
   private nextCalm(id: Id) {
     // An old track can end while fading out or after leaving the match.
-    if (this.scene !== 'match' || this.resting || id !== CALM[this.calm]) return;
+    if (this.scene !== 'match' || this.resting || id !== this.calm) return;
     this.resting = true;
+    this.rotation.rest(this.ctx.currentTime);
     this.turn = this.ctx.currentTime + 95 + Math.random() * 55;
     this.mix(9);
   }
   private breathe() {
     const t = this.ctx.currentTime;
     if (this.scene !== 'match' || this.closing || (this.level === 2 && (!this.stronghold || this.resting)) || t < this.turn) return;
-    if (!this.resting) return this.nextCalm(CALM[this.calm]);
+    if (!this.resting) return this.nextCalm(this.calm);
+    this.startCalm(this.rotation.next());
+  }
+  private startCalm(id: CalmId) {
     this.resting = false;
-    this.calm = (this.calm + 1) % CALM.length;
-    this.loops[CALM[this.calm]].rewind();
-    this.turn = t + 65 + Math.random() * 35;
+    this.calm = id;
+    this.loops[id].rewind();
+    this.turn = this.ctx.currentTime + 65 + Math.random() * 35;
     this.mix(8);
   }
   sawPlaying() { return this.shops.sawPlaying(); }
@@ -113,7 +119,7 @@ export class Music {
     const on: Partial<Record<Id, number>> = {};
     if (this.scene === 'menu') on.menu = 1;
     if (this.scene === 'match') {
-      const base: Id = this.closing ? 'dread' : CALM[this.calm];
+      const base: Id = this.closing ? 'dread' : this.calm;
       if (this.stronghold) {
         // Duck the current piece by 8 dB without pausing or restarting it.
         if (!this.resting || this.closing) on[base] = 0.6 * (this.level === 2 ? 0.4 : 1);
