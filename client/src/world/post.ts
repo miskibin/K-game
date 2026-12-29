@@ -342,7 +342,7 @@ export class Post {
         #ifndef ULTRA
           if (uSiege) {
             float chroma = max(c.r, max(c.g,c.b)) - min(c.r, min(c.g,c.b));
-            saturation = 1. + .105 * (1. - smoothstep(.06,.48,chroma)) - .13 * uGloom;
+            saturation = mix(1.075, .94, smoothstep(.06,.48,chroma)) - .13 * uGloom;
           }
         #endif
         c = mix(vec3(l), c, saturation * uColour); c.r += green * l * 0.05; c.b -= green * l * 0.02;
