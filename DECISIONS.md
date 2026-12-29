@@ -17,7 +17,7 @@
 - **Style reference:** `reference/dolina.png`.
 
 - **Every blow has a wind-up.** The rules announce it (`wind`), then it lands (`hit`), so animations, sounds and numbers match what really happened. Each role has one signature attack: sweep, fire on a marked spot, stab.
-- **Fighters stand apart.** People in a fight keep 3 m from each other; a readable fight beats a realistic crush. In the stronghold it is a little less (`CFG.siege.fray`), because there 3 m pushed people out of reach of their rivals and the whole crowd kept stepping to and fro.
+- **Fighters stand apart.** People in a fight keep 3 m from each other; a readable fight beats a realistic crush. In the stronghold it is a little less (`CFG.siege.fray`), because there 3 m pushed people out of reach of their rivals and the whole crowd kept stepping to and fro. The push there is `press`, stronger than a step, because people press in from behind all the time; without it two in five soldiers of a dense fight stood inside a friend. Horses need more room (`horse`, `horses`), and a medic at work gives way like everybody else. `tests/crush.test.ts` measures it.
 - **The battle bar** compares strength from what this player can see, so it never leaks who hides under a hood.
 - **Towers are units that cannot move.** They share health, sight and targeting with people. They do not count as presence in a village.
 - **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn, except the houses of villages (below). Two equal skins are never shown together.

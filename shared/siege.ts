@@ -1039,7 +1039,14 @@ export class Siege extends Sim {
   }
   protected override room(a: Unit, b: Unit) {
     const R = S.fray, wide = super.room(a, b); if (a.role === 'tower' || b.role === 'tower' || (a.mode !== 'fight' && b.mode !== 'fight')) return wide;
-    return this.friend(a.side, b.side) ? Math.max(R.gap, a.role === 'rider' || b.role === 'rider' ? 2.4 : 0) : R.foe;
+    return this.friend(a.side, b.side) ? (a.role === 'rider' ? b.role === 'rider' ? R.horses : R.horse : b.role === 'rider' ? R.horse : R.gap) : R.foe;
+  }
+  /** A medic binds wounds in the thick of it, and gives way there like the rest. */
+  protected override rooted(u: Unit) { return u.role !== 'medic' && super.rooted(u); }
+  /** Around a fight people press in from behind all the time, so the push has to be stronger than their steps. */
+  protected override press(a: Unit, b: Unit, d: number, wide: number) {
+    const busy = (u: Unit) => u.mode === 'fight' || (u.target !== null && isFighter(u.role));
+    return a.role !== 'tower' && b.role !== 'tower' && (busy(a) || busy(b)) ? Math.min(S.fray.press, (wide - d) / 2) : super.press(a, b, d, wide);
   }
   /** Whoever strikes stands firm, and those who walk go around him. */
   protected override shove(u: Unit, by: Unit, dx: number, dz: number, k: number) {
