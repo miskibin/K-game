@@ -653,3 +653,9 @@ bdi { display:inline-flex; align-items:center; }
 .realm-ask .seal { align-self:stretch; min-height:40px; margin-top:auto; border:1px solid #45311a; border-radius:6px; background:linear-gradient(#437050,#234b38); color:#fff5ce; font-size:15px; font-weight:800; cursor:pointer; } .realm-ask .seal:hover { filter:brightness(1.15); }
 .realm-ask .later { margin-top:9px; min-height:32px; border:0; background:none; color:#6b4524; font-weight:700; text-decoration:underline; cursor:pointer; }
 @media (max-width:680px) { .realm-cards { grid-template-columns:1fr; } .realm-cards .arms { height:60px; } .realm-cards .arms svg { width:46px; height:46px; } .realm-ask { transform:translate(-50%,-50%); } }
+
+.demo-preview { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:6; }
+.veil.demo-status { display:grid; top:auto; bottom:4vh; transform:translateX(-50%); width:max-content; max-width:94vw; gap:10px; text-align:center; justify-items:center; }
+.demo-status > span { max-width:46ch; }
+.demo-status > div { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; }
+.demo-status .btn { padding:8px 14px; height:auto; white-space:normal; }

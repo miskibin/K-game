@@ -20,18 +20,28 @@ export function palace(s: Stage) {
   const g = new Geo(57),
     l = new Geo(21),
     rand = rng(621);
+  const built = s.lamps?.built;
   // The keep and its upgrades share the original castle transform.
   s.scene.traverse((o) => {
     if (o.position.x === X && o.position.z === Z && o.scale.x === CASTLE_SCALE) {
+      const before = o.matrixWorld.clone().invert();
       o.scale.set(1.93, 2.04, 1.93);
       o.position.z = Z - 6;
       o.updateMatrix();
       o.updateMatrixWorld(true);
+      if (built) for (const p of built.torches) {
+        if (Math.hypot(p.x - X, p.z - Z) < 6) p.applyMatrix4(before).applyMatrix4(o.matrixWorld);
+      }
     }
   });
   // Replace the starting campfire in the centre of the courtyard with a compass rose.
   const fire = s.stands?.group.children.at(-HOMES.length);
   if (fire) fire.visible = false;
+  if (built) {
+    const atCamp = (p: { x: number; z: number }) => p.x === HOMES[0].x && p.z === HOMES[0].z + 3;
+    built.flames = built.flames.filter(p => !atCamp(p));
+    for (const g of built.glows) if ((g.fire && atCamp(g)) || (g.dusk && Math.hypot(g.x-X, g.z-Z)<6)) g.k = 0;
+  }
   const trees = treeModels(true, true);
   const ground = new T.Group();
   ground.position.set(X, standY(X, Z), Z);
@@ -157,6 +167,7 @@ export function palace(s: Stage) {
   const mesh = new T.Mesh(g.build(), facadeMat());
   mesh.castShadow = mesh.receiveShadow = true;
   ground.add(mesh, lights(l));
+  s.lamps?.track(ground);
 }
 export function square(s: Stage) {
   const g = new Geo(27),
@@ -206,5 +217,6 @@ export function square(s: Stage) {
   decor.position.set(X, 0, Z);
   s.scene.add(decor);
   decor.add(mesh, lights(l));
+  s.lamps?.track(decor);
   return decor;
 }

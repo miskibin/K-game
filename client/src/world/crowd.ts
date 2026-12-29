@@ -1,3 +1,5 @@
+import { U } from './geo.ts';
+import { fireBatch } from './fire.ts';
 import { uploadPrefix } from './upload.ts';
 import { buildingMaterial } from './fractures.ts';
 import * as THREE from 'three';
@@ -16,7 +18,7 @@ const ROUGH = 0.13, FINE = 0.065;
 const MANY = 55, NEAR = 45, STUB = 0.2, BIT = 0.84;
 /** Which of the three shapes fits when a metre takes `dots` pixels: `was` keeps it from flickering between two. */
 const fit = (dots: number, was: number, slack = 1) => { const px = (cell: number, k: number) => dots * cell < (was >= k ? 1.4 : 1.25) * slack; return px(ROUGH, 2) ? 2 : px(FINE, 1) ? 1 : 0; };
-interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; /** Its place among all that move, and the room it has there. */ at: number; room: number; tints: Float32Array; batch: Batch; /** Too small to miss in a crowd. */ bit: boolean }
+interface Part { fire?: ReturnType<typeof fireBatch>; m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: number; /** Its place among all that move, and the room it has there. */ at: number; room: number; tints: Float32Array; batch: Batch; /** Too small to miss in a crowd. */ bit: boolean }
 interface Batch { shapes: (THREE.BufferGeometry | undefined)[]; parts: Part[] }
 /** Simpler shapes are worked out when they are first needed, or a few at a time in quiet moments: a new kind of house must not stop the picture. */
 const grade = (b: Batch, k: number) => (b.shapes[k] ??= k === 1 ? coarse(b.shapes[0]!, FINE) : k === 2 ? coarse(b.shapes[0]!, ROUGH) : coarse(b.shapes[0]!, k === 3 ? ROUGH : STUB, true));
@@ -61,6 +63,7 @@ class Crowd {
   clear() {
     for (const q of this.parts) {
       this.group.remove(q.m); drop(q.m);
+      if (q.fire) { q.fire.geometry.dispose(); q.fire.material.dispose(); drop(q.fire); }
       if (q.ghost) { this.group.remove(q.ghost); drop(q.ghost); }
     }
     for (const { shapes } of this.sets.values()) for (const g of shapes.slice(1)) g?.dispose(); this.idle = []; this.room(ROOM); this.used = 0;
@@ -82,6 +85,15 @@ class Crowd {
     if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.boundingSphere = EVERYWHERE; }
     m.boundingSphere = EVERYWHERE; this.group.add(m); if (ghost) this.group.add(ghost);
     const q: Part = { m, ghost, n: 0, at: this.seat(CAP), room: CAP, tints: new Float32Array(CAP).fill(-1), batch, bit: geo.boundingSphere!.radius * 2 < BIT };
+    // The oven and forge each have a single socket. Reuse the visible
+    // workplace instances, including their bellows animation and culling.
+    const socket = geo.userData.hearths?.[0];
+    if (socket) {
+      q.fire = fireBatch(1, U.uTime, socket);
+      q.fire.frustumCulled = false;
+      q.fire.boundingSphere = EVERYWHERE;
+      m.add(q.fire);
+    }
     this.attach(q); batch.parts[this.slot] = q; this.parts.push(q); return q;
   }
   /** Lends whatever has no silhouette its own shape with shared corners while shadows are drawn: the same outline for a third of the work. */
@@ -102,6 +114,7 @@ class Crowd {
   }
   private attach(q: Part) {
     const at = new THREE.InterleavedBufferAttribute(this.places, 16, q.at * 16) as unknown as THREE.InstancedBufferAttribute;
+    if (q.fire) q.fire.instanceMatrix = at;
     q.m.instanceMatrix = at; if (q.ghost) q.ghost.instanceMatrix = at; q.m.instanceColor = new THREE.InterleavedBufferAttribute(this.tones, 3, q.at * 3) as unknown as THREE.InstancedBufferAttribute;
   }
   /** Finds room for so many more. When there is none left, all move together, and into longer lists if need be. */
@@ -195,6 +208,7 @@ class Crowd {
     let end = 0;
     for (const q of this.parts) {
       if (q.n) end = Math.max(end, q.at + q.n);
+      if (q.fire) q.fire.count = q.n;
       q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } }
     if (end) { this.places.clearUpdateRanges(); this.places.addUpdateRange(0, end * 16); this.places.needsUpdate = true; }
     if (this.toned) { this.tones.clearUpdateRanges(); this.tones.addUpdateRange(0, this.used * 3); this.tones.needsUpdate = true; this.toned = false; }

@@ -92,7 +92,7 @@ function icons() {
 }
 /** Builds the land that `useMap` has chosen, and starts drawing it. */
 function raise() {
-  const s = (stage = new Stage(view, () => game?.snap?.time ?? 0, quality)); s.setQuality(quality); s.setTime(0.3); s.wear(...worn);
+  const s = (stage = new Stage(view, () => game?.snap?.time ?? 0, quality)); s.setTime(0.3); s.wear(...worn);
   const debug = new Debug(ui, s, () => link); let last = performance.now(), heard = 0;
   s.renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now;

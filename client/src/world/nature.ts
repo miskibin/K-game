@@ -14,7 +14,8 @@ import { MAP, OPEN, alp, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, H
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
-import { C, Geo, duskify, glowMat, rng, solidMat } from './geo.ts';
+import { fireBatch } from './fire.ts';
+import { U, C, Geo, duskify, glowMat, rng, solidMat } from './geo.ts';
 import { dryness, paintGround, groundTexture, landAt, type Shade } from './ground.ts';
 import { ponds } from '../../../shared/relief.ts';
 import { GROVE, LAND } from './theme.ts';
@@ -392,6 +393,12 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
     for (const c of cells.values()) {
       const m = new THREE.InstancedMesh(geo, mat, c.length), tint = new THREE.Color();
       c.forEach((p, i) => { dummy.position.set(p.x, (p.y ?? height(p.x, p.z)) - sink, p.z); dummy.rotation.set(0, p.rot ?? r() * 6.283, 0); if (lean) dummy.quaternion.premultiply(slant.setFromUnitVectors(UP, normal.set(height(p.x - 0.8, p.z) - height(p.x + 0.8, p.z), 1.6, height(p.x, p.z - 0.8) - height(p.x, p.z + 0.8)).normalize())); dummy.scale.set(p.s, p.s * (0.92 + r() * 0.2), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint.set(p.c ?? '#ffffff').multiplyScalar(0.86 + r() * 0.28)); });
+      for (const socket of geo.userData.hearths ?? []) {
+        const fire = fireBatch(c.length, U.uTime, socket);
+        fire.instanceMatrix = m.instanceMatrix;
+        fire.frustumCulled = false;
+        m.add(fire);
+      }
       m.castShadow = shadow; m.receiveShadow = true; boundScenery(m, low, 0.8); to.add(m); if (low) woods.two(m, low); if (far < 1e9) { const b = m.boundingSphere!; woods.cells.push({ m, x: b.center.x, z: b.center.z, r: b.radius, far }); } if (wide) c.forEach((p, i) => woods.scatter({ x: (p.of ?? p).x, z: (p.of ?? p).z, m, i, r: p.r ?? 0 })); c.forEach((p, i) => seats.push({ x: p.x, z: p.z, m, i })); if (trees) c.forEach((p, i) => woods.add(p.x, p.z, m, i));
     }
     return seats;

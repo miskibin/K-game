@@ -26,7 +26,7 @@ import { Wagon, campGeo } from './world/frontier.ts';
 import { roadMesh } from './world/paving.ts';
 import { network } from '../../shared/frontier.ts';
 import { Rider } from './world/rider.ts';
-import { Beast, KIND, WILD, animal, caught, stroll } from './world/beasts.ts';
+import { Beast, KIND, WILD, animal, caught, stroll, grazingCow } from './world/beasts.ts';
 import { COATS, Dachshund, defender, type Trick } from './world/dachshund.ts';
 import { henParts } from './world/extras.ts';
 import { catParts } from './world/life.ts';
@@ -35,7 +35,8 @@ import { setLandscape } from './world/turf.ts';
 import { Ram, lairGeo } from './world/strong.ts';
 import { Piece } from './world/fort.ts';
 import { crowd } from './world/crowd.ts';
-import { U, Geo, duskify, solidMat, stoneMat, wear } from './world/geo.ts';
+import { brazier } from './world/parts.ts';
+import { litMesh, glowMat, U, Geo, duskify, solidMat, stoneMat, wear } from './world/geo.ts';
 import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
@@ -95,7 +96,7 @@ function shop(kind: Piece['kind'], crew: number, side: Side, level = 0): [number
   return [Math.max(2.4, p.top * 0.44), Math.max(21, p.top * 2.6, kind === 'depot' ? 30 : 0), 0.5];
 }
 const row = <T>(list: T[], gap: number, put: (q: T, x: number) => void) => list.forEach((q, i) => put(q, (i - (list.length - 1) / 2) * gap));
-const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
+const mesh = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, s = 1) => { const m = litMesh(g, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; stand.add(m); return m; };
 const people = (turn = 0.3, side: Side = 0) => row(PEOPLE, 2.6, (role, x) => { const f = new Figure(side); f.role = role; f.own = !!role; f.root.position.set(x, 0, 0); f.heading = f.root.rotation.y = turn; f.show(); live.push(f); });
 /** Part of the real valley, moved to the middle. */
 const site = (p: { x: number; z: number }, v: [number, number, number]) => { const b = buildBuildings().group, f = buildForts(), w = buildVillages().group; for (const q of [b, f.group, w]) { q.position.set(-p.x, -height(p.x, p.z), -p.z); stand.add(q); } return v; };
@@ -190,6 +191,18 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   hillAbbey: () => { stand.add(abbey()); return [13,68,.33]; },
   vineyard: () => { mesh(vineyard()); return [2,48,.56]; },
   appleGrove: () => { mesh(orchard()); return [2.4,34,.45]; },
+  cattle: () => {
+    mesh(pasture());
+    const f = new Figure(0);
+    f.role = 'peasant'; f.kind = 3; f.trade = 'fork'; f.own = true;
+    f.plain = true; f.root.position.set(-1.45, 0, 4.65); f.heading = f.root.rotation.y = 2.31;
+    f.show(); live.push(f);
+    const a = grazingCow('cow');
+    const p = {root:a.root,side:WILD,tint:0,ring:null,plain:true};
+    crowd.people.add(p);
+    live.push({root:a.root,update:a.update,hide:()=>{crowd.people.delete(p);}});
+    return [1.35, 16, .21];
+  },
   bellPasture: () => {
     mesh(pasture());
     row(['cow','cowred'], 8, (kind, x) => {
@@ -230,6 +243,12 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     return [1.6, 34, 0.33];
   },
   lantern: () => { mesh(lanternModel()); return [.42, 2.8, .25]; },
+  fire: () => {
+    const g = new Geo(), l = new Geo();
+    brazier(g, l, 0, .1, 0);
+    mesh(g.build()); stand.add(litMesh(l.build(), glowMat()));
+    return [1.13, 5.85, .18];
+  },
   well: () => { const g = new Geo(17), l = new Geo(1); DRAW.well(g, l); mesh(g.build(), 0); mesh(l.build(), 0); return [3, 21, 0.42]; },
   fordAndFen: () => {
     const lamp = new Geo(13), trunk = new Geo(27);
@@ -242,7 +261,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     DRAW.mill(g,l); mesh(g.build()); mesh(l.build()); spinMill(0);
     return [7.1, 38, .22];
   },
-  wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); mesh(l.build(), x); if(f===DRAW.mill) spinMill(x); }); return [6, 88, 0.22]; },
+  wonders: () => { row(Object.values(DRAW), 15, (f, x) => { const g = new Geo(17), l = new Geo(1); f(g, l); mesh(g.build(), x); const light = litMesh(l.build(), glowMat(), f === DRAW.beacon); light.position.x = x; stand.add(light); if(f===DRAW.mill) spinMill(x); }); return [6, 88, 0.22]; },
 };
 function spinMill(x: number) {
   const root = rotor();
@@ -257,7 +276,7 @@ function show(name: string) { for (const q of live) q.hide?.(); live = []; stand
   look = VIEWS[name](); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 /** Moves everything on by `dt` and draws one frame. */
-function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
+function frame(dt: number) { U.uTime.value += dt; for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
 const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Ram) q.strike('blade', q.role === 'catapult' ? CFG.wind.catapult : CFG.wind.ram); else if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
 add(tr('Koronne Wzgórze'), () => location.assign('./?demo'));

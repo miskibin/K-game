@@ -1,5 +1,6 @@
 import { uploadPrefix } from './upload.ts';
-import { landscape, nightfall } from './turf.ts';
+import { fireBatch } from './fire.ts';
+import { nightfall } from './turf.ts';
 import * as THREE from 'three';
 import { FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
@@ -25,7 +26,7 @@ function fireball() {
 function bombGeo() { const g = new Geo(21); g.ball(0.24, '#2b2a35', 0, 0, 0, 2); g.cyl(0.08, 0.09, 0.09, 7, '#4a4a58', 0, 0.24, 0); g.cyl(0.02, 0.02, 0.16, 4, '#cdb387', 0.03, 0.34, 0, [0, 0, -0.3]); g.ball(0.08, '#ffb03a', 0.06, 0.44, 0, 1); return g.build(); }
 export class Effects {
   group = new THREE.Group();
-  private dye = 3; private flames: THREE.InstancedMesh; private flameAt: THREE.Vector3[];
+  private flames: THREE.InstancedMesh;
   private smoke: THREE.InstancedMesh; private chimneys: THREE.Vector3[]; private readonly spare = 40;
   /** Smoking chimneys of what the players have built. */
   hearths: THREE.Vector3[] = [];
@@ -50,9 +51,7 @@ export class Effects {
   constructor(built: Built, glows: Glow[], time: () => number) {
     this.built = built; this.glows = glows; this.time = time;
     const r = rng(11);
-    // Flames: three nested shapes each.
-    this.flameAt = built.flames;
-    this.flames = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 1.15, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.8, 1.8) }), built.flames.length * 3);
+    this.flames = fireBatch(built.flames.length, U.uTime);
     this.flames.frustumCulled = false; this.group.add(this.flames);
     this.chimneys = built.chimneys;
     this.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), duskify(new THREE.MeshLambertMaterial({ color: '#8d86a8', transparent: true, opacity: 0.34, depthWrite: false })), (this.chimneys.length + this.spare) * 6);
@@ -180,11 +179,19 @@ export class Effects {
 
   update(dt: number, zoom: number) {
     this.settle(dt);
-    const t = U.uTime.value, d = this.d, cols = ['#ff6a2a', '#ffab3d', '#ffe9a0'];
-    (this.flames.material as THREE.MeshBasicMaterial).color.setScalar(landscape.value ? 3.7 : 1.8);
-    this.flameAt.forEach((p, i) => { const lit = this.built.torches.has(p) ? litAt(p.x, p.z) : 1, blow = gustAt(p.x, p.z); for (let k = 0; k < 3; k++) { const s = [1, 0.7, 0.4][k] * lit, f = 0.85 + Math.sin(t * (9 + k * 3) + i * 2.1 + k) * 0.16; d.position.set(p.x + Math.sin(t * 7 + i) * 0.04, p.y, p.z + (k ? 0.05 * k : 0)); d.scale.set(s, s * f * 1.15, s); d.rotation.set(Math.sin(t * 5 + i + k) * 0.1, blow ? 0 : t * 0.7 + k, Math.cos(t * 6 + i) * 0.1 - blow * (0.6 + Math.sin(t * 23 + i) * 0.15)); d.updateMatrix(); this.flames.setMatrixAt(i * 3 + k, d.matrix); if (this.dye > 0) this.flames.setColorAt(i * 3 + k, this.c.set(cols[k])); } });
-    this.flames.instanceMatrix.needsUpdate = true;
-    if (this.dye-- > 0 && this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
+    const t = U.uTime.value, d = this.d;
+    let count = 0;
+    for (const p of this.built.flames) {
+      const torch = this.built.torches.has(p), lit = torch ? litAt(p.x, p.z) : 1;
+      if (!lit) continue;
+      d.position.copy(p);
+      d.scale.set(torch ? lit : 1.95, torch ? 1.25 * lit : 1.78, 1);
+      d.rotation.set(0, 0, -.55 * gustAt(p.x, p.z));
+      d.updateMatrix();
+      this.flames.setMatrixAt(count++, d.matrix);
+    }
+    this.flames.count = count;
+    uploadPrefix(this.flames.instanceMatrix, count);
     const fires = this.hearths.length ? [...this.chimneys, ...this.hearths.slice(0, this.spare)] : this.chimneys; this.smoke.count = fires.length * 6;
     fires.forEach((p, i) => { for (let k = 0; k < 6; k++) { const a = (t * 0.13 + k / 6 + i * 0.17) % 1, s = Math.sin(Math.PI * Math.min(1, a * 1.15)) * (0.55 + a * 1.5); d.position.set(p.x + a * a * 2.4 + Math.sin(t * 0.6 + k * 2 + i) * 0.25 * a, p.y + a * 5.2, p.z + Math.cos(k * 3 + i) * 0.3 * a); d.rotation.set(k, t * 0.2 + k, 0); d.scale.setScalar(Math.max(0.001, s)); d.updateMatrix(); this.smoke.setMatrixAt(i * 6 + k, d.matrix); } });
     uploadPrefix(this.smoke.instanceMatrix, this.smoke.count);
