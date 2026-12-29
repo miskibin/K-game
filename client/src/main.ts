@@ -1,6 +1,6 @@
 import { Debug } from './debug.ts';
 import type { Level, Realm, ServerMsg, Side } from '../../shared/types.ts';
-import { HAMLETS, NEAR_WOOD, SITES, dist, useMap, type MapId } from '../../shared/map.ts';
+import { HAMLETS, LANDS, NEAR_WOOD, SITES, dist, useMap, type MapId } from '../../shared/map.ts';
 import { el } from './dom.ts';
 import { Game, soundscape } from './game.ts';
 import { APP } from './home.ts';
@@ -48,7 +48,7 @@ function apply(p: Prefs) {
   if (p.quality !== quality) { quality = p.quality; stage?.setQuality(quality); } if (game) game.edgePan = p.edge;
 }
 let quality: Prefs['quality'] = 'medium';
-const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege); };
+const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege, LANDS.some(land => land.b === 'autumn')); };
 
 let restoring: Save | null = null, nextSave = 60;
 async function save(slot: Save['slot']) {

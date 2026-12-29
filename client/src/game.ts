@@ -308,7 +308,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.fighters = 0; for (const list of [s.units, s.foes, s.mates]) for (const u of list) if (u.mode === 'fight') this.fighters++;
     for (const e of s.events) this.event(e);
     const kf = s.foes.find((f) => f.role === 'king'); if (kf) this.kingSeen = { at: { x: kf.x, z: kf.z }, time: s.time, name: 'w polu widzenia' };
-    this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null);
+    this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null, s.weather);
     if (first) this.hud.update(s, this);
   }
   /**
