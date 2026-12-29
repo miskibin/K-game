@@ -37,7 +37,7 @@ function order(o: any): Order | null {
     case 'stance': return ids(o.ids) && (o.stance === null || o.stance === 'fury' || o.stance === 'hold') ? { t: 'stance', ids: o.ids, stance: o.stance } : null;
     case 'stop': return ids(o.ids) ? { t: 'stop', ids: o.ids } : null;
     case 'buy': return ['peasant', 'thief', 'witch', 'knight', 'templar', 'medic', 'ram', 'catapult', 'archer', 'bomber', 'spear', 'rider'].includes(o.role) ? { t: 'buy', role: o.role } : null;
-    case 'build': return (o.plan === undefined || o.plan === true) && (o.turn === undefined || [1, 2, 3].includes(o.turn)) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, ...STORES, ...YARD_SECTIONS, 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what, ...(o.turn ? { turn: o.turn } : {}) } : null;
+    case 'build': return (o.plan === undefined || o.plan === true) && (o.turn === undefined || [1, 2, 3].includes(o.turn)) && some(o.ids) && num(o.x) && num(o.z) && ['tower', 'trap', 'gate', 'barracks', 'cottage', 'hut', 'farm', 'quarry', 'mill', 'bakery', 'shaft', 'smithy', 'orchard', 'hopyard', 'brewery', 'inn', 'market', ...ARSENAL, ...STORES, ...YARD_SECTIONS, 'well', 'playground'].includes(o.what) ? { t: 'build', ...(o.plan ? {plan:true} : {}), ids: o.ids, x: o.x, z: o.z, what: o.what, ...(o.turn ? { turn: o.turn } : {}) } : null;
     case 'charter': return ['march','forge','grove'].includes(o.kind) ? {t:o.t,kind:o.kind} : null;
     case 'road': case 'unroad': case 'pave': {
       if (![o.x,o.z,o.bx,o.bz].every(v=>num(v))) return null;

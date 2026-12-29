@@ -218,6 +218,15 @@ export class Warlord {
     const accepting=talk.find(o=>o.t==='answer' && o.yes && s.offers?.some(p=>p.id===o.id && p.kind==='joint'));
     const terms=proposal?.terms ?? pending;
     const commands=this.rule(canBuild ? this.logistics(s,talk) : s,canBuild,terms?.kind==='joint' || !!accepting,terms?.kind==='demand' ? terms.hamlet : undefined);
+    // Only send an uncommitted nearby soldier. Never interrupt a battle to loot.
+    if (s.spoils?.length) for (const p of s.spoils) {
+      const u=s.units.find(q=>q.mode==='idle' && !q.guard && !q.high && FIGHT.includes(q.role)
+        && dist(q,p)<Math.min(CFG.reach.archer, p.left*CFG.speed*.65)
+        && !commands.some(o=>'ids' in o && o.ids?.includes(q.id)));
+      if (!u || s.foes.some(f=>dist(f,p)<CFG.reach.archer)) continue;
+      commands.push({t:'move',ids:[u.id],x:p.x,z:p.z});
+      break;
+    }
     return [...talk,...commands];
   }
   /** Sides played by other bots. Only allied marches can be proposed to another bot. */
@@ -1115,6 +1124,11 @@ export class Warlord {
       const work = needs.find(k=>!works.some(w=>w.kind===k) && afford(villageRules.costs[k]));
       if (work) return commit({t:'develop',hamlet:i,work});
     }
+    if (!hungry && !own.some(t=>t.kind==='well') && afford(CFG.siege.cost.well)) {
+      const p = this.replacement('well',this.to(8,-16),s);
+      if (p) return commit({t:'build',ids:[],what:'well',x:p.x,z:p.z});
+    }
+    if (!hungry && s.units.some(u=>u.role==='archer') && expand('bowyer')) return true;
     if (!hungry && s.castle) for (const kind of ['mill','bakery','barracks','smithy'] as const) {
       if (kind==='bakery' && !s.free) continue;
       if (expand(kind)) return true;

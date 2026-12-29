@@ -125,6 +125,25 @@ function showBoat(sailing: boolean): [number,number,number] {
 const VIEWS: Record<string, () => [number, number, number]> = {
   ...Object.fromEntries((['barn','depot','armory','bakery','bowyer','armorer','shieldmaker','engineer','brewery','inn','hut','market','cottage','orchard','hopyard','farm'] as const)
     .map(kind => [kind, () => shop(kind, ['barn','depot','armory','market','cottage'].includes(kind) ? 0 : 1, 0)])),
+  fireWell: () => {
+    const view = shop('well',0,0);
+    const f = new Figure(0);
+    f.role='peasant'; f.masked=false; f.trade='none'; f.mode='walk';
+    f.heading=f.root.rotation.y=Math.PI/2;
+    f.show();
+    let t=0;
+    live.push({root:f.root, hide:()=>f.hide(),update(dt){
+      t=(t+dt)%5;
+      const out=t<2.5, k=out?t:5-t;
+      f.bucket=out;
+      f.moving=k>.35 && k<2.15 ? 4 : 0;
+      f.heading=out?Math.PI/2:-Math.PI/2;
+      f.root.position.set(Math.max(0,Math.min(1,(k-.35)/1.8))*7,0,3.2);
+      f.update(dt);
+    }});
+    return view;
+  },
+  fireBows: () => shop('bowyer',1,0,1),
   academy: () => shop('barracks', 0, 0, 1),
   greatMill: () => shop('mill', 1, 0, 1),
   greatSmithy: () => shop('smithy', 1, 0, 1),

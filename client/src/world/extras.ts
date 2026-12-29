@@ -33,7 +33,7 @@ export class Extra implements Walker {
   do(task: Task | null, face?: number) { this.fig.task = task; if (face !== undefined) this.fig.heading = face; }
   step(dt: number) {
     const f = this.fig, d = gap(this.at, this.to); let v = 0;
-    if (d > 0.08) { v = Math.min(this.speed, this.way.length ? this.speed : d * 4 + 0.6); const m = Math.min(d, v * dt); this.at.x += ((this.to.x - this.at.x) / d) * m; this.at.z += ((this.to.z - this.at.z) / d) * m; f.heading = angle(this.at, this.to); } else if (this.way.length) { this.to = this.way.shift() ?? this.last; if (!this.way.length) this.to = { ...this.last }; v = this.speed; }
+    if (d > 0.08) { f.heading = angle(this.at, this.to); v = Math.min(this.speed, this.way.length ? this.speed : d * 4 + 0.6); const m = Math.min(d, v * dt); this.at.x += ((this.to.x - this.at.x) / d) * m; this.at.z += ((this.to.z - this.at.z) / d) * m; } else if (this.way.length) { this.to = this.way.shift() ?? this.last; if (!this.way.length) this.to = { ...this.last }; v = this.speed; }
     this.size += (this.here - this.size) * Math.min(1, dt * 9); f.moving = v; f.root.visible = this.size > 0.04; this.hop = Math.max(0, this.hop - dt * 2.6);
     f.root.position.set(this.at.x, height(this.at.x, this.at.z) + Math.sin(this.hop * Math.PI) * 0.75, this.at.z); f.update(dt); f.root.scale.multiplyScalar(this.size);
   }

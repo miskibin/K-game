@@ -1,5 +1,10 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Studnia': 'Well', 'Studnie': 'Wells',
+  'Studnia gasi pożary w promieniu 42 m. Po ugaszeniu budynek jest odporny na ogień przez 20 s.': 'The well puts out fires within 42 m. Extinguished buildings resist fire for 20 s.',
+  'Studnia chroni pobliskie budynki przed pożarem.': 'A well protects nearby buildings from fire.',
+  'Płonące strzały. Łucznicy podpalają budynki przy suchej pogodzie.': 'Flaming arrows. Archers set buildings on fire in dry weather.',
+  'Podejdź po łup · {n} s': 'Move here to collect · {n} s',
   'Brak WebGL 2. Włącz akcelerację sprzętową i uruchom przeglądarkę ponownie. Teraz oglądasz zdjęcia z gry.': 'WebGL 2 is unavailable. Enable hardware acceleration and restart your browser. Showing screenshots from the game.',
   'Utracono połączenie z kartą graficzną. Pokazujemy zdjęcia z gry.': 'Graphics context lost. Showing screenshots from the game.',
   'Pokazujemy zdjęcia z gry.': 'Showing screenshots from the game.',

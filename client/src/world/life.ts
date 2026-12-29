@@ -35,6 +35,14 @@ interface Villager { fig: Figure; at: P; stops: { p: P; task: Task | null; face:
  * They take no part in the rules, nobody can order or hurt them.
  */
 export class Life {
+  obstacles(spacing: import('./spacing.ts').Spacing) {
+    for(const h of this.hens) if(h.root.visible) spacing.obstacle(h.root.position,.39);
+    for(const c of this.cats) if(c.root.visible) spacing.obstacle(c.root.position,.54);
+    for(const v of this.folk) if(v.fig.root.visible) {
+      const f=v.fig;
+      spacing.obstacle(f.root.position,.83,Math.sin(f.heading)*f.moving,Math.cos(f.heading)*f.moving,true);
+    }
+  }
   private hens: Hen[] = []; private cats: Cat[] = []; private folk: Villager[] = [];
   constructor(yards: P[][]) {
     if (!OPEN) return;

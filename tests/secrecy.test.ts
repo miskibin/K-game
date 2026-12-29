@@ -375,3 +375,46 @@ test('camp type is public but an unseen expedition and its progress are private'
   assert.ok(s.view(0).camps![0].progress);
   assert.deepEqual(s.view(1).camps![0],{x:p.x,z:p.z,kind:p.kind});
 });
+
+test('loot and a bucket run reveal no remote building, casualty or inventory',()=>{
+  class Raid extends Siege {
+    strikeAtHome() {
+      const p=CASTLES[1];
+      const by=this.add(0,'archer',CASTLES[0]);
+      const shop=this.add(0,'bowyer',CASTLES[0]);
+      shop.level=shop.built=1;
+      const q=this.add(1,'peasant',{x:p.x,z:p.z+24});
+      q.load='iron'; q.amount=5;
+      const house=this.add(1,'hut',{x:p.x+10,z:p.z+24});
+      const well=this.add(1,'well',{x:p.x-16,z:p.z+24});
+      well.built=house.built=1; house.hp=maxHp(house)*.5;
+      this.step();
+      this.hits.push({by,from:by,to:q,kind:'arrow',dmg:100},{by,from:by,to:house,kind:'arrow',dmg:1});
+      this.resolve();
+    }
+  }
+  const s=new Raid(5,['king'],['even','even','even'],[0,1,2],'crown');
+  s.strikeAtHome();
+  const shot=s.view(1).events.find(e=>e.e==='hit' && e.flaming);
+  assert.ok(shot?.e==='hit' && shot.fx===shot.x && shot.fz===shot.z);
+  assert.ok(!s.view(2).events.some(e=>e.e==='hit' && e.flaming));
+  for(let i=0;i<6;i++)s.step();
+  assert.ok(s.view(1).spoils?.length);
+  assert.ok(s.view(1).buckets?.length);
+  assert.equal(s.view(2).spoils,undefined);
+  assert.equal(s.view(2).buckets,undefined);
+  assert.equal(s.view(2).events.some(e=>e.e==='hit' && e.flaming),false);
+});
+
+test('only an observer of a loaded cart sees the horse, never the quantity',()=>{
+  const s=new Siege(7,['king','peasant'],['even','even','even'],[0,1,2],'crown');
+  const cart=s.units.find(u=>u.side===1 && u.role==='peasant')!;
+  s.add(0,'archer',{x:cart.x+8,z:cart.z});
+  s.step(); s.step();
+  Object.assign(cart,{load:'iron',amount:7});
+  const visible=s.view(0).foes.find(f=>f.wagon);
+  assert.ok(visible && visible.role==='peasant' && !('amount' in visible));
+  assert.ok(!s.view(2).foes.some(f=>f.wagon));
+  cart.load=null;
+  assert.ok(!s.view(0).foes.some(f=>f.wagon));
+});

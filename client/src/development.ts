@@ -21,6 +21,7 @@ const benefits = {
   post: tr('Obrońcy przy fladze tracą o {n}% mniej zdrowia', {n:Math.round((1-V.shelter)*100)}),
 };
 export const upgrades: Record<string,string> = {
+  bowyer: tr('Płonące strzały. Łucznicy podpalają budynki przy suchej pogodzie.'),
   mill: tr('Drugie żarna. +{n} mąki z porcji zboża', {n:S.extraFlour}),
   cottage: tr('Dodatkowe piętro. +{n} miejsc', {n:S.extraBeds}),
   bakery: tr('Drugi piec i dodatkowy piekarz'),
