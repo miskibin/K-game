@@ -1,3 +1,4 @@
+import { uploadPrefix } from './upload.ts';
 import { buildingMaterial } from './fractures.ts';
 import * as THREE from 'three';
 import type { Side } from '../../../shared/types.ts';
@@ -19,6 +20,23 @@ interface Part { m: THREE.InstancedMesh; ghost: THREE.InstancedMesh | null; n: n
 interface Batch { shapes: (THREE.BufferGeometry | undefined)[]; parts: Part[] }
 /** Simpler shapes are worked out when they are first needed, or a few at a time in quiet moments: a new kind of house must not stop the picture. */
 const grade = (b: Batch, k: number) => (b.shapes[k] ??= k === 1 ? coarse(b.shapes[0]!, FINE) : k === 2 ? coarse(b.shapes[0]!, ROUGH) : coarse(b.shapes[0]!, k === 3 ? ROUGH : STUB, true));
+
+/** Local poses are affine. Keep the same product order as Matrix4, skipping
+ * the constant bottom row and the fourth term of the three basis vectors. */
+function place(world: THREE.Matrix4, parent: THREE.Matrix4, local: THREE.Matrix4) {
+  const a = parent.elements, b = local.elements, m = world.elements;
+  for (let i = 0; i < 12; i += 4) {
+    const x = b[i], y = b[i + 1], z = b[i + 2];
+    m[i] = a[0]*x + a[4]*y + a[8]*z;
+    m[i + 1] = a[1]*x + a[5]*y + a[9]*z;
+    m[i + 2] = a[2]*x + a[6]*y + a[10]*z;
+  }
+  const x = b[12], y = b[13], z = b[14];
+  m[12] = a[0]*x + a[4]*y + a[8]*z + a[12];
+  m[13] = a[1]*x + a[5]*y + a[9]*z + a[13];
+  m[14] = a[2]*x + a[6]*y + a[10]*z + a[14];
+  m[3] = m[7] = m[11] = 0; m[15] = 1;
+}
 
 /** Takes a mesh and the lists it reads off the graphics card. Its own `dispose` expects lists that belong to nobody else. */
 const drop = (m: THREE.InstancedMesh) => m.dispatchEvent({ type: 'dispose' });
@@ -74,13 +92,13 @@ class Crowd {
    * The places and tints of all parts lie in two long lists, one stretch for each part, and each list goes to the graphics card in one piece.
    * Lists of their own meant two hundred small parcels in every frame, in a quiet town as well as in a battle.
    */
-  private places!: THREE.InstancedInterleavedBuffer; private tones!: THREE.InstancedInterleavedBuffer; private used = 0; private toned = true;
+  private places!: THREE.InstancedInterleavedBuffer; private tones!: THREE.InstancedInterleavedBuffer; private used = 0; private toned = true; private gaps = 0;
   /** Shapes whose simpler grades are still to be worked out. */ private idle: Batch[] = [];
   constructor() { this.room(ROOM); }
   private room(n: number) {
     // The first mesh to go takes the old lists off the card; it comes back by itself.
     if (this.parts.length) drop(this.parts[0].m); const list = (size: number) => { const b = new THREE.InstancedInterleavedBuffer(new Float32Array(n * size), size); b.setUsage(THREE.DynamicDrawUsage); return b; };
-    this.places = list(16); this.tones = list(3); this.toned = true;
+    this.gaps = 0; this.places = list(16); this.tones = list(3); this.toned = true;
   }
   private attach(q: Part) {
     const at = new THREE.InterleavedBufferAttribute(this.places, 16, q.at * 16) as unknown as THREE.InstancedBufferAttribute;
@@ -99,7 +117,21 @@ class Crowd {
   private grow(q: Part) {
     const n = q.room * 2, at = this.seat(n), p = this.places.array, t = this.tones.array, tints = new Float32Array(n).fill(-1);
     p.copyWithin(at * 16, q.at * 16, (q.at + q.room) * 16); t.copyWithin(at * 3, q.at * 3, (q.at + q.room) * 3); tints.set(q.tints);
+    this.gaps += q.room;
     q.at = at; q.room = n; q.tints = tints; this.attach(q);
+  }
+  /** Growth leaves old slots in the shared GPU upload. Reclaim them before
+   * rebuilding a frame, when no live transforms have to be moved. */
+  private compact() {
+    this.used = this.gaps = 0;
+    for (const q of this.parts) {
+      if (q.at !== this.used) {
+        q.at = this.used;
+        this.attach(q);
+        q.tints.fill(-1);
+      }
+      this.used += q.room;
+    }
   }
   private tiny = false; private side: Side = WILD; private plain = false; private slot = 0; private tint = 0;
   /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
@@ -120,7 +152,7 @@ class Crowd {
     if (!o.visible || (this.tiny && o.userData.small)) return;
     if (poseChanged) {
       o.matrix.compose(o.position, o.quaternion, o.scale);
-      if (up) o.matrixWorld.multiplyMatrices(up, o.matrix); else o.matrixWorld.copy(o.matrix);
+      if (up) place(o.matrixWorld, up, o.matrix); else o.matrixWorld.copy(o.matrix);
     }
     const g = o.userData.geo as THREE.BufferGeometry | undefined;
     if (g) {
@@ -140,6 +172,7 @@ class Crowd {
   private frustum = new THREE.Frustum(); private ball = new THREE.Sphere();
   /** People far outside the picture cost nothing; the margin leaves room for their shadows. `dots` is how many pixels a metre takes. */
   draw(cam: THREE.Camera, d = 0, dots = 99) {
+    if (this.gaps > this.used / 5) this.compact();
     const packed = d > NEAR && this.seen > (this.packed ? MANY - 10 : MANY); if (packed !== this.packed) { this.packed = packed; for (const q of this.parts) if (q.ghost) q.ghost.geometry = grade(q.batch, packed ? 4 : 3); } this.seen = 0;
     const tiny = (this.tiny = d > 210), level = fit(dots, this.level, packed ? 1.5 : 1); if (level !== this.level) { this.level = level; for (const q of this.parts) q.m.geometry = grade(q.batch, level); }
     const b = this.idle[0]; if (b) { const all = b.parts.some((q) => q?.ghost) ? GRADES : 3; let k = 1; while (k < all && b.shapes[k]) k++; if (k < all) grade(b, k); else this.idle.shift(); }
@@ -159,16 +192,16 @@ class Crowd {
       if (p.poseDirty !== undefined) p.poseDirty = tiny;
       if (p.ring?.on && rings < 600) { const e = p.root.position; this.m.makeScale(p.ring.size, 1, p.ring.size).setPosition(e.x, e.y + 0.14, e.z); this.rings.setMatrixAt(rings, this.m); this.rings.setColorAt(rings, p.ring.color); rings++; }
     }
-    for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } }
-    this.places.clearUpdateRanges(); this.places.addUpdateRange(0, this.used * 16); this.places.needsUpdate = true;
+    let end = 0;
+    for (const q of this.parts) {
+      if (q.n) end = Math.max(end, q.at + q.n);
+      q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } }
+    if (end) { this.places.clearUpdateRanges(); this.places.addUpdateRange(0, end * 16); this.places.needsUpdate = true; }
     if (this.toned) { this.tones.clearUpdateRanges(); this.tones.addUpdateRange(0, this.used * 3); this.tones.needsUpdate = true; this.toned = false; }
     this.rings.count = rings;
     // The selection is rebuilt from slot zero. Upload just the visible prefix.
-    if (rings) {
-      const matrix = this.rings.instanceMatrix, color = this.rings.instanceColor!;
-      matrix.clearUpdateRanges(); matrix.addUpdateRange(0, rings * matrix.itemSize); matrix.needsUpdate = true;
-      color.clearUpdateRanges(); color.addUpdateRange(0, rings * color.itemSize); color.needsUpdate = true;
-    }
+    uploadPrefix(this.rings.instanceMatrix, rings);
+    if (rings) uploadPrefix(this.rings.instanceColor!, rings);
   }
 }
 export const crowd = new Crowd();

@@ -77,7 +77,7 @@ export class Stage {
   private city?: ReturnType<typeof sunkenCity>;
   private fill: THREE.DirectionalLight;
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private skyMat!: THREE.ShaderMaterial; private post!: Post; private day = 0;
-  private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
+  private fading = false; private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
   private flags: { cloth: THREE.Mesh; base: THREE.Mesh; mats: THREE.MeshLambertMaterial; y: number; phase: number }[] = [];
   private quality: Quality = 'medium'; woods!: Woods; private cloth!: THREE.MeshLambertMaterial[];
   sky2 = new Sky(); weather: Weather = 'sun'; private thick = 0; private haze = new THREE.Color('#dfe3e0');
@@ -196,10 +196,27 @@ export class Stage {
   setVision(src: { x: number; z: number; r: number }[] | null) {
     U.uFull.value = src ? 0 : 1;
     if (!src) return;
-    this.visGoal.fill(0); const soft = OPEN ? 9 : 3.2, sx = W / VW, sz = H / VH;
+    this.fading = true; this.visGoal.fill(0); const soft = OPEN ? 9 : 3.2, sx = W / VW, sz = H / VH;
+    // A fully contained circle cannot increase the maximum visibility,
+    // including the soft edge. A castle usually covers most of the town.
+    let largest = src[0];
+    for (const s of src) if (s.r > largest.r) largest = s;
     for (const s of src) {
+      const gap = largest.r - s.r;
+      if (gap > 0 && (largest.x - s.x) ** 2 + (largest.z - s.z) ** 2 < gap * gap) continue;
       const i0 = Math.max(0, Math.floor((s.x - s.r + W / 2) / sx)), i1 = Math.min(VW - 1, Math.ceil((s.x + s.r + W / 2) / sx)), j0 = Math.max(0, Math.floor((s.z - s.r + H / 2) / sz)), j1 = Math.min(VH - 1, Math.ceil((s.z + s.r + H / 2) / sz));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * VW + i; if (this.visGoal[k] >= 1) continue; const x = (i + 0.5) * sx - W / 2 - s.x, z = (j + 0.5) * sz - H / 2 - s.z, v = (s.r - Math.sqrt(x * x + z * z)) / soft; if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v); }
+      for (let j = j0; j <= j1; j++) {
+        const z = (j + 0.5) * sz - H / 2 - s.z, zz = z * z;
+        if (zz >= s.r * s.r) continue;
+        for (let i = i0; i <= i1; i++) {
+          const k = j * VW + i;
+          if (this.visGoal[k] >= 1) continue;
+          const x = (i + 0.5) * sx - W / 2 - s.x, d2 = x * x + zz;
+          if (d2 >= s.r * s.r) continue;
+          const v = (s.r - Math.sqrt(d2)) / soft;
+          if (v > this.visGoal[k]) this.visGoal[k] = Math.min(1, v);
+        }
+      }
     }
   }
 
@@ -295,9 +312,20 @@ export class Stage {
     const f = this.scene.fog as THREE.Fog; f.near = c.d + 80; f.far = c.d + 400;
     const ahead = this.steer(0, -4); this.placeSun(x + ahead.x, z + ahead.z, c.d); this.sun.target.updateMatrixWorld();
 
-    const data = this.visTex.image.data as Uint8Array, q = Math.min(1, dt * 4); let changed = false;
-    for (let i = 0; i < data.length; i++) { const to = this.visGoal[i], was = this.vis[i]; if (was === to) continue; const v = Math.abs(to - was) < 0.002 ? to : was + (to - was) * q; this.vis[i] = v; const b = (v * 255) | 0; if (b !== data[i]) { data[i] = b; changed = true; } }
-    if (changed) this.visTex.needsUpdate = true;
+    if (this.fading) {
+      const data = this.visTex.image.data as Uint8Array, q = Math.min(1, dt * 4);
+      let changed = false; this.fading = false;
+      for (let i = 0; i < data.length; i++) {
+        const to = this.visGoal[i], was = this.vis[i];
+        if (was === to) continue;
+        const v = Math.abs(to - was) < 0.002 ? to : was + (to - was) * q;
+        this.vis[i] = v;
+        if (this.vis[i] !== to) this.fading = true;
+        const b = (v * 255) | 0;
+        if (b !== data[i]) { data[i] = b; changed = true; }
+      }
+      if (changed) this.visTex.needsUpdate = true;
+    }
     this.flags.forEach((fl, i) => {
       const y = fl.cloth.userData.y ?? fl.y; fl.cloth.position.y += (y - fl.cloth.position.y) * Math.min(1, dt * 7);
       // A gust stretches the cloth and makes it flutter fast instead of rolling.

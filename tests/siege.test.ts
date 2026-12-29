@@ -422,3 +422,22 @@ test('a raid interrupts a baker without losing the batch, then production resume
   run(s,40);
   assert.equal(s.stock[0].bread,Math.floor(S.jobs.bakery.load*S.toil));
 });
+
+test('snapshot counts town residents and recruits separately from village workers and visitors', () => {
+  const s = world(['king', 'knight']);
+  const before = s.view(0);
+  const local = s.add(0, 'peasant', HOMES[0]); local.folk = TOWN;
+  const visitor = s.add(1, 'peasant', HOMES[0]); visitor.folk = TOWN;
+  const villager = s.add(0, 'peasant', HAMLETS[0]); villager.folk = 0;
+  s.queue[0].push({ role: 'archer', left: 3 });
+  const now = s.view(0);
+  assert.equal(now.people, before.people + 2);
+  assert.equal(now.people, s.people(0));
+  assert.equal(now.free, before.free + 1);
+  assert.equal(now.folk.length, before.folk.length + 2);
+  assert.ok(!now.folk.some(u => u.id === visitor.id));
+  local.target = visitor;
+  assert.equal(s.view(0).free, before.free);
+  local.alive = false;
+  assert.equal(s.view(0).people, s.people(0));
+});

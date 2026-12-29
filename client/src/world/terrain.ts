@@ -199,7 +199,10 @@ export function buildTerrain(): THREE.Object3D {
   }
   const col = (h: string) => new THREE.Color(h), rock = ['#a08c86', '#8d7b7c', '#786a72', '#b39d90'].map(col), soil = ['#a07a58', '#8c6a4e', '#785a46', '#b38c66'].map(col);
   // Chunks, so that whatever is off screen costs little. Each is one more thing to ask about and to draw, so they are not small.
-  const chunk = 68, chunks = new Map<string, { p: number[]; c: number[]; k: number[]; n: number[]; s: number[] }>(), out = new THREE.Color();
+  const chunk = 68, chunks = new Map<string, {
+    p: number[]; c: number[]; k: number[]; n: number[]; s: number[];
+    slots: Map<number, number>; indices: number[];
+  }>(), out = new THREE.Color();
   let hasSnow = false;
   const tints = new Map(Object.entries(LAND).map(([n, l]) => [n, new THREE.Color(l.cliff)])), tint = (x: number, z: number) => {
     const biome = biomeAt({ x, z });
@@ -228,12 +231,29 @@ export function buildTerrain(): THREE.Object3D {
     const v = noise(x * 0.05 + 40, z * 0.05) * 3, i = Math.min(2, Math.floor(v)); out.copy(rock[i]).lerp(rock[i + 1], v - i); blend.copy(soil[i]).lerp(soil[i + 1], v - i); out.lerp(blend, river).multiply(tint(x, z)); own.set([k, out.r, out.g, out.b], at); return at;
   };
   const face = (a: number, b: number, c: number) => {
-    if (OPEN) { const key = `${Math.floor(((px[a] + px[b] + px[c]) / 3 + 500) / chunk)},${Math.floor(((pz[a] + pz[b] + pz[c]) / 3 + 500) / chunk)}`; let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [], s: [] })); for (const n of [a, b, c]) { const at = stone(n); q.p.push(px[n], py[n], pz[n]); q.c.push(own[at + 1], own[at + 2], own[at + 3]); q.k.push(own[at]); q.s.push(shade[n]); q.n.push(...slopeAt(n)); } return; }
-    const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3, slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
+    const x = (px[a] + px[b] + px[c]) / 3, z = (pz[a] + pz[b] + pz[c]) / 3;
+    const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
+    let q = chunks.get(key);
+    if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [], s: [], slots: new Map(), indices: [] }));
+    // Stronghold terrain already has one colour and normal per grid point.
+    // Share corners inside a chunk, retaining face order and boundary copies.
+    if (OPEN) {
+      for (const n of [a, b, c]) {
+        let slot = q.slots.get(n);
+        if (slot === undefined) {
+          slot = q.k.length;
+          q.slots.set(n, slot);
+          const at = stone(n);
+          q.p.push(px[n], py[n], pz[n]); q.c.push(own[at + 1], own[at + 2], own[at + 3]);
+          q.k.push(own[at]); q.s.push(shade[n]); q.n.push(...slopeAt(n));
+        }
+        q.indices.push(slot);
+      }
+      return;
+    }
+    const slope = Math.max(py[a], py[b], py[c]) - Math.min(py[a], py[b], py[c]), d = bank({ x, z });
     const river = d < 1.5 && d > -4, k = slope > (river ? 0.42 : Math.abs(x) < W / 2 - 4 && Math.abs(z) < H / 2 - 4 ? 9 : 1.25) || d < -0.3 || crag({ x, z }) ? 1 : 0;
     out.copy((river && Math.abs(x) < W / 2 ? soil : rock)[Math.floor(r() * 4)]).multiply(tint(x, z)).multiplyScalar(0.94 + r() * 0.12);
-    const key = `${Math.floor((x + 500) / chunk)},${Math.floor((z + 500) / chunk)}`;
-    let q = chunks.get(key); if (!q) chunks.set(key, (q = { p: [], c: [], k: [], n: [], s: [] }));
     for (const n of [a, b, c]) { q.p.push(px[n], py[n], pz[n]); q.c.push(out.r, out.g, out.b); q.k.push(k); }
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -244,6 +264,7 @@ export function buildTerrain(): THREE.Object3D {
   for (const q of chunks.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); if (OPEN) {
+      g.setIndex(q.indices);
       // How much rock there is, the shade of hollows and the height of a mountain, in the four bytes of one float.
       const packed = new Uint8Array(q.k.length * 4); q.k.forEach((k, i) => { packed[i * 4] = Math.round(k * 255); packed[i * 4 + 1] = q.s[i]; packed[i * 4 + 2] = Math.min(255, alp({ x: q.p[i * 3], z: q.p[i * 3 + 2] }) * 6); });
       g.setAttribute('aRock', new THREE.BufferAttribute(packed, 4, true)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3));
@@ -255,20 +276,40 @@ export function buildTerrain(): THREE.Object3D {
 }
 
 function water() {
-  const g0 = new THREE.PlaneGeometry(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, (GROUND.n + GROUND.s) / 2).rotateX(-Math.PI / 2).toNonIndexed(), p = g0.attributes.position;
+  const g0 = new THREE.PlaneGeometry(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, (GROUND.n + GROUND.s) / 2).rotateX(-Math.PI / 2);
+  const p = g0.attributes.position, faces = g0.index!.array;
   // Keep only triangles near the river.
-  const chunks = new Map<string, { pos: number[]; bk: number[]; sea: number[] }>();
+  const chunks = new Map<string, { pos: number[]; bk: number[]; sea: number[]; slots: Map<number, number>; indices: number[] }>();
   const chunk = (x: number, z: number, size: number) => {
     const key = `${size},${Math.floor(x / size)},${Math.floor(z / size)}`;
     let q = chunks.get(key);
-    if (!q) chunks.set(key, (q = { pos: [], bk: [], sea: [] }));
+    if (!q) chunks.set(key, (q = { pos: [], bk: [], sea: [], slots: new Map(), indices: [] }));
     return q;
   };
-  for (let i = 0; i < p.count; i += 3) {
-    const t = [0, 1, 2].map((k) => ({ x: p.getX(i + k), z: p.getZ(i + k) + (GROUND.s - GROUND.n) / 2 })), e = t.map((q) => shore(q.x, q.z)), d = t.map((q, k) => Math.min(bank(q), e[k]));
-    if (Math.min(...d) > 2.6) continue;
-    const { pos, bk, sea } = chunk(t[0].x, t[0].z, 110);
-    t.forEach((q, k) => { pos.push(q.x, 0, q.z); bk.push(d[k]); sea.push(smooth(9, -3, e[k])); });
+  // The shore and bank are shared by all triangles incident on a corner.
+  // Keep the original precision until the triangle has passed the bank test.
+  const bankAt = new Float64Array(p.count), seaAt = new Float64Array(p.count);
+  const dz = (GROUND.s - GROUND.n) / 2;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i) + dz, e = shore(x, z);
+    bankAt[i] = Math.min(bank({ x, z }), e);
+    seaAt[i] = smooth(9, -3, e);
+  }
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i];
+    if (Math.min(bankAt[a], bankAt[faces[i + 1]], bankAt[faces[i + 2]]) > 2.6) continue;
+    const q = chunk(p.getX(a), p.getZ(a) + dz, 110);
+    for (let j = i; j < i + 3; j++) {
+      const n = faces[j];
+      let slot = q.slots.get(n);
+      if (slot === undefined) {
+        slot = q.bk.length;
+        q.slots.set(n, slot);
+        q.pos.push(p.getX(n), 0, p.getZ(n) + dz);
+        q.bk.push(bankAt[n]); q.sea.push(seaAt[n]);
+      }
+      q.indices.push(slot);
+    }
   }
   // The open sea in large squares, as far as the eye reaches.
   { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
@@ -368,8 +409,9 @@ function water() {
   });
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
-  for (const { pos, bk, sea } of chunks.values()) {
+  for (const { pos, bk, sea, indices } of chunks.values()) {
     const g = new THREE.BufferGeometry();
+    if (indices.length) g.setIndex(indices);
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aBank', new THREE.Float32BufferAttribute(bk, 1));
     g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 1));
