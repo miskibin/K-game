@@ -255,7 +255,7 @@ export const CFG = {
       } as Record<Fate, [{ cost: Bag; gain: Bag }, { cost: Bag; gain: Bag }]>,
     },
     /** The keep: so many archers, their damage and range. The king of a stronghold is this many times tougher. */
-    archers: 4, arrow: 13, range: 34, kingTough: 3.2, kingToughCrowd: 1.6,
+    archers: 4, arrow: 10, range: 34, kingTough: 3.4, kingToughCrowd: 1.6,
     /** Soldiers and medics of a stronghold have this many times the health they have in the valley, or a fight in the field is over before anybody can react. */
     soldierTough: 1.25,
     /**
