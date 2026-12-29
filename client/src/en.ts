@@ -573,6 +573,8 @@ export const EN: Record<string, string> = {
   'Wklej link': 'Paste the link',
   'Zaproszenie od znajomego': 'Invitation from a friend',
   'Dołącz': 'Join',
+  ' · C: filmowa': ' · C: cinematic',
+  ' · C: filmowa ✓': ' · C: cinematic ✓',
   'WASD: lot · Q E: niżej, wyżej · mysz: rozglądanie · kółko: prędkość · Shift: szybciej · R: cała mapa lub mgła · P: pauza · O: ukryj podpowiedź · ` lub Esc: wyjście': 'WASD: fly · Q E: down, up · drag the mouse: look around · wheel: speed · Shift: faster · R: whole map or fog · P: pause · O: hide this hint · ` or Esc: leave',
   'Tryb fotograficzny działa tylko w grze z samymi botami': 'Photo mode works only in a match against bots alone', 'tryb fotograficzny, tylko z botami': 'photo mode, only with bots',
   'Sami sojusznicy: nikt tu nie wygra': 'Allies only: nobody can win here', 'Buduj w spokoju, wrogów tu nie ma': 'Build in peace, there are no enemies here',
