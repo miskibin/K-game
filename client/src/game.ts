@@ -482,7 +482,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         if (mine || was === this.side) {
           const line = mine ? 'news-village' : 'news-lostvillage';
           if (this.siege) {
-            if (!this.rival?.village(was, e.side, this.sfx.voices.has(line))) this.advise(line, 8);
+            if (!this.rival?.village(was, e.side, this.sfx.voices.has(line))) this.advise(line, mine ? 30 : 8); // several villages in a row are one piece of news
           } else if (mine) this.comment('news-village', 0.6);
           else this.advise('news-lostvillage', 8);
         }

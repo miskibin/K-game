@@ -137,3 +137,7 @@ test('every word of the own ruler about dachshunds is recorded, and nothing reco
   const { RULERS } = await import('../client/src/text.ts');
   for (const [who, cues] of Object.entries(RULERS)) for (const [cue, all] of Object.entries(cues) as [string, string[]][]) { all.forEach((_, i) => assert.ok(recorded(`voice/${who}-${cue}-${i + 1}`), `${who}-${cue}-${i + 1}`)); assert.ok(!recorded(`voice/${who}-${cue}-${all.length + 1}`)); }
 });
+
+test('villages are attacked and change hands all the time, so the advisor has many words for it', () => {
+  for (const [line, n] of [['village', 12], ['lostvillage', 8], ['raid', 9]] as const) for (let i = 1; i <= n; i++) assert.ok(recorded(`voice/news-${line}-${i}`), `${line}-${i}`);
+});
