@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
 const { join, normalize, sep } = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { holdCursor } = require('./cursor.cjs');
 
 /*
  * The installed game: the same page as on the server, read from the disk. Solo play needs no network. A table with friends is kept by the
@@ -21,6 +22,7 @@ function open() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(HOME)) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || (k.key === 'Enter' && k.alt))) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   win.webContents.session.setPermissionRequestHandler((_, what, answer) => answer(what === 'clipboard-sanitized-write' || what === 'fullscreen' || what === 'pointerLock'));
+  holdCursor(win);
   void win.loadURL(HOME);
 }
 
