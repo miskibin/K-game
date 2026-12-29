@@ -20,8 +20,14 @@ const FOCUS = /* glsl */ `uniform float uFocus, uBlur; float blurOf(float z) {
     if (uSiege) {
       // Keep the near wall and the far side of the courtyard on the same
       // focal plane. Ease into the lens blur only beyond the subject.
-      float start = uFocus + max(38., .42 * uFocus);
-      return smoothstep(start, start + max(100., .85 * uFocus), z) * uBlur;
+      // Short focus at eye level isolates a character. Pull back continuously
+      // to the wider band used for buildings as the camera rises.
+      float wide = smoothstep(15., 42., uFocus);
+      float start = mix(7., uFocus + max(36., .36 * uFocus), wide);
+      // A distant ridge still carries detail. Keep the largest disc for the horizon.
+      float span = max(120., uFocus);
+      return mix(smoothstep(7., 23., z), .46 * smoothstep(start, start + span, z)
+            + .54 * smoothstep(start + .55 * span, start + 2.4 * span, z), wide) * uBlur;
     }
     return sign(d) * smoothstep(0.45, 1.15, abs(d)) * uBlur;
   }`;
@@ -191,6 +197,9 @@ export class Post {
           float distancePast = max(0., z - uFar);
           float mist = uThick * (.12 + .4 * low) * smoothstep(uFar * .7, uFar * 1.5, z) + uThick * low * .1;
           float air = .16 * smoothstep(8., 135., distancePast) + .56 * smoothstep(58., 535., distancePast);
+          #ifdef ULTRA
+            if (uLandscape) air *= mix(.64, 1., smoothstep(150., 480., distancePast));
+          #endif
           haze = z >= uClip.y * .9999 ? uThick * .52 : air * mix(.46, 1., clamp(raw.a,0.,1.)) + mist;
           haze = clamp(haze, 0., .9);
         }
@@ -199,6 +208,16 @@ export class Post {
           vec3 warm = mix(vec3(1.0, 0.86, 0.67), vec3(0.98, 0.66, 0.52), uDusk);
           warm = mix(warm, vec3(.035,.078,.16), moon);
           if (z < uClip.y * 0.97) c = mix(c, warm * 0.65, s.b * 0.20);
+          if (uLandscape) {
+            // Forward scatter follows the sun in world space. Keep the nearby
+            // streets clear and let the light build across open water.
+            vec3 ray = normalize(q - uCam[3].xyz);
+            float facing = max(0., dot(ray, uSunDir));
+            float distanceFade = smoothstep(uFar + 35., uFar + 420., z);
+            float beam = pow(facing, 4.) * distanceFade * (1. - uGloom) * (1. - moon);
+            float glint = wet * smoothstep(.08, .24, raw.r);
+            c += vec3(1., .60, .24) * beam * (.55 + .72 * facing * facing + .93 * glint);
+          }
         #endif
         // Moving units and animated water need more current-frame weight.
         gl_FragColor = vec4(c, max(clamp(raw.a - 1.0, 0.0, 1.0), 0.4 * (1.0 - clamp(raw.a, 0.0, 1.0))));
@@ -256,13 +275,15 @@ export class Post {
       void main() {
         vec4 me = texture2D(tSoft, vUv); float off = abs(me.a);
         if (off < 0.02) { gl_FragColor = vec4(me.rgb, 0.0); return; }
-        float size = clamp((uLandscape ? .0039 : .0028) / uHalf.y, .75, 4.0) * off;
+        float size = clamp((uLandscape ? .00335 : .0028) / uHalf.y, .75, 4.0) * off;
         vec3 sum = me.rgb; float w = 1.0;
         for (int i = 0; i < TAPS; i++) {
           float r = sqrt((float(i) + 0.5) / float(TAPS)) * size, a = float(i) * 2.399963;
           vec4 s = texture2D(tSoft, vUv + vec2(cos(a), sin(a)) * r * uHalf);
           // Sharp surfaces and the opposite side of the focus plane cannot bleed into a blurred surface.
           float k = smoothstep(0.02, 0.24, s.a * sign(me.a)) * (1.0 - smoothstep(0.15, 0.5, abs(s.a - me.a)));
+          // Feather the disc to avoid a hard rim on fine branches and bright windows.
+          if (uLandscape) k *= 1. - .78 * (float(i) + .5) / float(TAPS);
           sum += s.rgb * k; w += k;
         }
         gl_FragColor = vec4(sum / w, smoothstep(0.03, 0.65, off));
@@ -278,12 +299,13 @@ export class Post {
           c = mix(c, 0.5 * (texture2D(tColor, vUv - dir * 0.1667).rgb + texture2D(tColor, vUv + dir * 0.1667).rgb), 0.5);
         }
         #ifdef ULTRA
-          // Resolve bright night edges before lens blur. Average in perceptual
-          // space so one HDR window cannot flood the darker side of a roof.
-          if (uNight > 0.0) {
-            float edge = smoothstep(.06,.30,hi-lo) * smoothstep(.14,.36,hi);
+          // Use the four existing taps in perceptual space. Feather high contrast
+          // edges without bright windows bleeding into a darker roof.
+          if (uLandscape || uNight > 0.) {
+            float edge = smoothstep(.04,.26,hi-lo) * smoothstep(.12,.33,hi);
             vec3 soft = .25 * (sqrt(nw) + sqrt(ne) + sqrt(sw) + sqrt(se));
-            vec3 aa = mix(sqrt(c), soft, .32 * uNight * edge);
+            float weight = uLandscape ? mix(.095 + .27 * edge, .32 * edge, uNight) : .32 * uNight * edge;
+            vec3 aa = mix(sqrt(c), soft, weight);
             c = aa * aa;
           }
         #endif
@@ -292,15 +314,6 @@ export class Post {
           if (uBlur > 0.01) {
             float mask = smoothstep(0.03, 0.65, abs(blurOf(eye(vUv))));
             if (mask > 0.0) { vec4 soft = texture2D(tSoft, vUv); c = mix(c, soft.rgb, min(mask, soft.a) * (uSiege ? .94 : .75)); }
-          }
-        #endif
-        #ifdef ULTRA
-          if (uLandscape) {
-            // Recover mid-frequency detail from the AA neighbourhood, without
-            // ringing across silhouettes, clipped highlights or out-of-focus scenery.
-            float detail = m - .25*(a+b+d+e);
-            float strength = (1.0-smoothstep(.15,.43,hi-lo)) * (1.0-abs(blurOf(eye(vUv))));
-            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .38 * max(0.0,strength) * (1.0-uNight);
           }
         #endif
         // Filmic curve with a firm toe.
@@ -336,6 +349,7 @@ export class Post {
             vec3 print = mix(vec3(value), c, .98 + .02*blue - .075*amber);
             print *= mix(vec3(1.034,1.008,.972), vec3(.94,.96,.96), blue);
             print += vec3(.022,.016,.028) * (1.0-smoothstep(.035,.36,value));
+            print = mix(vec3(dot(print, L)), print, 1. - .10 * sun);
             c = mix(c, print, .36 + .64*sun);
           }
         #endif

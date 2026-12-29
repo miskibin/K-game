@@ -55,6 +55,8 @@ const widest = () => (OPEN ? 380 : 210);
 export interface Tune { day: number | null; weather: Weather | null; sun: number; sky: number; turn: number; height: number; shadow: number; clouds: number; haze: number; blur: number; light: number; colour: number }
 export const DEFAULTS: Readonly<Tune> = { day: null, weather: null, sun: 1, sky: 1, turn: 299, height: 40, shadow: 0.8, clouds: 1, haze: 1, blur: 1, light: 1, colour: 1 };
 /** Where the light comes from. */
+const COOL_FILL = new THREE.Color('#a9c4ff'), WARM_FILL = new THREE.Color('#ffdec2'), SKY_BOUNCE = new THREE.Color('#ffecd4');
+const BOUNCE_FROM = new THREE.Vector3(-80, 55, 120);
 const SUN = new THREE.Vector3(-165, 160, 93), UP = new THREE.Vector3(0, 1, 0);
 /** Renderer, light, camera and everything in the valley that is not a player. */
 /** The background asks and never tells: whether something is built at a place, where the cursor is, whether an own knight is idle, and to play a small sound. */
@@ -77,7 +79,7 @@ export class Stage {
   clock = 0;
   private lamps?: NightSources;
   private city?: ReturnType<typeof sunkenCity>;
-  private fill: THREE.DirectionalLight;
+  private fill: THREE.DirectionalLight; private skyColour = new THREE.Color();
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private siege = { value: OPEN }; private post!: Post; private day = 0;
   private fading = false; private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
   private flags: { cloth: THREE.Mesh; base: THREE.Mesh; mats: THREE.MeshLambertMaterial; y: number; phase: number }[] = [];
@@ -94,7 +96,7 @@ export class Stage {
     const s = this.scene; s.matrixAutoUpdate = false; s.background = new THREE.Color('#c8d3dc'); s.fog = new THREE.Fog('#d9d3c8', 200, 420);
     s.add(this.hemi, this.sky2.rain);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12; s.add(this.sun, this.sun.target);
-    this.fill = new THREE.DirectionalLight('#a9c4ff', 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
+    this.fill = new THREE.DirectionalLight(COOL_FILL, 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
     s.add(horizon(this.sunOffset, this.siege)); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
     this.light();
     this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
@@ -178,7 +180,7 @@ export class Stage {
   /** Moves the sun: 0 is a golden afternoon, 1 is dusk. */
   setTime(k: number) {
     k = this.tune.day ?? k; this.day = k; const mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-    U.uDusk.value = k; this.sun.color.copy(mix(OPEN ? '#ffdbab' : '#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.hemi.color.copy(mix(OPEN ? '#bed6ff' : '#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899'));
+    U.uDusk.value = k; this.sun.color.copy(mix(OPEN ? '#ffdbab' : '#ffe0b2', '#ff9f78')).lerp(new THREE.Color('#a7c7ff'), THREE.MathUtils.smoothstep(k, 0.48, 1)); this.skyColour.copy(mix(OPEN ? '#bed6ff' : '#c3d4f2', '#a7a6ee')); this.hemi.groundColor.copy(mix('#a39a72', '#797899'));
     const f = this.scene.fog as THREE.Fog; f.color.copy(mix('#d9cfbb', '#7a6a9c'));
   }
   setHamlets(hs: HamletView[] | null) {
@@ -343,10 +345,17 @@ export class Stage {
     // Lift open ground and shadowed units with skylight. Keep the moon
     // and local lamps at their normal strength to avoid blown highlights.
     const night = nightfall(this.day);
-    this.fill.intensity = .35 * (1 + .83 * night);
+    // At low sun angles the keep can cast a shadow across the entire town.
+    // Reuse the fill light to bring warm ground bounce onto the shaded walls.
+    const daylight = clear * (1 - night);
+    const bounce = daylight * (1 - THREE.MathUtils.smoothstep(this.sunOffset.y / SUN.length(), .40, .61));
+    this.fill.position.set(60, 40, -50).lerp(BOUNCE_FROM, bounce);
+    this.fill.color.copy(COOL_FILL).lerp(WARM_FILL, bounce);
+    this.fill.intensity = .35 * (1 + .83 * night) + .49 * bounce;
+    this.hemi.color.copy(this.skyColour).lerp(SKY_BOUNCE, .60 * daylight);
     this.sun.intensity = (3.5 - this.day * 1.85) * (1 - gl * 0.3) * this.tune.sun * (1 + clear * 0.36) * (1 + .25 * night);
-    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .70 * night);
-    this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18));
+    this.hemi.intensity = (1.62 - this.day * 0.32) * this.tune.sky * (1 - clear * 0.23) * (1 + .70 * night) * (1 + .19 * daylight + .16 * bounce);
+    this.sun.shadow.intensity = Math.min(1, this.tune.shadow * (1 + clear * 0.18) * (1 - .09 * daylight));
     this.sun.shadow.radius = 3 + 2.45 * clear;
     this.thick += ((sky === 'fog' ? 1 : sky === 'sun' ? 0 : 0.3) - this.thick) * Math.min(1, dt * 0.7); const palette = OPEN ? AIR : HAZE;
     this.haze.copy(palette[0]).lerp(palette[1], this.day).lerp(palette[2], gl * 0.75);

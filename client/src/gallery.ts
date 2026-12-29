@@ -1,3 +1,4 @@
+import { tr } from './lang.ts';
 import { abbey } from './world/hermitage.ts';
 import { boat } from './world/boats.ts';
 import { orchard, pasture, vineyard } from './world/countryside.ts';
@@ -259,6 +260,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = inne
 function frame(dt: number) { for (const q of live) q.update?.(dt); const [y, d, p] = look; cam.position.set(Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d); cam.lookAt(0, y, 0); cam.updateMatrixWorld(); crowd.draw(cam); renderer.render(scene, cam); }
 const strike = (kind?: Blow, wind = 0.4) => { for (const q of live) if (q instanceof Ram) q.strike('blade', q.role === 'catapult' ? CFG.wind.catapult : CFG.wind.ram); else if (q instanceof Dachshund) q.strike('blade', wind); else if (q instanceof Figure || q instanceof Beast || q instanceof Rider) q.strike(kind ?? (q.role === 'spear' ? 'thrust' : q.role === 'witch' ? 'magic' : q.role === 'bomber' ? 'bomb' : q.role === 'thief' ? 'stab' : 'blade'), wind); };
 const ui = document.getElementById('ui')!, add = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ui.append(b); };
+add(tr('Koronne Wzgórze'), () => location.assign('./?demo'));
 // One narrow strip at the bottom, so nothing covers the model. The address picks the scene and the view:
 // #freight, #freight/90/0.5/40 (turned by 90 degrees, at half the distance, from 40 degrees above). ?bare leaves the strip out.
 const pick = document.createElement('select'), home = { yaw: 0, zoom: 1, tilt: 0 };

@@ -4,13 +4,25 @@
 
 Strategia czasu rzeczywistego dla 2–4 graczy. Zbuduj osadę, wyszkol armię i obroń swojego władcę. Zagraj w przeglądarce ze znajomymi albo z botami.
 
-[![Cytadela i husaria](docs/images/stronghold.webp)](https://kaptury.onrender.com/)
+[![Koronne Wzgórze z zamkiem, sadami i rynkiem](docs/images/crown-hill.webp)](https://kaptury.onrender.com/)
+
+[**Zwiedź Koronne Wzgórze**](https://kaptury.onrender.com/?demo) lub wybierz **Otwórz mapę demo** w menu gry. Osadę można zwiedzać bez rozpoczynania partii. Klawisze **1–9** zmieniają ujęcie, **O** ukrywa panel, a **Esc** wraca do menu.
+
+| [![Rolnik niesie zboże do młyna](docs/images/miller.webp)](docs/images/miller.webp) | [![Jeleń przy jabłoniach](docs/images/stag.webp)](docs/images/stag.webp) |
+|:---:|:---:|
+| *W drodze do młyna* | *Na skraju sadu* |
+| [![Husaria](docs/images/hussars.webp)](docs/images/hussars.webp) | [![Zamek i sady](docs/images/orchards.webp)](docs/images/orchards.webp) |
+| *Husaria przed bramą* | *Sady pod zamkiem* |
+| [![Bitwa pod murami](docs/images/clash.webp)](docs/images/clash.webp) | [![Zamek nad rzeką o zmierzchu](docs/images/riverside.webp)](docs/images/riverside.webp) |
+| *Bitwa pod murami* | *Baszty o zmierzchu* |
+
+Zrzuty z gry na ustawieniach Ultra obejmują też sceny przygotowane do zdjęć. [Wszystkie ujęcia](docs/images/).
 
 ## Pierwsza partia
 
 [Zagraj w przeglądarce](https://kaptury.onrender.com/). Po dłuższej przerwie serwer może potrzebować około minuty na start.
 
-1. Wybierz **Szybką potyczkę** z botem albo **Zagraj z kimś** i wyślij znajomym link do pokoju.
+1. Wybierz **Szybką potyczkę** z botem albo **Zagraj ze znajomymi** i wyślij znajomym link do pokoju.
 2. Postaw darmowy skład blisko lasu, a spichlerz blisko przyszłych pól. Pierwszą chatę drwala też dostajesz za darmo.
 3. Uruchom produkcję chleba. Zbuduj farmę, młyn i piekarnię. Pod klawiszem **H** sprawdzisz zapasy, racje i podatki.
 4. Zanim wyślesz armię pod obcy zamek, zostaw kogoś przy królu. Gdy zginie, tracisz królestwo.

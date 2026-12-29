@@ -25,7 +25,7 @@ const words = {
 };
 const chapters = [
   [
-    'harvest',
+    'orchards',
     ['Skróć drogę do spichlerza', 'Keep the granary close'],
     [
       'Zanim zwerbujesz pierwszego rycerza, ktoś musi upiec chleb. Postaw młyn i piekarnię blisko pól, żeby ludzie spędzali mniej czasu w drodze.',
@@ -49,7 +49,7 @@ const chapters = [
     ],
   ],
   [
-    'village',
+    'market',
     ['Zdobądź sojusznika', 'Find an ally'],
     [
       'Zagraj ze znajomym przeciw dwóm botom. Zobaczycie tę samą mapę, przejdziecie przez swoje bramy i razem odniesiecie zwycięstwo.',
@@ -68,8 +68,8 @@ const questions = [
   [
     ['Jak zaprosić znajomych?', 'How do I invite friends?'],
     [
-      'Wybierz „Zagraj z kimś” i prześlij znajomym link do pokoju. Ustalcie drużyny przed startem. Wolne miejsca możecie oddać botom.',
-      'Select “Play with someone” and share the room link. Pick your teams before the match starts and fill any spare seats with bots.',
+      'Wybierz „Zagraj ze znajomymi” i prześlij znajomym link do pokoju. Ustalcie drużyny przed startem. Wolne miejsca możecie oddać botom.',
+      'Select “Play with friends” and share the room link. Pick your teams before the match starts and fill any spare seats with bots.',
     ],
   ],
   [
@@ -77,6 +77,13 @@ const questions = [
     [
       'Spichlerz, skład i pierwsza chata drwala są darmowe. Potem przydadzą się farma, młyn i piekarnia. Gdy zabraknie rąk do pracy, sprawdź racje i podatki w zamku pod klawiszem H.',
       'Start with a granary, a storehouse and your first woodcutter’s hut. All three are free. Add a farm, mill and bakery. If workers are scarce, press H to check rations and taxes.',
+    ],
+  ],
+  [
+    ['Jak zwiedzić Koronne Wzgórze?', 'How do I explore Crown Hill?'],
+    [
+      'W menu gry wybierz „Otwórz mapę demo”. Klawisze 1–9 przenoszą do gotowych ujęć. Użyj WASD do lotu, Q i E do zmiany wysokości, a kółka myszy do zbliżeń. O ukrywa panel, Esc wraca do menu.',
+      'Choose “Open demo map” from the game menu. Press 1–9 to jump between views. Fly with WASD, change altitude with Q and E and zoom with the mouse wheel. O hides the controls. Esc returns to the menu.',
     ],
   ],
   [
@@ -95,26 +102,29 @@ const filters = [
 ];
 const shots = {
   citadel: [0, 'Ilustracja promocyjna', 'Cover artwork'],
-  stronghold: [1, 'Cytadela', 'The citadel'],
+  'crown-hill': [1, 'Koronne Wzgórze', 'Crown Hill'],
+  stag: [3, 'Na skraju sadu', 'At the orchard'],
   hussars: [2, 'Husaria przed bramą', 'Hussars at the gate'],
+  miller: [1, 'W drodze do młyna', 'On the way to the mill'],
+  riverside: [1, 'Baszty o zmierzchu', 'The towers at dusk'],
   blossom: [3, 'Wiśniowa Rzeka', 'Cherry River'],
+  market: [1, 'Na rynku', 'Market square'],
+  clash: [2, 'Starcie armii', 'Clash of armies'],
+  orchards: [1, 'Sady pod zamkiem', 'The castle orchards'],
+  fountain: [3, 'Jamnik przy fontannie', 'Dachshund by the fountain'],
+  stronghold: [1, 'Cytadela', 'The citadel'],
   winter: [3, 'Śnieżne pogranicze', 'Snowbound frontier'],
   night: [1, 'Nocna straż', 'Night watch'],
-  clash: [2, 'Starcie armii', 'Clash of armies'],
   orchard: [1, 'Sad pod murami', 'The orchard by the walls'],
   pond: [1, 'Na rybach', 'Gone fishing'],
   bridge: [3, 'Przeprawa', 'The crossing'],
   harvest: [1, 'Czas żniw', 'Harvest time'],
   snowtown: [1, 'Czerwona twierdza', 'The red fortress'],
-  mine: [1, 'Z kopalni do kuźni', 'From mine to forge'],
-  woodcutters: [1, 'Na skraju lasu', 'At the forest’s edge'],
-  muster: [2, 'Przed bitwą', 'Before the battle'],
   wolves: [3, 'Wilki wśród wiśni', 'Wolves among the cherry trees'],
-  alpine: [3, 'Biała Przełęcz', 'White Pass'],
   village: [1, 'Wioska przy polach', 'Village by the fields'],
   melee: [2, 'W ogniu walki', 'In the thick of battle'],
 };
-const featured = ['citadel', 'stronghold', 'hussars', 'blossom', 'snowtown'];
+const featured = ['crown-hill', 'stag', 'hussars', 'riverside', 'citadel'];
 const src = (id) => 'images/' + id + '.webp';
 let lang = 1,
   current = 0,
@@ -147,6 +157,7 @@ function picture(id) {
 function slide(index) {
   current = (index + featured.length) % featured.length;
   const id = featured[current];
+  $('#scene').dataset.view = id;
   $('#scene').src = src(id);
   $('#scene').alt = label(id);
   $$('#thumbs button').forEach((b, i) => b.setAttribute('aria-pressed', i === current));

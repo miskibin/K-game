@@ -1,5 +1,11 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Otwórz mapę demo': 'Open demo map', 'Koronne Wzgórze · swobodne zwiedzanie': 'Crown Hill · free exploration',
+  'Koronne Wzgórze': 'Crown Hill', 'Przy fontannie': 'By the fountain', 'W drodze do młyna': 'On the way to the mill',
+  'Pod bramą': 'At the gate', 'Na skraju sadu': 'At the orchard', 'Nad rzeką': 'By the river', 'Widok z góry': 'Bird’s-eye view',
+  'Wśród pól': 'Among the fields', 'Na rozstaju': 'At the crossroads', 'Ujęcie': 'View', 'Poprzednie ujęcie': 'Previous view', 'Następne ujęcie': 'Next view',
+  'WASD · Q/E wysokość · przeciągnij, by się rozejrzeć · O ukrywa panel': 'WASD · Q/E altitude · drag to look around · O hides the panel',
+  'Wczytywanie mapy demo…': 'Loading demo map…', 'Nie udało się otworzyć mapy demo.': 'Could not open the demo map.',
   'Podwójna prędkość gry': 'Double game speed', 'Przyspiesz grę do 2×': 'Speed up to 2×', 'Wróć do 1×': 'Return to 1×',
   'Brak wolnych ludzi. Uzupełnij zapas jedzenia': 'No free workers. Replenish your food supply',
   'Brak wolnych ludzi. Powstają nowe miejsca': 'No free workers. More housing is under construction',

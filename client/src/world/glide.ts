@@ -34,9 +34,13 @@ export function photoDistance(p: { x:number; y:number; z:number; yaw:number; pit
   const dx = -Math.sin(p.yaw) * run, dz = -Math.cos(p.yaw) * run;
   const above = (d: number) => p.y - down * d - Math.max(0, ground(p.x + dx*d, p.z + dz*d));
   let prev = above(0);
+  // From street level the centre ray often misses the ground entirely. Keep
+  // nearby faces, shadows and the focus plane together as the camera tilts up.
+  const rise = Math.max(0, Math.min(1, (prev - 2.5) / 9));
+  limit = Math.min(limit, 15 + (limit - 15) * rise * rise * (3 - 2 * rise));
   for (let d = 4; d <= limit; d += 4) {
     const next = above(d);
-    if (next <= 0 && prev > 0) return Math.max(15, d - 4 + 4 * prev / (prev - next));
+    if (next <= 0 && prev > 0) return Math.min(limit, Math.max(15, d - 4 + 4 * prev / (prev - next)));
     prev = next;
   }
   return limit;

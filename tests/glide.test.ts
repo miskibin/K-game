@@ -36,3 +36,13 @@ test('photo focus finds the first plateau, with a near limit and a sky fallback'
   assert.equal(photoDistance({ ...view, pitch: .2 }, 380, hill), 380);
   assert.ok(Math.abs(photoDistance(view, 380, () => -2) - 170) < .001);
 });
+
+test('low photo angles retain foreground detail even when aimed at the sky', () => {
+  const view = { x: 0, y: 9.2, z: 0, pitch: .13, yaw: 0 };
+  const hill = () => 7;
+  assert.equal(photoDistance(view, 380, hill), 15);
+  assert.equal(photoDistance({ ...view, pitch: -.01 }, 380, hill), 15);
+  const mid = photoDistance({ ...view, y: 13 }, 380, hill);
+  assert.ok(mid > 15 && mid < 380);
+  assert.equal(photoDistance({ ...view, y: 21 }, 380, hill), 380);
+});
