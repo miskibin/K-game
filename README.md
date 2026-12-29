@@ -145,7 +145,7 @@ The host can choose to run the simulation in a browser worker. Use that option w
 
 Download the installer from [Releases](https://github.com/miskibin/one-crown-left/releases/latest). Bot games work offline. Paste an invite link into the main menu to join friends. Press F11 for fullscreen. The unsigned installer may trigger a Windows warning.
 
-To run the desktop client from source, run `npm run build` at the repository root, then `npm ci` and `npm start` in `desktop/`. A version tag matching `v*` triggers the Windows release workflow. The app and server must use matching rules from `shared/`.
+To run the desktop client from source, run `npm run build` at the repository root, then `npm ci` and `npm start` in `desktop/`. In full screen on Windows the pointer stays on the screen of the game. A version tag matching `v*` triggers the Windows release workflow. The app and server must use matching rules from `shared/`.
 
 ## Development
 

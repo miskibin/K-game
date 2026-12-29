@@ -11,7 +11,8 @@
     "pack": "electron-builder --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "koffi": "^3.6.0"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -20,7 +21,7 @@
   "build": {
     "appId": "io.github.miskibin.kaptury",
     "directories": { "output": "out" },
-    "files": ["main.cjs", "preload.cjs", "icon.png", { "from": "../dist", "to": "dist" }],
+    "files": ["main.cjs", "cursor.cjs", "preload.cjs", "icon.png", { "from": "../dist", "to": "dist" }],
     "electronLanguages": ["pl", "en-US"],
     "win": { "target": "nsis", "icon": "icon.png", "artifactName": "One-Crown-Left-Setup-${version}.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false },
