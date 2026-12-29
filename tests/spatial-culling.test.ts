@@ -6,7 +6,7 @@ import { Sight } from '../shared/sight.ts';
 
 test('sight grid agrees with strict circle tests at cell boundaries and beyond the map', () => {
   const view = new Sight(), random = rng(241);
-  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk', 'wells', 'gorge'] as const) {
+  for (const map of ['realm', 'crown', 'valley', 'glen', 'pass', 'balk', 'wells', 'gorge', 'mire', 'market', 'cherry', 'fen', 'bells', 'eagles'] as const) {
     useMap(map); view.clear();
     const circles = Array.from({ length: 60 }, (_, i) => ({
       x: (random() - 0.5) * W, z: (random() - 0.5) * H, r: [7, 28, 54, 72][i % 4],
@@ -34,5 +34,20 @@ test('bridge rejection preserves both axes of every rotated deck including negat
       }
       assert.deepEqual(onBridge({ x, z }, pad), expected);
     }
+  }
+});
+
+test('moving an army across the fog boundary preserves strict sight and clears old positions', () => {
+  useMap('crown');
+  const view = new Sight();
+  for (const r of [42, 68, 95]) for (const direction of [-1, 1]) {
+    const x = direction * (W / 2 - 36), z = -H / 2 + 72;
+    view.clear();
+    for (let i = 0; i < 120; i++) view.add(x - direction * (i % 10), z + Math.floor(i / 10), r);
+    for (const delta of [-1e-6, 0, 1e-6]) {
+      assert.equal(view.has({ x: x + direction * (r + delta), z }), delta < 0);
+      assert.equal(view.has({ x, z: z - r - delta }), delta < 0);
+    }
+    assert.equal(view.has({ x: -x, z }), false);
   }
 });

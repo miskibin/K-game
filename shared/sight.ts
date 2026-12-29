@@ -1,8 +1,9 @@
 import { H, W } from './map.ts';
 import type { P } from './types.ts';
 
-/** Side of a square in metres. */
-const Q = 12;
+/** Broad phase only. A 42 m soldier sight circle spans at most 4 × 4
+ * squares at this size. Partially covered squares still test the exact radius. */
+const Q = 36;
 /**
  * Circles of sight, sorted into squares, so that asking about a place only looks at the circles that reach it.
  * The answer is the same as from a walk over the whole list.

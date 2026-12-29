@@ -851,9 +851,15 @@ export class Sim {
   }
   /** A village goes to whoever stands in it unopposed. */
   protected flags(dt: number) {
-    const folk = this.sides.map((s) => this.hoods ? this.alive(s) : this.alive(s).filter(u => u.role === 'king' || isFighter(u.role)));
+    if (!HAMLETS.length) return;
+    // Group eligible people once for all villages, preserving army and side order.
+    const folk = this.sides.map((): Unit[] => []);
+    for (const u of this.units) {
+      if (!u.alive || u.folk >= 0 || !folk[u.side] || !isPerson(u.role)) continue;
+      if (this.hoods || u.role === 'king' || isFighter(u.role)) folk[u.side].push(u);
+    }
     HAMLETS.forEach((h, i) => {
-      const at = this.sides.filter((s) => folk[s].some((u) => dist(u, h) < CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
+      const at = this.sides.filter((s) => folk[s].some((u) => Math.abs(u.x - h.x) < CFG.captureRadius && dist(u, h) < CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
       if (at.some((s) => !this.friend(s, at[0]))) { if (c) c.paused = true; return; }
       if (!at.length || (o !== null && this.friend(o, at[0]))) { this.captures[i] = null; return; }
       const s = c && at.includes(c.side) && this.canClaim(c.side,i) ? c.side : at.find(q => this.canClaim(q,i));

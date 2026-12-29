@@ -545,8 +545,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** How high somebody is above the ground: on the ground or on top of a wall. */
   private height(a: Actor): number {
     if (!this.siege) return 0;
-    if (a.mine?.high || a.foe?.high) { let best = 0, d = 3.4; for (const { v } of this.keeps.values()) if (v.side === a.fig.side && (v.kind === 'wall' || v.kind === 'gate' || v.kind === 'tower')) { const k = Math.hypot(v.x - a.x, v.z - a.z); if (k < d) { d = k; best = WALK[v.kind][Math.min(1, v.level)] + (v.kind === 'tower' ? 1.7 * v.level : 0); } } return best || a.lift; }
-    return 0;
+    if (!a.mine?.high && !a.foe?.high) return 0;
+    let best = 0, d = 3.4;
+    for (const { v } of this.keeps.values()) {
+      if (v.side !== a.fig.side || (v.kind !== 'wall' && v.kind !== 'gate' && v.kind !== 'tower')) continue;
+      const dx = v.x - a.x, dz = v.z - a.z;
+      if (Math.abs(dx) >= d || Math.abs(dz) >= d) continue;
+      const k = Math.hypot(dx, dz);
+      if (k < d) { d = k; best = WALK[v.kind][Math.min(1, v.level)] + (v.kind === 'tower' ? 1.7 * v.level : 0); }
+    }
+    return best || a.lift;
   }
   /** Finds everybody something to do, a few times a second. */
   private employ(a: Actor, f: Figure, dt: number) {
@@ -653,7 +661,15 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** At a gallop, with somebody to run down close ahead: time to lower the lance. */
   private runs(a: Actor, f: Rider) {
     if (f.moving < 6) return false; const sx = Math.sin(f.heading), sz = Math.cos(f.heading);
-    for (const q of this.actors.values()) { const s = q.fig.side; if (q === a || (!isBeast(q.fig.role) && this.friend(s as Side) === this.friend(f.side))) continue; const dx = q.x - a.x, dz = q.z - a.z, d = Math.hypot(dx, dz); if (d < 15 && dx * sx + dz * sz > d * 0.72) return true; } return false;
+    const allied = this.friend(f.side);
+    for (const q of this.actors.values()) {
+      const dx = q.x - a.x, dz = q.z - a.z;
+      if (q === a || Math.abs(dx) >= 15 || Math.abs(dz) >= 15) continue;
+      if (!isBeast(q.fig.role) && this.friend(q.fig.side as Side) === allied) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 15 && dx * sx + dz * sz > d * 0.72) return true;
+    }
+    return false;
   }
   /** The single most useful thing to do now. */
   advice(): Advice {
@@ -766,6 +782,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const m = this.threads, fresh = performance.now() - this.told.t < 1600;
     if (!m.parent) this.stage.scene.add(m);
     this.showRally();
+    if (!this.selected.size && !fresh) { m.count = 0; return; }
     // Reserve room for queued waypoints even when a large formation fills the marker pool.
     const route = this.selected.size ? this.snap?.units.find(u => u.route && this.selected.has(u.id))?.route : undefined;
     const limit = m.instanceMatrix.count - (route?.length ?? 0);
@@ -833,7 +850,18 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     return out;
   }
   /** Who stands on this spot. Events speak of the newest snapshot, while figures are drawn a moment late, so the newest position counts. */
-  private actorNear(x: number, z: number) { let best: Actor | null = null, d = 1.8; for (const a of this.actors.values()) { const p = a.buf[a.buf.length - 1] ?? a, k = Math.hypot(p.x - x, p.z - z); if (k < d) { d = k; best = a; } } return best; }
+  private actorNear(x: number, z: number) {
+    let best: Actor | null = null, d = 1.8;
+    for (const a of this.actors.values()) {
+      const p = a.buf[a.buf.length - 1] ?? a, dx = p.x - x;
+      if (Math.abs(dx) >= d) continue;
+      const dz = p.z - z;
+      if (Math.abs(dz) >= d) continue;
+      const k = Math.hypot(dx, dz);
+      if (k < d) { d = k; best = a; }
+    }
+    return best;
+  }
 
   // ---------- input ----------
   private listen() {
