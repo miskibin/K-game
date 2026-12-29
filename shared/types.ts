@@ -14,13 +14,13 @@ export type Equipment = typeof EQUIPMENT[number];
 export const YARD_SECTIONS = ['dogrun', 'dogpond'] as const;
 export type YardSection = typeof YARD_SECTIONS[number];
 export const isYardSection = (kind: string): kind is YardSection => kind === 'dogrun' || kind === 'dogpond';
-export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'playground' | 'dog';
+export type Role = 'king' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'peasant' | 'tower' | 'wall' | 'trap' | 'wolf' | 'troll' | 'gate' | 'barracks' | 'cottage' | 'house' | 'lair' | 'ram' | 'catapult' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'archer' | 'bomber' | 'spear' | 'rider' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'well' | 'playground' | 'dog';
 export type Boon = 'might' | 'swift' | 'sight';
 export type Buyable = 'peasant' | 'knight' | 'templar' | 'medic' | 'thief' | 'witch' | 'ram' | 'catapult' | 'archer' | 'bomber' | 'spear' | 'rider';
 /** What a fighter does when he sees a rival: goes after him wherever he runs, or keeps his place. Without either he fights whoever comes close and returns. */
 export type Stance = 'fury' | 'hold';
 /** What can be put up in one place. `shaft` is an iron mine. */
-export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'playground';
+export type Build = 'tower' | 'trap' | 'gate' | 'barracks' | 'cottage' | 'hut' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'orchard' | 'hopyard' | 'brewery' | 'inn' | 'market' | ArsenalShop | Storehouse | YardSection | 'well' | 'playground';
 /** `hoods`: find the hidden king. `siege`: build a stronghold and take the other one. */
 export type GameMode = 'hoods' | 'siege';
 /** Whose manners a bot has, in both modes: patient and tricky, bold and hasty, or waiting for guests. */
@@ -144,7 +144,7 @@ export interface MyUnit extends P {
   duty?: P & { escort?: number };
 }
 /** What a player may know about a rival unit. `role` and `hp` exist only while it is unmasked. */
-export interface Foe extends P { id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
+export interface Foe extends P { wagon?: true; id: string; side: Side; mode: Mode; masked: boolean; load: Goods | null; role?: Role; hp?: number; vet?: boolean; high?: boolean }
 /** `key` is what an attack order names. `built` and `up` run from 0 to 1; `up` is null unless an upgrade is under way. */
 export interface TowerView extends P { crop?: GardenCrop; burning?: boolean; kind: Build | 'wall'; rot: number; key: string; id: number | null; side: Side; level: number; hp: number; built: number; up: number | null; /** Own workplaces: how many work there, and how many could. */ crew?: [number, number]; shift?: { seconds: number; work: number; travel: number; output: number }; /** Own shop only. Existing paid batches may still be delivered. */ paused?: boolean; /** Own workplaces: what the people there wait for. For woodcutters that is `wood`: no tree is left. */ lack?: Goods; /** Playgrounds: how many small dachshunds are at play, and how many are in bed with their wounds. */ pups?: [number, number]; /** Own smithy: enough arms in store, so the smith rests. */ full?: boolean }
 /** A rival footprint. Golden ones belong to a king, or to someone who pretends. */
@@ -157,7 +157,7 @@ export type GameEvent =
   | { e: 'blast'; x: number; z: number; /** A bomb, not a whole fire. */ small?: boolean }
   | { e: 'wind'; x: number; z: number; fx: number; fz: number; kind: Blow; t: number; side: Side }
   /** Someone of `side` is hurt by `n`. */
-  | { e: 'hit'; x: number; z: number; fx: number; fz: number; kind: Blow; n: number; side: Side; king: boolean }
+  | { e: 'hit'; flaming?: true; x: number; z: number; fx: number; fz: number; kind: Blow; n: number; side: Side; king: boolean }
   /** A medic has closed some of the wounds of whoever stands here. */
   | { e: 'cure'; x: number; z: number }
   | { e: 'slain'; x: number; z: number; mine: boolean; role: Role; side: Side }
@@ -204,7 +204,10 @@ export interface HamletView { works?: Improvement[]; owner: Side | null; flag: {
 export interface SitePlan extends P {
   id: number; kind: Build | 'wall'; rot: number; wood: number; ruin?: true;
 }
+export interface Spoils extends P { kind: Goods; amount: number; left: number }
 export interface Snapshot {
+  spoils?: Spoils[];
+  buckets?: (P & { id: number; full: boolean })[];
   sites?: SitePlan[];
   /** The owner's next isolated garden, for the placement preview. */
   nextCrop?: GardenCrop;

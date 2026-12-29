@@ -11,12 +11,12 @@ import { tr } from './lang.ts';
 import * as T from './text.ts';
 
 const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
-const KEY: Record<Place, string> = { barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', dogrun:'', dogpond:'', playground: '/' };
+const KEY: Record<Place, string> = { well:'', barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', dogrun:'', dogpond:'', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
 type Chain = [out: keyof typeof ICON, name: string, way: (Place | Goods)[]];
 const PAGES: Record<'work' | 'town' | 'guard', Chain[]> = {
   work: [['food', tr('Magazyny'), ['barn', 'depot']], ['wood', T.GOODS.wood[0], ['hut']], ['stone', T.GOODS.stone[0], ['quarry']], ['bread', T.GOODS.bread[0], ['farm', 'food', 'mill', 'flour', 'bakery']], ['iron', T.GOODS.iron[0], ['shaft']]],
-  town: [['people', tr('Ludzie'), ['cottage']], ['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
+  town: [['people', tr('Ludzie'), ['cottage','well']], ['apples', tr('Owoce'), ['orchard']], ['ale', T.GOODS.ale[0], ['hopyard', 'hops', 'brewery', 'ale', 'inn']], ['gold', tr('Handel'), ['market']]],
   guard: [['shield', tr('Umocnienia'), ['wall', 'gate', 'tower', 'trap']], ['dog', tr('Jamniki'), ['playground','dogrun','dogpond']]],
 };
 const BUY: Buyable[] = ['peasant', 'spear', 'archer', 'knight', 'templar', 'rider', 'medic', 'thief', 'witch', 'bomber', 'ram', 'catapult'], TABS: [Tab, string][] = [['work', tr('Gospodarka')], ['town',tr('Osada')], ['guard', tr('Obrona')], ['arsenal', tr('Broń')], ['army', tr('Wojsko')]];

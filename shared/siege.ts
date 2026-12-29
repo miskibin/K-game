@@ -29,7 +29,7 @@ export const crowded = (side: Side, out: readonly boolean[], cottages: readonly 
   cottages.reduce((n, c) => n + beds(side, c) + (c.level || c.up ? S.extraBeds : 0), S.room as number) >= populationCap(out);
 export interface Thing extends P { kind: Work | 'house' | 'lair'; rot: number }
 /** Footprints in metres. Walls and gates span one edge or diagonal of the grid. */
-export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [8, 8], depot: [16, 8], armory: [8, 8], playground: [8, 8], dogrun: [8, 8], dogpond: [8, 8], house: [7, 7], lair: [9, 9] };
+export const SIZE: Record<Build | 'house' | 'lair', readonly [number, number]> = { tower: [4, 4], trap: [3, 3], gate: [1, 4], barracks: [12, 16], cottage: [8, 8], hut: [8, 8], farm: [12, 12], quarry: [8, 8], mill: [8, 8], bakery: [8, 8], shaft: [8, 8], smithy: [8, 8], orchard: [12,12], hopyard: [12,12], brewery: [8,8], inn: [12,8], market: [12,12], bowyer:[8,8], shieldmaker:[8,8], armorer:[8,8], engineer:[12,8], barn: [8, 8], depot: [16, 8], armory: [8, 8], well: [8, 8], playground: [8, 8], dogrun: [8, 8], dogpond: [8, 8], house: [7, 7], lair: [9, 9] };
 /** Sections share a full edge with the original 8 m yard. */
 export function yardSlots(yard: P) {
   const [w,d] = SIZE.playground;
@@ -354,7 +354,7 @@ export class Siege extends Sim {
   }
   protected override experience(u:Unit) { return isFighter(u.role) ? L.skill[rank(u.kills)] : super.experience(u); }
   protected override worthy(u:Unit,t:Unit) { return !isFighter(u.role) || isFighter(t.role) || t.role==='wolf' || t.role==='troll' || t.role==='ram' || t.role==='catapult'; }
-  private wagon(u:Unit) { return !!u.load && u.folk>=0 && (u.folk!==TOWN ? this.owners[HOUSE_OF[u.folk]]===u.side : u.load==='stone' || u.load==='iron'); }
+  protected override wagon(u:Unit) { return !!u.load && u.folk>=0 && (u.folk!==TOWN ? this.owners[HOUSE_OF[u.folk]]===u.side : u.load==='stone' || u.load==='iron'); }
   private specialty(s:Side) { const k=this.kingdoms[s]; return k ? charters[k] : undefined; }
 
   private improvements: Improvement[][] = HAMLETS.map(() => []);
@@ -887,7 +887,7 @@ export class Siege extends Sim {
       if (!this.out[s] && this.sites[s].length && this.stock[s].wood >= S.cost.wall.wood) this.fund(s);
     }
     if (this.routes.size && this.n % 5 === 0) this.followRoutes();
-    this.burn(); this.smother(); if (this.n % 5 === 0) this.line();
+    this.burn(); this.smother(); this.collect(); if (this.n % 5 === 0) this.line();
     if (!this.columns.length) return; const look = this.n % 3 === 0, bit = (u: unknown) => this.bit(u as Unit);
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
@@ -1115,26 +1115,116 @@ export class Siege extends Sim {
   private fuses: { at: number; p: P; side: Side }[] = [];
   protected override kill(u: Unit) {
     if (u.alive && u.built >= 1 && u.hp <= 0) this.markLoss(u);
-    this.duties.delete(u); this.anchors.delete(u); this.records.delete(u); this.backAt.delete(u); this.routes.delete(u); this.fires.delete(u); this.care.delete(u);
+    this.duties.delete(u); this.anchors.delete(u); this.records.delete(u); this.backAt.delete(u); this.routes.delete(u); this.fires.delete(u); this.soaked.delete(u); this.buckets.delete(u); this.care.delete(u);
     if (u.role === 'barracks' && !this.works(u.side).some(q => q !== u && q.role === 'barracks' && q.built >= 1)) this.rallies.delete(u.side);
     if (u.role === 'bomber' && u.alive) this.fuses.push({ at: this.time + S.bomb.fuse, p: { x: u.x, z: u.z }, side: u.side }); super.kill(u); }
-  // One short burn per ignition. Further hits never stack or refresh its duration.
-  private fires = new Map<Unit, { side: Side; next: number; left: number }>();
+  // Only actual cargo becomes loot. The original owner can recover it too.
+  private loot: (P & { kind: Goods; amount: number; end: number })[] = [];
+  protected override dropLoad(t: Unit) {
+    if (t.load) this.loot.push({x:t.x,z:t.z,kind:t.load,amount:t.amount,end:this.n + CFG.tick*S.loot.seconds});
+  }
+  private collect() {
+    if (!this.loot.length) return;
+    this.loot = this.loot.filter(p => {
+      if (this.n >= p.end) return false;
+      const taker = this.units.find(u => u.alive && u.side !== WILD && u.folk < 0 && u.goal &&
+        (isFighter(u.role) || u.role === 'king' || u.role === 'medic') && !this.above(u) &&
+        dist(u,p) <= S.loot.reach && clear(u,p,this.fence,this.bit(u)));
+      if (!taker) return true;
+      this.pay(taker.side,p.kind,p.amount,p,true);
+      return false;
+    });
+  }
+
+  private fires = new Map<Unit, { side: Side; next: number; left: number; secondary?: boolean }>();
+  private soaked = new Map<Unit, number>();
+  // One attendant per well. Like a moving part of the building, he neither
+  // occupies a population slot nor supplies vision or a combat target.
+  private buckets = new Map<Unit, P & { home:P; path:P[]; target:Unit | null }>();
   private wet() { return this.weather === 'rain' || this.weather === 'storm'; }
+  private combustible(t: Unit) {
+    return t.alive && t.built >= 1 && t.hp > 0 && !this.fires.has(t) && !this.soaked.has(t)
+      && !isWall(t.role) && t.role !== 'tower' && t.role !== 'trap' && t.role !== 'well';
+  }
+  private ignite(t: Unit, side: Side, secondary = false) {
+    this.fires.set(t, { side, next:this.time + 1, left:S.fire.seconds, secondary });
+  }
+  protected override prepareHit(h: Hit) {
+    if (h.kind === 'arrow' && h.by?.role === 'archer' && BUILT.has(h.to.role) && !this.wet() &&
+        this.works(h.by.side).some(q => q.role === 'bowyer' && q.level > 0 && q.built === 1)) h.flaming = true;
+  }
   protected override damaged(h: Hit) {
     const t = h.to, side = h.by?.side ?? h.side;
-    if ((h.kind !== 'bomb' && h.kind !== 'stone') || side === undefined || t.side === WILD || this.friend(side,t.side)) return;
-    if (this.wet() || this.fires.has(t) || isWall(t.role) || t.role === 'tower' || t.role === 'trap') return;
-    if (t.built >= 1 && t.hp > 0 && share(t) <= S.fire.threshold)
-      this.fires.set(t, { side, next:this.time + 1, left:S.fire.seconds });
+    if (side === undefined || t.side === WILD || this.friend(side,t.side) || this.wet() || !this.combustible(t)) return;
+    if (h.flaming) {
+      this.ignite(t,side);
+    } else if ((h.kind === 'bomb' || h.kind === 'stone') && share(t) <= S.fire.threshold) this.ignite(t,side);
+  }
+  private spreadFire(t: Unit, side: Side) {
+    const [w,d] = half(this.thing(t));
+    let best: Unit | undefined, distance = Infinity;
+    for (const q of this.works(t.side)) {
+      if (!this.combustible(q)) continue;
+      const [x,z] = half(this.thing(q));
+      const gap = Math.hypot(Math.max(0, Math.abs(t.x-q.x)-w-x), Math.max(0, Math.abs(t.z-q.z)-d-z));
+      if (gap <= S.fire.gap && gap < distance) { best=q; distance=gap; }
+    }
+    if (best) this.ignite(best,side,true);
+  }
+  private dispatch(t: Unit) {
+    for (const run of this.buckets.values()) if (run.target === t) return;
+    const wells = this.works(t.side).filter(q => q.role === 'well' && q.built === 1 &&
+      !this.buckets.has(q) && dist(t,q) <= S.fire.range).sort((a,b) => dist(a,t)-dist(b,t));
+    for (const well of wells) {
+      const home = this.by(t,well), end = this.by(well,t);
+      if (home === well || end === t) continue;
+      const path = findPath(home,end,this.fence,this.bit(well));
+      if (gap(this.thing(t),path.at(-1) ?? home) > 2.5) continue;
+      this.buckets.set(well,{...home,home,path,target:t});
+      break;
+    }
+  }
+  private carryWater() {
+    for (const [well,r] of this.buckets) {
+      const bit = this.bit(well);
+      if (!well.alive || this.out[well.side]) { this.buckets.delete(well); continue; }
+      if (r.target && !this.fires.has(r.target)) {
+        r.target = null;
+        r.path = findPath(r,r.home,this.fence,bit);
+      }
+      let left = S.fire.speed / CFG.tick;
+      while (r.path.length && left > 0) {
+        const p = r.path[0], d = dist(r,p), k = Math.min(1,left/(d || 1));
+        const next = {x:r.x+(p.x-r.x)*k,z:r.z+(p.z-r.z)*k};
+        if (!clear(r,next,this.fence,bit)) { r.path=[]; break; }
+        r.x=next.x; r.z=next.z;
+        if (d <= left) r.path.shift();
+        left-=d;
+      }
+      if (r.path.length) continue;
+      const t = r.target;
+      if (!t) { this.buckets.delete(well); continue; }
+      if (gap(this.thing(t),r) <= 2.5) {
+        this.fires.delete(t);
+        this.soaked.set(t,this.time+S.fire.protection);
+      }
+      r.target=null;
+      r.path=findPath(r,r.home,this.fence,bit);
+    }
   }
   private smother() {
+    for (const [t,end] of this.soaked) if (this.time >= end) this.soaked.delete(t);
     for (const [t,f] of this.fires) {
       if (this.wet() || !t.alive || this.friend(t.side,f.side) || this.out[f.side]) { this.fires.delete(t); continue; }
+      if (this.n % 5 === 0) this.dispatch(t);
+    }
+    this.carryWater();
+    for (const [t,f] of this.fires) {
       if (this.time < f.next) continue;
       this.hits.push({ by:null, side:f.side, from:t, to:t, kind:'fire', dmg:S.fire.damage });
       f.next++;
       if (--f.left <= 0) this.fires.delete(t);
+      else if (!f.secondary && S.fire.seconds-f.left === S.fire.spreadAt) this.spreadFire(t,f.side);
     }
   }
   private burn() {
@@ -2200,6 +2290,14 @@ export class Siege extends Sim {
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const works = this.works(side), v = this.snapshot(side, works), rally = this.rallies.get(side);
+    if (this.loot.length) {
+      const visible = this.loot.filter(p => this.sees(side,p));
+      if (visible.length) v.spoils = visible.map(({x,z,kind,amount,end}) =>
+        ({x:round(x), z:round(z), kind, amount, left:(end-this.n)/CFG.tick}));
+    }
+    for (const [well,run] of this.buckets) if (well.side === side) {
+      (v.buckets ??= []).push({id:well.id, x:round(run.x), z:round(run.z), full:!!run.target});
+    }
     v.kingdom=this.kingdoms[side] ?? undefined;
     v.roads=this.roads[side].map(r=>({...r}));
     v.camps=this.camps.map(c=>({x:c.x,z:c.z,kind:c.kind ?? 'guard',...(c.taken && (c.known.includes(side) || this.sees(side,c)) ? {taken:true as const} :

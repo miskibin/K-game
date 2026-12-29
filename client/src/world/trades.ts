@@ -37,7 +37,7 @@ type Walker = Pick<Hand, 'duty' | 'path' | 'x' | 'z' | 'px' | 'pz'> & { ox: numb
 export function approachStation(h: Walker, dt: number) {
   while (h.path?.length && dist(h, h.path[0]) < 0.1) h.path.shift();
   const via = h.path?.[0], to = via ?? h.duty?.at;
-  if (via) { h.ox = h.x - h.px; h.oz = h.z - h.pz; }
+  if (to) { h.ox = h.x - h.px; h.oz = h.z - h.pz; }
   const dx = (to ? to.x - h.px : 0) - h.ox, dz = (to ? to.z - h.pz : 0) - h.oz;
   const length = Math.hypot(dx, dz);
   if (length < 0.001) return;

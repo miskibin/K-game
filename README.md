@@ -55,6 +55,10 @@ Ultra screenshots include staged scenes rendered in the game. [Browse all screen
 
 **Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads, then click a square or drag. A road fills one square of the building grid and runs straight along it, with one corner if you drag at an angle. Each square costs 1 wood. Click a road in this mode to remove it or pave it for 2 stone per square. Workers take a road whenever it saves them time. Switch to Yard and drag a rectangle to pave a courtyard at once: 1 wood and 2 stone per square, also under and between houses, and you may build on it. Paved roads side by side join into a yard as well. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.
 
+**Loot.** When a cart driver or porter dies, their cargo stays on the ground for 10 seconds. Select a soldier and right-click the chest. Either side can claim the goods.
+
+**Fire arrows and wells.** Upgrade the bowyer to let archers set buildings alight. After 4 seconds a fire can spread to one nearby building. Each fire dies out after 6 seconds or when it rains. A well costs 25 wood and sends a bucket carrier to fires within 42 m. He puts the fire out on arrival and protects the building for 20 seconds.
+
 **Expeditions.** Keep two soldiers at a neutral camp for 8 uncontested seconds to claim its supplies once. Guards hold gold and weapons, merchants gold and bread, and loggers wood and stone. After 1, 3 and 6 combat victories a soldier deals 8%, 18% and 28% extra damage respectively. Peasants grant no experience.
 
 Workers walk between their homes, workshops and stores. A short route from the field to the mill can save more time than hiring another farmer. Capture villages to bring in extra grain and timber.

@@ -210,23 +210,36 @@ export class Game {
       a.fig.mode = u.mode; a.fig.masked = u.masked; if (role) a.fig.role = role;
       return a;
     };
-    for (const u of s.units) { const a = put(`m${u.id}`, s.side, u, u.role); a.mine = u; a.fig.own = true; a.fig.load = u.load; }
-    for (const f of s.foes) { const a = put(`f${f.id}`, isBeast(f.role) ? WILD : f.side, f, f.role ?? null); a.foe = f; a.fig.load = f.load; }
-    for (const f of s.mates) { const a = put(f.id, f.side, f, f.role!); a.mate = f; a.fig.own = true; a.fig.load = f.load; }
-    for (const f of s.dogs ?? []) { const a = put(f.id, f.side, f, 'dog'); a.mate = f; a.fig.own = true; }
-    for (const w of s.folk) {
-      const a=put(`w${w.id}`,s.side,{...w,masked:false},'peasant');
+    // Everyone with sight of a cart sees the same silhouette. The amount
+    // stays private until the cargo is on the ground.
+    const transport = (a:Actor,side:Side,w:Pick<Foe,'wagon'|'load'>) => {
       if(!!w.wagon!==(a.fig instanceof Wagon) || (w.wagon && a.fig.load!==w.load)){
         const old=a.fig;
         old.hide();
-        const next=w.wagon && w.load ? new Wagon(s.side,w.id,w.load) : new Figure(s.side);
+        const next=w.wagon && w.load ? new Wagon(side,a.id,w.load) : new Figure(side);
         if(next instanceof Wagon) next.onHoof=hard=>this.hoof(a,hard);
         else { next.trade='none'; next.onBeat=t=>this.beat(a,t); }
-        next.role='peasant'; next.masked=false; next.mode=w.mode; next.ring=old.ring;
-        next.root.position.copy(old.root.position); next.root.rotation.y=next.heading=old.heading;
+        next.role='peasant'; next.masked=false; next.mode=old.mode; next.ring=old.ring;
+        next.root.position.copy(old.root.position); next.root.rotation.y=old.root.rotation.y; next.heading=old.heading; next.moving=old.moving;
         a.fig=next; next.show();
       }
-      a.fig.own=true;a.fig.load=w.load;
+      a.fig.load=w.load;
+    };
+    for (const u of s.units) { const a = put(`m${u.id}`, s.side, u, u.role); a.mine = u; a.fig.own = true; a.fig.load = u.load; }
+    for (const f of s.foes) { const a = put(`f${f.id}`, isBeast(f.role) ? WILD : f.side, f, f.role ?? null); a.foe = f; transport(a,f.side,f); }
+    for (const f of s.mates) { const a = put(f.id, f.side, f, f.role!); a.mate = f; transport(a,f.side,f); a.fig.own = true; }
+    for (const f of s.dogs ?? []) { const a = put(f.id, f.side, f, 'dog'); a.mate = f; a.fig.own = true; }
+    for (const w of s.buckets ?? []) {
+      const a = put(`bucket${w.id}`,s.side,{...w,mode:'walk',masked:false},'peasant');
+      if (a.fig instanceof Figure) {
+        if (a.fig.bucket && !w.full) this.stage.fx.burst(w.x,w.z,'#8bdfff',14,3);
+        a.fig.bucket=w.full;
+      }
+    }
+    for (const w of s.folk) {
+      const a=put(`w${w.id}`,s.side,{...w,masked:false},'peasant');
+      transport(a,s.side,w);
+      a.fig.own=true;
     }
     for (const [i, hp] of s.standing) if (this.stage.stands?.set(i, hp)) { const q = this.stand[i]; this.stage.fx.burst(q.x, q.z, q.kind === 'lair' ? '#8f8580' : '#a5815a', 34, 9); this.sfx.crash(this.near(q)); this.stage.shake(0.35 * this.near(q)); }
     // People and houses that changed sides come back under another name. The old picture just goes, nobody falls.
@@ -247,7 +260,7 @@ export class Game {
     }
     for (const q of s.prints) if (q.king && q.age < 50 && (!this.crownAt || s.time - q.age > this.crownAt.time)) { if (!this.crownAt || s.time - this.crownAt.time > 45) { this.hud.toast(tr('Złote ślady!'), 'good'); this.hud.ping(q, '#ffd15c'); } this.crownAt = { at: { x: q.x, z: q.z }, time: s.time - q.age }; }
     this.stage.fx.addPrints(s.prints); this.stage.weather = s.weather; this.stage.sail(this.siege ? s.time : null);
-    const w = this.stage.wonders, there = w.setChests(s.chests); for (const k of w.chestKeys()) if (!there.has(k)) { const [x, z] = k.split(',').map(Number), taken = s.events.some((e) => e.e === 'chest' && Math.abs(e.x - x) + Math.abs(e.z - z) < 0.1); if (taken || s.units.some((u) => dist(u, { x, z }) < 14)) w.drop(k, taken); }
+    const w = this.stage.wonders, there = w.setChests(s.spoils ? [...s.chests,...s.spoils] : s.chests); for (const k of w.chestKeys()) if (!there.has(k)) { const [x, z] = k.split(',').map(Number), taken = s.events.some((e) => (e.e === 'chest' || (e.e === 'gain' && e.loot)) && Math.abs(e.x - x) + Math.abs(e.z - z) < 0.1); if (this.siege || taken || s.units.some((u) => dist(u, { x, z }) < 14)) w.drop(k, taken); }
     w.shine(s.shrines); this.stage.setFort(s.side, s.castle); s.castles.forEach((c, q) => { if (c !== null && q !== s.side) this.stage.setFort(q as Side, c); });
     // Towers stay on the map once seen, until somebody can see that they are gone.
     for (const k of this.keeps.values()) k.seen = false;
@@ -358,7 +371,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (!arrow) fx.puff(x, z, 0.6, 0.6, ram ? 5 : 2, 0.8, ram ? 0.9 : 0.5);
     };
     if (arrow) {
-      fx.shot(e.fx, e.fz, x, z, false, false, 0, { land: impact });
+      fx.shot(e.fx, e.fz, x, z, false, false, 0, { land: impact, flaming:e.flaming });
       this.sfx.shot(this.near(e), false, pan);
     } else {
       if (e.kind === 'thrust' || e.kind === 'charge') fx.pierce(e.fx, e.fz, x, z, '#ffe4ba', e.kind === 'charge');
@@ -529,23 +542,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege) this.survey();
     this.caravans.update(this.clock,dt);
     this.steer(dt);
-    const camera = this.stage.cam, range = camera.d * 1.1 + 18;
-    for (const a of this.actors.values()) {
-      this.animate(a, dt);
-      const f = a.fig;
-      if (this.siege && f instanceof Figure && f.fall < 0 && a.lift < .5 &&
-          Math.abs(a.x-camera.x) < range && Math.abs(a.z-camera.z) < range) {
-        this.spacing.add(a, f.role === 'king', !!(a.duty?.at || a.path?.length || a.skit), f.mode === 'fight');
-      }
-    }
-    if (this.siege) {
-      this.spacing.resolve(standY);
-      for (const a of this.actors.values()) {
-        const f = a.fig, rides = f instanceof Rider; if (!(rides || f instanceof Figure) || (f instanceof Figure && f.fall >= 0) || a.lift >= .5 || a.duty?.at || a.path?.length || a.skit || Math.abs(a.x-camera.x) > range || Math.abs(a.z-camera.z) > range) continue;
-        const p = f.root.position, by = this.clearance.ease(a, p, f.heading, f instanceof Wagon ? CART : rides ? HORSE : PERSON, dt); if (!by) continue;
-        const y = standY(p.x + by.x, p.z + by.z) - standY(p.x, p.z); if (Math.abs(y) > .45) continue; p.x += by.x; p.z += by.z; p.y += y;
-      }
-    }
+    for (const a of this.actors.values()) this.animate(a,dt);
     this.dying = this.dying.filter((a) => { a.gone += dt; a.fig.update(dt); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
     this.damage?.update(dt);
     this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.dote(dt); this.aimTower(); this.thread();
@@ -567,6 +564,29 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (k < d) { d = k; best = WALK[v.kind][Math.min(1, v.level)] + (v.kind === 'tower' ? 1.7 * v.level : 0); }
     }
     return best || a.lift;
+  }
+  /** Apply offsets after both simulation actors and ambient animals have moved. */
+  separate(dt: number) {
+    if (!this.siege || !this.snap) return;
+    const camera = this.stage.cam, range = camera.d * 1.1 + 18;
+    for (const a of this.actors.values()) {
+      if(a.fig instanceof Rider && a.lift < .5 && Math.abs(a.x-camera.x)<range && Math.abs(a.z-camera.z)<range)
+        this.spacing.obstacle(a.fig.root.position,1.2,a.wx,a.wz);
+      const f = a.fig;
+      if (f instanceof Figure && f.fall < 0 && a.lift < .5 &&
+          Math.abs(a.x-camera.x) < range && Math.abs(a.z-camera.z) < range) {
+        this.spacing.add(a, f.role === 'king', !!((a.duty?.at && f.moving<.4) || a.path?.length || a.skit), f.mode === 'fight');
+      }
+    }
+    this.stage.fauna.obstacles(this.spacing);
+    this.stage.life.obstacles(this.spacing);
+    for(const {pet} of this.stage.dogs.all) if(pet.root.visible) this.spacing.obstacle(pet.root.position,.67);
+    this.spacing.resolve(standY,dt);
+    for (const a of this.actors.values()) {
+      const f = a.fig, rides = f instanceof Rider; if (!(rides || f instanceof Figure) || (f instanceof Figure && f.fall >= 0) || a.lift >= .5 || a.duty?.at || a.path?.length || a.skit || Math.abs(a.x-camera.x) > range || Math.abs(a.z-camera.z) > range) continue;
+      const p = f.root.position, by = this.clearance.ease(a, p, f.heading, f instanceof Wagon ? CART : rides ? HORSE : PERSON, dt); if (!by) continue;
+      const y = standY(p.x + by.x, p.z + by.z) - standY(p.x, p.z); if (Math.abs(y) > .45) continue; p.x += by.x; p.z += by.z; p.y += y;
+    }
   }
   /** Finds everybody something to do, a few times a second. */
   private employ(a: Actor, f: Figure, dt: number) {
@@ -639,7 +659,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     // People at work step up to the very tree or row, a few feet from where the rules have them.
     if (this.siege && f instanceof Figure && a.mine?.role === 'king') { const w = f.mode === 'idle' && f.moving < 0.4 ? this.fuss : null; f.task = w?.task ?? null; if (w?.at) f.heading = Math.atan2(w.at.x - a.x, w.at.z - a.z); }
     if (f instanceof Figure && f.role === 'peasant') {
-      this.employ(a, f, dt);
+      if (!a.key.startsWith('bucket')) this.employ(a, f, dt);
       if (f.mode === 'fight' || f.fall >= 0) a.path = undefined;
       approachStation(a, dt);
       x += a.ox; z += a.oz;
@@ -648,9 +668,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     else if (a.skit || a.ox || a.oz) { const to = a.skit ?? { x: 0, z: 0 }, ex = to.x - a.ox, ez = to.z - a.oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (a.skit ? 5 : 7)); if (el > 0.001) { a.ox += (ex / el) * st; a.oz += (ez / el) * st; } x += a.ox; z += a.oz; }
     const vx = x - a.x, vz = z - a.z, step = Math.max(dt, 0.001), raw = Math.hypot(vx, vz) / step, ease = Math.min(1, dt * 9); a.wx += (vx / step - a.wx) * ease; a.wz += (vz / step - a.wz) * ease;
     // Being jostled is not walking: whoever fights keeps his eyes on his rival and his feet on the ground until he really goes somewhere.
-    const pace = Math.hypot(a.wx, a.wz), fights = f.mode === 'fight', sp = (fights && pace < 2.4) || (f.mode === 'idle' && pace < 1) ? 0 : raw; f.moving += (sp - f.moving) * Math.min(1, dt * 12);
+    const worker=this.siege && f.role==='peasant';
+    const pace = Math.hypot(a.wx, a.wz), fights = f.mode === 'fight', sp = (fights && pace < 2.4) || (f.mode === 'idle' && pace < 1) ? 0 : worker ? Math.min(raw,12) : raw; f.moving += (sp - f.moving) * Math.min(1, dt * 12);
     if (!fights) a.aim = null; else if (a.aim?.who && this.actors.get(a.aim.key) === a.aim.who) { a.aim.x = a.aim.who.x; a.aim.z = a.aim.who.z; }
-    if (a.aim) f.heading = Math.atan2(a.aim.x - x, a.aim.z - z); else if (pace > (f.mode === 'walk' || f.mode === 'work' ? 0.6 : 1.5)) f.heading = Math.atan2(a.wx, a.wz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
+    if (a.aim) f.heading = Math.atan2(a.aim.x - x, a.aim.z - z); else if (worker ? (pace>1.05 && raw>.55) : pace > (f.mode === 'walk' || f.mode === 'work' ? 0.6 : 1.5)) f.heading = Math.atan2(a.wx, a.wz); else if (f.mode === 'idle' && (a.mine?.high || a.foe?.high)) { const c = CASTLES[f.side]; f.heading = Math.atan2(x - c.x, z - c.z); }
     if (a.mine?.facing !== undefined && !a.aim && f.mode === 'idle' && pace < .6) f.heading = a.mine.facing;
     if (f instanceof Figure) f.astern = !!a.aim && Math.sin(f.heading) * a.wx + Math.cos(f.heading) * a.wz < 0;
     if (vx || vz) a.ground = standY(x, z);
@@ -869,6 +890,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private actorNear(x: number, z: number) {
     let best: Actor | null = null, d = 1.8;
     for (const a of this.actors.values()) {
+      if (a.key.startsWith('bucket')) continue;
       const p = a.buf[a.buf.length - 1] ?? a, dx = p.x - x;
       if (Math.abs(dx) >= d) continue;
       const dz = p.z - z;
@@ -1458,7 +1480,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   private actorAt(px: number, py: number): Actor | null {
     let best: Actor | null = null, bd = Infinity; const r = Math.max(30, 2600 / this.stage.cam.d);
-    for (const a of this.actors.values()) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.5, a.z), d = Math.hypot(p.x - px, (p.y - py) * 0.75); if (p.ok && d < r && d < bd) { bd = d; best = a; } }
+    for (const a of this.actors.values()) { if(a.key.startsWith('bucket'))continue; const p = this.stage.project(a.x, a.fig.root.position.y + 1.5, a.z), d = Math.hypot(p.x - px, (p.y - py) * 0.75); if (p.ok && d < r && d < bd) { bd = d; best = a; } }
     return best;
   }
   private barracksSelected() {
@@ -1494,6 +1516,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     }
     const ids = [...this.selected]; if (!ids.length) return;
     const a = this.actorAt(px, py), p = this.stage.pick(px, py);
+    // A group order should not leave the chest between formation slots.
+    const chest = p && this.snap?.spoils?.find(c=>dist(c,p)<S.loot.reach);
+    if(chest && !a?.foe) {
+      const collector = this.snap!.units.filter(u=>this.selected.has(u.id) && !u.high &&
+        u.role!=='catapult' && u.role!=='ram' && u.role!=='dog').sort((x,y)=>
+        Number(x.role==='king')-Number(y.role==='king') || dist(x,chest)-dist(y,chest))[0];
+      if(collector) {
+        this.send({t:'move',ids:[collector.id],x:chest.x,z:chest.z});
+        this.stage.fx.pulse(chest.x,chest.z,.4,1.7,.5,'#ffd15c');
+        this.sfx.order();
+        return;
+      }
+    }
     // Own walls come first: whoever is selected leaps onto the piece that was pointed at.
     const up = a?.foe ? null : this.rampart(px, py); if (up && this.climbers()) { this.send({ t: 'man', ids, id: up.id! }); this.stage.fx.pulse(up.x, up.z, 1, 3.4, 0.6, '#8fd0ff'); this.sfx.order(); return; }
     // Locate the king once per click instead of searching the whole army for every id.
@@ -1641,6 +1676,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const pet = this.siege ? this.stage.life.near(p) : null; if (pet === 'cat') return this.hud.tip(`<b>${tr('Kot')}</b><em>${tr('Kliknij: pogłaszcz')}</em>`, m);
     const t = this.stage.fx.printNear(p.x, p.z), s = this.snap!;
     if (t) { this.onHoverPrint?.(t.p.king); return this.hud.tip(`<b>${t.p.king ? tr('Złote ślady') : tr('Obce ślady')}</b>${tr('{n} s temu', { n: Math.max(5, Math.round(t.age / 5) * 5) })}`, m); }
+    const cargo = s.spoils?.find(c => dist(c,p) < S.loot.reach);
+    if (cargo) return this.hud.tip(`<b>${T.GOODS[cargo.kind][0]} × ${cargo.amount}</b>${act(tr('Podejdź po łup · {n} s',{n:Math.ceil(cargo.left)}))}`,m);
     if (s.chests.some((c) => dist(c, p) < 2.2)) return this.hud.tip(`<b>${tr('Skrzynia')}</b>${act(tr('otwórz'))}`, m);
     const k = SHRINES.findIndex((q) => dist(q, p) < 8.5); if (k >= 0) return this.hud.tip(`<b>${tr('Kamienny krąg')}</b>${s.shrines[k].rest ? tr('Znów gotowy za {time}', { time: T.time(s.shrines[k].rest) }) : `${tr('Postój tu 5 sekund, a zyskasz dar.')}${act(tr('módl się'))}`}`, m);
     const ruin = this.standAt(p); if (ruin >= 0) { const q = this.stand[ruin]; return this.hud.tip(`<b>${T.ROLE[q.kind as Role]}</b>${q.kind === 'lair' ? T.SKILL.lair : ''}${act(tr('zburz'))}`, m); }

@@ -103,6 +103,7 @@ function raise() {
     game.update(dt);
     const playing = !!game.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
     s.update(dt, playing);
+    game.separate(dt);
     if (playing && link?.solo && !offeredHigh && s.suggestHigh && !document.querySelector(':active')) menu();
     hud.labels(game); hud.places(game); s.render(speed === 2 && playing && !photo.on);
     if (now - heard > 400) { heard = now; sound.ambience(soundscape(s.cam, s.cam.d, s.tune.weather ?? s.weather, s.time, game.dawn ?? 0)); }

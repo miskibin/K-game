@@ -298,6 +298,12 @@ const TRICK: Record<string, number> = { stork: 2.4, heron: 1.3, donkey: 2.1, fox
 const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], autumn: ['boar', 'fox', 'deer'], blossom: ['rabbit', 'deer', 'sheep'], snow: ['penguin', 'penguin', 'fox', 'hare'], desert: ['camel', 'camel'], swamp: ['frog', 'turtle', 'turtle', 'boar'], heath: ['deer', 'sheep', 'rabbit', 'fox'] };
 /** Small herds that graze, wander and run from people who come close. They have no part in the rules. */
 export class Fauna {
+  obstacles(spacing: import('./spacing.ts').Spacing) {
+    for(const a of this.all) if(a.root.visible && !a.fly && !a.swims && a.perch===undefined && a.kind!=='fish'){
+      const y=a.root.rotation.y;
+      spacing.obstacle(a.root.position,girth(a),Math.sin(y)*a.v,Math.cos(y)*a.v);
+    }
+  }
   private all: Creature[] = [];
   private woods: readonly { x: number; z: number; r: number }[];
   constructor(woods: readonly { x: number; z: number; r: number }[] = [], pastureVisible?: (site: number) => boolean) {

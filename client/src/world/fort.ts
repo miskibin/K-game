@@ -1,3 +1,4 @@
+import { well } from './scenes.ts';
 import { isYardSection } from '../../../shared/types.ts';
 import { bedModel, isField, joinedWidth, layouts, rail, sections, single, type Layout, type Plot } from './fields.ts';
 import { EAVES, isStore, storeGeo, storeRoof } from './stores.ts';
@@ -68,7 +69,12 @@ export const look = (kind: Kind, x: number, z: number, owner: Side = 0) => {
   if (kind === 'cottage') return cottages[cottageTier(owner, { x, z })][Math.floor(seed * 2)];
   return Math.floor(seed * n);
 };
-export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels, barn: (s) => storeGeo(s, 'barn'), depot: (s) => storeGeo(s, 'depot'), armory: (s) => storeGeo(s, 'armory'), wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: (s,v,land) => playgroundGeo(s,v,0,land),
+export const MODEL: Record<Kind, (s: Side, level: number, land?: Biome) => Geo> = { ...militaryModels, ...civicModels,
+  well: () => {
+    const g = new Geo(411);
+    g.at(0,0,0,0,()=>well(g,g),.72);
+    return g;
+  }, barn: (s) => storeGeo(s, 'barn'), depot: (s) => storeGeo(s, 'depot'), armory: (s) => storeGeo(s, 'armory'), wall: (s, l) => (OPEN ? rampartGeo(s, l) : wallGeo(s, l)), trap: trapGeo, gate: gateGeo, barracks: (s, _, land) => barracksGeo(s, true, land), cottage: (s,v) => cottageGeo(s,v), hut: hutGeo, farm: (s, _, land) => farmGeo(s, 0, 'all', land), quarry: (s, _, land) => quarryGeo(s, land), mill: s => millGeo(s), bakery: s => bakeryGeo(s), shaft: (s, _, land) => shaftGeo(s, land), smithy: s => smithyGeo(s), playground: (s,v,land) => playgroundGeo(s,v,0,land),
   dogrun: (s,_,land) => sectionGeo(s,'dogrun',0,land), dogpond: (s,_,land) => sectionGeo(s,'dogpond',0,land) };
 /** Everything that is built except towers. A wall or a pit in the valley. Walls sink like a gate when their own people pass. */
 export class Piece {
@@ -118,7 +124,7 @@ export class Piece {
       this.root.rotation.y += (r() - 0.5) * 0.14;
       this.root.scale.y = 0.93 + r() * 0.14;
     }
-    this.top = { bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, barn: 6, depot: 6, armory: 5.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6, dogrun:2.5, dogpond:1.6 }[kind]; crowd.people.add(this); }
+    this.top = { well:4.7, bowyer:6.5, armorer:8, shieldmaker:6, engineer:8.5, barn: 6, depot: 6, armory: 5.5, wall: 3, trap: 0.5, gate: 6, barracks: 6.5, cottage: kind === 'cottage' ? 5.5 + cottageTier(owner, { x, z }) * 1.4 : 5.5, hut: 4, farm: 3.5, quarry: 4.5, mill: 8, bakery: 5.5, shaft: 6.4, smithy: 7, orchard:5, hopyard:5, brewery:8.5, inn:9.5, market:6.5, playground:2.6, dogrun:2.5, dogpond:1.6 }[kind]; crowd.people.add(this); }
   private field = single;
   setField(plan: Layout) {
     if (this.field.style === plan.style && this.field.fence === plan.fence) return;
@@ -145,6 +151,11 @@ export class Piece {
         if (beds) return farmGeo(this.owner, v, 'yard', this.land, style);
         if (this.kind === 'orchard' || this.kind === 'hopyard') return garden(this.owner, this.kind === 'hopyard', style);
         if (extended) {
+          if (this.kind === 'bowyer') {
+            const g = militaryModels.bowyer(this.owner);
+            brazier(g,g,2.95,0,0.64,.85);
+            return g;
+          }
           if (this.kind === 'barracks') return barracksGeo(this.owner,true,this.land,true);
           if (this.kind === 'cottage') return cottageGeo(this.owner,v,true);
           if (this.kind === 'smithy') return smithyGeo(this.owner,true);
