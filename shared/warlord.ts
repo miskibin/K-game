@@ -197,7 +197,7 @@ export class Warlord {
     const party=this.outing;
     return party ? {...s,units:s.units.filter(u=>!party.ids.includes(u.id))} : s;
   }
-  think(s: Snapshot): Order[] {
+  think(s: Snapshot, canBuild = true): Order[] {
     if (s.time < this.next) return []; useMap(this.map); if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
     // No rival is left, yet the match goes on: the pact has served its purpose, and somebody has to end it.
     if (this.foes.length) this.pals = false;
@@ -217,7 +217,7 @@ export class Warlord {
     const pending=s.offers?.find(o=>o.from===this.side && o.terms)?.terms;
     const accepting=talk.find(o=>o.t==='answer' && o.yes && s.offers?.some(p=>p.id===o.id && p.kind==='joint'));
     const terms=proposal?.terms ?? pending;
-    const commands=this.rule(this.logistics(s,talk),terms?.kind==='joint' || !!accepting,terms?.kind==='demand' ? terms.hamlet : undefined);
+    const commands=this.rule(canBuild ? this.logistics(s,talk) : s,canBuild,terms?.kind==='joint' || !!accepting,terms?.kind==='demand' ? terms.hamlet : undefined);
     return [...talk,...commands];
   }
   /** Sides played by other bots. Only allied marches can be proposed to another bot. */
@@ -517,7 +517,7 @@ export class Warlord {
     this.reviewAt = s.time + f.review;
     return true;
   }
-  private rule(s: Snapshot, awaitingAlly: boolean, parleyAt?: number): Order[] {
+  private rule(s: Snapshot, canBuild: boolean, awaitingAlly: boolean, parleyAt?: number): Order[] {
     this.duo = s.out.length < 3;
     useMap(this.map);
     if (this.level!=='easy') this.reports=observe(this.reports,s,this.foes);
@@ -538,7 +538,7 @@ export class Warlord {
       (s.stock.bread??0)>=CFG.siege.civic.bot.bread &&
       (own.some(t=>t.kind==='quarry' && t.built===1) || (s.stock.stone??0)>=budget.stone!);
     const reserve=saving && s.stock.wood < budget.wood! + CFG.bots.artillery.surplus;
-    if (!this.govern(s, own, out,preparing) && !reserve && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
+    if (canBuild && !this.govern(s, own, out,preparing) && !reserve && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
     const visible = s;
     s = { ...s, towers: s.towers.filter((t) => t.side === this.side || this.foes.includes(t.side)) };
     for (const f of foes) if (f.role) this.met.set(f.id, { role: f.role, at: s.time }); for (const [k, q] of this.met) if (s.time - q.at > 150) this.met.delete(k);

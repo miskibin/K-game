@@ -333,13 +333,13 @@ export class Stage {
   }
   private way = new THREE.Vector3(); private slack() { return 4 + this.cam.d * 0.08; }
   /** From far away nobody sees a shadow lag by three frames. */
-  private shadows() {
-    const every = this.cam.d > 260 ? 4 : crowd.packed ? 3 : 2, at = this.camera.position; this.nth++;
+  private shadows(fast: boolean) {
+    const every = (this.cam.d > 260 ? 4 : crowd.packed ? 3 : 2) + (fast && this.cam.d > 90 ? 1 : 0), at = this.camera.position; this.nth++;
     // A sudden jump of the view would show land whose shadows were left out.
     const jump = at.distanceTo(this.litFrom) > this.slack() * 0.6, due = jump || this.nth > every || (this.nth === every && !this.busy); this.busy = false;
     if (due) { this.nth = 0; this.litFrom.copy(at); } return due;
   }
-  render() { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows();
+  render(fast = false) { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows(fast);
     this.lamps?.update(nightfall(this.day));
     if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
 }

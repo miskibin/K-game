@@ -24,8 +24,8 @@ export function minds(game: GameMode, list: { side: Side; skill: Skill; lord: Lo
   return all;
 }
 /** Bots look around only when they are about to think: a view is the dearest part of a step. */
-export function think(bots: Mind[], sim: { over: Summary | null; out: boolean[]; time: number; view(s: Side): Snapshot; order(s: Side, o: Order): void }) {
-  for (const { mind, side } of bots) if (!sim.over && !sim.out[side] && mind.due(sim.time)) for (const o of mind.think(sim.view(side))) sim.order(side, o);
+export function think(bots: Mind[], sim: { over: Summary | null; out: boolean[]; time: number; view(s: Side): Snapshot; order(s: Side, o: Order): void }, canBuild = true) {
+  for (const { mind, side } of bots) if (!sim.over && !sim.out[side] && mind.due(sim.time)) for (const o of mind.think(sim.view(side), canBuild)) sim.order(side, o);
 }
 
 /** Runs a match for the whole table. Call `tick` as often as a room is ticked. */

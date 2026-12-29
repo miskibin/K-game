@@ -1,5 +1,6 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Podwójna prędkość gry': 'Double game speed', 'Przyspiesz grę do 2×': 'Speed up to 2×', 'Wróć do 1×': 'Return to 1×',
   'Brak wolnych ludzi. Uzupełnij zapas jedzenia': 'No free workers. Replenish your food supply',
   'Brak wolnych ludzi. Powstają nowe miejsca': 'No free workers. More housing is under construction',
   'idź lub atakuj. Po wybraniu koszar wyznacz punkt zbiórki': 'move or attack. With barracks selected, set a rally point',
@@ -318,7 +319,7 @@ export const EN: Record<string, string> = {
   'Trybut zapłacony · {name}': 'Tribute paid · {name}',
   'Templariusz': 'Templar', 'Templariusze': 'Templars', 'Możesz mieć tylko jedne koszary.': 'You can only have one barracks.', 'Może być tylko jeden i już go masz. Kliknij, aby go pokazać.': 'There can be only one and you have it already. Click to show it.',
   'Co czwarty cios w walce razi grupę. Osłania pobliskich sojuszników z wyjątkiem władców, templariuszy i machin.': 'Every fourth blow in combat hits a group. Shields nearby allies except rulers, templars and siege engines.',
-  'Miejsca: {n}': 'Capacity: {n}', 'Błąd autozapisu': 'Autosave failed', 'Pauza (Pause)': 'Pause (Pause)', 'Zapisz grę': 'Save game', 'Zapisano grę': 'Game saved', 'Błąd zapisu. Spróbuj ponownie': 'Save failed. Try again',
+  'Miejsca: {n}': 'Capacity: {n}', 'Błąd autozapisu': 'Autosave failed', 'Zapisz grę': 'Save game', 'Zapisano grę': 'Game saved', 'Błąd zapisu. Spróbuj ponownie': 'Save failed. Try again',
   'Wczytaj grę': 'Load game', 'Wczytywanie…': 'Loading…', 'Zapis ręczny': 'Manual save', 'Autozapis': 'Autosave',
   'Brak zapisów w tej przeglądarce.': 'No saved games in this browser.', 'Nie udało się odczytać zapisu.': 'Could not load the saved game.',
   'PPM ustawia punkt zbiórki rekrutów. X go usuwa.': 'Right-click to set the rally point for recruits. X clears it.',
