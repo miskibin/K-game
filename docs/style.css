@@ -200,10 +200,18 @@ footer svg {
   object-fit: cover;
   object-position: 62% 50%;
 }
+#scene[data-view="stork"] {
+  object-position: 54% 50%;
+}
 #scene[data-view="crown-hill"] {
   object-position: 45% 5%;
 }
 @media (min-width: 761px) {
+  #scene[data-view="stork"] {
+    left: 18%;
+    width: 82%;
+    mask-image: linear-gradient(90deg, transparent, black 27%);
+  }
   #scene[data-view="crown-hill"] {
     left: 23%;
     width: 77%;
