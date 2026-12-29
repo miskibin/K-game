@@ -1,3 +1,4 @@
+import { VILLAGE_COLOUR } from './colour.ts';
 import { fireBatch } from './fire.ts';
 import { strata, STRATA_GLSL } from './strata.ts';
 import { landscape } from './turf.ts';
@@ -219,6 +220,7 @@ export const GROUND = { x: 232, n: 194, s: 172 };
 export const GRID_RADIUS = 11, GRID_WIDTH = GRID_RADIUS * 2 + 1;
 export const buildCells = new THREE.DataTexture(new Uint8Array(GRID_WIDTH ** 2), GRID_WIDTH, GRID_WIDTH, THREE.RedFormat);
 export const U = {
+  uSiege: { value: OPEN },
   uCells: { value: buildCells }, uGrid: { value: new THREE.Vector3() },
   uVis: { value: null as THREE.Texture | null }, uZone: { value: 999 }, uTime: { value: 0 }, uFull: { value: 0 }, uDusk: { value: 0 }, uWet: { value: 0 }, uGloom: { value: 0 }, uPlain: { value: 0 }, uCloud: { value: 1 },
   /** The gust that crosses the picture: direction x and z, place of its front along that direction, strength. See `breeze.ts`. */
@@ -226,9 +228,10 @@ export const U = {
   /** Size of the land, and of its painted ground: width, depth, and the metres west and north of the middle. */
   uLand: { value: new THREE.Vector2() }, uPaint: { value: new THREE.Vector4() },
 };
-onMap(() => { GROUND.x = W / 2 + 66; GROUND.n = H / 2 + 66; GROUND.s = H / 2 + 62; U.uLand.value.set(W, H); U.uPaint.value.set(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, GROUND.n); });
+onMap(() => { U.uSiege.value = OPEN; GROUND.x = W / 2 + 66; GROUND.n = H / 2 + 66; GROUND.s = H / 2 + 62; U.uLand.value.set(W, H); U.uPaint.value.set(2 * GROUND.x, GROUND.n + GROUND.s, GROUND.x, GROUND.n); });
 export const VIS_GLSL = /* glsl */ `
-uniform sampler2D uVis; uniform float uZone; uniform float uTime; uniform float uFull; uniform float uDusk; uniform float uGloom; uniform float uPlain; uniform float uCloud; uniform vec2 uLand;
+${VILLAGE_COLOUR}
+uniform bool uSiege; uniform sampler2D uVis; uniform float uZone; uniform float uTime; uniform float uFull; uniform float uDusk; uniform float uGloom; uniform float uPlain; uniform float uCloud; uniform vec2 uLand;
 vec3 dusk(vec3 c, vec3 w) {
   // Slow cloud shadows make some places brighter than others.
   float cl = sin(w.x * 0.031 + uTime * 0.035 + sin(w.z * 0.043) * 1.7) + sin(w.z * 0.037 - uTime * 0.022 + sin(w.x * 0.027 + 2.0) * 1.9) + 0.5 * sin((w.x + w.z) * 0.071 + uTime * 0.05);
@@ -249,7 +252,7 @@ vec3 dusk(vec3 c, vec3 w) {
     float edge = smoothstep(uZone - 3.0, uZone, d) * (1.0 - smoothstep(uZone, uZone + 3.0, d));
     c = mix(c, vec3(0.20, 0.07, 0.34) * (0.45 + l * 1.4), z * 0.88) + vec3(0.42, 0.16, 0.7) * edge * 0.5;
   }
-  // Without the final colour pass, colours are toned down here.
+  if (uPlain > .5 && uSiege) return villageColour(max(c, vec3(0.)), uDusk, uGloom);
   return mix(c, mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.76) * 0.92, uPlain);
 }`;
 
@@ -281,7 +284,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
   const ripple = opt.ground && !fieldWind;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    if (opt.architecture || opt.rim || opt.stone) s.uniforms.uLandscape = landscape;
+    if (opt.architecture || opt.rim || opt.stone || opt.alive) s.uniforms.uLandscape = landscape;
     if (opt.stone) {
       s.uniforms.uStrata = strata;
       s.fragmentShader = STRATA_GLSL + s.fragmentShader.replace('#include <lights_lambert_fragment>', `
@@ -328,7 +331,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
     // Blades take the light of the ground they grow from. Lit one by one they are thin dark lines that flicker when the view moves.
     if (opt.grass) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }
     if (opt.architecture && opt.alive) s.vertexShader = 'attribute float aNightGlass;\n' + s.vertexShader;
-    if (opt.architecture || opt.rim || opt.stone) s.fragmentShader = 'uniform bool uLandscape;\n' + s.fragmentShader;
+    if (opt.architecture || opt.rim || opt.stone || opt.alive) s.fragmentShader = 'uniform bool uLandscape;\n' + s.fragmentShader;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${VIS_GLSL}\n${opt.grass || opt.crop ? 'varying float vGust;' : ''}${opt.alive ? 'varying vec2 vLamp;' : ''}${ripple ? `uniform vec4 uGust; ${GUST_GLSL}` : ''}${opt.rooted ? 'uniform sampler2D uGround; uniform vec4 uPaint; varying vec2 vRoot; varying float vUp;' : ''}${opt.rim ? 'uniform vec3 uRim;' : ''}${opt.ground ? 'uniform sampler2D uGround, uCells; uniform vec4 uPaint; uniform vec3 uGrid; varying float vBaseRock; uniform float uWet; const vec3 LUM = vec3(0.3, 0.6, 0.1); float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }' : ''}`)
       .replace('#include <color_fragment>', opt.ground ? `vec2 gs = uPaint.xy, gu = (vW.xz + uPaint.zw) / gs; float vRock = vBaseRock; vec3 rockPaint = vColor.rgb; vec2 bump; bool baked = false; vec3 paint = texture2D(uGround, gu).rgb;
         // Painted light and dark become real bumps, with a finer grain of soil on top.
@@ -356,7 +359,7 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
         vec3 soil = texture2D(uGround, (mix(vRoot, vW.xz, 0.6) + uPaint.zw) / uPaint.xy).rgb; diffuseColor.rgb = mix(soil, mix(soil * 1.22, diffuseColor.rgb, ${opt.rooted.keep.toFixed(2)}), smoothstep(0.02, ${opt.rooted.top.toFixed(2)}, vUp));` : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', opt.ground ? '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, bump.y, 0.0)).xyz * 3.2 * (1.0 - vRock));' : '#include <normal_fragment_maps>')
       .replace('#include <opaque_fragment>', `${opt.architecture ? ARCHITECTURE : ''}
-        ${opt.alive ? 'vec3 pane = diffuseColor.rgb * 0.2; if (vLamp.x > 0.5) outgoingLight = mix(outgoingLight * 0.2 * vec3(0.5, 0.62, 0.8), pane * 1.7, vLamp.y);' : ''}
+        ${opt.alive ? 'vec3 pane = diffuseColor.rgb * 0.2; if (vLamp.x > 0.5) outgoingLight = mix(outgoingLight * 0.2 * vec3(0.5, 0.62, 0.8), pane * 1.7 * (uSiege && !uLandscape ? vec3(1.52,1.04,.60) : vec3(1.)), vLamp.y);' : ''}
         ${opt.architecture && opt.alive ? 'if (uLandscape && vLamp.x > 0.5) outgoingLight *= mix(vec3(1.0), mix(vec3(1.75,1.51,1.09),vec3(.89,.82,.71),smoothstep(.47,.94,uDusk)), vLamp.y); if (uLandscape && vLamp.x < -0.5) outgoingLight += vec3(1.35,.565,.11) * smoothstep(.47,.80,uDusk) * vLamp.y;' : ''}
         #include <opaque_fragment>
         ${opt.grass || opt.crop ? `gl_FragColor.rgb *= 1.0 + vGust * ${fieldWind ? '0.10' : '0.55'};` : ''}
@@ -395,10 +398,11 @@ function lampMat() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; uniform float uDusk; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\n float th = 0.14 + aLit * 0.42; vLit = smoothstep(th, th + 0.025, uDusk);');
     // By day the glass only mirrors the sky.
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform bool uLandscape; uniform float uDusk; varying float vLit;')
+      .replace('#include <common>', '#include <common>\nuniform bool uLandscape, uSiege; uniform float uDusk; varying float vLit;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 reflection = diffuseColor.rgb * vec3(0.12, 0.15, 0.2) + vec3(0.05, 0.075, 0.11);
         vec3 glass = diffuseColor.rgb;
+        if (uSiege && !uLandscape) glass *= vec3(1.35, .97, .58);
         if (uLandscape) {
           vec3 warm = mix(vec3(1.09,1.0,.95), vec3(1.64,1.37,1.07), smoothstep(.22,.74,uDusk));
           glass *= mix(warm,vec3(.925,.78,.70),smoothstep(.47,.94,uDusk));
