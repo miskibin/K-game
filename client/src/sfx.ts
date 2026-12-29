@@ -6,6 +6,7 @@ import { Voices } from './voices.ts';
 import { SLOTS, takesOf, treadOf, type Slot } from './world/noises.ts';
 /** One-shot sounds. A name with several takes never plays the same one twice in a row. */
 const TAKES = {
+  denied: ['denied'],
   horse: ['horse-blow', 'horse-tack'],
   click: ['menu-select'], pactOffer: ['pact-offer'], coin: ['coins-1', 'coins-2'], chest: ['chest-lid'], armour: ['armour-1', 'armour-2'], no: ['knock-1', 'knock-2'], hood: ['hood-1', 'hood-2'],
   swing: ['sword-swing'], parry: ['parry-1', 'parry-2', 'parry-3'], shield: ['shield-1', 'shield-2', 'shield-3'],
@@ -21,7 +22,7 @@ const TAKES = {
   wood: ['step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4'], stone: ['step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4'],
 } as const;
 /** The least time between two sounds of a kind, in seconds. A crowd sounds like a few people, not like a hailstorm. */
-const GAP: Partial<Record<keyof typeof TAKES, number>> = { tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6, cowbell: 1.2 };
+const GAP: Partial<Record<keyof typeof TAKES, number>> = { denied: 0.24, tower: 0.16, anvil: 0.16, bellows: 0.5, quench: 0.8, hoof: 0.105, ram: 0.44, flight: 0.65, bow: 0.18, heavy: 0.25, swing: 0.36, boom: 0.22, stab: 0.22, axe: 0.14, pick: 0.16, nail: 0.14, saw: 0.3, mow: 0.25, pluck: 0.4, crane: 5, grain: 1, dough: 0.3, clack: 0.18, collapse: 0.5, treefall: 0.6, beam: 0.2, coin: 0.25, armour: 0.5, hood: 0.4, crows: 6, cowbell: 1.2 };
 const STEP_GAP = 0.17;
 const SLOT_NAMES = Object.keys(SLOTS) as Slot[];
 const FIELD = ['battle-line', 'battle-crowd', 'army-gear', 'army-march', 'army-talk'] as const;
@@ -86,6 +87,10 @@ export class Sfx {
   click() { this.play('click', 0.16); }
   order() { this.play('click', 0.1, 1.35); }
   no() { this.play('no', 0.24); }
+  denied() {
+    if (!this.bank.has('denied')) return this.no();
+    this.play('denied', 0.32, 1, 0.02);
+  }
   pactOffer() { this.play('pactOffer', 0.18, 1, 0); }
   coin() { this.play('coin', 0.22); }
   buy() { this.play('coin', 0.22, 1.08); }

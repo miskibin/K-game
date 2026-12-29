@@ -129,6 +129,7 @@ const DB: Record<string, number> = {
   'sfx/crit-hit': -11.0,
   'sfx/crows-1': 0.1,
   'sfx/crows-2': -2.9,
+  'sfx/denied': 0.8,
   'sfx/dough-1': 7.4,
   'sfx/fanfare-1': -6.1,
   'sfx/fanfare-2': -5.7,
