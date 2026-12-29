@@ -34,6 +34,10 @@ let stage: Stage | null = null, worn: [Skin[], Side] = [[], 0];
 const view = document.getElementById('view') as HTMLCanvasElement;
 const sound = new Music(`${import.meta.env.BASE_URL}audio/`), sfx = new Sfx(`${import.meta.env.BASE_URL}audio/`);
 const hud = new Hud(ui, () => menu());
+hud.speedButton.onclick = () => {
+  if (link instanceof Local && game?.siege && room?.phase === 'play' && !screens.open && !photo.on)
+    link.speed = link.speed === 1 ? 2 : 1;
+};
 const veil = el('div', { class: 'veil' }); ui.append(veil);
 const photo = new Photo(ui, { stage: () => stage, link: () => link, ready: () => !!game?.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on'), refuse: (t) => hud.toast(t, 'bad') });
 const invite = () => { const c = new URLSearchParams(location.search).get('r'); return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null; };
@@ -98,11 +102,13 @@ function raise() {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now;
     photo.frame(dt);
     if (!game || (link?.solo && link.paused) || screens.open === 'skins') return;
+    const speed = game.siege && link instanceof Local ? link.speed : 1;
+    if (game.speed !== speed) { game.speed = speed; hud.setSpeed(speed); }
     game.update(dt);
     const playing = !!game.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
     s.update(dt, playing);
     if (playing && link?.solo && !offeredHigh && s.suggestHigh && !document.querySelector(':active')) menu();
-    hud.labels(game); hud.places(game); s.render();
+    hud.labels(game); hud.places(game); s.render(speed === 2 && playing && !photo.on);
     if (now - heard > 400) { heard = now; sound.ambience(soundscape(s.cam, s.cam.d, s.tune.weather ?? s.weather, s.time, game.dawn ?? 0)); }
   });
 }
@@ -162,7 +168,11 @@ function receive(m: ServerMsg) {
     case 'start':
       note = ''; screens.close(); useMap(m.map); backdrop(false); stage!.orbit = null; stage!.goal.yaw = stage!.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
       game = new Game(m.game, m.side, realms, stage!, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
-      hud.pauseButton.hidden = !link?.solo;
+      hud.speedButton.hidden = !(link instanceof Local && game.siege);
+      if (link instanceof Local && game.siege) {
+        if (link.speed !== 1) link.speed = 1;
+        hud.setSpeed(1);
+      }
       nextSave = (restoring?.data.sim.time ?? 0) + 60;
       if (m.game === 'siege') {
         const bots = game.rivals().filter(i => realms[i].bot);
@@ -199,7 +209,7 @@ function receive(m: ServerMsg) {
       note = tr('Komputer, który liczył partię, rozłączył się i partia przepadła. Następną policzy serwer, chyba że wybierzecie inaczej.'); veil.classList.remove('on'); sound.hush(); game?.dispose(); game = null; hud.bind(null); hud.show(false); backdrop(true); music = ''; play('menu'); screens.open = ''; break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
-      photo.close();
+      photo.close(); hud.speedButton.hidden = true;
       const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((_, i) => s.teams[i] !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
       hud.big(s.winner === null ? tr('Remis') : won ? beaten(!!foe?.look.queen) : fell(!!realms[m.side]?.look.queen), ''); if ((s.reason !== 'king' || realms.length > 2) && s.winner !== null) hud.big(won ? tr('Zwycięstwo') : tr('Koniec partii'), '');
       const trek = room?.trek ?? null; if (trek && won) victory(trek, s.time);

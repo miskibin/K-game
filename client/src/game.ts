@@ -123,6 +123,7 @@ export class Game {
   private lostWalls: TowerView[] = [];
   private invaded = false;
   private lastBell = -Infinity;
+  speed = 1;
   private clock = 0; private side: Side; private lastEvent: P | null = null; private keys = new Set<string>();
   private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false }; private drag: { x: number; y: number; on: boolean; turn: boolean } | null = null; private pan: { x: number; y: number; x0: number; y0: number; moved: boolean; order: boolean; turn: boolean; from?: P; button: number } | null = null; private leftAt = 0;
   private marker: THREE.Mesh; private ended: { t: number; at: P | null } | null = null; private off = new AbortController(); 
@@ -184,7 +185,7 @@ export class Game {
       this.dawn = light.dawn;
       if (light.dusk !== this.stage.time) this.stage.setTime(light.dusk);
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
-    const first = !this.snap; if (first) { this.clock = s.time - DELAY; this.held = s.hamlets.map(h => h.owner); }
+    const first = !this.snap; if (first) { this.clock = s.time - DELAY * (this.speed === 2 ? 2 : 1); this.held = s.hamlets.map(h => h.owner); }
     this.orders?.sites(s.sites);
     if (this.siteId !== null && !s.sites?.some(q => q.id === this.siteId)) this.siteId = null;
     if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
@@ -513,7 +514,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   // ---------- frame ----------
   update(dt: number) {
     const s = this.snap; if (!s) return; this.settle();
-    this.clock += dt; const want = s.time - DELAY; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
+    // The sample interval stays at 100 ms of real time. Keep that same interpolation buffer in game time.
+    const rate = this.speed === 2 ? 2 : 1;
+    this.clock += dt * rate; const want = s.time - DELAY * rate; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
     if (this.siege) this.survey();
     this.caravans.update(this.clock,dt);
     this.steer(dt);
@@ -646,7 +649,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     // From high up, or outside the picture, a figure moves its limbs every third frame. Nobody can tell, and big battles cost a third as much.
     if (f instanceof Rider && !(f instanceof Wagon)) f.couch = this.runs(a, f);
     // At the other end of the land it is enough to keep up now and then.
-    const c = this.stage.cam, off = Math.hypot(x - c.x, z - c.z), far = c.d > 150 || off > c.d * 1.1 + 15; if (!far || ++a.nap > (off > c.d * 2 + 40 ? 7 : 2)) { f.update(a.wait); a.wait = 0; a.nap = far ? 0 : a.id % 3; }
+    const c = this.stage.cam, off = Math.hypot(x - c.x, z - c.z), far = c.d > 150 || off > c.d * 1.1 + 15;
+    // At 2× only idle poses in the middle distance can wait an extra frame. Positions still move every frame.
+    const stride = far ? (off > c.d * 2 + 40 ? 8 : 3) : this.speed === 2 && c.d > 90 && f.mode === 'idle' && !this.stage.photo ? 2 : 1;
+    if (stride === 1 || ++a.nap >= stride) { f.update(a.wait); a.wait = 0; a.nap = stride === 1 ? a.id % 3 : 0; }
     if (f.mode === 'work' && !(f instanceof Figure && f.task) && (a.chop += dt) > 1.1) { a.chop = 0; if (FORESTS.some((q) => dist(q, a) < q.r + 1)) this.sfx.chop(this.near(a)); }
     a.step += sp * dt;
     if (a.step > 2.1) {

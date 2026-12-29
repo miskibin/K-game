@@ -29,6 +29,8 @@ export class Room {
   /** Which side each seat plays, or -1. Moves on with every rematch, so that everybody gets every corner. */
   private sideOf: number[] = [-1, -1, -1, -1]; private rounds = 0;
   private bots: Mind[] = [];
+  /** One opening per solo match. Losing either building later does not stop construction again. */
+  private waitingForStores = false;
   /** Which game is played here. The host may change it between matches. */
   game: GameMode = 'hoods';
   /** Where the stronghold mode is played. What does not fit the number of kingdoms gives way to the usual land. */
@@ -116,7 +118,7 @@ export class Room {
   private deal(f: () => void) { f(); for (const q of this.seats) if (q.kind === 'human') q.ready = false; this.tellRoom(); }
 
   /** Call `CFG.tick` times per second. */
-  tick() {
+  tick(viewEvery: 1 | 2 = 1) {
     if (this.phase !== 'play' || !this.core) { for (let i = 0; i < 4; i++) { const s = this.seats[i]; if (s.kind === 'human' && !s.send && this.now() - s.goneAt > Room.SEAT_HOLD && this.used) this.leave(i); } return; }
     const gone = this.missing();
     if (gone) {
@@ -131,8 +133,15 @@ export class Room {
     }
     if (this.pausedLeft !== null) this.unpause();
     const sim = this.sim!; sim.step();
-    this.seats.forEach((s, i) => { if (s.send && this.sideOf[i] >= 0) s.send({ m: 'snap', s: this.bare ? sim.panorama(this.sideOf[i] as Side) : sim.view(this.sideOf[i] as Side) }); });
-    think(this.bots, sim);
+    // Solo fast-forward spaces out player views only. Sim.view drains the events since the previous view.
+    if (viewEvery === 1 || this.kind !== 'solo' || this.game !== 'siege' || sim.n % 2 === 0 || sim.over)
+      this.seats.forEach((s, i) => { if (s.send && this.sideOf[i] >= 0) s.send({ m: 'snap', s: this.bare ? sim.panorama(this.sideOf[i] as Side) : sim.view(this.sideOf[i] as Side) }); });
+    if (this.waitingForStores) {
+      const player = this.sideOf[0] as Side, own = sim.works(player);
+      if (sim.out[player] || (own.some(u => u.role === 'barn' && u.built === 1) && own.some(u => u.role === 'depot' && u.built === 1)))
+        this.waitingForStores = false;
+    }
+    think(this.bots, sim, !this.waitingForStores);
     if (sim.over) this.finished();
   }
 
@@ -186,6 +195,7 @@ export class Room {
       this.far = new Far(plan, seat, crypto.randomUUID(), this.now());
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
     if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((_, s) => Object.assign(this.sim!.stock[s], (s ? theirs : mine)?.[g])); }
+    this.waitingForStores = this.kind === 'solo' && this.game === 'siege';
     this.botSeed = seed;
     if (this.sim) this.makeBots(order, teams); else this.bots = [];
     this.phase = 'play'; this.pausedLeft = null;
@@ -211,7 +221,7 @@ export class Room {
     if (this.kind !== 'solo' || this.phase !== 'play' || !this.sim || this.sim.over) throw new Error('No active solo match');
     const seats = this.seats.map(({ kind, lord, name, look, ready, level, team }) => ({ kind, lord, name, look, ready, level, team }));
     return { version: 1, game: this.game, seats, sideOf: this.sideOf, rounds: this.rounds, realms: this.realms,
-      sim: this.sim.checkpoint(), botSeed: this.botSeed, trek: this.trek, bots: this.bots.map(b => b.mind.checkpoint()) };
+      sim: this.sim.checkpoint(), waitingForStores: this.waitingForStores, botSeed: this.botSeed, trek: this.trek, bots: this.bots.map(b => b.mind.checkpoint()) };
   }
 
   static restore(data: ReturnType<Room['checkpoint']>) {
@@ -229,6 +239,8 @@ export class Room {
     sim.restore(data.sim); room.sim = sim;
     room.makeBots(teams.map((_, side) => data.sideOf.indexOf(side)), teams);
     room.bots.forEach((b, i) => b.mind.restore(data.bots[i]));
+    // Existing saves predate the opening delay. Let their bots continue building.
+    room.waitingForStores = data.waitingForStores === true;
     room.botSeed = data.botSeed; room.phase = 'play';
     return room;
   }

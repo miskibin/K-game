@@ -398,6 +398,8 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
   --bar:132px; --paper:linear-gradient(#f8e7c0,#e9cd97); --leaf:linear-gradient(#fdf1d2,#e6c88f);
   --sepia:#42250f; --panel:#2f2019f2; --line:#cfa96c62; --soft:#e1c49d; --ink:#ffedc8;
 }
+.stronghold .menus .btn.pace { padding:0; font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
+.stronghold .menus .btn.pace[aria-pressed=true] { color:#ffe29e; border-color:#ffcf74; box-shadow:inset 0 0 9px #ffa92755; }
 .stronghold .base { left:0; right:0; bottom:0; display:flex; align-items:flex-end; gap:8px; }
 .stronghold .dock { flex:none; gap:6px; } .stronghold .map { padding:2px; border-radius:0 8px 0 0; } .stronghold .map canvas { width:clamp(140px,13vw,210px); display:block; border-radius:0 5px 0 0; }
 .stronghold .mid { position:relative; flex:1; min-width:0; display:flex; justify-content:center; }

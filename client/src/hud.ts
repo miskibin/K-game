@@ -87,9 +87,15 @@ export class Hud {
     hidden: '', 'aria-label': tr('Planowanie'), 'aria-pressed': 'false',
     'data-tip': tr('Planowanie (Shift+B) · Buduj automatycznie, gdy wystarczy drewna'), html: ICON.plan,
   });
-  readonly pauseButton: HTMLButtonElement; private top!: HTMLElement; private realmLine!: HTMLElement; private realm = el('div', { class: 'panel top realm' });
+  readonly speedButton = el('button', { type: 'button', class: 'btn icon pace', hidden: '', 'aria-label': tr('Podwójna prędkość gry') });
+  setSpeed(rate: number) {
+    const button = this.speedButton;
+    button.textContent = rate + '×';
+    button.setAttribute('aria-pressed', String(rate === 2));
+    button.dataset.tip = rate === 1 ? tr('Przyspiesz grę do 2×') : tr('Wróć do 1×');
+  }
+  private top!: HTMLElement; private realmLine!: HTMLElement; private realm = el('div', { class: 'panel top realm' });
   constructor(parent: HTMLElement, openMenu: () => void) {
-    this.pauseButton = btn('', openMenu, 'icon', { 'aria-label': tr('Pauza'), 'data-tip': tr('Pauza (Pause)'), html: ICON.pause });
     this.mapT = this.survey();
     for (const [k, icon, name, key] of QUICK) this.quick.push(el('button', { type: 'button', class: 'trick', 'aria-label': name, 'data-tip': `${name} (${key})`, onclick: () => this.game?.quick(k) }, el('i', { html: ICON[icon] }), k in ORDER ? el('span', { class: 'do' }, ORDER[k]!) : null, ...(k === 'tower' ? [price({ wood: CFG.tower.cost[0].wood })] : k === 'wall' ? [price({ wood: CFG.wall.cost })] : k === 'trap' ? [price({ wood: CFG.trap.cost })] : k === 'crown' ? [price({ wood: CFG.crownCost })] : [])));
     this.orders.append(...this.quick);
@@ -121,7 +127,7 @@ export class Hud {
       this.corner = el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
         el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, this.kits, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
         this.realmLine)), this.goal, this.tutorial, this.parley.cards, this.toasts),
-      this.council.root, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.pauseButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
+      this.council.root, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.speedButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);

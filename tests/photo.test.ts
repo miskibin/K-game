@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { stores } from './houses.ts';
 import { CFG } from '../shared/config.ts';
 import { HOMES } from '../shared/map.ts';
 import { Room } from '../shared/room.ts';
@@ -26,6 +27,7 @@ test('only a match against bots alone may be seen whole', () => {
 
 test('alone with bots everybody may be in one team, and the bots build and keep the peace', () => {
   const { r } = sit('solo'); r.handle(0, { m: 'team', seat: 1, team: 0 }); r.handle(0, { m: 'ready', on: true }); assert.equal(r.phase, 'play');
+  stores(r.sim as Siege);
   for (let i = 0; i < 400 * CFG.tick; i++) r.tick(); const s = r.sim as Siege; assert.equal(s.over, null); assert.deepEqual(s.teams, [0, 0]); assert.ok(s.units.filter((u) => u.alive && u.side === 1 && u.role === 'cottage').length > 0);
   const t = sit('table'); t.r.handle(0, { m: 'team', seat: 1, team: 0 }); for (const i of [0, 1]) t.r.handle(i, { m: 'ready', on: true }); assert.equal(t.r.phase, 'lobby');
 });

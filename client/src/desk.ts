@@ -26,7 +26,9 @@ export function desk(tell: (m: Tells) => void): { hear(m: Told): void; stop(): v
     timer = setInterval(() => {
       const now = performance.now(), step = 1000 / CFG.tick / (speed || 1); if (paused || !speed || ahead >= BEHIND) { last = now; return; }
       last = Math.max(last, now - 500); // slow machine: slow down instead of stopping
-      while (now - last >= step && ahead < BEHIND) { last += step; r.tick(); }
+      // After a stall, yield between pairs of fast steps so that orders and pause can get through.
+      const fast = speed === 2 && r.game === 'siege';
+      for (let i = 0; now - last >= step && ahead < BEHIND && (!fast || i < 2); i++) { last += step; r.tick(fast ? 2 : 1); }
     }, 15);
   }
   function host(m: Extract<Told, { t: 'host' }>) {
