@@ -6,7 +6,7 @@ import { half, isWall, type Thing } from '../../../shared/siege.ts';
 import type { Road, Camp, Side, Goods, Bag, P } from '../../../shared/types.ts';
 import { network } from '../../../shared/frontier.ts';
 import { dropRoads, roadMesh } from './paving.ts';
-import { Geo, rng } from './geo.ts';
+import { Geo, rng, litMesh } from './geo.ts';
 import { standY } from './terrain.ts';
 import { wildGeo, wildPart } from './beasts.ts';
 import { Rider } from './rider.ts';
@@ -159,10 +159,7 @@ export function campGeo(empty:boolean, kind:Camp['kind']) {
   for(let i=0;i<13;i++)g.lump(.28+random()*.1,i%2?'#766b5d':'#938679',-.55+Math.sin(i*.483)*1.12,.17,2.93+Math.cos(i*.483)*1.12,.27,0,.79);
   for(let i=0;i<6;i++)pole([-.55+.83*Math.sin(i),.18,2.93+.83*Math.cos(i)],[-.55,.62,2.93],.13,'#37261d');
   if(empty)return g.build();
-  for(let i=0;i<7;i++){
-    const x=-.55+.33*Math.sin(i),z=2.93+.33*Math.cos(i);
-    g.loft([[x,.23,z,.24],[x+.07,.66,z,.17],[x-.15,.86+random()*.78,z+.09,.012]],6,i%2?'#e26f24':'#ffc04a');
-  }
+  g.hearth(-.55, .4, 2.93, 2.05, 1.8);
   // A forked pennant, stitched edge and wind folds.
   pole([-4.29,0,1.56],[-4.29,5.55,1.56],.09);
   g.cone(.16,.42,6,'#ac854f',-4.29,5.72,1.56);
@@ -238,12 +235,16 @@ export class Wayworks {
     const keep=new Set<string>();
     const put=(key:string,geo:()=>THREE.BufferGeometry,c?:Camp)=>{
       keep.add(key);if(this.parts.has(key))return;
-      const m=new THREE.Mesh(geo(),this.material);m.receiveShadow=true;
+      const m=litMesh(geo(),this.material);m.receiveShadow=true;
       if(c){m.position.set(c.x,standY(c.x,c.z),c.z);m.castShadow=true;}
       this.parts.set(key,m);this.root.add(m);
     };
     for(const c of camps)put([c.x,c.z,c.kind,c.taken].join('/'),()=>campGeo(!!c.taken,c.kind),c);
-    for(const [k,m] of this.parts)if(!keep.has(k)){this.root.remove(m);m.geometry.dispose();this.parts.delete(k);}
+    for(const [k,m] of this.parts)if(!keep.has(k)){this.root.remove(m);m.geometry.dispose();
+      for (const child of m.children) if (child instanceof THREE.InstancedMesh) {
+        child.geometry.dispose(); child.material.dispose(); child.dispose();
+      }
+      this.parts.delete(k);}
   }
   dispose(){this.sync();this.pave([],()=>false);this.preview.material.dispose();this.preview.geometry.dispose();this.material.dispose();this.root.removeFromParent();}
 }

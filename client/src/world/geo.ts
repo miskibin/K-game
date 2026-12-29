@@ -1,3 +1,4 @@
+import { fireBatch } from './fire.ts';
 import { strata, STRATA_GLSL } from './strata.ts';
 import { landscape } from './turf.ts';
 import * as THREE from 'three';
@@ -76,6 +77,11 @@ export function unfight(p: number[]) {
 /** Collects flat shaded, vertex coloured primitives into a single geometry. */
 export class Geo {
   pos: number[] = []; col: number[] = []; private smooth: number[] = [];
+  private hearths?: THREE.Matrix4[];
+  hearth(x: number, y: number, z: number, width: number, height = width) {
+    const m = new THREE.Matrix4().makeScale(width, height, width).setPosition(x, y, z);
+    (this.hearths ??= []).push(m.premultiply(this.stack[this.stack.length - 1]));
+  }
   private lanterns?: THREE.Vector3[];
   /** A horizontal socket for a portable lantern, relative to the building. */
   lantern(x: number, y: number, z: number) {
@@ -186,6 +192,7 @@ export class Geo {
   ground(low = 0.62, h = 3.2, y0 = 0) { for (let i = 0; i < this.pos.length; i += 3) { const t = Math.max(0, Math.min(1, (this.pos[i + 1] - y0) / h)), k = low + (1 - low) * t * (2 - t); this.col[i] *= k; this.col[i + 1] *= k + (1 - k) * 0.05; this.col[i + 2] *= k + (1 - k) * 0.18; } return this; }
   build() {
     unfight(this.pos); const g = new THREE.BufferGeometry();
+    if (this.hearths) g.userData.hearths = this.hearths;
     if (this.lanterns) g.userData.lanterns = this.lanterns;
     if (this.windows) g.userData.windows = this.windows;
     if (this.glass) {
@@ -364,11 +371,22 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
 export const solidMat = () => duskify(new THREE.MeshLambertMaterial({ vertexColors: true }));
 /** When a lamp or a window is lit in the evening: each has its own moment. The shaders use the same rule. */
 export const litAt = (x: number, z: number) => { const h = Math.sin(Math.round(x * 2) * 12.9898 + Math.round(z * 2) * 78.233) * 43758.5453, th = 0.14 + (h - Math.floor(h)) * 0.42, k = Math.max(0, Math.min(1, (U.uDusk.value - th) / 0.025)); return k * k * (3 - 2 * k); };
+export function litMesh(g: THREE.BufferGeometry, mat: THREE.Material, blue = false) {
+  const mesh = new THREE.Mesh(g, mat);
+  const hearths: THREE.Matrix4[] | undefined = g.userData.hearths;
+  if (hearths) {
+    const fire = fireBatch(hearths.length, U.uTime, undefined, blue);
+    hearths.forEach((m, i) => fire.setMatrixAt(i, m));
+    mesh.add(fire);
+  }
+  return mesh;
+}
+
 /** Windows and lanterns, dark by day. Parts that touch each other light up together. */
 export function lights(l: Geo): THREE.Mesh {
   const g = l.build(), p = g.attributes.position, w = new Float32Array(p.count); let x = 1e9, y = 0, z = 0, seed = 0;
   for (let i = 0; i < p.count; i += 3) { const a = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, b = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, c = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (Math.hypot(a - x, b - y, c - z) > 1.15) { x = a; y = b; z = c; const h = Math.sin(a * 12.9898 + b * 37.719 + c * 78.233) * 43758.5453; seed = h - Math.floor(h); } w[i] = w[i + 1] = w[i + 2] = seed; }
-  g.setAttribute('aLit', new THREE.BufferAttribute(w, 1)); return new THREE.Mesh(g, evening ??= lampMat());
+  g.setAttribute('aLit', new THREE.BufferAttribute(w, 1)); return litMesh(g, evening ??= lampMat());
 }
 let evening: THREE.Material | null = null;
 function lampMat() {

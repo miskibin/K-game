@@ -153,7 +153,7 @@ const cow = (coat: string, patch: string, seed: number): Kind => ({
     for (const k of [-1, 1]) { g.ball(0.024, '#7a4a48', k * 0.075, 0.0, 0.69); g.loft([[k * 0.09, 0.28, 0.12, 0.045], [k * 0.21, 0.35, 0.12, 0.036], [k * 0.27, 0.46, 0.15, 0.022], [k * 0.25, 0.55, 0.19, 0.006]], 6, '#efe2c4').dab('#5b4a40', k * 0.25, 0.56, 0.19, 0.12); } eyes(g, 0.17, 0.2, 0.31, 0.036);
     g.loft([[0, -0.02, -0.01, 0.192, 0.24], [0, 0.03, 0.045, 0.186, 0.232]], 16, '#8a5a34', '#8a5a34', 0.02); g.cone(0.085, 0.14, 9, '#d8a83c', 0, -0.24, 0.2); g.ball(0.03, '#8a6420', 0, -0.31, 0.2); return g;
   },
-  ...limb(0.84, 0.125, coat, '#efe6d8', '#2c2624'), ear: () => leaf(0.3, 0.085, patch, '#e0aba0', 0.06), lobe: [0.14, 0.22, 0.1], neck: [0, 1.36, 0.88], hips: four(0.25, 0.84, 0.6, -0.68), tail: () => cord(0.8, 0.045, coat, patch), dock: [0, 1.38, -1.05], s: 1.22, gait: 'walk', pace: 0.65, flee: 2, stride: 1.5, graze: 1.15,
+  ...limb(0.84, 0.125, coat, '#efe6d8', '#2c2624'), ear: () => leaf(0.3, 0.085, patch, '#e0aba0', 0.06), lobe: [0.14, 0.22, 0.1], neck: [0, 1.36, 0.88], hips: four(0.25, 0.84, 0.6, -0.68), tail: () => cord(0.8, 0.045, coat, patch), dock: [0, 1.38, -1.05], s: 1.49, gait: 'walk', pace: .78, flee: 2, stride: 1.66, graze: 1.2,
 });
 const hare = (c: string, pale: string, low: string, tip: string): Kind => ({
   body: () => { const g = new Pelt(8); g.loft([[0, 0.27, -0.3, 0.13, 0.14], [0, 0.33, -0.16, 0.19, 0.225], [0, 0.33, 0.06, 0.165, 0.195], [0, 0.4, 0.22, 0.115, 0.145]], 8, c, pale).swell(0.17, 0.27, -0.16, 0.14, 0.035); g.lump(0.09, '#fbf6ec', 0, 0.36, -0.4, 0.05); for (const k of [-1, 1]) g.loft([[k * 0.09, 0.28, 0.17, 0.055, 0.06], [k * 0.09, 0.14, 0.19, 0.04], [k * 0.09, 0.04, 0.22, 0.035], [k * 0.09, 0.032, 0.28, 0.036, 0.026]], 6, low); return g; },
@@ -281,7 +281,7 @@ KIND.packcamel = { ...KIND.camel, body: () => {
   g.lump(0.3, '#ead7ab', 0, 2.42, -0.04, 0.08, 1, 0.8); g.cyl(0.03, 0.03, 0.9, 4, '#6d4a30', 0, 2.8, -0.04); g.tri([0, 3.25, -0.04], [0, 2.85, -0.04], [0, 3.02, -0.62], '#c2503c'); g.tri([0, 2.85, -0.04], [0, 3.25, -0.04], [0, 3.02, -0.62], '#a8402e'); return g;
 } };
 const splash = () => { const g = new Pelt(47); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 0.12 + (i % 3) * 0.1; g.lump(0.05 + (i % 3) * 0.015, i % 2 ? '#dff2f4' : '#a8d6dc', Math.cos(a) * d, 0.1 + (i % 4) * 0.09, Math.sin(a) * d, 0.1, 0, 1.3); } return g; };
-const SEP: Record<string, number> = { camel: 1.5, cow: 1.75, cowred: 1.75, donkey: 1.3, ibex: 1.2, stork: 0.7, heron: 0.6, turtle: 0.6, hare: 0.55, deer: 1.15, boar: 1.0, sheep: 0.95, penguin: 0.85, fox: 0.85, rabbit: 0.55, frog: 0.5, goose: 0.6, duck: 0.45, crow: 0.4, hedgehog: 0.4, meerkat: 0.42, eagle: 0.8 };
+const SEP: Record<string, number> = { camel: 1.5, cow: 2.03, cowred: 2.03, donkey: 1.3, ibex: 1.2, stork: 0.7, heron: 0.6, turtle: 0.6, hare: 0.55, deer: 1.15, boar: 1.0, sheep: 0.95, penguin: 0.85, fox: 0.85, rabbit: 0.55, frog: 0.5, goose: 0.6, duck: 0.45, crow: 0.4, hedgehog: 0.4, meerkat: 0.42, eagle: 0.8 };
 /** The same shape for the other side. Turned over by its scale it would show its inside: the card draws all of one shape the same way round. */
 const flip = (key: string) => { const old = cache.get(`${key}~`); if (old) return old; const g = cache.get(key)!.clone(); for (const name of ['position', 'normal', 'color']) { const a = g.attributes[name].array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; } if (name !== 'color') for (let i = 0; i < a.length; i += 3) a[i] *= -1; } cache.set(`${key}~`, g); return g; };
 /** Skeleton of an animal: its parts hang from `root` ready to be moved. */
@@ -292,7 +292,7 @@ export function animal(kind: string) {
   const wings = k.wing ? pair('w', k.wing, body, k.pin!) : [], ears = k.ear ? pair('e', k.ear, head, k.lobe!) : [], tail = k.tail ? part(geo(`a${kind}t`, k.tail), body, ...k.dock!) : null; for (const w of wings) w.rotation.order = 'ZYX'; head.rotation.order = 'YXZ';
   return { k, root, hull, body, head, legs, shins, ears, wings, tail };
 }
-type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Seconds left of a call with the head held high. */ cry?: number; /** What it does while it stands, for how long already, and seconds until the next time. */ way?: HabitName; since?: number; itch?: number; /** The angle it still has to turn, and how hard it speeds up. */ steer?: number; lean?: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean; /** Metres of the nest above the ground, and seconds of a round flight. */ perch?: number; live?: () => boolean; trip?: number; /** Its own trick: seconds since it began, and until the next one. */ act?: number; next?: number; rival?: Creature; /** Places a caravan walks through, over and over. */ route?: P[]; /** A cow’s patch of grass in a fenced pasture. */ patch?: P };
+type Creature = ReturnType<typeof animal> & { kind: string; home: P; to: P; wait: number; v: number; scare: number; /** Steps taken, as an angle: it follows the distance covered, so legs never race ahead of the body. */ phase: number; air: number; calm: number; down: number; seed: number; /** Seconds left of a call with the head held high. */ cry?: number; /** What it does while it stands, for how long already, and seconds until the next time. */ way?: HabitName; since?: number; itch?: number; /** The angle it still has to turn, and how hard it speeds up. */ steer?: number; yawRate?: number; lean?: number; /** Height of a startled hop, seconds left. */ hop?: number; /** Looks around instead of running; a hedgehog rolls up. */ gape?: number; /** Metres above the ground, and where a bird is going to land. */ up?: number; fly?: boolean; pond?: Pond; lead?: Creature; swims?: boolean; wet?: boolean; /** Metres of the nest above the ground, and seconds of a round flight. */ perch?: number; live?: () => boolean; trip?: number; /** Its own trick: seconds since it began, and until the next one. */ act?: number; next?: number; rival?: Creature; /** Places a caravan walks through, over and over. */ route?: P[]; /** A cow’s patch of grass in a fenced pasture. */ patch?: P };
 /** Seconds each trick takes: a stork clatters, a heron strikes, a donkey brays and kicks, a fox pounces, a penguin flaps, meerkats stand up to look out, an eagle spreads its wings. */
 const TRICK: Record<string, number> = { stork: 2.4, heron: 1.3, donkey: 2.1, fox: 1, penguin: 1.6, meerkat: 4.2, eagle: 2.2 };
 const LIVES: Record<Biome, string[]> = { meadow: ['sheep', 'deer', 'rabbit'], autumn: ['boar', 'fox', 'deer'], blossom: ['rabbit', 'deer', 'sheep'], snow: ['penguin', 'penguin', 'fox', 'hare'], desert: ['camel', 'camel'], swamp: ['frog', 'turtle', 'turtle', 'boar'], heath: ['deer', 'sheep', 'rabbit', 'fox'] };
@@ -330,7 +330,7 @@ export class Fauna {
       for (let i = 0; i < 4; i++) {
         const angle = turn + i * Math.PI / 2 + (r() - .5) * .1;
         const patch = { x: home.x + 5 * Math.cos(angle), z: home.z + 5 * Math.sin(angle) };
-        const cow = this.add(i < 2 ? 'cow' : 'cowred', home, grass(patch, r), i % 2 ? .58 : .94 + r() * .06, r);
+        const cow = this.add(i < 2 ? 'cow' : 'cowred', home, grass(patch, r), i % 2 ? .56 : .94 + r() * .06, r);
         cow.patch = patch;
         if (pastureVisible) cow.live = () => pastureVisible(site);
       }
@@ -464,6 +464,7 @@ export class Fauna {
       if (a.scare < 0.5) { const f = near.find((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 42); if (f && a.perch === undefined && !a.route && (!a.lead || a.swims)) { if (a.kind === 'hedgehog' || a.kind === 'turtle') a.gape = 2.5; else if (a.kind === 'donkey' || cattle(a)) a.gape = Math.max(a.gape ?? 0, 0.4); else this.startle(a, f); } }
       a.scare = Math.max(0, a.scare - dt); a.gape = Math.max(0, (a.gape ?? 0) - dt); a.hop = Math.max(0, (a.hop ?? 0) - dt); const { phase, air } = a, speed = a.v; this.call(a, dt);
       if (a.rival) this.joust(a, dt); if (a.kind === 'ibex' && (a.act !== undefined || this.all.some((q) => q.rival === a && q.act !== undefined))) continue;
+      if (a.yawRate && (a.gape || a.way || a.act !== undefined)) a.yawRate = 0;
       this.trick(a, dt); this.fidget(a, dt, view.d < STEPS); if (a.perch !== undefined) roost(a, dt); else if (a.act !== undefined || a.way) a.v = 0; else if (a.fly) soar(a, dt); else if (a.lead) trail(a, dt); else if (a.route && !a.gape) march(a, dt); else if (!a.gape) step(a, dt); else a.v = 0;
       if (!a.fly && !a.swims && a.perch === undefined) { const by = beside(p); if (by) { p.x = by.x; p.z = by.z; p.y = height(by.x, by.z); a.to = by; } }
       if (a.pond && a.kind === 'frog') { const wet = Math.hypot(p.x - a.pond.x, (p.z - a.pond.z) / 0.86) < a.pond.r * 0.94 && a.air < 0 && !a.pond.dry?.(); if (wet && !a.wet) this.plop(p.x, p.y + 0.1, p.z); a.wet = wet; } const t = time + a.seed; a.lean = (a.lean ?? 0) + (Math.max(-1, Math.min(1, (a.v - speed) / (dt || 1) / (a.k.pace * 3))) - (a.lean ?? 0)) * Math.min(1, dt * 5);
@@ -551,7 +552,8 @@ function flourish(a: Creature, dt: number, t: number) {
   if (a.kind === 'eagle' && !a.fly) { const k = act < 0 ? 0 : Math.min(1, act * 4) * Math.min(1, (2.2 - act) * 3); a.down = 0; a.head.rotation.x = 0.1 - 0.55 * k; a.head.rotation.y = k ? 0 : Math.round(Math.sin(t * 0.7) * 2.4) * 0.42; a.legs.forEach((l) => { l.rotation.x = 0; }); }
   if (a.kind === 'donkey') { a.body.rotation.x = 0; if (act >= 0) { const saw = Math.sin(act * 11), kick = act > 1.3 ? Math.sin(Math.min(1, (act - 1.3) / 0.7) * Math.PI) : 0; a.head.rotation.x = -0.55 * Math.min(1, act * 5) * (1 - kick) + saw * 0.16 * (1 - kick) + kick * 0.5; a.hull.rotation.x = kick * 0.42; a.hull.position.y += kick * 0.32; a.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -0.42 * kick : 1.25 * kick; }); } }
   // Cows chew, flick their ears of flies with a toss of the head, and swing their tails. The small ones caper.
-  if (cattle(a) && a.tail) { const flick = Math.max(0, Math.sin(t * 0.7)) ** 3; a.tail.rotation.set(0.12 + flick * 0.35, 0, Math.sin(t * 5.5) * (0.12 + flick * 0.75)); if (a.v < 0.1 && a.down < 0.4) a.head.rotation.z = Math.sin(t * 4.4) * 0.05 + Math.max(0, Math.sin(t * 0.43)) ** 12 * Math.sin(t * 17) * 0.22; else a.head.rotation.z = 0; if (a.root.scale.x < 1 && a.v > 0.3) a.hull.position.y += Math.abs(Math.sin(a.phase)) * 0.14; }
+  if (cattle(a) && a.tail) { const flick = Math.max(0, Math.sin(t * 0.7)) ** 3; a.tail.rotation.set(0.12 + flick * 0.35, 0, Math.sin(t * 5.5) * (0.12 + flick * 0.75)); if (a.v < 0.1 && a.down < 0.4) a.head.rotation.z = Math.sin(t * 4.4) * 0.05 + Math.max(0, Math.sin(t * 0.43)) ** 12 * Math.sin(t * 17) * 0.22; else a.head.rotation.z = 0; a.head.position.y = a.k.neck[1] - .55 * a.down;
+    a.head.position.z = a.k.neck[2] + .1 * a.down; }
   quirks(a, t);
   if (a.kind === 'fox' && act >= 0) { const k = act, coil = k < 0.3 ? Math.sin((k / 0.3) * Math.PI) : 0, j = Math.max(0, Math.min(1, (k - 0.3) / 0.55)); a.hull.position.y += Math.sin(j * Math.PI) * 1.05 - coil * 0.16; a.hull.position.z = j * 0; a.hull.rotation.x = j > 0 && j < 1 ? -0.75 + j * 1.9 : 0; a.head.rotation.x = j > 0.4 ? 0.7 : -0.2; a.legs.forEach((l, i) => { if (j > 0 && j < 1) l.rotation.x = i < 2 ? -0.9 : 0.9; }); }
   if (a.kind === 'penguin') {
@@ -559,7 +561,9 @@ function flourish(a: Creature, dt: number, t: number) {
     const flat = a.scare > 0 && a.v > 0.9 ? 1 : 0; a.air += (flat - Math.max(0, a.air)) * Math.min(1, dt * 7); const k = Math.max(0, a.air); a.hull.rotation.x = k * 1.42; a.hull.position.y += k * 0.34; a.hull.position.z = k * -0.55; if (k > 0.1) { a.head.rotation.x = -1.15 * k; a.hull.rotation.z *= 1 - k * 0.6; } else if (act >= 0) { a.head.rotation.x = -0.75 * Math.min(1, act * 4) * Math.min(1, (1.6 - act) * 4); a.hull.position.y += Math.abs(Math.sin(act * 10)) * 0.09; a.hull.rotation.z = Math.sin(act * 10) * 0.12; }
   }
   if (a.kind === 'turtle') { const k = a.gape ? 1 : 0; a.air += (k - Math.max(0, a.air)) * Math.min(1, dt * (k ? 9 : 1.6)); const q = Math.max(0, a.air); a.head.position.z = a.k.neck[2] - q * 0.3; a.head.scale.setScalar(1 - q * 0.5); a.legs.forEach((l, i) => { l.scale.setScalar(1 - q * 0.8); l.position.x = a.k.hips[i][0] * (1 - q * 0.45); }); a.hull.position.y -= q * 0.06; a.hull.rotation.z = q * Math.sin(t * 6) * 0.03; }
-  if (a.gape && a.kind !== 'hedgehog' && a.kind !== 'turtle') { a.head.rotation.x += (-0.15 - a.head.rotation.x) * Math.min(1, dt * 9); a.head.rotation.y = Math.sin(a.gape * 3.4) * 0.75; }
+  if (a.gape && cattle(a)) {
+    a.head.rotation.y += (.38 * Math.sin(t * .81) - a.head.rotation.y) * (1 - Math.exp(-dt * 2));
+  } else if (a.gape && a.kind !== 'hedgehog' && a.kind !== 'turtle') { a.head.rotation.x += (-0.15 - a.head.rotation.x) * Math.min(1, dt * 9); a.head.rotation.y = Math.sin(a.gape * 3.4) * 0.75; }
   if (a.kind === 'hedgehog') { const k = a.gape ? 1 : 0; a.down += (k - a.down) * Math.min(1, dt * 9); a.head.scale.setScalar(1 - a.down * 0.75); a.head.position.z = a.k.neck[2] - a.down * 0.2; a.head.rotation.x = 0; for (const l of a.legs) l.visible = a.down < 0.5; a.body.scale.set(1 + a.down * 0.06, 1 + a.down * 0.16, 1 - a.down * 0.04); a.hull.position.y -= a.down * 0.04; }
   // Folded wings rest along the body; spread ones reach out to the side and beat.
   if (wader) { const glide = a.kind !== 'heron' && (a.trip ?? 0) > 1.6 && (a.trip ?? 0) < 9 ? 0.12 : 1, to = a.fly ? 1 : (a.act ?? -1) > 0 && (a.act ?? 0) < TRICK[a.kind] - 0.4 ? (a.kind === 'eagle' ? 0.8 : a.kind === 'stork' ? 0.16 : 0) : 0; a.down = a.fly ? 0 : a.down; const u = a.hull.userData as { on?: number }, on = (u.on = (u.on ?? 0) + (to - (u.on ?? 0)) * Math.min(1, dt * 6)), beat = Math.sin(t * 7) * glide; a.wings.forEach((w, i) => { const e = i ? -1 : 1; w.rotation.set(0, e * on * -1.45, e * on * (0.12 + beat * 0.55)); w.scale.set(1 + on * 0.5, 1 + on * 0.5, 1 + on * 1.1); }); if (a.fly) { a.legs.forEach((l) => { l.rotation.x = 1.35; l.scale.y = 1; }); a.hull.rotation.x = 0.12; a.head.rotation.set(a.kind === 'heron' ? 0.2 : 0.62, 0, 0); a.hull.rotation.z = a.perch !== undefined ? 0.28 : 0; a.root.position.y += 0; } else if (on > 0.02 && a.perch !== undefined) a.hull.rotation.set(0, 0, 0); } else if (a.wings.length) { const on = a.fly ? 1 : a.scare > 0.4 || hop > 0 ? 0.8 : Math.max(0, Math.sin(t * 0.37) - 0.985) * 50, beat = Math.sin(t * (a.fly ? 17 : 22)); a.wings.forEach((w, i) => { const e = i ? -1 : 1; w.rotation.set(0, e * on * -1.35, e * on * (0.25 + beat * 0.75)); const g = 1 + on * (a.kind === 'crow' ? 1.1 : 0.5); w.scale.set(1 + on * 0.4, 1, g); }); if (a.fly) for (const l of a.legs) l.rotation.x = 1.1; }
@@ -571,10 +575,30 @@ function grass(patch: P, r: () => number, from?: P): P {
   return { x: patch.x + d * Math.cos(angle), z: patch.z + d * Math.sin(angle) };
 }
 
+// Cattle look into the turn, then follow with their shoulders. Even a tight
+// reversal takes several planted steps. Avoid switching sides at +/- pi.
+function cattleStep(a: Creature, dt: number, error: number, distance: number, floor = height) {
+  const p = a.root.position, scale = a.root.scale.x, rate = a.yawRate ?? 0;
+  if (Math.abs(error) > 2.85 && rate * error < 0) error += Math.sign(rate) * 2 * Math.PI;
+  const target = THREE.MathUtils.clamp(error * 2.3, -1.02, 1.02);
+  a.yawRate = rate + THREE.MathUtils.clamp(target - rate, -2.35*dt, 2.35*dt);
+  const angle = a.yawRate * dt;
+  a.root.rotation.y += angle;
+  a.steer = error;
+  const speed = a.k.pace * (.24 + .76 * Math.max(0, Math.cos(error))) * Math.min(1, distance);
+  a.v += (speed - a.v) * (1 - Math.exp(-dt * 2.8));
+  const q = { x: p.x + Math.sin(a.root.rotation.y) * a.v * dt, z: p.z + Math.cos(a.root.rotation.y) * a.v * dt };
+  if (a.patch && dist(q, a.patch) > 1.65) a.v = 0;
+  else p.set(q.x, floor(q.x, q.z), q.z);
+  const travel = Math.hypot(a.v * dt, .68 * scale * angle);
+  a.phase += travel * a.k.s / (scale * a.k.stride) * Math.PI * 2;
+}
+
 /** Turns towards the goal and moves on. Those that hop cover ground only while they are in the air. */
 function step(a: Creature, dt: number) {
   const p = a.root.position, dx = a.to.x - p.x, dz = a.to.z - p.z, d = Math.hypot(dx, dz), k = a.k, fast = a.scare > 0, was = a.v;
   if (d < 0.35 && a.air < 0) {
+    a.yawRate = 0;
     a.v = Math.max(0, a.v - dt * 4);
     if ((a.wait -= dt) <= 0) {
       if (a.patch) {
@@ -588,6 +612,7 @@ function step(a: Creature, dt: number) {
     return;
   }
   let e = Math.atan2(dx, dz) - a.root.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); a.steer = e; let m = 0;
+  if (cattle(a)) return cattleStep(a, dt, e, d);
   if (k.gait === 'hop') {
     if (a.air < 0) { a.calm -= dt; a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e) * Math.min(1, dt * 7), dt * 8); if (a.calm <= 0 && Math.abs(e) < 0.3) a.air = 0; a.v = 0; }
     else { a.air += dt / k.stride; m = Math.min(d, ((fast ? k.flee : k.pace) / k.stride) * dt); a.v = 1; if (a.air >= 1) { a.air = -1; a.calm = fast ? 0.12 : 0.5 + Math.random() * 1.6; } }
@@ -595,16 +620,14 @@ function step(a: Creature, dt: number) {
     const want = (fast ? k.flee : k.pace) * Math.min(1, 0.25 + d / 2) * Math.max(0.2, Math.cos(e)); a.v = was + (want - was) * Math.min(1, dt * (want < was ? 6 : 2.5)); m = Math.min(d, a.v * dt); a.root.rotation.y += Math.sign(e) * Math.min(Math.abs(e), Math.max(Math.abs(e) * (fast ? 5 : 2.6), 0.9) * dt); }
   if (m > 0) {
     const h = a.root.rotation.y, q = { x: p.x + Math.sin(h) * m, z: p.z + Math.cos(h) * m };
-    // Finish turning before stepping out of the patch. Never slide cattle sideways.
-    if (a.patch && dist(q, a.patch) > 1.65) { a.v = 0; return; }
     p.set(q.x, height(q.x, q.z), q.z);
     a.phase += (m / k.stride) * Math.PI * 2 * (k.gait === 'walk' && a.v > k.pace * 1.6 ? 0.62 : 1) * (k.shin ? k.s / a.root.scale.x : 1);
   }
 }
 function pose(a: Creature, dt: number, t: number) {
-  const { k, hull, body, head, legs } = a, on = Math.min(1, a.v / (k.pace * 0.6)), s = Math.sin(a.phase), soft = Math.min(1, dt * 3);
+  const { k, hull, body, head, legs } = a, on = Math.min(1, Math.max(Math.abs(a.yawRate ?? 0), a.v / (k.pace * 0.6))), s = Math.sin(a.phase), soft = Math.min(1, dt * 3);
   // Resting animals lower their heads for a while, then look around.
-  const rest = on < 0.2 && a.scare <= 0, cry = a.cry === undefined ? 0 : Math.sin(Math.min(1, (1.5 - a.cry) / 0.35, a.cry / 0.35) * Math.PI * 0.5), eat = rest && !cry && Math.sin(t * 0.33) > -0.25 ? 1 : 0; a.down += (eat - a.down) * soft; head.rotation.x = a.down * k.graze + (rest ? (Math.sin(t * 3.1) * 0.05 - (GRAZERS.has(a.kind) ? tug(t) * 0.16 : 0)) * a.down : (k.shin ? Math.cos(a.phase * 2 + 0.6) * 0.07 : s * 0.05) * on) - cry * 0.32; head.rotation.y += ((rest && !eat ? Math.sin(t * 0.9) * 0.6 : Math.max(-0.6, Math.min(0.6, (a.steer ?? 0) * 0.8)) * on) - head.rotation.y) * soft; if (rest) a.steer = 0;
+  const rest = on < 0.2 && a.scare <= 0, cry = a.cry === undefined ? 0 : Math.sin(Math.min(1, (1.5 - a.cry) / 0.35, a.cry / 0.35) * Math.PI * 0.5), eat = rest && !cry && !(a.gape && cattle(a)) && Math.sin(t * 0.33) > -0.25 ? 1 : 0; a.down += (eat - a.down) * soft; head.rotation.x = a.down * k.graze + (rest ? (Math.sin(t * 3.1) * 0.05 - (GRAZERS.has(a.kind) ? tug(t) * 0.16 : 0)) * a.down : (k.shin ? Math.cos(a.phase * 2 + 0.6) * 0.07 : s * 0.05) * on) - cry * 0.32; head.rotation.y += ((rest && !eat ? Math.sin(t * 0.9) * 0.6 : Math.max(-0.6, Math.min(0.6, (a.steer ?? 0) * 0.8)) * on) - head.rotation.y) * soft; if (rest) a.steer = 0;
   if (k.gait === 'hop') { const h = a.air >= 0 ? a.air : 0, up = Math.sin(h * Math.PI), fly = a.air >= 0 ? 1 : 0; hull.position.y = up * (a.scare > 0 ? 0.62 : 0.34); hull.rotation.x = fly * (h - 0.42) * 0.75; for (const l of legs) l.rotation.x = up * 1.15; body.scale.y = 1 - (a.air < 0 && a.calm < 0.12 ? 0.08 : 0) + Math.sin(t * 2.4) * 0.012; return; }
   if (k.gait === 'waddle') { hull.rotation.z = s * 0.14 * on; hull.position.y = Math.abs(s) * 0.03 * on; legs.forEach((l, i) => { l.position.z = (i ? s : -s) * 0.1 * on; }); return; }
   const run = Math.max(0, Math.min(1, (a.v / k.pace - 1.6) / 1.2));
@@ -618,12 +641,19 @@ const WALK = [0.25, 0.75, 0, 0.5], RUN = [0.5, 0.62, 0, 0.1];
 /** A foot stays where it stands while the body passes over it, then folds at the knee and is carried forward. */
 function tread(a: Creature, run: number, on: number, s: number, t: number) {
   const { k, hull, body, legs, shins } = a, L = k.reach!, duty = 0.62 - run * 0.24, reach = Math.min(0.62, Math.asin(Math.min(0.58, (duty * k.stride * (1 + run * 0.35)) / (2 * L * k.s)))), at = a.phase / (Math.PI * 2);
+  const yaw = (a.yawRate ?? 0) * a.root.scale.x;
+  const travel = Math.hypot(a.v, .68 * yaw);
   legs.forEach((l, i) => {
     const hind = i > 1, p = (((at - WALK[i] * (1 - run) - RUN[i] * run) % 1) + 1) % 1; let turn = 0, fold = 0;
     if (p < duty) turn = -1 + (2 * p) / duty; else { const w = (p - duty) / (1 - duty); turn = Math.cos(w * Math.PI); fold = Math.sin(Math.min(1, w * 1.15) * Math.PI); }
-    l.rotation.x = turn * reach * (1 + run * 0.35) * on - fold * (hind ? 0.28 : 0.34) * on; shins[i].rotation.x = Math.max(0, fold) * (hind ? 0.62 : 0.95 + run * 0.3) * on;
+    // During a turn the outside hooves travel farther, and the hind legs
+    // step across in the opposite direction to the front legs.
+    const forward = yaw ? (a.v - yaw * k.hips[i][0]) / travel : 1;
+    const across = yaw ? yaw * k.hips[i][2] / travel : 0;
+    l.rotation.z = -across * turn * reach * on;
+    l.rotation.x = forward * turn * reach * (1 + run * 0.35) * on - fold * (hind ? 0.28 : 0.34) * on; shins[i].rotation.x = Math.max(0, fold) * (hind ? 0.62 : 0.95 + run * 0.3) * on;
     // Straight legs do not reach the ground at the ends of a step, so they are drawn out a little.
-    l.scale.y = p < duty ? 1 + (1 / Math.cos(turn * reach * on) - 1) * (1 - run) : 1;
+    l.scale.y = p < duty ? 1 + (1 / (Math.cos(forward * turn * reach * on) * Math.cos(l.rotation.z)) - 1) * (1 - run) : 1;
   });
   hull.position.y = Math.cos(a.phase * 2) * -0.012 * L * on * (1 - run) + run * Math.max(0, s) * 0.24; hull.position.x = Math.sin(a.phase) * 0.012 * on * (1 - run); hull.rotation.x = run * Math.cos(a.phase) * -0.12; hull.rotation.z = Math.sin(a.phase) * 0.026 * on * (1 - run) - Math.max(-0.12, Math.min(0.12, (a.steer ?? 0) * a.v * 0.03)); if (!a.way) hull.rotation.y = Math.sin(a.phase + 0.8) * 0.035 * on * (1 - run); hull.rotation.x -= (a.lean ?? 0) * 0.07;
   // Standing, it takes the weight off one hind leg and then off the other.
@@ -644,6 +674,26 @@ const apart = (a: Creature) => !!(a.swims || a.fly || a.lead || a.route || a.per
 const open = (p: P) => !solid(p) && !beside(p) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 50 : 20)) && PACKS.every((c) => dist(c, p) > 9) && OUTCROPS.every((q) => dist(q, p) > 8.5) && bank(p) > 2.5 && roadDist(p) > 3 && FIELDS.every((q) => !inSite(q, p, 1)) && ponds().every((q) => dist(q, p) > q.r + 1) && Math.abs(p.x) < W / 2 - 4 && Math.abs(p.z) < H / 2 - 4 && FORESTS.every((f) => dist(f, p) > f.r + 1);
 /** An animal in the middle of something, for the stand of `gallery.ts`. */
 export function caught(kind: string, now: Partial<Creature>): Creature { const c: Creature = { ...animal(kind), kind, home: { x: 0, z: 0 }, to: { x: 0, z: 0 }, wait: 0, v: 0, scare: 0, phase: 1, air: -1, calm: 1, down: 0, seed: 0, ...now }; for (let i = 0; i < 60; i++) { pose(c, 0.05, 1); flourish(c, 0.05, 1); } return c; }
+// A full reversal, a few steps and a pause to graze in the model gallery.
+export function grazingCow(kind: 'cow' | 'cowred') {
+  const a = caught(kind, {});
+  a.root.scale.setScalar(a.k.s);
+  a.root.position.z = -1.7;
+  a.root.rotation.y = Math.PI;
+  let time = 0;
+  return { root: a.root, update(dt: number) {
+    time += dt;
+    const z = Math.floor(time / 12) % 2 ? -1.7 : 1.7;
+    const p = a.root.position;
+    const dx = -p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d > .35) {
+      const e = Math.atan2(dx, dz) - a.root.rotation.y;
+      cattleStep(a, dt, Math.atan2(Math.sin(e), Math.cos(e)), d, () => 0);
+    } else { a.v = Math.max(0, a.v - dt * 4); a.yawRate = 0; }
+    pose(a, dt, time - 3); flourish(a, dt, time - 3);
+  } };
+}
+
 /** An animal that walks for four seconds and rests for four, each time with another habit, for the same stand. */
 export function stroll(kind: string) {
   const c = caught(kind, {}), ways = [...new Set(WAYS[kind] ?? [])]; c.root.scale.setScalar(c.k.s); let t = 0, n = -1;

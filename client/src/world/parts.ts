@@ -142,6 +142,17 @@ export function archer(g: Geo, s: Skin, turn = 0) {
 /** Iron basket for a fire: the fire itself goes to `l`. */
 export function brazier(g: Geo, l: Geo, x: number, y: number, z: number, s = 1, col = ['#ff9a3a', '#ffd27a']) {
   g.at(x, y, z, 0, () => { g.cyl(0.5, 0.26, 0.36, 8, '#2a2733', 0, 0.12, 0); g.cyl(0.55, 0.55, 0.08, 8, '#3a3644', 0, 0.32, 0); for (let i = 0; i < 6; i++) { const a = i * 1.047; g.box(0.05, 0.3, 0.05, '#2a2733', Math.sin(a) * 0.5, 0.45, Math.cos(a) * 0.5, [Math.cos(a) * 0.2, 0, Math.sin(a) * -0.2]); } }, s);
+  if (OPEN) {
+    l.hearth(x, y + .42 * s, z, 1.22 * s, 1.36 * s);
+    l.at(x, y, z, 0, () => {
+      l.cyl(.42, .42, .055, 9, '#c0310b', 0, .38, 0);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4, r = Math.sqrt(i) * .126;
+        l.lump(.12, i % 3 ? '#ff6621' : '#80231a', Math.cos(a)*r, .42, Math.sin(a)*r, .2, 0, .66);
+      }
+    }, s);
+    return;
+  }
   l.at(x, y, z, 0, () => { l.lump(0.34, col[0], 0, 0.45, 0, 0.12, 1, 0.8); l.cone(0.26, 0.8, 5, col[0], -0.06, 0.8, 0.02, [0, 0, 0.1]); l.cone(0.16, 0.65, 5, col[1], 0.1, 0.78, 0.08, [0, 0.4, -0.14]); l.cone(0.12, 0.5, 5, col[1], -0.1, 0.65, 0.16, [0.12, 0, 0.18]); }, s);
 }
 /** Ivy that climbs a wall which faces +z. */

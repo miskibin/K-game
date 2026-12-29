@@ -42,6 +42,7 @@ function lanterns() {
 /** Static buildings can still sink and disappear. Keep their transforms, not baked world positions. */
 export class NightSources {
   readonly windows: THREE.Mesh[] = [];
+  readonly braziers: THREE.Mesh[] = [];
   private portable?: ReturnType<typeof lanterns>;
   private matrix = new THREE.Matrix4();
   readonly panes: THREE.Vector3[] = [];
@@ -53,12 +54,15 @@ export class NightSources {
   constructor(built: Built, houses: THREE.Group, wild: WildLight[] = []) {
     this.wild = wild;
     this.built = built;
-    const collect = (o: THREE.Object3D) => {
+    this.track(built.group);
+    this.track(houses);
+  }
+  track(group: THREE.Object3D) {
+    group.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.geometry?.userData.windows) this.windows.push(m);
-    };
-    built.group.traverse(collect);
-    houses.traverse(collect);
+      if (m.geometry?.userData.hearths) this.braziers.push(m);
+    });
   }
   private collect = (points: THREE.Vector3[], matrix: THREE.Matrix4, lamp: boolean) => {
     for (const point of points) {
@@ -167,6 +171,13 @@ export class NightLights {
       const flicker = night * (1 + .055 * Math.sin(time*9 + p.x) + .032 * Math.sin(time*14 + p.z));
       if (torches.has(p)) this.add(p, .42, 7.65, flicker * litAt(p.x, p.z), 2.3, .626, .09);
       else this.add(p, 1, 9.6, flicker, 3.55, .996, .13);
+    }
+    for (const m of sources.braziers) if (m.visible && m.parent?.visible) {
+      for (const socket of m.geometry.userData.hearths) {
+        const p = this.point.setFromMatrixPosition(socket).applyMatrix4(m.matrixWorld);
+        const flicker = 1 + .07 * Math.sin(time*8 + p.x) + .04 * Math.sin(time*13 + p.z);
+        this.add(p, .31, 5.1, night * flicker, 1.9, .51, .074, .57);
+      }
     }
     for (const h of lampHeads) {
       const p = h.position;

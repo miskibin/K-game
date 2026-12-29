@@ -1,5 +1,10 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Brak WebGL 2. Włącz akcelerację sprzętową i uruchom przeglądarkę ponownie. Teraz oglądasz zdjęcia z gry.': 'WebGL 2 is unavailable. Enable hardware acceleration and restart your browser. Showing screenshots from the game.',
+  'Utracono połączenie z kartą graficzną. Pokazujemy zdjęcia z gry.': 'Graphics context lost. Showing screenshots from the game.',
+  'Pokazujemy zdjęcia z gry.': 'Showing screenshots from the game.',
+  'Spróbuj w 3D na niskich ustawieniach': 'Retry in 3D on low settings',
+  'Tworzenie terenu…': 'Building terrain…', 'Budowanie osady…': 'Building the town…', 'Przygotowywanie widoku…': 'Preparing the view…',
   'Otwórz mapę demo': 'Open demo map', 'Koronne Wzgórze · swobodne zwiedzanie': 'Crown Hill · free exploration',
   'Koronne Wzgórze': 'Crown Hill', 'Przy fontannie': 'By the fountain', 'W drodze do młyna': 'On the way to the mill',
   'Pod bramą': 'At the gate', 'Na skraju sadu': 'At the orchard', 'Nad rzeką': 'By the river', 'Widok z góry': 'Bird’s-eye view',

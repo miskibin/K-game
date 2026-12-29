@@ -22,18 +22,31 @@ const views = [
   [tr('Nad rzeką'), 29, 46, 221, 2, 8, 47, 0.65, 306, 25, 38],
 ] as const;
 
-export function tour(leave: () => void) {
-  const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-  const quality = loadPrefs().quality;
+export async function tour(leave: () => void, canvas: HTMLCanvasElement, status: (message: string) => void) {
+  const safe = new URLSearchParams(location.search).has('safe');
+  const saved = loadPrefs().quality;
+  const quality = safe ? 'low' : ['low','medium','high','ultra'].includes(saved) ? saved : 'medium';
+  // Test the actual canvas before building the terrain. Drivers may refuse
+  // MSAA or the high-performance adapter but accept the default context.
+  const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', antialias: quality === 'low' && !safe })
+    ?? canvas.getContext('webgl2');
+  if (!gl) throw new Error('WebGL context unavailable');
+  const progress = async (label: string) => {
+    status(label);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    if (gl.isContextLost()) throw new Error('WebGL context lost');
+  };
+  await progress(tr('Tworzenie terenu…'));
   valley();
   let elapsed = 0;
   const s = new Stage(canvas, () => elapsed, quality);
-  s.setQuality(quality);
+  await progress(tr('Budowanie osady…'));
   s.bare = true;
   s.setVision(null);
   s.setFort(0, 2);
   const { units, things } = town(s);
   const animate = life(things);
+  await progress(tr('Przygotowywanie widoku…'));
   const keys = new Set<string>();
   const select = el('select', { 'aria-label': tr('Ujęcie') });
   views.forEach(([label], i) => select.add(new Option(`${i + 1} · ${label}`, String(i))));
@@ -117,6 +130,7 @@ export function tour(leave: () => void) {
   }
   let then = performance.now();
   function frame(now: number) {
+    if (gl!.isContextLost()) return;
     const dt = Math.max(0, Math.min(0.08, (now - then) / 1000));
     then = now;
     elapsed += dt;

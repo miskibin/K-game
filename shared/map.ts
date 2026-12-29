@@ -181,6 +181,14 @@ const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3
 const mountain = (m: Mound) => m.peak >= 3 && !m.ramps.length;
 function massif(m: Mound, x: number, z: number): number {
   const { sin, abs, hypot, min, max } = Math; let y = 0;
+  // Most ridges are one segment. Neither the projected foot nor its
+  // interpolated radius can extend beyond the wider endpoint plus roughness.
+  if (m.path.length <= 2) {
+    const a = m.path[0], b = m.path[1] ?? a;
+    const r = (max(a.r, b.r) + 2.5 + m.h * .2) * 1.101;
+    if (x < min(a.x, b.x) - r || x > max(a.x, b.x) + r ||
+        z < min(a.z, b.z) - r || z > max(a.z, b.z) + r) return 0;
+  }
   // Creases of the rock, sharp along the spurs. They are the same after half a turn.
   const spur = 1 - abs(sin(x * 0.115 + z * 0.07 + 1.1 * sin(z * 0.06 - x * 0.035))), side = 1 - abs(sin(z * 0.135 - x * 0.06 + 1.2 * sin(x * 0.07 + z * 0.03))), fine = 1 - abs(sin(x * 0.29 - z * 0.21 + 1.4 * sin(z * 0.13 + x * 0.08)));
   // Horns and notches along the crest: two sets of creases that cross, so that a point stands up where both are high.

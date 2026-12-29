@@ -77,7 +77,7 @@ export class Stage {
   /** The free camera, or null. `all` shows the whole land. */
   photo: { x: number; y: number; z: number; yaw: number; pitch: number; all: boolean } | null = null;
   clock = 0;
-  private lamps?: NightSources;
+  lamps?: NightSources;
   private city?: ReturnType<typeof sunkenCity>;
   private fill: THREE.DirectionalLight; private skyColour = new THREE.Color();
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private siege = { value: OPEN }; private post!: Post; private day = 0;
@@ -99,7 +99,7 @@ export class Stage {
     this.fill = new THREE.DirectionalLight(COOL_FILL, 0.35); this.fill.position.set(60, 40, -50); s.add(this.fill);
     s.add(horizon(this.sunOffset, this.siege)); this.sun.shadow.radius = 3; this.sun.shadow.intensity = 0.8; s.add(crowd.group); still(crowd.group); this.gameTime = gameTime;
     this.light();
-    this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality('medium'); this.setTime(0); this.fx.warm();
+    this.build(); this.post = new Post(this.renderer, s, this.camera, this.sun); this.setQuality(quality); this.setTime(0); this.fx.warm();
   }
   private gameTime: () => number; /** The land that is drawn now, and everything that belongs to it. */
   map: MapId = MAP; private scenery = new THREE.Group(); private paint: [number, number] = [0, 0]; stands: Stands | null = null; stores: Stores | null = null;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Object3D } from 'three';
-import { Fauna } from '../client/src/world/beasts.ts';
+import { Fauna, grazingCow } from '../client/src/world/beasts.ts';
 import { Woods } from '../client/src/world/nature.ts';
 import { countryside } from '../client/src/world/countryside.ts';
 import { gardens, pastureSites } from '../client/src/world/pastureSites.ts';
@@ -75,5 +75,23 @@ test('building or paving in one pasture clears just that herd and rematches rest
     assert.ok(bank(p) > p.r && roadDist(p) > p.r + 3);
     assert.ok(SITES.every(q => dist(p,q) > q.r + p.r));
     assert.ok(OUTCROPS.every(q => dist(p,q) > p.r + 5));
+  }
+});
+
+test('both cattle coats take steps through a reversal at low and high frame rates', () => {
+  for (const kind of ['cow','cowred'] as const) for (const fps of [10, 60]) {
+    const cow = grazingCow(kind);
+    const start = cow.root.rotation.y;
+    let maxRate = 0, arc = 0;
+    for (let i = 0; i < fps * 11; i++) {
+      const previous = cow.root.rotation.y;
+      cow.update(1 / fps);
+      const turn = Math.abs(cow.root.rotation.y - previous);
+      maxRate = Math.max(maxRate, turn * fps);
+      arc = Math.max(arc, Math.abs(cow.root.position.x));
+    }
+    assert.ok(maxRate < 1.1, 'a reversal should take at least three seconds');
+    assert.ok(arc > .2 && cow.root.position.z > 1, 'walk a curve and reach the next patch');
+    assert.ok(Math.abs(cow.root.rotation.y - start) > 2.8);
   }
 });
