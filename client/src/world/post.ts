@@ -5,7 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const DEPTH = /* glsl */ `uniform sampler2D tDepth; uniform bool uLandscape; uniform vec2 uClip; uniform vec2 uTan;
+const DEPTH = /* glsl */ `uniform sampler2D tDepth; uniform bool uLandscape, uSiege; uniform vec2 uClip; uniform vec2 uTan;
   float eye(vec2 uv) { float d = texture2D(tDepth, uv).r; return uClip.x * uClip.y / (uClip.y - d * (uClip.y - uClip.x)); }
   bool inside(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }
   vec3 place(vec2 uv) { float z = eye(uv); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
@@ -17,14 +17,14 @@ const NOISE = /* glsl */ `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.
 const FOCUS = /* glsl */ `uniform float uFocus, uBlur; float blurOf(float z) {
     // Keep the entire playing field in focus; only very near/far scenery gets lens blur.
     float d = (z - uFocus) / max(uFocus, 1.0);
-    if (uLandscape && d > 0.0) return smoothstep(0.26, 0.88, d) * uBlur;
+    if (uSiege) return sign(d) * smoothstep(.56, 1.65, abs(d)) * uBlur;
     return sign(d) * smoothstep(0.45, 1.15, abs(d)) * uBlur;
   }`;
 const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
 
 /** `plain` has no contact shadows, `fine` adds soft focus, `ultra` adds real bokeh, shafts of light, reflections and short shadows. */
 export type Tier = 'plain' | 'basic' | 'fine' | 'ultra';
-export interface Air { dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
+export interface Air { siege: boolean; photo: boolean; dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
 
 /**
  * Render, contact shadows, haze that settles in the distance and in hollows, glow, soft focus away from the middle, colour.
@@ -35,7 +35,7 @@ export class Post {
   private past = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })); private steady: FullScreenQuad; private before = { value: new THREE.Matrix4() }; private fresh = { value: 1 };
   private clip = { value: new THREE.Vector2(2, 700) }; private tan = { value: new THREE.Vector2(1, 1) }; private px = { value: new THREE.Vector2(1, 1) }; private half = { value: new THREE.Vector2(1, 1) };
   readonly light = { value: 1 }; readonly colour = { value: 1 }; soften = 1;
-  private focus = { value: 80 }; private blur = { value: 1 }; private dusk = { value: 0 }; private night = { value: 0 }; private time = { value: 0 }; private gloom = { value: 0 }; private thick = { value: 0 }; private cam: { value: THREE.Matrix4 }; private sunDir = { value: new THREE.Vector3(0, 1, 0) }; private sunBox = { value: new THREE.Matrix4() }; private sunMap = { value: null as THREE.Texture | null }; private hasSun = { value: 0 };
+  private siege = { value: false }; private focus = { value: 80 }; private blur = { value: 1 }; private dusk = { value: 0 }; private night = { value: 0 }; private time = { value: 0 }; private gloom = { value: 0 }; private thick = { value: 0 }; private cam: { value: THREE.Matrix4 }; private sunDir = { value: new THREE.Vector3(0, 1, 0) }; private sunBox = { value: new THREE.Matrix4() }; private sunMap = { value: null as THREE.Texture | null }; private hasSun = { value: 0 };
   private ao: FullScreenQuad; private mix: FullScreenQuad; private near: FullScreenQuad; private bokeh: FullScreenQuad; private grade: FullScreenQuad; private tier: Tier = 'basic';
   private r: THREE.WebGLRenderer; private s: THREE.Scene; private c: THREE.PerspectiveCamera; private sun: THREE.DirectionalLight;
   constructor(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight) {
@@ -44,7 +44,7 @@ export class Post {
     this.shade = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.mixed = new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false });
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.48, 1.15);
     (this.bloom.highPassUniforms as Record<string, THREE.IUniform>).smoothWidth.value = 0.25;
-    const depth = { uLandscape: landscape, tDepth: { value: this.scene.depthTexture }, uClip: this.clip, uTan: this.tan }, light = { uCam: this.cam, uSunDir: this.sunDir, uTime: this.time, uDusk: this.dusk };
+    const depth = { uSiege: this.siege, uLandscape: landscape, tDepth: { value: this.scene.depthTexture }, uClip: this.clip, uTan: this.tan }, light = { uCam: this.cam, uSunDir: this.sunDir, uTime: this.time, uDusk: this.dusk };
     // Half size: red keeps contact shade, green short shadows, blue the light that hangs in the air.
     // Alpha carries a short-range estimate of bounced light on Ultra.
     this.ao = quad(/* glsl */ `varying vec2 vUv; uniform vec2 uHalf, uPx; uniform mat4 uCam, uSunBox; uniform vec3 uSunDir; uniform float uTime, uHasSun, uThick, uGloom; ${DEPTH} ${NOISE}
@@ -132,7 +132,9 @@ export class Post {
         #ifdef ULTRA
           // Water leaves its mark in alpha. It mirrors what stands on the bank, and the sky where nothing does.
           float wet = 1.0 - clamp(raw.a, 0.0, 1.0);
-          if (wet > 0.02) {
+          // Beyond the bank, fade to the water shader before dropping the ray walk.
+          float reflection = wet * (uSiege ? 1. - smoothstep(135., 265., z) : 1.);
+          if (reflection > 0.02) {
             vec2 f = q.xz * vec2(0.9, 1.3); float t = uTime * 0.7, e = 0.35; vec2 g = vec2(noise(f + vec2(e, t)) - noise(f - vec2(e, -t)), noise(f + vec2(t, e)) - noise(f + vec2(t, -e))) + 0.5 * vec2(noise(f * 2.7 + vec2(e, -t)) - noise(f * 2.7 - vec2(e, t)), noise(f * 2.7 + vec2(-t, e)) - noise(f * 2.7 - vec2(t, e)));
             vec3 up = normalize(vec3(g.x * 0.055, 1.0, g.y * 0.055)), look = normalize(q - uCam[3].xyz), out3 = reflect(look, up);
             vec3 dir = transpose(mat3(uCam)) * out3, mirror = skyAt(max(out3.y, 0.0));
@@ -159,10 +161,10 @@ export class Post {
               previous = d; stride *= 1.12;
             }
             float grazing = pow(1.0 - clamp(dot(-look, up), 0.0, 1.0), 3.0);
-            c = mix(c, mirror * mix(0.52, 0.42, uDusk), wet * (0.06 + grazing * 0.38) * mix(0.5, 1.0, shown));
+            c = mix(c, mirror * mix(0.52, 0.42, uDusk), reflection * (0.06 + grazing * 0.38) * mix(0.5, 1.0, shown));
             vec3 h = normalize(uSunDir - look);
             vec3 fine = normalize(vec3(g.x * 0.5, 1.0, g.y * 0.5));
-            c += vec3(1.0, 0.80, 0.55) * pow(max(0.0, dot(h, fine)), 200.0) * wet * 1.2 * (1.0 - uGloom) * s.g;
+            c += vec3(1.0, 0.80, 0.55) * pow(max(0.0, dot(h, fine)), 200.0) * reflection * 1.2 * (1.0 - uGloom) * s.g;
           }
           // Deepen contact at feet and eaves using the existing occlusion and
           // shadow samples. Leave reflections and dusk light alone.
@@ -178,12 +180,17 @@ export class Post {
         c *= mix(vec3(0.52, 0.50, 0.57), vec3(1.0), s.r);
         float low = exp(-max(0.0, q.y + 1.0) * 0.22), away = smoothstep(uFar * 0.95, uFar * 2.8, z);
         float haze = clamp(away * (0.1 + low * 0.14) + uThick * (0.12 + 0.4 * low) * smoothstep(uFar * 0.7, uFar * 1.5, z) + uThick * low * 0.1, 0.0, 0.9); if (z > uClip.y * 0.97) haze = uThick * 0.6;
+        if (uSiege) {
+          // A single, cool depth gradient. Keep local contrast at strategy zoom,
+          // let the sea retain its colour, and preserve the weather controls.
+          float distancePast = max(0., z - uFar);
+          float mist = uThick * (.12 + .4 * low) * smoothstep(uFar * .7, uFar * 1.5, z) + uThick * low * .1;
+          float air = .16 * smoothstep(8., 135., distancePast) + .56 * smoothstep(58., 535., distancePast);
+          haze = z >= uClip.y * .9999 ? uThick * .52 : air * mix(.46, 1., clamp(raw.a,0.,1.)) + mist;
+          haze = clamp(haze, 0., .9);
+        }
         c = mix(c, uHaze, haze);
         #ifdef ULTRA
-          // Sunlit air lifts the distant tree line. Keep wet surfaces,
-          // buildings near the focus plane and the sky out of this blend.
-          float veil = smoothstep(1.12, 2.14, z / uFar) * daylight;
-          if (z < uClip.y * 0.97) c = mix(c, vec3(.60,.58,.55), .152 * veil);
           vec3 warm = mix(vec3(1.0, 0.86, 0.67), vec3(0.98, 0.66, 0.52), uDusk);
           warm = mix(warm, vec3(.035,.078,.16), moon);
           if (z < uClip.y * 0.97) c = mix(c, warm * 0.65, s.b * 0.20);
@@ -227,6 +234,7 @@ export class Post {
     this.near = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor; uniform vec2 uPx; ${DEPTH} ${FOCUS}
       void main() {
         float z = eye(vUv), b = blurOf(z), w = 0.0; vec3 c = vec3(0.0);
+        if (uSiege && abs(b) < .02) { gl_FragColor = vec4(texture2D(tColor,vUv).rgb, b); return; }
         for (int i = 0; i < 4; i++) {
           vec2 uv = vUv + (vec2(i % 2, i / 2) - 0.5) * uPx;
           float d = eye(uv), k = exp(-abs(d - z) / max(0.3, z * 0.015));
@@ -287,7 +295,7 @@ export class Post {
             // ringing across silhouettes, clipped highlights or out-of-focus scenery.
             float detail = m - .25*(a+b+d+e);
             float strength = (1.0-smoothstep(.15,.43,hi-lo)) * (1.0-abs(blurOf(eye(vUv))));
-            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .68 * max(0.0,strength) * (1.0-uNight);
+            c *= 1.0 + clamp(detail / max(.10,m), -.24, .24) * .38 * max(0.0,strength) * (1.0-uNight);
           }
         #endif
         // Filmic curve with a firm toe.
@@ -320,8 +328,8 @@ export class Post {
             float value = dot(c,L);
             float blue = smoothstep(.06,.43,c.b - max(c.r,c.g*.68));
             float amber = smoothstep(.06,.45,c.r - c.b);
-            vec3 print = mix(vec3(value), c, 1.015 + .045*blue - .082*amber);
-            print *= mix(vec3(1.034,1.008,.972), vec3(.91,.855,.94), blue);
+            vec3 print = mix(vec3(value), c, .98 + .02*blue - .075*amber);
+            print *= mix(vec3(1.034,1.008,.972), vec3(.94,.96,.96), blue);
             print += vec3(.022,.016,.028) * (1.0-smoothstep(.035,.36,value));
             c = mix(c, print, .36 + .64*sun);
           }
@@ -349,7 +357,11 @@ export class Post {
   private lights?: NightLights;
   render(o: Air, sources?: NightSources) {
     const c = this.c, t = Math.tan((c.fov * Math.PI) / 360), r = this.r, u = (this.mix.material as THREE.ShaderMaterial).uniforms, top = this.tier === 'ultra';
-    this.clip.value.set(c.near, c.far); this.tan.value.set(t * c.aspect, t); u.uHaze.value.copy(o.haze); this.thick.value = o.thick; u.uFar.value = Math.max(75, o.focus); this.dusk.value = o.dusk; this.focus.value = o.focus; this.gloom.value = o.gloom; this.time.value = o.time % 600; this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * this.soften;
+    this.clip.value.set(c.near, c.far); this.tan.value.set(t * c.aspect, t); u.uHaze.value.copy(o.haze); this.thick.value = o.thick; u.uFar.value = o.siege && o.photo ? Math.min(120, Math.max(75, c.position.y * 1.4)) : Math.max(75, o.focus); this.dusk.value = o.dusk; this.focus.value = o.focus; this.gloom.value = o.gloom; this.time.value = o.time % 600; this.siege.value = o.siege;
+    // Keep the entire battlefield readable. Reserve the lens passes for photos
+    // and an explicit request for more blur in the lighting controls.
+    const lens = !o.siege ? this.soften : o.photo ? .42 * this.soften : Math.max(0, this.soften - 1);
+    this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
     if (this.sun.castShadow && !this.sun.shadow.map) r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }

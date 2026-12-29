@@ -26,3 +26,18 @@ export class Glide {
     this.rise += (tilt - this.rise) * (1 - Math.exp(-dt * (tilt > this.rise ? 9 : 2.5))); this.tilt += (this.rise - this.tilt) * (1 - Math.exp(-dt * 9));
   }
 }
+
+/** Find the first hillside below the centre ray instead of focusing through it
+ * on sea level. Bound the work for shallow angles that lead out to open sky. */
+export function photoDistance(p: { x:number; y:number; z:number; yaw:number; pitch:number }, limit: number, ground: Ground) {
+  const down = -Math.sin(p.pitch), run = Math.cos(p.pitch);
+  const dx = -Math.sin(p.yaw) * run, dz = -Math.cos(p.yaw) * run;
+  const above = (d: number) => p.y - down * d - Math.max(0, ground(p.x + dx*d, p.z + dz*d));
+  let prev = above(0);
+  for (let d = 4; d <= limit; d += 4) {
+    const next = above(d);
+    if (next <= 0 && prev > 0) return Math.max(15, d - 4 + 4 * prev / (prev - next));
+    prev = next;
+  }
+  return limit;
+}
