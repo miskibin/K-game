@@ -11,7 +11,8 @@ import { daylight, natureMix } from './daylight.ts';
 import { advanceDrag, type Drag } from './drag.ts';
 import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
-import { speakerRole, type Line } from './voices.ts';
+import { Steward } from './remarks.ts';
+import { lackLine, speakerRole, type Line } from './voices.ts';
 import * as THREE from 'three';
 import { plan, recruitmentHint } from './counsel.ts';
 import { depositAt } from './deposit.ts';
@@ -193,7 +194,7 @@ export class Game {
     const first = !this.snap; if (first) { this.clock = s.time - DELAY * (this.speed === 2 ? 2 : 1); this.held = s.hamlets.map(h => h.owner); }
     this.orders?.sites(s.sites);
     if (this.siteId !== null && !s.sites?.some(q => q.id === this.siteId)) this.siteId = null;
-    if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50);
+    if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50); this.report(s);
     const seen = new Set<string>();
     const put = (key: string, side: Side, u: { x: number; z: number; mode: MyUnit['mode']; masked: boolean }, role: Role | null) => {
       seen.add(key);
@@ -512,7 +513,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); if (e.missing) h.shortage(e.missing); else h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); this.lacking(e.why); break;
+      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); if (e.missing) h.shortage(e.missing); else h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); if (e.missing) this.lacking(e.missing); else if (e.why === 'limit') this.advise('news-full', 25); else if (e.why in T.GOODS) this.lacking({ [e.why]: 1 }); break;
     }
   }
 
@@ -1389,8 +1390,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private speaker(ids: readonly number[]) {
     const r = this.snap && speakerRole(ids, this.snap.units);
     if (r === 'king' && this.queen) return 'queen';
-    if (r === 'ram' || r === 'catapult' || r === 'templar' || r === 'rider' || r === 'spear') return 'knight';
-    if (r === 'bomber' || r === 'medic') return 'peasant';
+    if (r === 'ram' || r === 'catapult') return 'knight';
+    // Where these have no recordings of their own, somebody similar answers for them.
+    if ((r === 'templar' || r === 'rider' || r === 'spear') && !this.sfx.voices.has(`${r}-pick`)) return 'knight';
+    if ((r === 'bomber' || r === 'medic') && !this.sfx.voices.has(`${r}-pick`)) return 'peasant';
     return r === 'archer' && !this.sfx.voices.has('archer-pick') ? 'thief' : r;
   }
   private answer(o: Order, ids: number[]) {
@@ -1398,7 +1401,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const who = this.speaker(ids); if (!who) return;
     const cue = o.t === 'gather' ? (o.site < FIELDS.length ? 'food' : 'wood') : o.t === 'build' || o.t === 'wall' || o.t === 'help' ? 'build' : o.t === 'attack' ? 'attack' : o.t === 'guard' ? 'guard' : 'go';
     // Only peasants have words for work, so the others answer as if they were sent somewhere.
-    this.sfx.voices.reply(`${who}-${(cue === 'food' || cue === 'wood' || cue === 'build') && who !== 'peasant' ? 'go' : cue === 'guard' && who !== 'knight' ? 'go' : cue === 'attack' && (who === 'king' || who === 'queen' || who === 'peasant') ? 'go' : cue}`, 0.65);
+    this.sfx.voices.reply(`${who}-${(cue === 'food' || cue === 'wood' || cue === 'build') && who !== 'peasant' ? 'go' : cue === 'guard' && who !== 'knight' ? 'go' : cue === 'attack' && (who === 'king' || who === 'queen' || who === 'peasant' || who === 'medic') ? 'go' : cue}`, 0.65);
   }
   /** The advisor comments on trouble at home, and each kind of trouble only once in a while. */
   private nextComment = 0;
@@ -1430,11 +1433,22 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const urgent = line === 'news-raid' || line === 'news-lostvillage';
     this.sfx.voices.news(line, this.siege ? (urgent ? 0.76 : 0.53) : undefined);
   }
-  private advise(line: Line, gap: number) { const t = performance.now() / 1000; if (t < (this.advised.get(line) ?? 0)) return; this.advised.set(line, t + gap); this.advisor(line); }
-  private lacking(why: string) { const l = ({ food: 'news-nofood', wood: 'news-nowood', stone: 'news-nostone', limit: 'news-full' } as Record<string, Line>)[why]; if (l) this.advise(l, 25); }
+  private advise(line: Line, gap: number) { const t = performance.now() / 1000; if (t < (this.advised.get(line) ?? 0)) return false; this.advised.set(line, t + gap); this.advisor(line); return true; }
+  /** Names what is missing for a purchase. With several goods short, the next attempt names the next one. */
+  private lacking(missing: Bag) {
+    if (this.sfx.voices.announcing) return;
+    for (const k of Object.keys(missing) as (keyof Bag)[]) { const line = lackLine(k); if (line && this.advise(line, 8)) return; }
+  }
+  /** Now and then the advisor reports on the town by himself. The words on the screen are for those who play without his voice. */
+  private steward = new Steward(); private nextReport = 0;
+  private report(s: Snapshot) {
+    if (!this.siege || this.ended || s.out[s.side] || (s.time < this.nextReport && s.time > this.nextReport - 5)) return; this.nextReport = s.time + 2;
+    const r = this.steward.hear(s, !this.sfx.voices.talking && !s.card && !this.placing && !this.battle()); if (!r) return;
+    this.hud.toast(r.text, r.bad ? 'bad' : ''); this.advise(r.line, 8); this.nextComment = s.time + 35;
+  }
   /** Whoever is clicked over and over loses patience. */
   private pokes = { role: '' as string, n: 0, t: 0 };
-  private poke(role: Role, woman = false) { const t = performance.now(), k = this.pokes; if (k.role !== role || t - k.t > 1500) k.n = 0; k.role = role; k.t = t; if (++k.n < 5) return; k.n = 0; if (role === 'knight' || role === 'peasant' || role === 'archer') this.sfx.voices.news(woman ? this.herWords('peasant-annoyed') as Line : `${role}-annoyed`); }
+  private poke(role: Role, woman = false) { const t = performance.now(), k = this.pokes; if (k.role !== role || t - k.t > 1500) k.n = 0; k.role = role; k.t = t; if (++k.n < 5) return; k.n = 0; if (role === 'knight' || role === 'peasant' || role === 'archer' || role === 'medic' || role === 'bomber' || role === 'rider' || role === 'templar' || role === 'spear') this.sfx.voices.news(woman ? this.herWords('peasant-annoyed') as Line : `${role}-annoyed`); }
   private greeted = new Set<number>();
   private greet() { const fresh = [...this.selected].filter((i) => !this.greeted.has(i)); this.greeted = new Set(this.selected); if (fresh.length) { const who = this.speaker(fresh); if (who) this.sfx.voices.reply(`${who}-pick`, 0.75); } }
   /** What is on the mind of somebody who works or idles at the castle: trouble first, then his trade. */
@@ -1619,8 +1633,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what in S.cost) { const k = what as Place; if (!this.planning && this.short(this.buildingCost(k))) return; this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
-    if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.setPlacing(this.placing === what ? null : what); return; }
-    if (what === 'crown') { const u = us.find((q) => q.role !== 'king' && !q.crown); if (!u) return; if (this.snap!.stock.wood < CFG.crownCost) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking('wood'); return; } this.send({ t: 'crown', id: u.id }); this.sfx.trick(); return; }
+    if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking({ wood: 1 }); return; } this.setPlacing(this.placing === what ? null : what); return; }
+    if (what === 'crown') { const u = us.find((q) => q.role !== 'king' && !q.crown); if (!u) return; if (this.snap!.stock.wood < CFG.crownCost) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking({ wood: 1 }); return; } this.send({ t: 'crown', id: u.id }); this.sfx.trick(); return; }
     if (what === 'guard') {
       const men = us.filter((u) => u.role !== 'king'), ids = men.map((u) => u.id); if (!ids.length) return;
       const off = this.siege && men.every((u) => u.guard); this.send({ t: off ? 'stop' : 'guard', ids }); this.sfx.order();
@@ -1645,11 +1659,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (typeof why === 'string') this.hud.toast(why, 'bad');
     else {
       this.hud.shortage(why);
-      // The toolbar and hotkeys share the same deficit. Only name a missing good we have a line for.
-      if (this.siege && !this.sfx.voices.talking) {
-        const good = why.wood ? 'wood' : why.stone ? 'stone' : why.food ? 'food' : null;
-        if (good) this.lacking(good);
-      }
+      // The toolbar and hotkeys share the same deficit.
+      this.lacking(why);
     }
     this.sfx.no();
   }
