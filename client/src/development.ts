@@ -61,7 +61,7 @@ export class VillagePanel {
     const g = this.game;
     if (!g?.snap || this.index < 0) return;
     const ids = this.guards(g.snap).map(u=>u.id);
-    if (!ids.length) return;
+    if (!ids.length || g.rooted()) return;
     g.send({t:'move',ids,...HAMLETS[this.index]});
     g.send({t:'stance',ids,stance:'hold'});
   }

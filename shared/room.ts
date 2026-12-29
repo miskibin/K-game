@@ -145,6 +145,9 @@ export class Room {
     if (sim.over) this.finished();
   }
 
+  /** The player's view of a solo match that stands still, so that he sees at once what he has just ordered. */
+  peek() { const s = this.seats[0], side = this.sideOf[0] as Side; if (this.kind === 'solo' && this.phase === 'play' && this.sim && !this.sim.over && side >= 0) s.send?.({ m: 'snap', s: this.bare ? this.sim.panorama(side) : this.sim.view(side) }); }
+
   /** Lifts the fog for pictures, or lets it down. The answer comes at once, even while the match stands still. */
   photo(on: boolean) { if (this.kind !== 'solo') return; this.bare = on; const s = this.seats[0], side = this.sideOf[0] as Side; if (this.phase === 'play' && this.sim && !this.sim.over && side >= 0) s.send?.({ m: 'snap', s: on ? this.sim.panorama(side) : this.sim.view(side) }); }
 

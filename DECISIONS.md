@@ -67,6 +67,8 @@
 - **A calm picture while the view moves.** Shadows snap to whole texels along the light, grass takes the light of the ground, and `post.ts` blends each frame with the ones before. People and beasts mark themselves in alpha and are left out, or they would smear.
 
 - **Mostly sunshine.** Evening starts at nine minutes and comes together with the closing fog. Bad weather, fog most often, lasts about a minute at a time.
+- **A pause is for thinking, so orders count in it.** Solo matches of the stronghold have pause, 1× and 2× side by side. In a pause the rules do not step, but every order is carried out and answered with a fresh view (`Room.peek`). Behind the menu nothing is accepted, as before. With other people at the table there is no pause.
+- **Nobody marches before the granary and the storehouse are marked out.** The page refuses orders to go, attack, guard and patrol until then, with the same words that already refuse other buildings. Both houses are free, so nobody gets stuck. People still defend themselves.
 - **Debug window (F3).** Light, weather and speed for tuning by eye. Resources, speed and weather of the match change only in training; in a duel it touches only the own picture.
 
 ## Stronghold mode, first version

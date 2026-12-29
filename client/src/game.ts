@@ -538,17 +538,17 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   update(dt: number) {
     const s = this.snap; if (!s) return; this.settle();
     // The sample interval stays at 100 ms of real time. Keep that same interpolation buffer in game time.
-    const rate = this.speed === 2 ? 2 : 1;
-    this.clock += dt * rate; const want = s.time - DELAY * rate; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want;
+    const rate = this.speed === 2 ? 2 : 1, live = this.speed ? dt : 0;
+    if (live) { this.clock += dt * rate; const want = s.time - DELAY * rate; this.clock += (want - this.clock) * Math.min(1, dt * 3); if (Math.abs(want - this.clock) > 0.7) this.clock = want; }
     if (this.siege) this.survey();
-    this.caravans.update(this.clock,dt);
+    this.caravans.update(this.clock,live);
     this.steer(dt);
-    for (const a of this.actors.values()) this.animate(a,dt);
-    this.dying = this.dying.filter((a) => { a.gone += dt; a.fig.update(dt); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
+    for (const a of this.actors.values()) this.animate(a,live);
+    this.dying = this.dying.filter((a) => { a.gone += live; a.fig.update(live); a.fig.ring = null; const slow = a.fig.fall >= 0; if (!slow || a.gone > 2.2) a.fig.root.scale.multiplyScalar(Math.max(0.01, 1 - dt * 9)); if (a.gone > (slow ? 2.7 : 0.45)) { this.remove(a); return false; } return true; });
     this.damage?.update(dt);
-    this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); this.overhear(dt); this.dote(dt); this.aimTower(); this.thread();
-    for (const { t, v, seen: keepSeen } of this.keeps.values()) if (t instanceof Piece) { t.open = false; if (v.kind === (this.siege ? 'gate' : 'wall') && v.built === 1) for (const a of this.actors.values()) if (a.fig.side === v.side && a.fig.moving > 0.4 && (a.x - v.x) ** 2 + (a.z - v.z) ** 2 < (this.siege ? 20 : 9)) { t.open = true; break; } if (t.litter || isYardSection(v.kind)) t.near = keepSeen && this.stage.cam.d < 170 && dist(t.root.position, this.stage.cam) < this.stage.cam.d * 1.1 + 15; t.update(dt); }
-    if (this.siege) this.yards(dt);
+    this.ruins = this.ruins.filter((t) => { if (t.update(dt)) return true; this.stage.scene.remove(t.root); t.dispose(); return false; }); if (live) { this.overhear(dt); this.dote(dt); } this.aimTower(); this.thread();
+    for (const { t, v, seen: keepSeen } of this.keeps.values()) if (t instanceof Piece) { t.open = false; if (v.kind === (this.siege ? 'gate' : 'wall') && v.built === 1) for (const a of this.actors.values()) if (a.fig.side === v.side && a.fig.moving > 0.4 && (a.x - v.x) ** 2 + (a.z - v.z) ** 2 < (this.siege ? 20 : 9)) { t.open = true; break; } if (t.litter || isYardSection(v.kind)) t.near = keepSeen && this.stage.cam.d < 170 && dist(t.root.position, this.stage.cam) < this.stage.cam.d * 1.1 + 15; t.update(v.built < 1 ? dt : live); }
+    if (this.siege) this.yards(live);
     if (this.marker.visible) this.marker.scale.setScalar(1 + Math.sin(performance.now() / 220) * 0.12);
     this.hover();
   }
@@ -810,7 +810,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const a = us.reduce((n, u) => n + power(u.role, u.hp), 0) ** 0.5 * edge(this.side) * us.length ** 0.5, b = them.reduce((n, f) => n + power(f.role, f.hp ?? 1), 0) ** 0.5 * (rival === undefined ? 1 : edge(rival)) * them.length ** 0.5 + s.towers.filter((t) => t.kind === 'tower' && !this.friend(t.side) && dist(t, this.battleAt) < S.towerReach[t.level]).length * 45;
     return { at: this.battleAt, rival, ours: us.length, theirs: them.length, share: a / (a + b || 1), ids: s.units.filter((u) => here(u)).map((u) => u.id), beast: them.every((f) => isBeast(f.role)) ? (them.some((f) => f.role === 'troll') ? 'troll' : 'wolf') : null };
   }
-  retreat() { const b = this.battle(); if (!b?.ids.length) return; this.send({ t: 'move', ids: b.ids, ...HOMES[this.side] }); this.sfx.order(); }
+  retreat() { const b = this.battle(); if (!b?.ids.length || this.rooted()) return; this.send({ t: 'move', ids: b.ids, ...HOMES[this.side] }); this.sfx.order(); }
   /** Still marks where the selected people are to stand: pale for a walk, red for a fight. Nothing is drawn along the way. */
   private threads = (() => { const ring = new THREE.RingGeometry(0.42, 0.6, 20).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, toneMapped: false }), 80); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.renderOrder = 6; return m; })();
   private readonly orderMatrix = new THREE.Matrix4();
@@ -1085,6 +1085,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const us=this.troops(), to=this.stage.pick(e.clientX,e.clientY);
     if (!us.length || !to || this.ended || this.hud.modal() || dist(from,to)<.1) { this.orders?.clear(); return; }
     if (!commit) return this.orders?.preview(us,from,to);
+    if (this.rooted()) { this.orders?.clear(); return; }
     this.send({t:'move',ids:us.map(u=>u.id),x:from.x,z:from.z,formation:deployment(from,to,us.length)});
     this.stage.fx.pulse(from.x,from.z,.4,1.7,.5,'#fff0c4');
     this.sfx.order();
@@ -1557,7 +1558,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.barracksSelected()) {
       this.send({ t:'rally', point }); this.hud.toast(tr('Nowi żołnierze zbierają się tutaj. X przy koszarach to usuwa'));
     }
-    else if (!ids.length) return;
+    else if (!ids.length || this.rooted()) return;
     else if (e.altKey) {
       if (!this.snap?.units.some(u => this.selected.has(u.id) && FIGHTERS.includes(u.role) && !u.high && dist(u,point) >= S.commands.minPatrol)) return;
       this.send({ t:'patrol', ids, ...point });
@@ -1578,7 +1579,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (p) this.groundOrder(p,e);
       return;
     }
-    const ids = [...this.selected]; if (!ids.length) return;
+    const ids = [...this.selected]; if (!ids.length || this.rooted()) return;
     const a = this.actorAt(px, py), p = this.stage.pick(px, py);
     // A group order should not leave the chest between formation slots.
     const chest = p && this.snap?.spoils?.find(c=>dist(c,p)<S.loot.reach);
@@ -1644,11 +1645,22 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const mine = this.snap ? this.plots() : [], left = (['barn', 'depot'] as const).filter((k) => !mine.some((t) => t.kind === k));
     return { left, only: left.length > 0 && !mine.some((t) => t.kind !== 'barn' && t.kind !== 'depot') };
   }
+  /** Nobody is sent anywhere before the two houses for goods are marked out. Says so, and returns true. */
+  rooted() {
+    if (!this.siege) return false;
+    const { only } = this.founding();
+    // A granary lost later does not take the army away from its owner.
+    if (!only) this.founded = true;
+    if (this.founded) return false;
+    this.refuse(tr('Najpierw postaw spichlerz i skład')); return true;
+  }
+  private founded = false;
   /** One-click orders for everyone selected. */
   quick(what: 'defend' | 'fury' | 'hold' | 'food' | 'wood' | 'guard' | 'crown' | Place) {
     if (what === 'defend') {
       const men = this.siege ? this.snap?.units.filter(u => this.selected.has(u.id) && FIGHTERS.includes(u.role)) ?? [] : []; if (!men.length) return;
       // The same button again lets them go, like the other ways to behave.
+      if (this.rooted()) return;
       if (!this.defending && men.every(u => u.duty)) { this.send({ t: 'stop', ids: men.map(u => u.id) }); this.sfx.order(); this.hud.toast(tr('Koniec pilnowania: walczą blisko i wracają')); return; }
       this.defending = !this.defending;
       if (this.defending) { this.setPlacing(null); this.hud.toast(tr('Kliknij środek obrony · Esc anuluje')); }
@@ -1678,7 +1690,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking({ wood: 1 }); return; } this.setPlacing(this.placing === what ? null : what); return; }
     if (what === 'crown') { const u = us.find((q) => q.role !== 'king' && !q.crown); if (!u) return; if (this.snap!.stock.wood < CFG.crownCost) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking({ wood: 1 }); return; } this.send({ t: 'crown', id: u.id }); this.sfx.trick(); return; }
     if (what === 'guard') {
-      const men = us.filter((u) => u.role !== 'king'), ids = men.map((u) => u.id); if (!ids.length) return;
+      const men = us.filter((u) => u.role !== 'king'), ids = men.map((u) => u.id); if (!ids.length || this.rooted()) return;
       const off = this.siege && men.every((u) => u.guard); this.send({ t: off ? 'stop' : 'guard', ids }); this.sfx.order();
       if (this.siege) this.hud.toast(off ? tr('Koniec pilnowania: walczą blisko i wracają') : this.queen ? tr('Idą za królową i jej bronią') : tr('Idą za królem i go bronią')); return;
     }

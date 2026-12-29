@@ -48,7 +48,12 @@ export function desk(tell: (m: Tells) => void): { hear(m: Told): void; stop(): v
     else if (m.t === 'trek') { const r = new Room('solo', 'solo'); r.march(m.trek); solo(r, (send) => { r.join(m.name, send, 'me'); r.handle(0, { m: 'look', look: m.look }); r.handle(0, { m: 'ready', on: true }); }); }
     else if (m.t === 'load') { const r = Room.restore(m.data); solo(r, (send) => r.reconnectSolo(send)); }
     else if (m.t === 'host') host(m);
-    else if (m.t === 'say') { if (!paused || m.m.m !== 'order') room?.handle(0, m.m); }
+    else if (m.t === 'say') {
+      if (paused && m.m.m === 'order') return;
+      room?.handle(0, m.m);
+      // Time stands still, but the player goes on giving orders and wants to see them.
+      if (!speed && m.m.m === 'order') room?.peek();
+    }
     else if (m.t === 'pace') { ({ paused, speed } = m); last = performance.now(); }
     else if (m.t === 'got') ahead = Math.max(0, ahead - 1);
     else if (m.t === 'order') engine?.order(m.o); else if (m.t === 'whole') engine?.whole();
