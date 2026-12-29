@@ -33,7 +33,7 @@ export function horizon(sun: THREE.Vector3, siege: { value: boolean }) {
         // Match the painted waterline to the end of the water plane.
         float h = d.y + (cameraPosition.y + 1.25) / 1500.;
         vec3 zenith = vec3(.034,.175,.42);
-        vec3 c = mix(vec3(.94,.69,.45),zenith,smoothstep(.0,.48,h));
+        vec3 c = mix(vec3(.94,.69,.45),zenith,smoothstep(.0,.32,h));
         if (uReady && h < .32) {
           // Crossfade the ends of each 120 degree panel. The painted waterline
           // is at 8% from the bottom. Blend across the join before repeating.

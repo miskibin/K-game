@@ -17,7 +17,12 @@ const NOISE = /* glsl */ `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.
 const FOCUS = /* glsl */ `uniform float uFocus, uBlur; float blurOf(float z) {
     // Keep the entire playing field in focus; only very near/far scenery gets lens blur.
     float d = (z - uFocus) / max(uFocus, 1.0);
-    if (uSiege) return sign(d) * smoothstep(.56, 1.65, abs(d)) * uBlur;
+    if (uSiege) {
+      // Keep the near wall and the far side of the courtyard on the same
+      // focal plane. Ease into the lens blur only beyond the subject.
+      float start = uFocus + max(38., .42 * uFocus);
+      return smoothstep(start, start + max(100., .85 * uFocus), z) * uBlur;
+    }
     return sign(d) * smoothstep(0.45, 1.15, abs(d)) * uBlur;
   }`;
 const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
@@ -286,7 +291,7 @@ export class Post {
           // Full-resolution depth gates the half-resolution blur: in-focus models stay crisp.
           if (uBlur > 0.01) {
             float mask = smoothstep(0.03, 0.65, abs(blurOf(eye(vUv))));
-            if (mask > 0.0) { vec4 soft = texture2D(tSoft, vUv); c = mix(c, soft.rgb, min(mask, soft.a) * 0.75); }
+            if (mask > 0.0) { vec4 soft = texture2D(tSoft, vUv); c = mix(c, soft.rgb, min(mask, soft.a) * (uSiege ? .94 : .75)); }
           }
         #endif
         #ifdef ULTRA
@@ -360,8 +365,15 @@ export class Post {
     this.clip.value.set(c.near, c.far); this.tan.value.set(t * c.aspect, t); u.uHaze.value.copy(o.haze); this.thick.value = o.thick; u.uFar.value = o.siege && o.photo ? Math.min(120, Math.max(75, c.position.y * 1.4)) : Math.max(75, o.focus); this.dusk.value = o.dusk; this.focus.value = o.focus; this.gloom.value = o.gloom; this.time.value = o.time % 600; this.siege.value = o.siege;
     // Keep the entire battlefield readable. Reserve the lens passes for photos
     // and an explicit request for more blur in the lighting controls.
-    const lens = !o.siege ? this.soften : o.photo ? .42 * this.soften : Math.max(0, this.soften - 1);
-    this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
+    if (o.siege && o.photo) {
+      // A low-angle portrait can miss the ground and focus at the camera
+      // limit. Preserve a soft horizon even when the centre ray sees sky.
+      this.focus.value = Math.min(o.focus, Math.max(125, c.position.y * 2.2));
+      this.blur.value = Math.min(1, .84 * this.soften);
+    } else {
+      const lens = o.siege ? Math.max(0, this.soften - 1) : this.soften;
+      this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
+    }
     if (this.sun.castShadow && !this.sun.shadow.map) r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
