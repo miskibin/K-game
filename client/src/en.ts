@@ -24,7 +24,7 @@ export const EN: Record<string, string> = {
   'Wśród pól': 'Among the fields', 'Na rozstaju': 'At the crossroads', 'Ujęcie': 'View', 'Poprzednie ujęcie': 'Previous view', 'Następne ujęcie': 'Next view',
   'WASD · Q/E wysokość · przeciągnij, by się rozejrzeć · O ukrywa panel': 'WASD · Q/E altitude · drag to look around · O hides the panel',
   'Wczytywanie mapy demo…': 'Loading demo map…', 'Nie udało się otworzyć mapy demo.': 'Could not open the demo map.',
-  'Podwójna prędkość gry': 'Double game speed', 'Przyspiesz grę do 2×': 'Speed up to 2×', 'Wróć do 1×': 'Return to 1×',
+  'Prędkość gry': 'Game speed', 'Zwykła prędkość': 'Normal speed', 'Podwójna prędkość': 'Double speed', 'Pauza: możesz budować i wydawać rozkazy (Pause)': 'Pause: you can still build and give orders (Pause)', 'Pauza: możesz budować i wydawać rozkazy': 'Paused: you can still build and give orders',
   'Brak wolnych ludzi. Uzupełnij zapas jedzenia': 'No free workers. Replenish your food supply',
   'Brak wolnych ludzi. Powstają nowe miejsca': 'No free workers. More housing is under construction',
   'idź lub atakuj. Po wybraniu koszar wyznacz punkt zbiórki': 'move or attack. With barracks selected, set a rally point',

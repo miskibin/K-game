@@ -298,9 +298,11 @@ export class Stage {
     return { x, z };
   }
 
+  /** The match stands still while the player looks around: animals and birds wait as well. */
+  frozen = false;
   update(dt: number, playing: boolean) {
     this.outposts.update(this.gameTime());
-    U.uTime.value += dt; this.clock += dt;
+    if (!this.frozen) U.uTime.value += dt; this.clock += dt;
     if (this.city) {
       const t = U.uTime.value;
       this.city.update(t, this.day);
@@ -379,8 +381,8 @@ export class Stage {
     this.haze.copy(palette[0]).lerp(palette[1], this.day).lerp(palette[2], gl * 0.75);
     this.haze.multiplyScalar(1 - (OPEN ? .87 : .55) * night);
     if (OPEN && !landscape.value) this.haze.lerp(MOON_AIR, THREE.MathUtils.smoothstep(this.day, .47, 1));
-    const calm = this.brawl(), rich = this.quality !== 'low'; this.breeze.update(dt, c, calm, rich); this.birds.update(dt, this.folk, c, calm, rich); this.traces.update(dt, this.folk, c, calm, rich); this.scenes.update(dt, c, calm, rich);
-    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(dt, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(dt, c, this.folk); this.life.update(dt, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(dt, this.folk, c, U.uTime.value);
+    const calm = this.brawl(), rich = this.quality !== 'low', live = this.frozen ? 0 : dt; this.breeze.update(live, c, calm, rich); this.birds.update(live, this.folk, c, calm, rich); this.traces.update(live, this.folk, c, calm, rich); this.scenes.update(live, c, calm, rich);
+    this.fx.face.copy(this.camera.quaternion); this.fx.update(dt, c.d); this.woods.update(dt); this.moths.update(live, U.uTime.value, c); this.sea.update(dt, U.uTime.value, c); this.wonders.update(dt); this.stands?.update(dt); this.stores?.update(dt); this.dogs.update(live, c, this.folk); this.life.update(live, this.folk, c, this.danger, this.scenes.mood); this.fauna.update(live, this.folk, c, U.uTime.value);
   }
   private reach = new Reach(); private nth = 99; private litFrom = new THREE.Vector3(Infinity, 0, 0);
   /** Set for a frame that already has a lot to do: shadows wait for the next one. */ busy = false;

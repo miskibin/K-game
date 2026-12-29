@@ -134,8 +134,12 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
         }
         ${land === 'wells' ? `
         float sand = smoothstep(.01,.14,paint.r-paint.g);
-        float ripples = sin(5.2*vW.x + 2.3*vW.z + 14.*gn(vW.xz*.08) + 2.*erosion);
-        paint *= 1. + sand * (.19*ripples*close3 + .24*(gn(vW.xz*.056)-.5));` : ''}
+        paint *= 1. + sand * .24*(gn(vW.xz*.056)-.5);
+        // The wind combs only some of the open sand. The marks bend, fork and die out, or they read as corduroy.
+        float open3 = smoothstep(.16,.30,paint.r-paint.g) * smoothstep(.05,.13,paint.g-paint.b) * close3;
+        float combed = smoothstep(.56,.76, .7*gn(vW.xz*.07+31.) + .3*gn(vW.xz*.31)) * smoothstep(.28,.66,gn(vW.xz*vec2(.33,.71)+17.));
+        float ripples = sin(4.1*vW.x + 1.9*vW.z + 10.*gn(vW.xz*.11) + 5.*gn(vW.xz*.42+5.) + 3.*erosion);
+        paint *= 1. + .075 * open3 * combed * ripples;` : ''}
         ${land === 'fen' ? `
         float rust = smoothstep(.59,.87,gn(vW.xz*.14)+.15*erosion);
         paint = mix(paint, vec3(.21,.115,.05)*(.84+mot), rust*.34*(1.-smoothstep(-.4,.62,vW.y)));` : ''}

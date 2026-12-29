@@ -30,10 +30,15 @@ let stage: Stage | null = null, worn: [Skin[], Side] = [[], 0];
 const view = document.getElementById('view') as HTMLCanvasElement;
 const sound = new Music(`${import.meta.env.BASE_URL}audio/`), sfx = new Sfx(`${import.meta.env.BASE_URL}audio/`);
 const hud = new Hud(ui, () => menu());
-hud.speedButton.onclick = () => {
-  if (link instanceof Local && game?.siege && room?.phase === 'play' && !screens.open && !photo.on)
-    link.speed = link.speed === 1 ? 2 : 1;
-};
+/** The speed to go back to after a pause. */
+let gait = 1;
+function pace(rate: number) {
+  if (!(link instanceof Local) || !game?.siege || room?.phase !== 'play' || screens.open || photo.on) return;
+  if (rate) gait = rate;
+  else if (link.speed) { hud.toast(tr('Pauza: możesz budować i wydawać rozkazy')); sfx.battle(null, stage!.cam); sound.dialogue(false); sound.quietTown(); }
+  link.speed = rate;
+}
+hud.onSpeed = pace;
 const veil = el('div', { class: 'veil' }); ui.append(veil);
 const photo = new Photo(ui, { stage: () => stage, link: () => link, ready: () => !!game?.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on'), refuse: (t) => hud.toast(t, 'bad') });
 const invite = () => { const c = new URLSearchParams(location.search).get('r'); return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null; };
@@ -58,7 +63,7 @@ async function save(slot: Save['slot']) {
 function resume() {
   screens.close();
   if (link) link.paused = false;
-  if (game?.rival) game.rival.paused = false;
+  if (game?.rival) game.rival.paused = !game.speed;
 }
 const screens = new Screens(ui, prefs, {
   solo(k) { leave(); kind = k; link = new Local({ t: 'solo', kind: k, name: prefs.name || tr('Ty'), game: k === 'tutorial' ? 'hoods' : prefs.game, lord: prefs.lord }, receive); },
@@ -108,7 +113,7 @@ function raise() {
     }
     if (!game || (link?.solo && link.paused) || screens.open === 'skins') return;
     const speed = game.siege && link instanceof Local ? link.speed : 1;
-    if (game.speed !== speed) { game.speed = speed; hud.setSpeed(speed); }
+    if (game.speed !== speed) { game.speed = speed; stage!.frozen = !speed; if (game.rival) game.rival.paused = !speed; hud.setSpeed(speed); }
     game.update(dt);
     const playing = !!game.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
     s.update(dt, playing);
@@ -174,7 +179,7 @@ function receive(m: ServerMsg) {
     case 'start':
       note = ''; screens.close(); useMap(m.map); backdrop(false); stage!.orbit = null; stage!.goal.yaw = stage!.cam.yaw = 0; game?.dispose(); realms = m.realms.map((r) => ({ ...r, name: called(r.name) })); { const foe = realms.length === 2 ? realms[1 - m.side] : null; if (foe?.bot && m.game === 'siege') foe.name = LORDS[foe.lord].name; } crown(realms[m.side].look.queen); paint(realms.map((r) => tailor(r.look)), m.side); hud.show(true);
       game = new Game(m.game, m.side, realms, stage!, hud, sfx, sound, (o) => link?.send({ m: 'order', o })); game.edgePan = prefs.edge; game.onEdge = (on) => { prefs.edge = on; savePrefs(prefs); };
-      hud.speedButton.hidden = !(link instanceof Local && game.siege);
+      hud.speedBar.hidden = !(link instanceof Local && game.siege); stage!.frozen = false; gait = 1;
       if (link instanceof Local && game.siege) {
         if (link.speed !== 1) link.speed = 1;
         hud.setSpeed(1);
@@ -215,7 +220,7 @@ function receive(m: ServerMsg) {
       note = tr('Komputer, który liczył partię, rozłączył się i partia przepadła. Następną policzy serwer, chyba że wybierzecie inaczej.'); veil.classList.remove('on'); sound.hush(); game?.dispose(); game = null; hud.bind(null); hud.show(false); backdrop(true); music = ''; play('menu'); screens.open = ''; break;
     case 'pause': veil.textContent = m.left === null ? '' : tr('Ktoś stracił połączenie. Czekamy jeszcze {n} s.', { n: m.left }); veil.classList.toggle('on', m.left !== null); break;
     case 'end': {
-      photo.close(); hud.speedButton.hidden = true;
+      photo.close(); hud.speedBar.hidden = true; stage!.frozen = false;
       const g = game, s = m.summary, won = s.winner === s.teams[m.side], foe = realms.find((_, i) => s.teams[i] !== s.teams[m.side]); screens.close(); veil.classList.remove('on'); hud.tutorial.hidden = true; g?.finish(s); music = ''; sound.hush(); sfx.end(won, s.reason === 'king' || s.reason === 'zone'); setTimeout(() => sfx.voices.news(won ? 'news-won' : 'news-lost'), 1500); if (s.winner !== null && realms.length === 2) g?.rival?.end(won); else g?.rival?.dispose();
       hud.big(s.winner === null ? tr('Remis') : won ? beaten(!!foe?.look.queen) : fell(!!realms[m.side]?.look.queen), ''); if ((s.reason !== 'king' || realms.length > 2) && s.winner !== null) hud.big(won ? tr('Zwycięstwo') : tr('Koniec partii'), '');
       const trek = room?.trek ?? null; if (trek && won) victory(trek, s.time);
@@ -250,7 +255,7 @@ function teach() {
 if (!APP) addEventListener('beforeunload', (e) => { if (link?.hosting && game) e.preventDefault(); });
 const wake = () => { void sound.unlock(); void sfx.unlock(); };
 addEventListener('pointerdown', wake); addEventListener('keydown', wake); addEventListener('resize', () => stage?.resize());
-addEventListener('keydown', (e) => { if (!game || e.repeat) return; if (e.code === 'Pause' && link?.solo && (!screens.open || screens.open === 'pause')) { e.preventDefault(); menu(); return; } if (e.code !== 'Escape') return; if (!screens.open && game.cancel()) return; if (['', 'pause', 'settings', 'rules'].includes(screens.open)) menu(); });
+addEventListener('keydown', (e) => { if (!game || e.repeat) return; if (e.code === 'Pause' && game.siege && link instanceof Local && !screens.open) { e.preventDefault(); pace(link.speed ? 0 : gait); return; } if (e.code === 'Pause' && link?.solo && (!screens.open || screens.open === 'pause')) { e.preventDefault(); menu(); return; } if (e.code !== 'Escape') return; if (!screens.open && game.cancel()) return; if (['', 'pause', 'settings', 'rules'].includes(screens.open)) menu(); });
 ui.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.btn')) sfx.click(); });
 crown(prefs.look.queen); paint(wardrobe()); apply(prefs); quality = prefs.quality; backdrop(true); play('menu'); screens.menu(invite());
 // A refresh during a match goes straight back to the same seat.

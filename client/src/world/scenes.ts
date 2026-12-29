@@ -28,8 +28,34 @@ function tent(): Scene {
   for (const [x, z, t, c, d] of [[1.2, 2.7, 0.4, '#3f7f86', '#d8a03c'], [1.45, 3.05, 0.55, '#8a4a5a', '#ead7ab']] as const) g.at(x, 0.17, z, t, () => { g.cyl(0.16, 0.16, 1.2, 9, c, 0, 0, 0, [0, 0, Math.PI / 2]); for (const k of [-0.5, -0.3, 0.3, 0.5]) g.cyl(0.168, 0.168, 0.07, 9, d, k, 0, 0, [0, 0, Math.PI / 2]); for (const e of [-1, 1]) g.cyl(0.09, 0.09, 0.02, 7, d, e * 0.605, 0, 0, [0, 0, Math.PI / 2]); }); g.loft([[2.9, 0, 1.6, 0.2], [2.9, 0.4, 1.6, 0.36], [2.9, 0.85, 1.6, 0.16]], 8, '#b8683c'); return { body: g, lean: true };
 }
 function ribs(): Scene { const g = new Geo(405), c = '#efe4cc'; for (let i = 0; i < 6; i++) for (const k of [-1, 1]) { const h = 2.7 - Math.abs(i - 2) * 0.42, z = -2.6 + i * 1.05; g.loft([[k * 1.5, -0.2, z, 0.15], [k * 1.75, h * 0.55, z, 0.13], [k * 1.05, h, z + 0.1, 0.09], [k * 0.3, h * 1.06, z + 0.2, 0.03]], 5, c); } g.loft([[0, 0.2, 3.4, 0.35], [0, 0.55, 4.4, 0.65], [0, 0.4, 5.5, 0.42], [0, 0.25, 6.3, 0.2]], 8, c); return { body: g }; }
-/** Stones worn thin in the middle, each in the layers of the desert. */
-function hoodoo(): Scene { const g = new Geo(402), c = rock(); for (const [x, z, k, n] of [[0, 0, 1, 6], [2.1, 0.7, 0.72, 5], [-1.6, 1.2, 0.55, 4]]) { for (let i = 0; i < n; i++) { const w = [1.25, 1.02, 0.82, 0.7, 0.62, 0.6][i] * k; g.lump(w, c[(i + Math.round(x + 4)) & 3], x + Math.sin(i * 1.9) * 0.1, (0.3 + i * 0.78) * k, z + Math.cos(i * 1.3) * 0.08, 0.07, 1, 0.58); } g.lump(1.15 * k, c[1], x + 0.12, (0.3 + n * 0.78) * k, z, 0.12, 1, 0.52); } for (let i = 0; i < 5; i++) g.lump(0.22 + (i % 3) * 0.1, c[i % 4], Math.cos(i * 1.4) * 2.6, 0.05, Math.sin(i * 1.4) * 2.1, 0.22, 0, 0.7); return { body: g }; }
+/** What the wind has left of one bed of stone: pillars on a common foot. The same layers run level through all of them, soft ones worn in and hard ones broken off as ledges. */
+function hoodoo(): Scene {
+  const g = new Geo(402), r = rng(4021), N = 12, S = ['#b0603c', '#c0744a', '#cd8a5a', '#a4553a', '#d29a68'], CAP = ['#8f4b33', '#9d583c'];
+  type Ring = { y: number; w: number; col: string; /** How far a hard layer juts out where it has not broken off yet. */ jut?: number };
+  /** Lobes, a flat side and a few deep flutes: nothing here was ever turned on a wheel. */
+  const outline = (deep: number) => { const a = r() * 6.28, b = r() * 6.28; return Array.from({ length: N }, (_, k) => { const t = (k / N) * Math.PI * 2; return 1 + deep * (0.9 * Math.cos(2 * t + a) + 0.6 * Math.cos(3 * t + b)) + (r() - 0.5) * deep * 1.5; }); };
+  const skin = (x: number, z: number, rings: Ring[], out: number[], lean: number[], deep = 0.88) => {
+    const worn = rings.map((q, i) => (q.jut && rings[i - 1]?.jut ? [] : Array.from({ length: N }, () => (r() > 0.42 ? 0.6 + r() * 0.4 : r() * 0.25)))); worn.forEach((q, i) => { if (!q.length) worn[i] = worn[i - 1]; });
+    const at = (i: number, k: number) => { const q = rings[i], n = k % N, t = (n / N) * Math.PI * 2, d = q.w * out[n] + (q.jut ?? 0) * worn[i][n], y = Math.max(0, q.y); return [x + Math.cos(t) * d + lean[0] * y, q.y, z + Math.sin(t) * d * deep + lean[1] * y]; };
+    for (let i = 1; i < rings.length; i++) for (let k = 0; k < N; k++) g.quad(at(i - 1, k + 1), at(i - 1, k), at(i, k), at(i, k + 1), rings[i].col, 0.92 + r() * 0.14);
+    const n = rings.length - 1, top = rings[n], mid = [x + lean[0] * top.y, top.y + 0.05, z + lean[1] * top.y]; for (let k = 0; k < N; k++) g.tri(at(n, k + 1), at(n, k), mid, top.col, 1.02 + r() * 0.1);
+  };
+  // The foot they share, spreading into the sand.
+  skin(0, 0.05, [{ y: -0.6, w: 2.3, col: S[0] }, { y: 0.12, w: 2.05, col: S[0] }, { y: 0.42, w: 1.78, col: S[1] }, { y: 0.62, w: 1.72, col: S[3] }, { y: 0.66, w: 1.72, col: S[3], jut: 0.16 }, { y: 0.86, w: 1.68, col: S[3], jut: 0.16 }, { y: 0.94, w: 1.5, col: S[2] }], outline(0.09), [0, 0], 0.68);
+  // [height, half width, layer, ledge], from under the sand up. A shorter pillar lacks the upper layers, it does not squeeze them.
+  const bed = [[-0.6, 1.24, 0, 0], [0.15, 1.12, 0, 0], [0.6, 0.95, 1, 0], [1.25, 0.8, 2, 0], [1.6, 0.76, 1, 0], [1.68, 0.76, 3, 0.2], [1.92, 0.74, 3, 0.2], [2, 0.7, 4, 0], [2.45, 0.6, 4, 0], [2.8, 0.62, 2, 0], [2.86, 0.62, 0, 0.13], [2.98, 0.61, 0, 0.13], [3.05, 0.58, 1, 0], [3.5, 0.5, 1, 0], [3.56, 0.5, 3, 0.17], [3.74, 0.49, 3, 0.17], [3.82, 0.45, 4, 0], [4.25, 0.4, 2, 0], [4.6, 0.44, 1, 0]];
+  for (const [x, z, k, h, lx, lz] of [[-0.5, -0.25, 1, 4.6, 0.03, 0.01], [0.95, 0.15, 0.86, 3.05, -0.02, 0.02], [-1.5, 0.5, 0.62, 2, -0.06, 0.03]]) {
+    const own = outline(0.12); skin(x, z, bed.filter((q) => q[0] <= h + 0.01).map(([y, w, c, jut]) => ({ y, w: w * k * (0.96 + r() * 0.08), col: S[c], jut: jut * k })), own, [lx, lz]);
+    // Two of them still carry flat slabs of the hard layer above, split square and a little askew. The third has lost its own.
+    if (h > 2.5) { let y = h - 0.05; for (const [w, d, t, turn, dx, dz, col] of [[1.62, 1.3, 0.26, 0.35, 0.06, 0.05, CAP[0]], [1.2, 1.02, 0.2, 0.75, -0.1, -0.06, CAP[1]]] as const) { const u = turn + x, W = (w * k) / 2, D = (d * k) / 2, cut = 0.2 + r() * 0.14, rim = [[-W + cut, -D], [W - cut * 0.5, -D], [W, -D + cut * 0.6], [W, D - cut], [W - cut, D], [-W + cut * 0.4, D], [-W, D - cut * 0.5], [-W, -D + cut]], T = t * k;
+      g.at(x + lx * h + dx, y, z + lz * h + dz, u, () => { for (let i = 0; i < 8; i++) { const p = rim[i], q = rim[(i + 1) % 8], e = 0.94; g.quad([q[0] * e, 0, q[1] * e], [p[0] * e, 0, p[1] * e], [p[0], T, p[1]], [q[0], T, q[1]], col, 0.92 + r() * 0.14); g.tri([q[0], T, q[1]], [p[0], T, p[1]], [0, T + 0.02, 0], col, 1.04 + r() * 0.08); g.tri([p[0] * e, 0, p[1] * e], [q[0] * e, 0, q[1] * e], [0, 0, 0], col, 0.8); } }); y += T; } }
+  }
+  // The lost cap lies broken in front, with rubble around the foot.
+  const slab = (w: number, h: number, d: number, col: string, x: number, y: number, z: number, turn: number, tip: number) => g.at(x, y, z, turn, () => { g.box(w, h, d, col, 0, 0, 0, [tip, 0, tip * 0.7], 0.08); g.box(w * 0.7, h * 0.7, d * 0.66, S[1], w * 0.08, h * 0.7, -d * 0.06, [tip, 0.12, tip * 0.7], 0.08); });
+  slab(0.85, 0.26, 0.62, CAP[0], -1.05, 0.1, 1.75, 0.6, 0.2); slab(0.5, 0.22, 0.42, CAP[1], -0.15, 0.08, 1.9, 1.4, -0.14); slab(0.55, 0.24, 0.4, S[3], 2.3, 0.1, 0.75, 0.3, 0.17);
+  for (let i = 0; i < 10; i++) g.lump(0.1 + (i % 3) * 0.06, S[i % 5], Math.cos(i * 1.7) * (2.25 + (i % 2) * 0.35), 0.03, Math.sin(i * 1.7) * (1.65 + (i % 2) * 0.3), 0.22, 0, 0.65);
+  g.ground(0.74, 1.8, -0.1); return { body: g };
+}
 /** The head of a giant whom nobody remembers, up to its chin in sand. */
 function colossus(): Scene {
   const g = new Geo(406), s = '#d6a878', d = '#b98454', b = '#3f7f86', y = '#d8a03c'; g.at(0, -0.5, 0, 0, () => {

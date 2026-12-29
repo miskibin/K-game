@@ -652,9 +652,13 @@ export class Sim {
   protected room(a: Unit, b: Unit): number { return a.role === 'tower' || b.role === 'tower' ? 2.3 : a.role === 'rider' && b.role === 'rider' && a.side === b.side ? HORSES : a.mode === 'fight' || b.mode === 'fight' ? 3 : a.role === 'rider' || b.role === 'rider' ? 2.4 : 1.5; }
   /** Where `u` ends up when `_by` pushes him `k` metres that way. */
   protected shove(u: Unit, _by: Unit, dx: number, dz: number, k: number): P { return { x: u.x + dx * k, z: u.z + dz * k }; }
+  /** Bound to his place by work, so nobody moves him. */
+  protected rooted(u: Unit): boolean { return u.mode === 'work'; }
+  /** How far each of two people `d` metres apart gives way in one step when they should stand `wide` metres apart. */
+  protected press(_a: Unit, _b: Unit, d: number, wide: number): number { return Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1); }
   /** Figures keep a little distance, so that a group never melts into one. */
   protected spread() {
-    const us = this.units.filter((u) => u.alive && u.mode !== 'work' && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u)), n = us.length;
+    const us = this.units.filter((u) => u.alive && !this.rooted(u) && (u.role === 'tower' || !BUILT.has(u.role)) && !this.above(u)), n = us.length;
     if (!this.hoods && n >= 160) return this.spreadCrowd(us);
     // Nearly every pair is far apart, so positions lie side by side in plain arrays and most pairs cost one comparison.
     if (this.xs.length < n) { this.xs = new Float64Array(n * 2); this.zs = new Float64Array(n * 2); } const xs = this.xs, zs = this.zs; for (let i = 0; i < n; i++) { xs[i] = us[i].x; zs[i] = us[i].z; }
@@ -671,7 +675,7 @@ export class Sim {
   private separate(a: Unit, b: Unit, d: number) {
     const wide = this.room(a, b);
     if (d >= wide) return false;
-    const k = Math.min(0.09, (wide - d) / 2) * (wide === 2.3 ? 4 : wide === HORSES ? 2.6 : wide === 3 ? 1.9 : 1);
+    const k = this.press(a, b, d, wide);
     const ang = d < 0.05 ? a.id * 2.4 : Math.atan2(b.z - a.z, b.x - a.x), dx = Math.cos(ang), dz = Math.sin(ang);
     const p = this.shove(a, b, -dx, -dz, k), q = this.shove(b, a, dx, dz, k);
     if (a.role !== 'tower' && !this.shut(a, p)) { a.x = p.x; a.z = p.z; }

@@ -17,7 +17,7 @@
 - **Style reference:** `reference/dolina.png`.
 
 - **Every blow has a wind-up.** The rules announce it (`wind`), then it lands (`hit`), so animations, sounds and numbers match what really happened. Each role has one signature attack: sweep, fire on a marked spot, stab.
-- **Fighters stand apart.** People in a fight keep 3 m from each other; a readable fight beats a realistic crush. In the stronghold it is a little less (`CFG.siege.fray`), because there 3 m pushed people out of reach of their rivals and the whole crowd kept stepping to and fro.
+- **Fighters stand apart.** People in a fight keep 3 m from each other; a readable fight beats a realistic crush. In the stronghold it is a little less (`CFG.siege.fray`), because there 3 m pushed people out of reach of their rivals and the whole crowd kept stepping to and fro. The push there is `press`, stronger than a step, because people press in from behind all the time; without it two in five soldiers of a dense fight stood inside a friend. Horses need more room (`horse`, `horses`), and a medic at work gives way like everybody else. `tests/crush.test.ts` measures it. Fewer soldiers reach a rival at once, so matches of bots grew from 19 to 23 minutes. The archers of the keep therefore hurt less (`arrow` 10, not 13), which brings them back to about 20, while the king is a little tougher (`kingTough` 3.4).
 - **The battle bar** compares strength from what this player can see, so it never leaks who hides under a hood.
 - **Towers are units that cannot move.** They share health, sight and targeting with people. They do not count as presence in a village.
 - **Regions and skins differ in looks only.** Obstacles are symmetric under a half turn, except the houses of villages (below). Two equal skins are never shown together.
@@ -67,6 +67,8 @@
 - **A calm picture while the view moves.** Shadows snap to whole texels along the light, grass takes the light of the ground, and `post.ts` blends each frame with the ones before. People and beasts mark themselves in alpha and are left out, or they would smear.
 
 - **Mostly sunshine.** Evening starts at nine minutes and comes together with the closing fog. Bad weather, fog most often, lasts about a minute at a time.
+- **A pause is for thinking, so orders count in it.** Solo matches of the stronghold have pause, 1× and 2× side by side. In a pause the rules do not step, but every order is carried out and answered with a fresh view (`Room.peek`). Behind the menu nothing is accepted, as before. With other people at the table there is no pause.
+- **Nobody marches before the granary and the storehouse are marked out.** The page refuses orders to go, attack, guard and patrol until then, with the same words that already refuse other buildings. Both houses are free, so nobody gets stuck. People still defend themselves.
 - **Debug window (F3).** Light, weather and speed for tuning by eye. Resources, speed and weather of the match change only in training; in a duel it touches only the own picture.
 
 ## Stronghold mode, first version

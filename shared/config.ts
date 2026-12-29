@@ -255,7 +255,7 @@ export const CFG = {
       } as Record<Fate, [{ cost: Bag; gain: Bag }, { cost: Bag; gain: Bag }]>,
     },
     /** The keep: so many archers, their damage and range. The king of a stronghold is this many times tougher. */
-    archers: 4, arrow: 13, range: 34, kingTough: 3.2, kingToughCrowd: 1.6,
+    archers: 4, arrow: 10, range: 34, kingTough: 3.4, kingToughCrowd: 1.6,
     /** Soldiers and medics of a stronghold have this many times the health they have in the valley, or a fight in the field is over before anybody can react. */
     soldierTough: 1.25,
     /**
@@ -285,12 +285,13 @@ export const CFG = {
     stance: { calm: { aggro: 12, leash: 20, crowd: true }, fury: { aggro: 28, leash: Infinity, crowd: false }, hold: { aggro: 6, leash: 5, crowd: false } },
     /**
      * The thick of a fight. So many blades (`ring`) go at one rival and stand `gap` metres from each other around him; whoever finds no place looks
-     * for another rival, and with nobody else about he waits. Whoever strikes stands firm and gives way by only `firm` of a push; friends keep `gap` and rivals `foe` metres.
+     * for another rival, and with nobody else about he waits. Whoever strikes stands firm and gives way by only `firm` of a push; friends keep `gap` and rivals `foe` metres,
+     * next to a horse `horse` and between two of them `horses`. In one step each gives way by up to `press` metres.
      * Somebody on the way to a rival turns to another one only if that one is `stick` metres closer or within reach. Soldiers whose friends fight within
      * `call` metres, or who have fought within `calm` seconds, look for rivals up to `join` metres away. On the way back to his place he turns only on somebody closer than `back`, and he does not leave
      * a rival who is within `near` metres because of his leash, up to `far` times its length. Workers are hunted only within `hunt` metres, or a village would stand without its guard. `sweep` is how far the fourth blow of a knight pushes people.
      */
-    fray: { passing: 0.5, ring: 6, gap: 2.4, foe: 2.8, firm: 0.5, stick: 3.5, call: 8, join: 21, calm: 6, back: 7, near: 7, far: 1.6, hunt: 7, sweep: 1 },
+    fray: { passing: 0.5, ring: 6, gap: 2.4, horse: 2.7, horses: 3.4, press: 0.4, foe: 2.8, firm: 0.7, stick: 3.5, call: 8, join: 21, calm: 6, back: 7, near: 7, far: 1.6, hunt: 7, sweep: 1 },
     /**
      * The line of battle. People sent at the same target within `mates` metres go together, and whoever shoots lets the swords pass (`yield` is his pace until then).
      * Those who shoot stop at the end of their range. With own swords within `shelter` metres and a rival sword closer than `safe`, they step back between two shots
