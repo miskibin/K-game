@@ -932,11 +932,13 @@ export class Sim {
     this.bared = side; this.names[side] = all; try { return this.view(side); } finally { this.bared = null; this.names[side] = own; }
   }
   /** Everything `side` may know right now. Collects its events and newly found footprints. */
-  view(side: Side): Snapshot {
+  view(side: Side): Snapshot { return this.snapshot(side, this.works(side)); }
+  protected snapshot(side: Side, works: Unit[]): Snapshot {
     useMap(this.map);
     const rivals = this.foesOf(side).filter(s => !this.gone[s]);
     const units: MyUnit[] = [];
-    for (const u of this.alive(side)) {
+    for (const u of this.units) {
+      if (!u.alive || u.side !== side || u.folk >= 0 || !isPerson(u.role)) continue;
       let told = false;
       for (const s of rivals) if (this.names[s].has(u) && this.knows(s, u)) { told = true; break; }
       // Build the owner's row in wire order without allocating spread objects per soldier.
@@ -972,7 +974,7 @@ export class Sim {
       if (t.crop) shown.crop = t.crop;
       return shown;
     };
-    for (const t of this.works(side)) towers.push(tv(t, `t${t.id}`, t.id));
+    for (const t of works) towers.push(tv(t, `t${t.id}`, t.id));
     for (const s of allies) for (const t of this.works(s)) towers.push(tv(t, `a${t.id}`, null));
     for (const [u, id] of this.names[side]) if (u.alive && BUILT.has(u.role)) towers.push(tv(u, id, null));
     const prints: Print[] = [];
@@ -997,11 +999,11 @@ export class Sim {
         const visible = this.sees(side, h), c = this.captures[i];
         return { owner: this.owners[i], visible, flag: visible && c ? { side: c.side, k: round(c.k), paused: c.paused } : null };
       }),
-      forests, prints, events, zone: this.zone(), ...this.more(side),
+      forests, prints, events, zone: this.zone(), ...this.more(side, units.length),
     };
   }
   /** What only some modes have. */
-  protected more(_: Side): Pick<Snapshot, 'folk' | 'standing' | 'people' | 'free'> & { stock?: Stock; teams?: number[]; traitors?: Side[]; offers?: Offer[]; flow?: Record<Goods, number>; card?: Card | null; dogs?: Foe[] } { return { folk: [], standing: [], people: 0, free: 0 }; }
+  protected more(_: Side, _army: number): Pick<Snapshot, 'folk' | 'standing' | 'people' | 'free'> & { stock?: Stock; teams?: number[]; traitors?: Side[]; offers?: Offer[]; flow?: Record<Goods, number>; card?: Card | null; dogs?: Foe[] } { return { folk: [], standing: [], people: 0, free: 0 }; }
 }
 
 export const share = (u: Unit) => round(Math.max(0, u.hp) / maxHp(u));

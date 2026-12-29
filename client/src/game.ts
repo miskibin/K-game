@@ -1,3 +1,4 @@
+import { uploadPrefix } from './world/upload.ts';
 import { isYardSection } from '../../shared/types.ts';
 import { yardHeight } from './world/playground.ts';
 import { availableSoldier } from './recruitment.ts';
@@ -117,7 +118,7 @@ export class Game {
   /** Placing a tower: follows the cursor until a click. */
   placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick = { id: 0, t: 0 };
   private spacing = new Spacing();
-  private clearance = new Clearance(); private standKey = '';
+  private clearance = new Clearance(); private surveyed: Thing[] = [];
   private actors = new Map<string, Actor>(); private dying: Actor[] = [];
   defending = false;
   private lostWalls: TowerView[] = [];
@@ -804,7 +805,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       put.push(p);
     }
     m.count = put.length;
-    if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+    uploadPrefix(m.instanceMatrix, m.count);
+    if (m.count) uploadPrefix(m.instanceColor!, m.count);
   }
   private banner: THREE.Group | null = null;
   /** The place where recruits gather, only while the barracks is selected. */
@@ -1101,8 +1103,21 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private plots() { return [...this.snap!.towers.filter(q => q.side === this.side),...this.reserved()]; }
   /** Tells the picture where the walls are, whenever a building that this player sees comes or goes. */
   private survey() {
-    const key = this.snap!.towers.map((t) => `${t.kind}${t.x},${t.z},${t.rot}`).join() + this.stand.map((_, i) => ((this.stage.stands?.hp(i) ?? 1) > 0 ? 1 : 0)).join(''); if (key === this.standKey) return; this.standKey = key;
-    const all = [...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; this.clearance.set(all); this.caravans.survey(all);
+    // Compare just the occupied footprints. Hit points, crews and production
+    // change often, but none of them changes where people and carts fit.
+    const towers = this.snap!.towers, old = this.surveyed;
+    let same = old.length >= towers.length;
+    for (let i = 0; same && i < towers.length; i++) {
+      const t = towers[i], prev = old[i];
+      same = t.x === prev.x && t.z === prev.z && t.rot === prev.rot && t.kind === prev.kind;
+    }
+    const standing = (i: number) => (this.stage.stands?.hp(i) ?? 1) > 0;
+    let n = towers.length;
+    for (let i = 0; same && i < this.stand.length; i++) if (standing(i)) same = old[n++] === this.stand[i];
+    if (same && n === old.length) return;
+    const all = towers.map(({ x, z, kind, rot }) => ({ x, z, kind, rot }));
+    this.surveyed = [...all, ...this.stand.filter((_, i) => standing(i))];
+    this.clearance.set(this.surveyed); this.caravans.survey(this.surveyed);
   }
   private things(): Thing[] { return [...this.reserved(),...this.snap!.towers.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), ...this.stand.filter((_, i) => (this.stage.stands?.hp(i) ?? 1) > 0)]; }
   /** Is there too little wood for what is being placed? A plan may wait for it. */

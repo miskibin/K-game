@@ -2177,16 +2177,29 @@ export class Siege extends Sim {
   private escorted(k: Unit) {
     let n = 0; for (const u of this.units) if (u.alive && isFighter(u.role) && u !== k && this.friend(u.side, k.side) && dist(u, k) <= S.ship.cover && ++n >= S.ship.escort) return true; return false;
   }
-  protected override more(side: Side) {
-    const folk: Folk[] = []; for (const u of this.units) if (u.alive && u.side === side && u.folk >= 0) folk.push({ id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load, ...(this.wagon(u)?{wagon:true as const}:{}) });
-    const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people: this.people(side), free: this.idle(side).length, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0),
+  protected override more(side: Side, army: number) {
+    // Count castle residents while writing the owner's existing rows.
+    // Village workers appear here too but never take up a bed in town.
+    let people = army + this.queue[side].length, free = 0;
+    const folk: Folk[] = [];
+    for (const u of this.units) {
+      if (!u.alive || u.side !== side || u.folk < 0) continue;
+      if (u.folk === TOWN) {
+        people++;
+        if (!this.jobs.has(u) && !u.target) free++;
+      }
+      const person: Folk = { id: u.id, x: round(u.x), z: round(u.z), mode: u.mode, hp: share(u), load: u.load };
+      if (this.wagon(u)) person.wagon = true;
+      folk.push(person);
+    }
+    const list: [number, number][] = []; this.stands.forEach((u, i) => { if (u.hp < maxHp(u) && this.sees(side, u)) list.push([i, u.alive ? Math.max(0.01, share(u)) : 0]); }); const st = this.stock[side]; return { folk, standing: list, people, free, stock: { food: Math.floor(st.food), wood: Math.floor(st.wood), stone: Math.floor(st.stone ?? 0), flour: Math.floor(st.flour ?? 0), bread: Math.floor(st.bread ?? 0), iron: Math.floor(st.iron ?? 0), arms: Math.floor(st.arms ?? 0),
       bows: st.bows ?? 0, shields: st.shields ?? 0, armor: st.armor ?? 0, gears: st.gears ?? 0,
       apples: Math.floor(st.apples ?? 0), hops: Math.floor(st.hops ?? 0), ale: Math.floor(st.ale ?? 0), gold: Math.floor(st.gold ?? 0) },
       council: { ...this.councils[side], mood: Math.round(this.councils[side].mood) }, deals: structuredClone(this.deals[side]), card: ((c) => c && { id: c.id, kind: c.kind, who: c.who, left: Math.max(0, Math.ceil(c.until - this.time)) })(this.asked[side]), flow: Object.fromEntries(Object.entries(this.flow[side]).map(([k, q]) => [k, Math.round((q * 60) / S.flowOver)])) as Record<Goods, number>, teams: [...this.teams], traitors: [...this.traitors], dogs: [...this.hounds.keys()].filter((u) => u.alive && this.friend(u.side, side)).map((u): Foe => ({ id: `d${u.id}`, side: u.side, x: round(u.x), z: round(u.z), mode: u.mode, masked: false, load: null, role: 'dog', hp: share(u) })), offers: this.offers.filter((q) => q.from === side || q.to === side).map(({ until, ...q }) => ({ ...q, ...(q.terms ? { terms:{...q.terms} } : {}), left: Math.max(0, Math.ceil(until - this.time)) })) };
   }
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
-    const v = super.view(side), rally = this.rallies.get(side), works = this.works(side);
+    const works = this.works(side), v = this.snapshot(side, works), rally = this.rallies.get(side);
     v.kingdom=this.kingdoms[side] ?? undefined;
     v.roads=this.roads[side].map(r=>({...r}));
     v.camps=this.camps.map(c=>({x:c.x,z:c.z,kind:c.kind ?? 'guard',...(c.taken && (c.known.includes(side) || this.sees(side,c)) ? {taken:true as const} :
@@ -2216,15 +2229,14 @@ export class Siege extends Sim {
       for (const u of this.units) if (u.side === side && u.alive && u.folk < 0 && this.warded(u, templars)) near.add(u.id);
       if (near.size) for (const u of v.units) if (near.has(u.id)) u.ward = true;
     }
-    if (this.duties.size) {
-      const owned = new Map(v.units.map(u => [u.id,u]));
+    const owned = this.duties.size || this.routes.size ? new Map(v.units.map(u => [u.id,u])) : null;
+    if (owned && this.duties.size) {
       for (const [u,{center,leader}] of this.duties) {
         const shown = owned.get(u.id);
         if (shown && (!leader || owned.has(leader.id))) shown.duty = {x:round(center.x),z:round(center.z),...(leader ? {escort:leader.id} : {})};
       }
     }
-    if (this.routes.size) {
-      const owned = new Map(v.units.map(u => [u.id, u]));
+    if (owned && this.routes.size) {
       for (const [u, route] of this.routes) {
         const shown = owned.get(u.id);
         if (!shown) continue;
@@ -2246,7 +2258,7 @@ export class Siege extends Sim {
     }
     const paused = new Set(works.filter(b => b.paused).map(b => b.id));
     const reports = this.report(side);
-    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { const report = reports.get(t.id); if (report) t.shift = report; t.crew = [n.get(t.id) ?? 0, crewSize(t.kind, t.level)]; if (paused.has(t.id)) { t.paused = true; continue; } if(isArsenal(t.kind) && !t.crew[0]){
+    const n = new Map<number, number>(), dry = new Map<number, Goods>(), sated = new Set<number>(); for (const j of this.jobs.values()) { if (j.at.side !== side) continue; n.set(j.at.id, (n.get(j.at.id) ?? 0) + 1); if (j.dry) dry.set(j.at.id, j.lack ?? 'wood'); if (j.full) sated.add(j.at.id); } for (const t of v.towers) if (t.id !== null && isShop(t.kind)) { const report = reports.get(t.id); if (report) t.shift = report; t.crew = [n.get(t.id) ?? 0, crewSize(t.kind, t.level)]; if (paused.has(t.id)) { t.paused = true; continue; } if(isArsenal(t.kind) && !t.crew[0]){
       const reason=arsenalBlock(t.kind,v.stock,this.armed(side));
       if(reason==='full') t.full=true;
       else if(reason) t.lack=reason;

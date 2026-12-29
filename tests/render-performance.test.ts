@@ -224,3 +224,78 @@ test('selection rings upload only active slots and refresh slot zero after desel
     crowd.clear();
   }
 });
+
+test('crowd growth and compaction preserve nested poses, colours and shadow slots', () => {
+  const cam = new THREE.PerspectiveCamera(60, 1, .1, 200);
+  cam.position.z = 20; cam.updateMatrixWorld();
+  const geo = new THREE.BoxGeometry(), other = new THREE.ConeGeometry();
+  const people = Array.from({ length: 19 }, (_, i) => {
+    const root = new THREE.Group(), part = new THREE.Object3D();
+    root.position.set(i * .3, -.5, -2);
+    root.rotation.set(.17, .4, i * .2);
+    root.scale.set(1, .8, 1.5);
+    part.position.set(-1, .5, 1);
+    part.rotation.set(-.3, i * .04, .2);
+    part.userData.geo = i === 1 ? other : geo;
+    root.add(part);
+    return { root, side: 0 as const, tint: i / 20, ring: null };
+  });
+  const expected = new THREE.Matrix4();
+  try {
+    for (const p of people) crowd.people.add(p);
+    for (const frame of [0, 1, 2]) {
+      if (frame === 2) people[0].root.visible = false;
+      crowd.draw(cam);
+      const offsets = new Map<THREE.BufferGeometry, number>();
+      for (const p of people) {
+        if (!p.root.visible) continue;
+        const part = p.root.children[0], shape = part.userData.geo;
+        const batch = crowd['sets'].get(shape)!.parts[0];
+        assert.equal(batch.m.instanceMatrix, batch.ghost!.instanceMatrix);
+        const i = offsets.get(shape) ?? 0;
+        offsets.set(shape, i + 1);
+        const at = batch.at + i;
+        expected.multiplyMatrices(p.root.matrix, part.matrix);
+        assert.deepEqual(crowd['places'].array.slice(at * 16, at * 16 + 16), new Float32Array(expected.elements));
+        assert.equal(crowd['tones'].array[at * 3], Math.fround(1 + p.tint * .5));
+      }
+      if (frame === 0) assert.ok(crowd['gaps'] > 0);
+      else assert.equal(crowd['gaps'], 0);
+    }
+  } finally {
+    for (const p of people) crowd.people.delete(p);
+    crowd.clear(); geo.dispose(); other.dispose();
+  }
+});
+
+test('indexed ground keeps both triangles of every cell and shares corners only within a chunk', async () => {
+  const { buildTerrain } = await import('../client/src/world/terrain.ts');
+  const { GROUND } = await import('../client/src/world/geo.ts');
+  const { useMap, MAP } = await import('../shared/map.ts');
+  const previous = MAP;
+  useMap('crown');
+  try {
+    const scene = buildTerrain();
+    let corners = 0, vertices = 0, banks = 0;
+    scene.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const g = o.geometry;
+      if (g.attributes.aBank && g.index) banks++;
+      if (g.attributes.aRock) {
+        assert.ok(g.index);
+        corners += g.index.count;
+        vertices += g.attributes.position.count;
+        assert.equal(g.attributes.normal.count, g.attributes.position.count);
+        assert.equal(g.attributes.color.count, g.attributes.position.count);
+        assert.equal(g.attributes.aRock.count, g.attributes.position.count);
+      }
+      if (g.index && (g.attributes.aRock || g.attributes.aBank)) {
+        const n = g.attributes.position.count;
+        assert.ok(g.index.array.every((i: number) => i < n));
+      }
+    });
+    assert.equal(corners, 6 * Math.round(2 * GROUND.x / 1.5) * Math.round((GROUND.n + GROUND.s) / 1.5));
+    assert.ok(vertices < corners / 3);
+    assert.ok(banks > 0);
+  } finally { useMap(previous); }
+});
