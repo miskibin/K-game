@@ -7,6 +7,7 @@ import { damageStage } from './world/fractures.ts';
 import { Wear } from './world/wear.ts';
 import { Damage } from './world/damage.ts';
 import { daylight, natureMix } from './daylight.ts';
+import { advanceDrag, type Drag } from './drag.ts';
 import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
 import { speakerRole, type Line } from './voices.ts';
@@ -124,7 +125,10 @@ export class Game {
   private invaded = false;
   private lastBell = -Infinity;
   private clock = 0; private side: Side; private lastEvent: P | null = null; private keys = new Set<string>();
-  private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false }; private drag: { x: number; y: number; on: boolean; turn: boolean } | null = null; private pan: { x: number; y: number; x0: number; y0: number; moved: boolean; order: boolean; turn: boolean; from?: P; button: number } | null = null; private leftAt = 0;
+  private mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
+  private drag: (Drag & { x0: number; y0: number; turn: boolean }) | null = null;
+  private pan: (Drag & { order: boolean; turn: boolean; from?: P; button: number }) | null = null;
+  private leftAt = 0;
   private marker: THREE.Mesh; private ended: { t: number; at: P | null } | null = null; private off = new AbortController(); 
   private stage: Stage; private hud: Hud; private sfx: Sfx; private music: Music; send: (o: Order) => void;
   edgePan = true; /** Told when the player switches it with a key. */ onEdge: ((on: boolean) => void) | null = null;
@@ -892,36 +896,25 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         e.preventDefault();
         const order = e.button === 2 && !this.placing;
         const deploy = order && this.siege && e.ctrlKey && !e.shiftKey && !e.altKey && !this.barracksSelected() && this.troops().length > 0;
-        this.pan = { button:e.button, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, moved:false, order, turn:e.button === 1 || e.altKey,
+        this.pan = { button:e.button, x:e.clientX, y:e.clientY, moved:false, order, turn:e.button === 1 || e.altKey,
           from:deploy ? this.stage.pick(e.clientX,e.clientY) ?? undefined : undefined };
         el.setPointerCapture(e.pointerId);
         return;
       }
       if (e.button === 0 && this.placing) { if (this.placing === 'wall' && !this.anchor) { const p = this.stage.pick(e.clientX, e.clientY); this.anchor = p && (this.siege ? corner(p) : this.snapEnd(p)); this.pressed = { x: e.clientX, y: e.clientY }; } else this.plant(e.clientX, e.clientY, e.shiftKey, e.ctrlKey); return; } if (e.button === 2 && this.placing) { this.setPlacing(null); return; }
-      if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, on: false, turn: e.altKey }; el.setPointerCapture(e.pointerId); }
+      if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, turn: e.altKey }; el.setPointerCapture(e.pointerId); }
     }, o);
     addEventListener('pointermove', (e) => {
       if(this.roads.active && this.snap) this.roads.drag(this.stage.pick(e.clientX,e.clientY),this.snap);
       this.mouse = { x: e.clientX, y: e.clientY, in: true };
-      if (this.pan) {
-        const q = this.pan;
-        if (!q.moved && Math.hypot(e.clientX-q.x0,e.clientY-q.y0)>7) {
-          q.moved=true; q.x=e.clientX; q.y=e.clientY;
-          if (!q.from) document.body.classList.add('panning');
-        }
-        if (q.moved) {
-          if (q.from) this.deploy(q.from,e,false);
-          else if (q.turn) this.stage.turnBy(e.clientX-q.x);
-          else this.stage.dragBy(q.x,q.y,e.clientX,e.clientY);
-          q.x=e.clientX; q.y=e.clientY;
-        }
-      }
-      if (this.drag) { if (!this.drag.on && Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 6) this.drag.on = true; if (this.drag.on && this.drag.turn) { document.body.classList.add('panning'); this.stage.turnBy(e.clientX - this.drag.x); this.drag.x = e.clientX; } else if (this.drag.on) this.hud.box(this.drag.x, this.drag.y, e.clientX, e.clientY); }
+      if (this.pan) this.panTo(this.pan, e, false);
+      if (this.drag) this.dragTo(this.drag, e, false);
     }, o);
     addEventListener('pointerup', (e) => {
       if(this.roads.active && !e.button && this.snap){this.roads.up(this.stage.pick(e.clientX,e.clientY),this.snap);return;}
       if (this.pan && e.button === this.pan.button) {
         const q = this.pan;
+        this.panTo(q, e, true);
         this.endPan();
         if (q.moved && q.from) this.deploy(q.from,e,true);
         else if (q.order && !q.moved) this.command(e.clientX,e.clientY,e);
@@ -929,9 +922,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
       if (e.button === 0 && this.placing === 'wall' && this.anchor && this.pressed) { const far = Math.hypot(e.clientX - this.pressed.x, e.clientY - this.pressed.y) > 14; this.pressed = null; if (far) this.plant(e.clientX, e.clientY, e.shiftKey, e.ctrlKey); return; }
       if (e.button !== 0 || !this.drag) return;
-      const d = this.drag; this.drag = null; this.hud.box(0, 0, 0, 0); if (d.turn) document.body.classList.remove('panning'); if (d.on && d.turn) return;
+      const d = this.drag;
+      this.dragTo(d, e, true);
+      this.drag = null; this.hud.box(0, 0, 0, 0); if (d.turn) document.body.classList.remove('panning'); if (d.moved && d.turn) return;
       this.siteId = null;
-      if (d.on) { const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY); if (!e.shiftKey) this.selected.clear(); this.tower = null; for (const a of this.actors.values()) if (a.mine) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.4, a.z); if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) this.selected.add(a.mine.id); } this.refresh(); return; }
+      if (d.moved) { const x0 = Math.min(d.x0, e.clientX), x1 = Math.max(d.x0, e.clientX), y0 = Math.min(d.y0, e.clientY), y1 = Math.max(d.y0, e.clientY); if (!e.shiftKey) this.selected.clear(); this.tower = null; for (const a of this.actors.values()) if (a.mine) { const p = this.stage.project(a.x, a.fig.root.position.y + 1.4, a.z); if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) this.selected.add(a.mine.id); } this.refresh(); return; }
       const hit = this.actorAt(e.clientX, e.clientY), a = this.worker(hit) ? null : hit;
       const site = !a && this.siteAt(e.clientX, e.clientY);
       if (site) {
@@ -943,7 +938,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (hit && !a) { this.poke('peasant', this.woman(hit)); this.sfx.voices.reply(this.mood(hit)); }
       if (!hit) { const q = this.stage.pick(e.clientX, e.clientY), whose = q && this.stage.dogs.near(q)?.side, pet = q && this.stage.dogs.pet(q); if (pet) { if (whose === this.side) this.remark('pet', 40); this.pops.push({ ...pet, t: performance.now(), el: '♥', kind: 'love' }); this.sfx.voices.world('beast-dog', 0.4, 0.25, 1.4 + Math.random() * 0.2); return; } }
       // A free deposit puts its building in hand at once; the next click builds it.
-      const lode = !hit && !d.on ? this.lode(e.clientX, e.clientY) : null; if (lode) { this.selected.clear(); this.tower = null; this.hud.villages.close(); this.hud.showCard(lode.kind); this.refresh(); this.quick(lode.kind); return; }
+      const lode = !hit && !d.moved ? this.lode(e.clientX, e.clientY) : null; if (lode) { this.selected.clear(); this.tower = null; this.hud.villages.close(); this.hud.showCard(lode.kind); this.refresh(); this.quick(lode.kind); return; }
       // Small things that answer a touch.
       if (!hit && this.siege && this.fondle(e.clientX, e.clientY)) return;
       this.hud.villages.close();
@@ -1067,6 +1062,25 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.planning=!this.planning;
     this.hud.toast(this.planning ? tr('Planowanie · budowa ruszy po dostawie drewna') : tr('Planowanie wyłączone'));
     this.refresh();
+  }
+  private panTo(q: NonNullable<Game['pan']>, e: PointerEvent, release: boolean) {
+    const { x, y, moved } = q;
+    if (!advanceDrag(q, e.clientX, e.clientY, 7)) return;
+    if (q.from) {
+      if (!release) this.deploy(q.from, e, false);
+      return;
+    }
+    if (!moved && !release) document.body.classList.add('panning');
+    if (q.turn) this.stage.turnBy(q.x - x);
+    else this.stage.dragBy(x, y, q.x, q.y);
+  }
+  private dragTo(d: NonNullable<Game['drag']>, e: PointerEvent, release: boolean) {
+    const { x, moved } = d;
+    if (!advanceDrag(d, e.clientX, e.clientY, 6)) return;
+    if (d.turn) {
+      if (!moved && !release) document.body.classList.add('panning');
+      this.stage.turnBy(d.x - x);
+    } else if (!release) this.hud.box(d.x0, d.y0, d.x, d.y);
   }
   private endPan() { this.orders?.clear(); this.pan = null; document.body.classList.remove('panning'); }
   /** Shift and a digit remember the selection; the digit alone brings it back. */
@@ -1580,7 +1594,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Explains what is under the cursor and what a right click would do. */
   private hover() {
     this.glowEdge(); if (performance.now() - this.hoverAt < 60) return; this.hoverAt = performance.now(); this.hot = null; this.edge = null;
-    if (!this.mouse.in || this.hud.modal() || this.drag?.on || this.pan?.moved) return this.hud.tip(null);
+    if (!this.mouse.in || this.hud.modal() || this.drag?.moved || this.pan?.moved) return this.hud.tip(null);
     if (document.elementFromPoint(this.mouse.x, this.mouse.y) !== this.stage.renderer.domElement) return this.hud.tip(null);
     const a = this.actorAt(this.mouse.x, this.mouse.y), u = this.primary(), act = (t: string) => (u ? `<em>${tr('Prawy: {what}', { what: t })}</em>` : ''), m = this.mouse; this.hot = a;
     if (a?.mine && (a.mine.kit || a.mine.ward || a.mine.role === 'templar' || a.mine.role === 'medic')) {
