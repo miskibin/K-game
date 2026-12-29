@@ -94,12 +94,18 @@ function icons() {
 function raise() {
   const s = (stage = new Stage(view, () => game?.snap?.time ?? 0, quality)); s.setTime(0.3); s.wear(...worn);
   const debug = new Debug(ui, s, () => link); let last = performance.now(), heard = 0;
-  let lastFrame = last;
+  let lastFrame = last, confined = false;
+  const confineCursor = window.kaptury?.confineCursor;
   s.renderer.setAnimationLoop((frameTime) => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now;
     // Use the display timestamp so callback scheduling jitter cannot steer the camera.
     photo.frame(Math.max(0, Math.min(0.1, (frameTime - lastFrame) / 1000)));
     lastFrame = frameTime;
+    // Before the paused-frame return so opening the menu always releases the mouse.
+    if (confineCursor) {
+      const active = prefs.confine && !!game && room?.phase === 'play' && !screens.open && !veil.classList.contains('on') && !photo.capturing;
+      if (active !== confined) { confined = active; confineCursor(active); }
+    }
     if (!game || (link?.solo && link.paused) || screens.open === 'skins') return;
     const speed = game.siege && link instanceof Local ? link.speed : 1;
     if (game.speed !== speed) { game.speed = speed; hud.setSpeed(speed); }

@@ -20,9 +20,9 @@ import { CORNER, uiOf } from './world/geo.ts';
 /** The preview without a server offers solo play only. */
 const SOLO = import.meta.env.VITE_SOLO === '1';
 
-export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang; reckon: Reckon; /** Offers the hooded mode, which is an experiment. */ hoods: boolean; grade: Grade; /** How the table for play against bots looked last time. */ chairs: { kind: Chair['kind']; lord: Lord; team: number }[] }
+export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; confine: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang; reckon: Reckon; /** Offers the hooded mode, which is an experiment. */ hoods: boolean; grade: Grade; /** How the table for play against bots looked last time. */ chairs: { kind: Chair['kind']; lord: Lord; team: number }[] }
 export const loadPrefs = (): Prefs => {
-  const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, world: 0.85, voices: 0.7, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl', reckon: APP ? 'host' : 'server', hoods: false, grade: 'normal', chairs: [] };
+  const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, confine: true, world: 0.85, voices: 0.7, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl', reckon: APP ? 'host' : 'server', hoods: false, grade: 'normal', chairs: [] };
   try {
     const saved = JSON.parse(localStorage.getItem('kaptury') ?? '{}');
     const p = { ...d, ...saved };
@@ -171,9 +171,11 @@ export class Screens {
 
   settings(back: () => void) {
     const slide = (label: string, key: 'music' | 'sfx' | 'world' | 'voices') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
-    const check = (label: string, key: 'mute' | 'edge' | 'hoods') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; if (!this.p.hoods) this.p.game = 'siege'; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
+    const check = (label: string, key: 'mute' | 'edge' | 'confine' | 'hoods') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; if (!this.p.hoods) this.p.game = 'siege'; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
     const q = el('select'); for (const [v, t] of [['low', tr('Niska')], ['medium', tr('Średnia')], ['high', tr('Wysoka')], ['ultra', tr('Ultra')]]) q.append(el('option', { value: v }, t)); q.value = this.p.quality; q.addEventListener('change', () => { this.p.quality = q.value as Prefs['quality']; this.a.prefs(this.p); });
-    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), slide(tr('Dźwięki otoczenia'), 'world'), slide(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'), check(tr('Tryb Kaptury (eksperymentalny)'), 'hoods'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
+    this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), slide(tr('Dźwięki otoczenia'), 'world'), slide(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'),
+      window.kaptury?.confineCursor ? check(tr('Zatrzymaj kursor w oknie podczas gry'), 'confine') : null,
+      check(tr('Tryb Kaptury (eksperymentalny)'), 'hoods'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
   }
   private async saves(invite: string | null) {
     const list = el('nav', {}, tr('Wczytywanie…'));

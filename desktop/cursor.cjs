@@ -1,33 +1,49 @@
-/**
- * In full screen the pointer stays on the screen of the game: the view rolls when it rests at an edge, and on a second monitor it would
- * slip away instead. Only Windows, the one system the game is installed on. Windows lets go by itself when another window takes over,
- * so the hold is put back whenever the game gets the focus again.
- */
-const { screen } = require('electron');
-
-function clipper() {
+/** Use physical client coordinates directly, including negative monitor origins.
+ * Rounding a scaled window edge outwards can leave a pixel on the other screen. */
+function clipper(win) {
   if (process.platform !== 'win32') return null;
   try {
-    const koffi = require('koffi');
-    koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
-    return koffi.load('user32.dll').func('bool __stdcall ClipCursor(const RECT *rect)');
+    const k = require('koffi'), user = k.load('user32.dll');
+    k.struct('GameRect', { left: 'int32_t', top: 'int32_t', right: 'int32_t', bottom: 'int32_t' });
+    k.struct('GamePoint', { x: 'int32_t', y: 'int32_t' });
+    const bounds = user.func('int __stdcall GetClientRect(uintptr_t hwnd, _Out_ GameRect *rect)');
+    const origin = user.func('int __stdcall ClientToScreen(uintptr_t hwnd, _Inout_ GamePoint *point)');
+    const clip = user.func('int __stdcall ClipCursor(const GameRect *rect)');
+    return (hold) => {
+      if (!hold) return clip(null);
+      const handle = win.getNativeWindowHandle();
+      const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE();
+      const r = {}, p = { x: 0, y: 0 };
+      if (!bounds(hwnd, r) || !origin(hwnd, p) || r.right <= 0 || r.bottom <= 0) return false;
+      return clip({ left: p.x, top: p.y, right: p.x + r.right, bottom: p.y + r.bottom });
+    };
   } catch (e) { console.error('cursor', e.message); return null; }
 }
 
-function holdCursor(win) {
-  const clip = clipper(); if (!clip) return;
-  let held = false;
-  const free = () => { if (held) { clip(null); held = false; } };
+function holdCursor(win, clip = clipper(win)) {
+  if (!clip) return;
+  let enabled = false, held = false;
+  const free = () => { if (held) { clip(false); held = false; } };
   const apply = () => {
-    if (win.isDestroyed() || !win.isFullScreen() || !win.isFocused()) return free();
-    // Windows counts in real pixels, Electron in scaled ones.
-    const r = screen.dipToScreenRect(win, win.getContentBounds());
-    held = clip({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height });
+    if (!enabled || win.isDestroyed() || !win.isFocused() || !win.isVisible() || win.isMinimized()) return free();
+    if (clip(true)) held = true;
+    else free();
   };
-  for (const e of ['enter-full-screen', 'leave-full-screen', 'enter-html-full-screen', 'leave-html-full-screen', 'focus', 'resize', 'move', 'restore']) win.on(e, apply);
-  // The window is still changing size when some of these arrive, and a click into it can come before the focus does.
-  win.webContents.on('before-mouse-event', (_, m) => { if (m.type === 'mouseDown') apply(); });
-  win.on('blur', free); win.on('minimize', free); win.on('closed', () => { held && clip(null); });
+  const stop = () => { enabled = false; free(); };
+  const page = win.webContents;
+  page.ipc.on('game:confine-cursor', (event, on) => {
+    if (event.senderFrame !== page.mainFrame || typeof on !== 'boolean') return;
+    enabled = on;
+    apply();
+  });
+  for (const e of ['enter-full-screen', 'leave-full-screen', 'enter-html-full-screen', 'leave-html-full-screen',
+    'focus', 'show', 'resize', 'move', 'restore', 'maximize', 'unmaximize']) win.on(e, apply);
+  // Chromium and Windows can clear a clip after capture or a focus change.
+  page.on('before-mouse-event', (_, m) => { if (m.type === 'mouseDown' || m.type === 'mouseUp') apply(); });
+  for (const e of ['blur', 'minimize', 'hide']) win.on(e, free);
+  page.on('did-start-loading', stop);
+  page.on('render-process-gone', stop);
+  win.on('closed', stop);
 }
 
 module.exports = { holdCursor };
