@@ -79,7 +79,7 @@ class Crowd {
     const side = this.side, plain = this.plain;
     const m = new THREE.InstancedMesh(grade(batch, this.level), geo.userData.structure ? buildingMaterial() : this.mats[side], 1);
     m.frustumCulled = m.matrixAutoUpdate = false;
-    m.receiveShadow = plain; m.renderOrder = plain ? 0 : 3;
+    m.renderOrder = plain ? 0 : 3;
     // The silhouette stands in for the shadow as well: both need the outline only.
     const ghost = plain ? null : new THREE.InstancedMesh(grade(batch, this.packed ? 4 : 3), this.ghosts[side], 1);
     if (ghost) { ghost.frustumCulled = ghost.matrixAutoUpdate = false; ghost.castShadow = true; ghost.renderOrder = 1; ghost.boundingSphere = EVERYWHERE; }
@@ -149,7 +149,7 @@ class Crowd {
   private tiny = false; private side: Side = WILD; private plain = false; private slot = 0; private tint = 0;
   /** Puts one part and all that hangs on it into place. What is hidden costs nothing. */
   /** Read only visible, completed hulls. Window anchors live on the original shape at every LOD. */
-  lights(emit: (points: THREE.Vector3[], matrix: THREE.Matrix4, lantern: boolean) => void) {
+  lights(emit: (points: THREE.Vector3[], matrix: THREE.Matrix4, lantern: boolean) => void, windowsOnly = false) {
     for (const q of this.parts) {
       if (!q.n) continue;
       const data = q.batch.shapes[0]!.userData;
@@ -157,7 +157,7 @@ class Crowd {
       for (let i = 0; i < q.n; i++) {
         const matrix = this.m.fromArray(this.places.array, (q.at + i) * 16);
         if (data.windows) emit(data.windows, matrix, false);
-        if (data.lanterns) emit(data.lanterns, matrix, true);
+        if (!windowsOnly && data.lanterns) emit(data.lanterns, matrix, true);
       }
     }
   }
@@ -208,6 +208,8 @@ class Crowd {
     let end = 0;
     for (const q of this.parts) {
       if (q.n) end = Math.max(end, q.at + q.n);
+      // Batches survive map changes. Keep hooded figures readable in Sim.
+      q.m.receiveShadow = !q.ghost || U.uSiege.value;
       if (q.fire) q.fire.count = q.n;
       q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } }
     if (end) { this.places.clearUpdateRanges(); this.places.addUpdateRange(0, end * 16); this.places.needsUpdate = true; }

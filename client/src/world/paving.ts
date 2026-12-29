@@ -70,7 +70,7 @@ let surface: THREE.MeshLambertMaterial | null = null, kerbs: THREE.MeshLambertMa
 /** The road blends into the grass at its open sides. Two ruts run on through straight squares and fade where roads meet. */
 function material() {
   if (surface) return surface; cobbles ??= makeCobbles(); dirt ??= makeDirt();
-  const m = duskify(new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })), base = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const m = duskify(new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), { road: true }), base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r); s.uniforms.uCobble = { value: cobbles }; s.uniforms.uDirt = { value: dirt }; s.uniforms.uMiddle = { value: middles }; s.uniforms.uWet = U.uWet;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSpot; attribute vec4 aOpen; attribute vec4 aSeam; varying vec3 vSpot; varying vec4 vOpen; varying vec4 vSeam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = aSpot; vOpen = aOpen; vSeam = aSeam;');

@@ -9,7 +9,7 @@ import { lanternSites } from '../client/src/world/wildLights.ts';
 import { Piece } from '../client/src/world/fort.ts';
 import { nightfall, setLandscape } from '../client/src/world/turf.ts';
 
-test('local lighting follows dusk only on full Siege Ultra, including manual preset changes', () => {
+test('full night lighting stays exclusive to Siege Ultra across preset changes', () => {
   setLandscape(true, 'ultra');
   assert.equal(nightfall(.4), 0);
   assert.ok(nightfall(.7) > 0 && nightfall(.7) < 1);
@@ -30,9 +30,9 @@ test('barracks windows follow the rotated hull and disappear with it, even at lo
   const sources = new NightSources({
     group, flames: [], chimneys: [], glows: [], wheels: [], banners: [], lampHeads: [], torches: new Set(), fires: [],
   }, new THREE.Group());
-  const frame = (distance = 40, night = 1) => {
+  const frame = (distance = 40, night = 1, windowsOnly = false) => {
     crowd.draw(camera, distance, 800 / distance);
-    sources.update(night);
+    sources.update(night, windowsOnly);
     return [sources.paneCount, sources.lampCount];
   };
   try {
@@ -46,6 +46,11 @@ test('barracks windows follow the rotated hull and disappear with it, even at lo
     assert.deepEqual(sources.panes, positions);
     const lamps = group.children[0] as THREE.InstancedMesh;
     assert.equal(lamps.count, 2);
+    assert.deepEqual(frame(40, 1, true), [4, 0]);
+    assert.equal(lamps.visible, false);
+    assert.deepEqual(sources.panes, positions);
+    assert.deepEqual(frame(), [4, 2]);
+    assert.equal(lamps.visible, true);
     assert.deepEqual(frame(40, 0), [0, 0]);
     assert.equal(lamps.visible, false);
     assert.deepEqual(frame(), [4, 2]);

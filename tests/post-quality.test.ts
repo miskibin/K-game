@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { useMap } from '../shared/map.ts';
+import { U } from '../client/src/world/geo.ts';
 import { strata } from '../client/src/world/strata.ts';
 import { landscape, setLandscape, turf } from '../client/src/world/turf.ts';
 import { QualityPace, qualityAt, type Quality } from '../client/src/world/quality.ts';
@@ -65,4 +67,12 @@ test('only full Ultra on open maps uses the terrain textures and reuses their mi
   assert.equal(strata.value, rock);
   setLandscape(false, full);
   assert.equal(landscape.value, false);
+});
+
+test('cached materials switch the Siege colour correction off when returning to the valley', () => {
+  const siege = U.uSiege;
+  for (const map of ['realm', 'valley', 'pass', 'glen', 'realm', 'valley'] as const) {
+    useMap(map);
+    assert.equal(siege.value, map !== 'valley' && map !== 'glen', map);
+  }
 });

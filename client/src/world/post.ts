@@ -1,3 +1,4 @@
+import { VILLAGE_COLOUR } from './colour.ts';
 import { NightLights, type NightSources } from './night.ts';
 import { landscape, nightfall } from './turf.ts';
 import * as THREE from 'three';
@@ -35,7 +36,7 @@ const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) 
 
 /** `plain` has no contact shadows, `fine` adds soft focus, `ultra` adds real bokeh, shafts of light, reflections and short shadows. */
 export type Tier = 'plain' | 'basic' | 'fine' | 'ultra';
-export interface Air { siege: boolean; photo: boolean; dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
+export interface Air { siege: boolean; high: boolean; photo: boolean; dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
 
 /**
  * Render, contact shadows, haze that settles in the distance and in hollows, glow, soft focus away from the middle, colour.
@@ -197,9 +198,7 @@ export class Post {
           float distancePast = max(0., z - uFar);
           float mist = uThick * (.12 + .4 * low) * smoothstep(uFar * .7, uFar * 1.5, z) + uThick * low * .1;
           float air = .16 * smoothstep(8., 135., distancePast) + .56 * smoothstep(58., 535., distancePast);
-          #ifdef ULTRA
-            if (uLandscape) air *= mix(.64, 1., smoothstep(150., 480., distancePast));
-          #endif
+          air *= mix(.64, 1., smoothstep(150., 480., distancePast));
           haze = z >= uClip.y * .9999 ? uThick * .52 : air * mix(.46, 1., clamp(raw.a,0.,1.)) + mist;
           haze = clamp(haze, 0., .9);
         }
@@ -288,7 +287,7 @@ export class Post {
         }
         gl_FragColor = vec4(sum / w, smoothstep(0.03, 0.65, off));
       }`, { uLandscape: landscape, tSoft: { value: this.soft[0].texture }, uHalf: this.half });
-    this.grade = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tSoft; uniform vec2 uPx; uniform float uDusk, uGloom, uTime, uLight, uColour, uNight; ${DEPTH} ${FOCUS}
+    this.grade = quad(/* glsl */ `varying vec2 vUv; uniform sampler2D tColor, tSoft; uniform vec2 uPx; uniform float uDusk, uGloom, uTime, uLight, uColour, uNight; ${DEPTH} ${FOCUS} ${VILLAGE_COLOUR}
       void main() {
         vec3 c = texture2D(tColor, vUv).rgb; vec2 mid = vUv - 0.5;
         // A small edge-directed AA pass on top of MSAA and temporal reprojection.
@@ -329,14 +328,24 @@ export class Post {
             c *= mix(.98,1.055,sun);
             c = (c * (2.51*c + .03)) / (c * (2.43*c + .59) + .14);
           } else
+        #else
+          if (uSiege) c = villageColour(c, uDusk, uGloom); else
         #endif
         {
           c = pow(c, vec3(1.05));
           c = (c * (2.36 * c + 0.05)) / (c * (2.28 * c + 0.54) + 0.13);
         }
         c = clamp(c, 0.0, 1.0);
-        // Muted greens and blues, while firelight, gold and skin keep their warmth.
-        float l = dot(c, vec3(0.3, 0.59, 0.11)), green = clamp((c.g - max(c.r, c.b)) * 5.0, 0.0, 1.0), warm = smoothstep(0.02, 0.3, c.r - c.b); c = mix(vec3(l), c, ((0.93 - uGloom * 0.1) - green * 0.05 + warm * 0.1) * uColour); c.r += green * l * 0.05; c.b -= green * l * 0.02;
+        // Ease off on already vivid flags and fire, preserve weather and the colour control.
+        float l = dot(c, vec3(0.3, 0.59, 0.11)), green = clamp((c.g - max(c.r, c.b)) * 5.0, 0.0, 1.0), warm = smoothstep(0.02, 0.3, c.r - c.b);
+        float saturation = .93 - uGloom * .1 - green * .05 + warm * .1;
+        #ifndef ULTRA
+          if (uSiege) {
+            float chroma = max(c.r, max(c.g,c.b)) - min(c.r, min(c.g,c.b));
+            saturation = mix(1.075, .94, smoothstep(.06,.48,chroma)) - .13 * uGloom;
+          }
+        #endif
+        c = mix(vec3(l), c, saturation * uColour); c.r += green * l * 0.05; c.b -= green * l * 0.02;
         // Cold shade against warm light.
         vec3 shade = mix(vec3(0.94, 0.99, 1.07), vec3(0.95, 0.94, 1.12), uDusk), light = mix(vec3(1.06, 1.01, 0.94), vec3(1.08, 0.98, 0.94), uDusk); c *= mix(mix(shade, vec3(0.97, 1.0, 1.05), uGloom * 0.5), light, smoothstep(0.04, 0.55, l));
         c = clamp(c, 0.0, 1.0); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.15);
@@ -388,16 +397,22 @@ export class Post {
       const lens = o.siege ? Math.max(0, this.soften - 1) : this.soften;
       this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
     }
+    const night = nightfall(o.dusk);
+    // High shares the depth-aware window pass. Drop it when adaptive quality
+    // leaves Fine, and never collect Ultra's portable lanterns on High.
+    const windowsOnly = o.siege && this.tier === 'fine';
+    const evening = o.siege && !top ? THREE.MathUtils.smoothstep(o.dusk, .47, 1) : 0;
+    const localLight = windowsOnly ? .84 * evening : night;
+    sources?.update(localLight, windowsOnly);
     if (this.sun.castShadow && !this.sun.shadow.map) r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
     if (this.tier !== 'plain') { r.setRenderTarget(this.shade); this.ao.render(r); } r.setRenderTarget(this.mixed); this.mix.render(r);
-    const night = nightfall(o.dusk);
     this.night.value = night;
-    if (top && sources && night > 0) {
+    if (sources && localLight > 0) {
       this.lights ??= new NightLights(DEPTH, { uClip: this.clip, uTan: this.tan, uPx: this.px,
         tDepth: { value: this.scene.depthTexture }, tScene: { value: this.scene.texture } });
-      this.lights.render(r, c, sources, night, o.time);
+      this.lights.render(r, c, sources, localLight, o.time, windowsOnly);
     }
     const [from, to] = this.past; (this.steady.material as THREE.ShaderMaterial).uniforms.tPast.value = from.texture; r.setRenderTarget(to); this.steady.render(r);
     // Both targets are RGBA16F at the same size. Keep history free of bloom without a full-screen shading pass.
@@ -406,7 +421,7 @@ export class Post {
     this.before.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fresh.value = 0.18;
     this.bloom.strength = landscape.value ? .153 + o.dusk * .063 : .16 + o.dusk * .14;
     this.bloom.radius = landscape.value ? .23 : .48;
-    this.bloom.threshold = landscape.value ? 1.03 : 1.15;
+    this.bloom.threshold = landscape.value ? 1.03 : 1.15 - (o.high ? .13 : .39) * evening;
     this.bloom.render(r, this.shade, this.mixed, 0, false);
     if ((top || this.tier === 'fine') && this.blur.value > 0.01) { r.setRenderTarget(this.soft[0]); this.near.render(r); r.setRenderTarget(this.soft[1]); this.bokeh.render(r); }
     r.setRenderTarget(null); this.grade.render(r);

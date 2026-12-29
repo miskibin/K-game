@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { U } from './geo.ts';
-import { landscape } from './turf.ts';
 
 /** Draw after opaque geometry. Only the distant shore and sky are painted.
  * The nearer headlands belong to the world and move with parallax. */
@@ -12,7 +11,7 @@ export function horizon(sun: THREE.Vector3, siege: { value: boolean }) {
   shore.minFilter = THREE.LinearFilter;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uSun: { value: sun }, uSiege: siege, uDusk: U.uDusk, uGloom: U.uGloom, uLandscape: landscape,
+      uSun: { value: sun }, uSiege: siege, uDusk: U.uDusk, uGloom: U.uGloom,
       uShore: { value: shore }, uReady: ready,
     },
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -25,7 +24,7 @@ export function horizon(sun: THREE.Vector3, siege: { value: boolean }) {
     fragmentShader: /* glsl */ `
       varying vec3 ray;
       uniform vec3 uSun;
-      uniform bool uSiege, uLandscape, uReady;
+      uniform bool uSiege, uReady;
       uniform float uDusk, uGloom;
       uniform sampler2D uShore;
 
@@ -47,11 +46,8 @@ export function horizon(sun: THREE.Vector3, siege: { value: boolean }) {
         c += vec3(.31,.18,.065)*light;
         c = mix(c,vec3(.28,.34,.42),uGloom*.72);
         c *= mix(vec3(1.),vec3(.90,.44,.60),uDusk);
-        if (uLandscape) {
-          vec3 moonlight = vec3(.016,.047,.155) * dot(c,vec3(.35,.55,.10)) + vec3(.002,.006,.02);
-          c = mix(c,moonlight,smoothstep(.46,1.,uDusk));
-        }
-        return c;
+        vec3 moonlight = vec3(.016,.047,.155) * dot(c,vec3(.35,.55,.10)) + vec3(.002,.006,.02);
+        return mix(c,moonlight,smoothstep(.46,1.,uDusk));
       }
       void main() {
         vec3 d = normalize(ray);

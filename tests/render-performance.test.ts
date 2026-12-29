@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { MAP, useMap } from '../shared/map.ts';
 import { boundScenery } from '../client/src/world/bounds.ts';
 import { crowd } from '../client/src/world/crowd.ts';
 import { Drill } from '../client/src/world/drill.ts';
@@ -58,6 +59,25 @@ test('academy recruits clear the door and strike both pads on a rotated plot', (
       assert.deepEqual(swings, new Set(['drill', 'slash']));
     } finally { drill.dispose(); }
   }
+});
+
+test('cached moving figures receive scene shadows only in Siege', () => {
+  const saved = MAP;
+  const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
+  camera.position.z = 15; camera.updateMatrixWorld();
+  const figure = new Figure(0);
+  figure.role = 'peasant'; figure.own = true; figure.show();
+  try {
+    figure.update(.1);
+    for (const map of ['realm', 'valley', 'realm'] as const) {
+      useMap(map);
+      crowd.draw(camera);
+      const parts = crowd['parts'].filter(q => q.n && q.ghost);
+      assert.ok(parts.length > 0);
+      assert.ok(parts.every(q => q.m.receiveShadow === (map === 'realm')));
+      assert.ok(parts.every(q => q.ghost?.castShadow));
+    }
+  } finally { figure.hide(); crowd.clear(); useMap(saved); }
 });
 
 test('a cached pose follows movement and is invalidated even if the actor animated off screen', () => {
