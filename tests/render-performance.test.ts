@@ -190,3 +190,37 @@ test('reused box corners match Three box positions, winding and seeded paint und
   assert.deepEqual(actual.pos, expected.pos);
   assert.deepEqual(actual.col, expected.col);
 });
+
+test('selection rings upload only active slots and refresh slot zero after deselection', () => {
+  const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  cam.position.z = 20; cam.updateMatrixWorld();
+  const rings = crowd['rings'];
+  const pair = [0xff0000, 0x00ff00].map((color, x) => {
+    const root = new THREE.Group(); root.position.x = x;
+    return { root, side: 0 as const, tint: 0, ring: { on: true, size: 1, color: new THREE.Color(color) } };
+  });
+  try {
+    for (const p of pair) crowd.people.add(p);
+    crowd.draw(cam);
+    assert.equal(rings.count, 2);
+    const matrix = rings.instanceMatrix, color = rings.instanceColor!;
+    assert.deepEqual(matrix.updateRanges, [{ start: 0, count: 32 }]);
+    assert.deepEqual(color.updateRanges, [{ start: 0, count: 6 }]);
+    const versions = [matrix.version, color.version];
+    for (const p of pair) p.ring.on = false;
+    crowd.draw(cam);
+    assert.equal(rings.count, 0);
+    assert.deepEqual([matrix.version, color.version], versions);
+    pair[1].ring.on = true;
+    crowd.draw(cam);
+    assert.equal(rings.count, 1);
+    assert.deepEqual(matrix.updateRanges, [{ start: 0, count: 16 }]);
+    assert.deepEqual(color.updateRanges, [{ start: 0, count: 3 }]);
+    const transform = new THREE.Matrix4(); rings.getMatrixAt(0, transform);
+    assert.equal(transform.elements[12], 1);
+    assert.equal(color.getY(0), 1);
+  } finally {
+    for (const p of pair) crowd.people.delete(p);
+    crowd.clear();
+  }
+});

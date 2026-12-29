@@ -253,8 +253,8 @@ export class Stage {
   /** How far to the right of the middle of the view a place lies. */
   aside(p: P) { return (p.x - this.cam.x) * Math.cos(this.cam.yaw) - (p.z - this.cam.z) * Math.sin(this.cam.yaw); }
   zoomAt(px: number, py: number, f: number) {
-    const a = this.pick(px, py), d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(widest(), d0 * f));
-    if (a && f < 1) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
+    const a = f < 1 ? this.pick(px, py) : null, d0 = this.goal.d; this.goal.d = Math.max(15, Math.min(widest(), d0 * f));
+    if (a) { const k = 1 - this.goal.d / d0; this.goal.x += (a.x - this.goal.x) * k; this.goal.z += (a.z - this.goal.z) * k; }
   }
 
   /** Places the camera and returns the point it looks at. */

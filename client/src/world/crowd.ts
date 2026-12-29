@@ -162,7 +162,13 @@ class Crowd {
     for (const q of this.parts) { q.m.visible = q.n > 0; q.m.count = q.n; q.m.castShadow = !q.ghost || tiny; if (q.ghost) { q.ghost.visible = q.n > 0 && !tiny && !(packed && q.bit); q.ghost.count = q.n; } }
     this.places.clearUpdateRanges(); this.places.addUpdateRange(0, this.used * 16); this.places.needsUpdate = true;
     if (this.toned) { this.tones.clearUpdateRanges(); this.tones.addUpdateRange(0, this.used * 3); this.tones.needsUpdate = true; this.toned = false; }
-    this.rings.count = rings; this.rings.instanceMatrix.needsUpdate = true; if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
+    this.rings.count = rings;
+    // The selection is rebuilt from slot zero. Upload just the visible prefix.
+    if (rings) {
+      const matrix = this.rings.instanceMatrix, color = this.rings.instanceColor!;
+      matrix.clearUpdateRanges(); matrix.addUpdateRange(0, rings * matrix.itemSize); matrix.needsUpdate = true;
+      color.clearUpdateRanges(); color.addUpdateRange(0, rings * color.itemSize); color.needsUpdate = true;
+    }
   }
 }
 export const crowd = new Crowd();
