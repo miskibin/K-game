@@ -333,7 +333,11 @@ function water() {
           float swell = noise(vW.xz * .035 + vec2(t*.12,t*.07));
           float ripples = noise(vW.xz * vec2(.22,.5) + vec2(.5*t,-.35*t));
           vec3 sea = mix(vec3(.018,.115,.215),vec3(.03,.06,.14),uDusk);
-          sea *= .81 + .26 * swell + .19 * (ripples-.5);
+          // Grazing views pick up the light over the distant shore.
+          float horizon = smoothstep(280.,1350.,distance(vW,cameraPosition));
+          vec3 sky = mix(vec3(.29,.335,.37),vec3(.09,.059,.17),uDusk);
+          sea = mix(sea,sky,horizon*(.74+.18*swell));
+          sea *= .76 + .39*swell + .24*(ripples-.5);
           gl_FragColor = vec4(dusk(sea,vW),uPlain);
           #include <colorspace_fragment>
           return;

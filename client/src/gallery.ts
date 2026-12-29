@@ -39,6 +39,7 @@ import { CASTLES, HAMLETS, HOUSES, useMap } from '../../shared/map.ts';
 import { buildBuildings, buildVillages } from './world/buildings.ts';
 import { buildForts, trapGeo, wallGeo } from './world/fort.ts';
 import { height } from './world/terrain.ts';
+import { islandTrees } from './world/beyond.ts';
 import { treeModels } from './world/nature.ts';
 import { shape } from './world/tower.ts';
 import { CURIOS } from './world/curios.ts';
@@ -174,6 +175,13 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   park: () => dogPark('dogrun','dogpond'),
   ward: () => { const p = new Piece(1, 'playground', 0, 0.08, 0, 0); p.set(0, 1, false); p.litter!.set([1, 3]); live.push({ root: p.root, update: (dt) => { p.update(dt); }, hide: () => p.dispose() }); return [0.8, 19, 0.75]; },
   birds: () => { row([0, 1, 2, 0, 1, 2], 1.1, (k, x) => { const q = new Bird(k, 3), i = Math.round(x / 1.1 + 2.5); q.root.position.set(x, 1, 0); q.root.rotation.y = 0.7; q.show(); live.push({ root: q.root, update: (dt) => { if (i < 3) q.sit(dt, performance.now() / 1000); else q.fly(dt, i === 5 ? -2 : 2); }, hide: () => q.hide() }); }); return [0.5, 7, 1]; },
+  islandTrees: () => {
+    islandTrees().forEach((g, i) => {
+      const tree = mesh(g, i ? 2.6 : -2.6, 0, 0, 2);
+      tree.material = new THREE.MeshLambertMaterial({ vertexColors: true, color: i ? '#416344' : '#758d48' });
+    });
+    return [3, 18, .26];
+  },
   trees: () => { row(treeModels(true), 5, (g, x) => { const i = Math.round(x / 5 + 40) % 2; mesh(g, x * 0.55, 0, i ? 0 : -7); }); return [3.5, 46, 0.22]; },
   towers: () => { row([0, 1, 2, 3], 7.5, (lv, x) => { const q = shape(0, lv); mesh(q.body, x); mesh(q.light, x); }); return [5.5, 36, 0.2]; },
   forts: () => { row([0, 1], 9, (lv, x) => { for (const k of [-1, 0, 1]) mesh(wallGeo(0, lv).build(), x + k * 0, 0, k * 4).rotation.y = 0; }); mesh(trapGeo(0).build(), 0, 0, 3); mesh(chestGeo(false).build(), 0, 0, -1); mesh(chestGeo(true).build(), 0, 0.95, -1.55).rotation.x = -0.9; stand.rotation.y = 0.9; return [1.6, 21, 0.3]; },
