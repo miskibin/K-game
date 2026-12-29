@@ -679,35 +679,39 @@ bdi { display:inline-flex; align-items:center; }
 @media (max-width:1000px) { .map-resources i { width:16px; height:16px; } .map-resources button { font-size:11px; gap:1px; } }
 
 /* Manual trade at a selected storehouse. */
-.stronghold .page.depot-trade { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:9px; padding:6px; }
-.depot-goods,.depot-deals { display:grid; height:100%; gap:4px; grid-template-columns:repeat(5,minmax(0,1fr)); }
-.depot-deals { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.depot-trade button { display:flex; align-items:center; justify-content:center; border-radius:4px; border:1px solid #ac804b88; font-size:12px; font-weight:700; gap:4px; padding:2px 6px; font-variant-numeric:tabular-nums; }
-.depot-goods button { background:#1c110b70; }
-.depot-goods i { width:24px; height:24px; }
-.depot-goods b { margin-left:auto; }
-.depot-goods [aria-pressed=true] { color:var(--sepia); border-color:#ffe8a6; background:linear-gradient(#fff6cf,#ffd873); }
-.depot-deals button { flex-direction:column; background:var(--leaf); color:var(--sepia); border-color:#2a170c; }
-.depot-deals button.poor { background:#c5ac86; }
-.depot-deals button b span { margin-right:4px; }
-.depot-deals bdi { gap:4px; font-size:16px; }
-.depot-deals i { width:22px; height:22px; }
-.depot-deals .deficit bdi { font-size:12px; }
-.depot-deals .deficit strong { display:none; }
-.depot-deals .deficit bdi::before { content:'−'; }
-.depot-trade button:hover { border-color:#ffc765; filter:brightness(1.13); }
-.depot-trade button:active { transform:translateY(1px); }
+.stronghold .forge:has(.depot-trade:not([hidden])) { height:176px; }
+.stronghold .page.depot-trade { display:grid; grid-template-columns:auto repeat(10,minmax(0,1fr)); gap:5px; padding:4px 7px 7px; align-items:stretch; font-size:12px; font-variant-numeric:tabular-nums; }
+.depot-item,.depot-labels { display:grid; grid-template-rows:44px repeat(3,1fr); gap:3px; min-width:0; }
+.depot-labels { align-items:center; padding-inline:4px; color:var(--soft); }
+.depot-stock { display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center; column-gap:5px; }
+.depot-stock i { width:24px; height:24px; }
+.depot-stock b { font-size:14px; }
+.depot-stock span { width:100%; text-align:center; font-weight:600; }
+.depot-item button { display:flex; align-items:center; justify-content:space-between; padding:0 6px; border-radius:4px; border:1px solid #ffdfa3; background:var(--leaf); color:var(--sepia); font-weight:750; font-size:13px; }
+.depot-item button:last-child { background:#3a5137; border-color:#95ae76; color:#f5efc2; }
+.depot-item button.poor { background:#49352a; border-color:#70513a; color:#d5bea1; }
+.depot-item button.poor i { opacity:.65; }
+.depot-item button b span,.depot-item .deficit { display:none; }
+.depot-item bdi { display:flex; align-items:center; gap:2px; }
+.depot-item button i { width:15px; height:15px; }
+.depot-item button:hover { border-color:#ffdb73; filter:brightness(1.16); }
+.depot-item button:active { transform:translateY(1px); }
 @media (max-width:1100px) {
-  .depot-goods button span { display:none; }
-  .depot-goods b { margin-left:0; }
-  .depot-deals button b span { display:block; margin-right:0; }
   .stronghold .tab { padding-inline:4px; }
+  .stronghold .page.depot-trade { gap:3px; padding-inline:3px; font-size:11px; }
+  .depot-item button { padding:0 3px; font-size:12px; }
+  .depot-stock i { width:20px; height:20px; }
 }
-@media (max-width:750px) {
-  .stronghold .page.depot-trade { grid-template-columns:minmax(240px,1fr) 215px; overflow-x:auto; justify-content:start; }
-  .depot-trade button { padding:1px; font-size:11px; }
-  .depot-goods i { width:18px; height:18px; }
+@media (max-width:940px) {
+  .stronghold .forge:has(.depot-trade:not([hidden])) { height:191px; }
+  .depot-item button { flex-direction:column; justify-content:center; line-height:1.15; gap:1px; }
+  .depot-stock { column-gap:2px; }
+  .depot-stock b { font-size:11px; }
+  .depot-labels { padding:0; }
+  .stronghold .page.depot-trade { grid-template-columns:auto repeat(10,minmax(44px,1fr)); justify-content:start; overflow-x:auto; }
   .stronghold .tabs { overflow-x:auto; }
 }
+.screens .btn.quit-game { position:absolute; top:20px; right:22px; display:flex; align-items:center; gap:9px; font-size:15px; padding:10px 16px; }
+.screens .quit-game::before { content:""; width:16px; height:16px; background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff1b9' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M10 2v8M5.5 5a7.5 7.5 0 1 0 9 0'/%3E%3C/svg%3E"); }
 .sheet.table .lobby-actions { position:sticky; bottom:0; z-index:1; padding-block:6px; flex-wrap:wrap; background:#35241b; }
 .sheet.table .lobby-actions .btn { padding:9px 12px; font-size:14px; }

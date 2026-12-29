@@ -79,40 +79,36 @@ export class Forge {
   readonly root = el('div', { class: 'panel forge' }); private tabs = new Map<Tab, HTMLButtonElement>(); private pages = new Map<Tab, HTMLElement>(); private head = el('div', { class: 'tabs' });
   private cards = new Map<string, Card>(); private game: Game | null = null; private hint = '';
   private supply = new Map<Equipment,HTMLElement>();
-  private wares = new Map<Commodity, HTMLButtonElement>();
-  private deals = el('div', { class:'depot-deals' });
-  private offers: ReturnType<typeof tradeButtons> = [];
+  private wares = new Map<Commodity, { count: HTMLElement; offers: ReturnType<typeof tradeButtons> }>();
   private beforeTrade: Tab = 'work';
-  private selectGood(item: Commodity) {
-    for (const [k,b] of this.wares) b.setAttribute('aria-pressed', String(k === item));
-    this.offers = tradeButtons(item, (o, cost) => {
-      if (this.game && !this.game.short(cost)) this.game.send(o);
-    });
-    this.deals.replaceChildren(...this.offers.map(o => o.button));
-    if (this.game?.snap) this.updateTrade(this.game.snap.stock);
-  }
   private tradePage() {
-    const list = el('div', { class:'depot-goods' });
+    const labels = el('div', { class:'depot-labels' }, ...[tr('Zapas'), tr('Kup'), tr('Kup'), tr('Sprzedaj')].map(t => el('b', {}, t)));
+    const page = el('div', { class:'page depot-trade' }, labels);
     for (const item of ['wood','stone','iron','arms','ale','food','flour','bread','apples','hops'] as const) {
-      const name = T.GOODS[item][0];
-      const b = el('button', { type:'button', 'data-tip':name, 'aria-label':name, onclick:() => this.selectGood(item) },
-        el('i', { html:ICON[item] }), el('span', {}, name), el('b'));
-      this.wares.set(item, b);
-      list.append(b);
+      const name = T.GOODS[item][0], count = el('b');
+      const offers = tradeButtons(item, (o, cost) => {
+        if (this.game && !this.game.short(cost)) this.game.send(o);
+      });
+      const heading = el('div', { class:'depot-stock', 'data-tip':name }, el('i', { html:ICON[item] }), count,
+        el('span', {}, item === 'apples' ? tr('Owoce') : name));
+      this.wares.set(item, { count, offers });
+      page.append(el('div', { class:'depot-item', role:'group', 'aria-label':name }, heading, ...offers.map(o => o.button)));
     }
-    return el('div', { class:'page depot-trade' }, list, this.deals);
+    return page;
   }
   private updateTrade(stock: Stock) {
-    for (const [k,b] of this.wares) {
+    for (const [k,{count,offers}] of this.wares) {
       const text = String(stock[k] ?? 0);
-      if (b.lastElementChild!.textContent !== text) b.lastElementChild!.textContent = text;
+      if (count.textContent === text && this.lastGold === stock.gold) continue;
+      count.textContent = text;
+      for (const o of offers) o.update(stock);
     }
-    for (const o of this.offers) o.update(stock);
+    this.lastGold = stock.gold;
   }
+  private lastGold?: number;
   showTrade() {
     if (this.pages.get('trade')!.hidden) {
       this.beforeTrade = [...this.pages].find(([,p]) => !p.hidden)?.[0] ?? 'work';
-      this.selectGood('wood');
     }
     this.open('trade');
   }
