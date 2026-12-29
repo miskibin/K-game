@@ -277,7 +277,7 @@ export const stoneMat = () => duskify(new THREE.MeshLambertMaterial({ vertexColo
 export const facadeMat = () => duskify(new THREE.MeshLambertMaterial({vertexColors:true}), {architecture:true});
 
 /** Adds dusk fog of war (and optional sway or rim light) to a built-in material. */
-export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean; architecture?: boolean; sway?: number; crop?: boolean; grass?: boolean; alive?: boolean; rooted?: { ground: { value: THREE.Texture | null }; top: number; keep: number }; rim?: THREE.Color; ground?: { value: THREE.Texture | null } } = {}): T {
+export function duskify<T extends THREE.Material>(mat: T, opt: { road?: boolean; stone?: boolean; architecture?: boolean; sway?: number; crop?: boolean; grass?: boolean; alive?: boolean; rooted?: { ground: { value: THREE.Texture | null }; top: number; keep: number }; rim?: THREE.Color; ground?: { value: THREE.Texture | null } } = {}): T {
   // A gust should move plants, not sweep a band of rippling light over the
   // entire playable terrain. Capture the land now, before lazy compilation.
   const fieldWind = OPEN && !!(opt.ground || opt.sway);
@@ -328,6 +328,15 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
         #else
           vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         #endif`);
+    // The terrain and road surface receive shadows without casting their own.
+    // Bring contact back to the boots without causing self-shadow on the figure.
+    if ((fieldWind && opt.ground) || opt.road) {
+      s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          float closeGround = 1. - smoothstep(12., 40., -mvPosition.z);
+          vDirectionalShadowCoord[0].z -= directionalLightShadows[0].shadowBias * .9 * closeGround;
+        #endif`);
+    }
     // Blades take the light of the ground they grow from. Lit one by one they are thin dark lines that flicker when the view moves.
     if (opt.grass) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }
     if (opt.architecture && opt.alive) s.vertexShader = 'attribute float aNightGlass;\n' + s.vertexShader;
@@ -364,11 +373,20 @@ export function duskify<T extends THREE.Material>(mat: T, opt: { stone?: boolean
         #include <opaque_fragment>
         ${opt.grass || opt.crop ? `gl_FragColor.rgb *= 1.0 + vGust * ${fieldWind ? '0.10' : '0.55'};` : ''}
         ${ripple ? 'gl_FragColor.rgb *= 1.0 + gust(vW.xz) * (0.16 + 0.1 * sin(dot(vW.xz, uGust.xy) * 0.9 - uTime * 5.0 + sin(dot(vW.xz, vec2(-uGust.y, uGust.x)) * 0.35))) * smoothstep(0.0, 0.08, paint.g - paint.b) * (1.0 - vRock);' : ''}
-        ${opt.rim ? 'float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); gl_FragColor.rgb += uRim * rim * (uLandscape ? mix(.55,.23,smoothstep(.47,1.,uDusk)) : .55);' : ''}
+        ${opt.rim ? `
+          // Keep the team cue at strategy distance. Up close, let the sun
+          // and sky model cloth and skin without a coloured luminous edge.
+          float farUnit = uSiege ? smoothstep(12., 64., vViewPosition.z) : 1.;
+          if (uSiege) gl_FragColor.rgb *= mix(.78, 1., max(farUnit, smoothstep(.47, 1., uDusk)));
+          if (farUnit > 0.) {
+            float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);
+            float gain = uSiege ? farUnit * mix(.24, .085, smoothstep(.47, 1., uDusk)) : .55;
+            gl_FragColor.rgb += uRim * rim * gain;
+          }` : ''}
         ${opt.alive ? '// Tells the last pass that this moves on its own.\n gl_FragColor.a = 2.0;' : ''}
         gl_FragColor.rgb = dusk(gl_FragColor.rgb, vW);`);
   };
-  mat.customProgramCacheKey = () => `dusk${fieldWind ? 'field' : ''}${opt.stone ? 'rock' : ''}${opt.architecture ? 'house' : ''}${opt.sway ?? 0}${opt.crop ? 'c' : ''}${opt.grass ? 'b' : ''}${opt.alive ? 'a' : ''}${opt.rooted ? `s${opt.rooted.top}` : ''}${opt.rim ? 'r' : ''}${opt.ground ? 'g' : ''}`;
+  mat.customProgramCacheKey = () => `dusk${opt.road ? 'road' : ''}${fieldWind ? 'field' : ''}${opt.stone ? 'rock' : ''}${opt.architecture ? 'house' : ''}${opt.sway ?? 0}${opt.crop ? 'c' : ''}${opt.grass ? 'b' : ''}${opt.alive ? 'a' : ''}${opt.rooted ? `s${opt.rooted.top}` : ''}${opt.rim ? 'r' : ''}${opt.ground ? 'g' : ''}`;
   return mat;
 }
 export const solidMat = () => duskify(new THREE.MeshLambertMaterial({ vertexColors: true }));

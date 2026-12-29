@@ -123,7 +123,7 @@ export function features(g: Geo, skin: string, hair: string, masked=false) {
   for (const k of [-1,1]) {
     g.ball(.074, skin, k*.297,.338,.037,0,1.33);
     const patch = (x: number, y: number, z: number, w: number, h: number, color: string, tilt = 0) => {
-      const corners = loop(6,a => {
+      const corners = loop(h > .04 ? 10 : 6,a => {
         const u = w*Math.cos(a);
         return [k*x+u, y + h*Math.sin(a) + k*tilt*u, z - k*u*.447];
       });
@@ -137,9 +137,9 @@ export function features(g: Geo, skin: string, hair: string, masked=false) {
       }
     }
     const lift=masked?.02:0;
-    patch(.124,.393,.313+lift,.065,.054,'#fff0d9');
-    patch(.118,.397,.324+lift,.039,.049,'#392330');
-    patch(.11,.416,.33+lift,.013,.014,'#fffdeb');
+    patch(.124,.394,.314+lift,.063,.050,'#f3e3ce');
+    patch(.118,.396,.324+lift,.042,.044,'#39231e');
+    patch(.108,.412,.331+lift,.012,.013,'#fffdeb');
     patch(.13,.485,.305,.072,.016,hair,-.1);
   }
   const mouth = (y: number) => [-1,0,1].map(k => [k*.086,y+Math.abs(k)*.018,.318-Math.abs(k)*.014]);
@@ -148,7 +148,19 @@ export function features(g: Geo, skin: string, hair: string, masked=false) {
 }
 
 export function villagerHead(g: Geo, s: Skin, v: number, skin: string, hair: string) {
+  const face = g.pos.length;
   features(g,skin,hair);
+  // A soft trace of the brim even when shadow maps are disabled. Keep
+  // the cheeks warm and the forehead tucked under the hat.
+  if (v === 0) {
+    const base = g.pos[face+1] + .116;
+    for (let i = face; i < g.pos.length; i += 3) {
+      const shade = Math.min(1, Math.max(0, (g.pos[i+1] - base - .32) / .23));
+      g.col[i] *= 1 - .25 * shade;
+      g.col[i+1] *= 1 - .33 * shade;
+      g.col[i+2] *= 1 - .37 * shade;
+    }
+  }
   if (v === 1) return kerchief(g,s,hair);
   waves(g,s,hair,v===3);
   if (v === 3) return;
@@ -233,7 +245,7 @@ export function villagerCoat(g: Geo, s: Skin, v: number, full: boolean) {
   for(let i=1;i<coat.length;i++) {
     const a=coat[i-1], b=coat[i];
     for(let j=0;j<16;j++) {
-      const k=(j+1)%16, shade=[0,.72,.98,1.04][i] * (j%2 ? .95 : 1);
+      const k=(j+1)%16, shade=[0,.61,.90,.96][i] * (j%2 ? .95 : 1);
       const shirt = v===1 && i<3 ? '#77412e' : '#f0dfc0';
       g.quad(a[j],a[k],b[k],b[j],j===0||k===0?shirt:s.main,shade);
     }
@@ -269,8 +281,9 @@ export function villagerCoat(g: Geo, s: Skin, v: number, full: boolean) {
   g.box(.168,.116,.048,'#dcac5c',0,1.15,.403);
   g.quad([-.047,1.124,.43],[.047,1.124,.43],[.047,1.176,.43],[-.047,1.176,.43],belt);
   const neck = row(2.066,.322,.308,.038);
-  join(g,coat[3],neck,s.trim);
-  join(g,neck,row(2.126,.21,.206),s.trim,.69);
+  const collar = v === 0 ? '#a26940' : s.trim;
+  join(g,coat[3],neck,collar);
+  join(g,neck,row(2.126,.21,.206),v === 0 ? '#decbb1' : s.trim,.69);
   g.cone(.044,.033,6,s.dark,0,1.927,.385,[Math.PI/2,0,0]);
 }
 
@@ -288,8 +301,8 @@ export function workSleeve(g: Geo, k: number) {
     g.tri([-k*.113,.145,0],shoulder[i],shoulder[(i+1)%shoulder.length],'#efe5cf');
   }
   join(g,shoulder,puff,'#f5ead3');
-  join(g,puff,gathered,'#e7d8bd');
+  join(g,puff,gathered,'#deceb4');
   join(g,gathered,cuff,'#b59d81');
-  join(g,cuff,edge,'#f1dfc3');
+  join(g,cuff,edge,'#ead6b6');
   join(g,edge,shape(-.42,.087,.104,0),'#947458');
 }
