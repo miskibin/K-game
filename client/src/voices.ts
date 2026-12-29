@@ -1,4 +1,4 @@
-import type { MyUnit, Role } from '../../shared/types.ts';
+import type { Goods, MyUnit, Role } from '../../shared/types.ts';
 import { LANG } from './lang.ts';
 import { level, recorded } from './levels.ts';
 
@@ -27,11 +27,15 @@ export function speakerRole(ids: readonly number[], units: readonly Pick<MyUnit,
 /** What can be said. The takes are `public/audio/voice/<who>-<cue>-<n>.ogg`, in English under `voice/en/`; a line without a file stays silent. The words are in reference/dubbing.md. After adding a file run scripts/levels.py. */
 const LINES = [
   'news-chest', 'news-boon', 'news-vet', 'news-tower', 'news-village', 'news-lostvillage', 'news-raid', 'news-danger', 'news-pack', 'news-packdown',
-  'news-fog', 'news-hungry', 'news-nowood', 'news-nofood', 'news-nostone', 'news-full', 'news-won', 'news-lost', 'news-offer', 'news-deal', 'news-refused', 'news-pact', 'news-betrayed', 'news-traitor', 'knight-mutiny',
+  'news-fog', 'news-hungry', 'news-nowood', 'news-nofood', 'news-nostone', 'news-nogold', 'news-nobread', 'news-noarms', 'news-noiron', 'news-noflour', 'news-noapples', 'news-nohops', 'news-noale', 'news-full',
+  'news-homes', 'news-hands', 'news-forest', 'news-muchwood', 'news-muchfood', 'news-muchstone', 'news-muchgold', 'news-sad', 'news-taxes', 'news-rations', 'news-happy', 'news-wantale', 'news-wantfruit', 'news-idle',
+  'news-won', 'news-lost', 'news-offer', 'news-deal', 'news-refused', 'news-pact', 'news-betrayed', 'news-traitor', 'knight-mutiny',
   'fate-merchant', 'fate-refugees', 'fate-loggers', 'fate-cake', 'fate-birthday', 'fate-granary', 'fate-bet', 'fate-auction', 'fate-cook', 'fate-loan', 'fate-goat', 'fate-letter', 'fate-debt', 'fate-bill',
   'peasant-pick', 'peasant-go', 'peasant-food', 'peasant-wood', 'peasant-build', 'peasant-annoyed', 'news-timber', 'life-village', 'folk-fire', 'folk-mill', 'folk-bakery', 'folk-quarry', 'folk-hungry', 'folk-raid',
   'baba-pick', 'baba-build', 'baba-wood', 'baba-food', 'baba-fire', 'baba-mill', 'baba-bakery', 'baba-quarry', 'baba-hungry', 'baba-raid', 'baba-annoyed',
   'knight-pick', 'knight-go', 'knight-attack', 'knight-guard', 'knight-annoyed',
+  'medic-pick', 'medic-go', 'medic-annoyed', 'bomber-pick', 'bomber-go', 'bomber-attack', 'bomber-annoyed', 'rider-pick', 'rider-go', 'rider-attack', 'rider-annoyed',
+  'templar-pick', 'templar-go', 'templar-attack', 'templar-annoyed', 'spear-pick', 'spear-go', 'spear-attack', 'spear-annoyed',
   'thief-pick', 'thief-go', 'thief-attack', 'archer-pick', 'archer-go', 'archer-attack', 'archer-annoyed', 'king-pick', 'king-go', 'queen-pick', 'queen-go', 'king-dogs', 'king-pet', 'king-pack', 'king-thanks', 'queen-dogs', 'queen-pet', 'queen-pack', 'queen-thanks', 'baron-start', 'baron-took', 'baron-lost',
   'baron-hurt', 'baron-bleed', 'baron-bored', 'baron-chat', 'baron-deal', 'baron-refused', 'baron-win', 'baron-lose',
   'gromislaw-start', 'gromislaw-took', 'gromislaw-lost', 'gromislaw-hurt', 'gromislaw-bleed', 'gromislaw-bored', 'gromislaw-chat', 'gromislaw-deal', 'gromislaw-refused', 'gromislaw-win', 'gromislaw-lose',
@@ -49,6 +53,8 @@ export interface Speech {
 
 export type Line = typeof LINES[number];
 const known = (l: string): l is Line => (LINES as readonly string[]).includes(l);
+/** What the advisor says when this is missing. Equipment is never a price, so it has no line. */
+export const lackLine = (good: Goods): Line | null => { const l = `news-no${good}`; return known(l) ? l : null; };
 /** Cries and beasts are the same in every language. */
 const wordless = (l: string) => /^(cry|beast|pack)-|^dachshund|^troll-(roar|die)$/.test(l);
 const file = (l: Line, n: number) => `voice/${LANG === 'en' && !wordless(l) ? 'en/' : ''}${l}-${n}`;
@@ -91,15 +97,20 @@ export class Voices {
     const t = this.ctx.currentTime, p = this.start(line, vol);
     if (!p) return;
     if (this.now && t < this.busy) { this.now.g.gain.setTargetAtTime(0, t, 0.05); this.now.s.stop(t + 0.3); }
-    this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
+    this.now = p; this.busy = this.solemn = t + p.time; this.rest = this.busy + 1;
   }
   get talking() { return this.ctx.currentTime < this.busy; }
+  /** The advisor or a lord is speaking. Unlike small talk, they are not cut short by a further shortage. */
+  private solemn = 0;
+  get announcing() { return this.ctx.currentTime < this.solemn; }
+  /** Seconds since the last announcement ended. */
+  get silence() { return this.solemn ? Math.max(0, this.ctx.currentTime - this.solemn) : Infinity; }
   /** Play the selected rival take, keeping its animation on the same clock. */
   exact(line: Line, n: number, vol = 0.85): Speech | null {
     const path = file(line, n), t = this.ctx.currentTime;
     const p = this.on ? this.start(line, vol, 1, path) : null;
     if (!p) return null;
-    this.now = p; this.busy = t + p.time; this.rest = this.busy + 1;
+    this.now = p; this.busy = this.solemn = t + p.time; this.rest = this.busy + 1;
     return { take: path.slice('voice/'.length), duration: p.time, position: () => this.now === p ? this.ctx.currentTime - t : -1 };
   }
   /** Cries, beasts and talk in the villages: part of the world, heard from afar and never in the way. */

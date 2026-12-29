@@ -35,13 +35,98 @@ Uprzejmy dworak: suchy meldunek, potem szpila. Głos `sjrOnJlddhIMamZbzwP1`.
 | `news-hungry-3` | Nie ma chleba, panie. Na razie obwiniają pogodę. |
 | `news-nowood-1` | Brakuje drewna, panie. Las sam nie przyjdzie. |
 | `news-nowood-2` | Nie ma drewna. Nawet na szubienicę. |
+| `news-nowood-3` | Za mało drewna, panie. [dryly] Budowniczowie proponują budować z nadziei. |
+| `news-nowood-4` | Brakuje drewna. [dryly] Tron jest dębowy, panie. Tylko wspominam. |
 | `news-nofood-1` | Za mało zboża, panie. Za samą chwałę już nikt nie służy. |
+| `news-nofood-2` | Brakuje zboża, panie. [dryly] Myszy złożyły skargę. |
+| `news-nofood-3` | Za mało zboża. [dryly] Zostały plewy i optymizm. |
+| `news-nofood-4` | Zboża nie starczy, panie. [dryly] Na polu rośnie głównie zniecierpliwienie. |
 | `news-nostone-1` | Brakuje kamienia, panie. Z obietnic muru nie postawimy. |
+| `news-nostone-2` | Za mało kamienia, panie. [dryly] Ten z Twojego serca niestety się nie liczy. |
+| `news-nostone-3` | Brakuje kamienia. [dryly] Kamieniarze szlifują na razie wymówki. |
+| `news-nostone-4` | Kamienia nie starczy, panie. [dryly] Mur z dobrych chęci już raz mieliśmy. |
 | `news-full-1` | Brak miejsc, panie. Zwykle rozwiązuje to wojna. |
 | `news-won-1` | Zwycięstwo, panie. Kronikarz pominie, jak blisko było. |
 | `news-won-2` | Wrogi król nie żyje. Jego doradca już szuka pracy. |
 | `news-lost-1` | Przegraliśmy, panie. W kronikach napiszą, że padało. |
 | `news-lost-2` | To koniec, panie. Zwycięzca szuka doradcy. Odmówiłem tylko raz. |
+
+### Braki przy zakupie
+
+Mówi je, gdy na coś nie starcza towaru, i gdy warsztaty na niego czekają.
+
+| Plik | Kwestia |
+| --- | --- |
+| `news-nogold-1` | Brakuje złota, panie. [dryly] W skarbcu tylko echo i jeden zawiedziony złodziej. |
+| `news-nogold-2` | Za mało złota. [dryly] Zawsze można opodatkować narzekanie. |
+| `news-nogold-3` | Złota nie starczy, panie. [dryly] Korona jest tylko pozłacana. Sprawdzałem. |
+| `news-nogold-4` | Brakuje złota. [dryly] Skarbnik się uśmiecha, ale tylko z nerwów. |
+| `news-nobread-1` | Brakuje chleba, panie. [dryly] Za okruszki nikt nie chce umierać. |
+| `news-nobread-2` | Za mało chleba. [dryly] Rekruci przyszli, powąchali i wyszli. |
+| `news-nobread-3` | Chleba nie starczy, panie. [dryly] Piekarz obiecuje, ale obietnicą nikt się nie naje. |
+| `news-nobread-4` | Brakuje chleba. [dryly] To burczenie to nie wróg, panie. To nasza armia. |
+| `news-noarms-1` | Brakuje broni, panie. [dryly] Wróg raczej nie pożyczy. |
+| `news-noarms-2` | Za mało broni. [dryly] Możemy ich uzbroić w odwagę. Wyjdzie taniej. |
+| `news-noarms-3` | Broni nie starczy, panie. [dryly] Kowal pyta, czy widły się liczą. |
+| `news-noarms-4` | Brakuje broni. [dryly] Groźne miny już rozdałem. |
+| `news-noiron-1` | Brakuje żelaza, panie. [dryly] Zostały nam tylko żelazne zasady, a i te rdzewieją. |
+| `news-noiron-2` | Za mało żelaza. [dryly] Kowal kuje, póki gorące. Na razie powietrze. |
+| `news-noiron-3` | Żelaza nie starczy, panie. [dryly] Górnicy znaleźli za to mnóstwo ciemności. |
+| `news-noiron-4` | Brakuje żelaza. [dryly] Koń oddał już podkowy. Niechętnie. |
+| `news-noflour-1` | Brakuje mąki, panie. [dryly] Młynarz jest biały już tylko ze strachu. |
+| `news-noflour-2` | Za mało mąki. [dryly] Młynarz miele na razie ozorem. |
+| `news-noflour-3` | Mąki nie starczy, panie. [dryly] Nawet na zasypanie problemu. |
+| `news-noflour-4` | Brakuje mąki. [dryly] Piekarz przesiewa już same wspomnienia. |
+| `news-noapples-1` | Brakuje owoców i warzyw, panie. [dryly] Dzieci są zachwycone. |
+| `news-noapples-2` | Za mało owoców i warzyw. [dryly] Lud nie ma czym w nas rzucać. Same korzyści. |
+| `news-noapples-3` | Owoców i warzyw nie starczy, panie. [dryly] Ogrodnik obwinia ślimaki. Ślimaki milczą. |
+| `news-noapples-4` | Brakuje owoców i warzyw. [dryly] Została jedna rzepa i nikt jej nie ufa. |
+| `news-nohops-1` | Brakuje chmielu, panie. [dryly] Piwowar płacze, a łzy psują smak. |
+| `news-nohops-2` | Za mało chmielu. [dryly] Browar grozi, że zacznie warzyć zupę. |
+| `news-nohops-3` | Chmielu nie starczy, panie. [gravely] Trzeźwość zagląda nam w oczy. |
+| `news-nohops-4` | Brakuje chmielu. [dryly] Ktoś go pewnie wypił na zapas. |
+| `news-noale-1` | Brakuje piwa, panie. [nervously] Lud zaczyna myśleć. |
+| `news-noale-2` | Za mało piwa. [dryly] Karczmarz rozcieńcza już samą wodę. |
+| `news-noale-3` | Piwa nie starczy, panie. [dryly] Kronikarz odmawia pisania na trzeźwo. |
+| `news-noale-4` | Brakuje piwa. [dryly] Bunty wybuchały z mniejszych powodów. |
+
+### Stan osady
+
+Co jakiś czas sam zauważa, czego brakuje, czego jest za dużo i czego chcą ludzie (`client/src/remarks.ts`). Po angielsku są tylko napisy.
+
+| Plik | Kwestia |
+| --- | --- |
+| `news-homes-1` | Brakuje miejsca dla ludzi, panie. [dryly] Nowi stoją pod bramą. Przydałaby się chata. |
+| `news-homes-2` | Chaty są pełne. [dryly] Ludzie śpią na zmiany. Postawmy nową, panie. |
+| `news-homes-3` | Ludzie nie mają gdzie mieszkać, panie. [dryly] Zaproponowałem im gwiazdy. Wolą dach. |
+| `news-hands-1` | Brakuje rąk do pracy, panie. Warsztaty stoją. [dryly] Postawmy chatę, to ktoś się znajdzie. |
+| `news-hands-2` | Mamy więcej warsztatów niż ludzi. [dryly] Trzeba nam chat albo cudu. Chaty są tańsze. |
+| `news-hands-3` | Nie ma komu pracować, panie. [dryly] Próbowałem sam. Stawiajmy chaty. |
+| `news-forest-1` | Las wycięty, panie. [dryly] Drzewa odrosną. Proszę na nie nie krzyczeć. |
+| `news-forest-2` | Drwale nie mają czego rąbać. [dryly] Trzeba poczekać, aż las odrośnie. Albo polubić pnie. |
+| `news-forest-3` | Nie ma już drzew, panie. [dryly] Zostały sadzonki i wyrzuty sumienia. Poczekajmy. |
+| `news-muchwood-1` | Drewna mamy w nadmiarze, panie. [dryly] Korniki już świętują. Może coś zbudujmy. |
+| `news-muchwood-2` | Skład pęka od drewna. [dryly] Wystarczy jedna iskra i będzie po kłopocie. |
+| `news-muchfood-1` | Zboża mamy aż za dużo, panie. [dryly] Szczury przysłały podziękowania. |
+| `news-muchfood-2` | Spichlerz pęka w szwach. [dryly] Można zwiększyć racje. Albo nadal tylko o tym mówić. |
+| `news-muchstone-1` | Kamienia mamy po uszy, panie. [dryly] Mur sam się nie postawi. Próbowałem go namówić. |
+| `news-muchstone-2` | Góra kamienia rośnie. [dryly] Jeszcze trochę i wróg weźmie ją za zamek. |
+| `news-muchgold-1` | Skarbiec pełny, panie. [nervously] Źle przez to sypiam. Proszę coś wydać. |
+| `news-muchgold-2` | Złota mamy mnóstwo. [dryly] Wojsko je lubi. Wróg też. |
+| `news-sad-1` | Lud jest niezadowolony, panie. [dryly] Widziałem widły. Siana nie widziałem. |
+| `news-sad-2` | Nastroje są fatalne. [dryly] Dziś kłaniali się tylko do połowy. |
+| `news-taxes-1` | Ludzie narzekają na podatki, panie. [dryly] Zwłaszcza ci, którzy jeszcze coś mają. |
+| `news-taxes-2` | Podatki psują nastroje. [dryly] Poborca prosi o wyższy mur. Wokół siebie. |
+| `news-rations-1` | Lud chce większych racji, panie. [dryly] Twierdzi, że talerz to nie ozdoba. |
+| `news-rations-2` | Racje są za małe. [dryly] Ludzie chudną, a ich cierpliwość jeszcze szybciej. |
+| `news-happy-1` | Lud jest zadowolony, panie. [suspiciously] Sprawdzam, kto za tym stoi. |
+| `news-happy-2` | Ludzie się uśmiechają. [nervously] Wszyscy naraz. Nie jestem na to przygotowany. |
+| `news-wantale-1` | Lud marzy o karczmie i piwie, panie. [dryly] O wolności zapomni po drugim kuflu. |
+| `news-wantale-2` | Ludzie chcą piwa. [dryly] Na trzeźwo widzą nasze rządy zbyt wyraźnie. |
+| `news-wantfruit-1` | Lud ma dość samego zboża, panie. [dryly] Chce owoców i warzyw. Rozpuścił się. |
+| `news-wantfruit-2` | Ludzie proszą o ogród. [dryly] Od samej kaszy robią się filozofami. |
+| `news-idle-1` | Mamy wolnych ludzi, panie. [dryly] Stoją przy ognisku i mają pomysły. Dajmy im pracę. |
+| `news-idle-2` | Sporo rąk się nudzi. [dryly] Do warsztatu albo do wojska, panie. Zanim założą chór. |
 
 ### Dyplomacja
 
@@ -227,6 +312,84 @@ Znudzony strzelec wyborowy: celny, wygodny i zawsze daleko od kłopotów. Głos 
 | `archer-attack-3` | To nie był strzał ostrzegawczy. |
 | `archer-annoyed-1` | [annoyed] Mam jeszcze jedną strzałę. I ciebie na oku. |
 | `archer-annoyed-2` | [annoyed] Cięciwa i moje nerwy. Jedno zaraz pęknie. |
+
+## Medyk
+
+Stary, zmęczony i pogodzony z wynikami swojego leczenia; głos „Edmund” `o3G3wOQ1hQ513RtGHo6Z`. Po angielsku mówi za niego chłop.
+
+| Plik | Kwestia |
+| --- | --- |
+| `medic-pick-1` | [tired] Co boli? Wszystko? To żyjesz. |
+| `medic-pick-2` | [tired] Następny proszę. Poprzedni już nie wróci. |
+| `medic-pick-3` | Leczę wszystko. [dryly] Z różnym skutkiem. |
+| `medic-go-1` | Idę, idę. [dryly] Umierajcie powoli. |
+| `medic-go-2` | Już biegnę! [tired] To znaczy, idę. |
+| `medic-go-3` | Wezmę tylko piłę. [dryly] Tak na wszelki wypadek. |
+| `medic-annoyed-1` | [annoyed] Jeszcze jedno szturchnięcie i przepiszę pijawki. |
+
+## Bombiarz
+
+Wesoły i nerwowy, brakuje mu dwóch palców; głos „Ryszard” `306vd9PrCSpUbvxdTJtU`. Po angielsku mówi za niego chłop.
+
+| Plik | Kwestia |
+| --- | --- |
+| `bomber-pick-1` | [excited] Nie palić przy mnie! Poważnie mówię. |
+| `bomber-pick-2` | Mam jeszcze osiem palców. [cheerfully] Starczy! |
+| `bomber-pick-3` | [cheerfully] Kto tu zamawiał huk? |
+| `bomber-go-1` | Idę! [nervously] Tylko proszę mnie nie potrącać. |
+| `bomber-go-2` | Dobra, idę. [nervously] Ale lont już się pali. |
+| `bomber-go-3` | [shouting] Rozstąpić się! [cheerfully] Dla własnego dobra. |
+| `bomber-attack-1` | [shouting] Uwaga, leci! [nervously] Chyba w dobrą stronę. |
+| `bomber-attack-2` | [excited] Zaraz zrobi się jasno! |
+| `bomber-annoyed-1` | Szturchasz człowieka z bombą. [dryly] Odważnie. |
+
+## Husarz
+
+Zadufany, dba o skrzydła bardziej niż o konia; głos „Włodzimierz” `5J9Sof9JD8HVJhrrdPf9`. Po angielsku mówi za niego rycerz.
+
+| Plik | Kwestia |
+| --- | --- |
+| `rider-pick-1` | [proudly] Husaria słucha. Koń też, ale wybiórczo. |
+| `rider-pick-2` | Czego? [haughtily] Skrzydła układam. |
+| `rider-pick-3` | [shouting] Na koń! [surprised] A, już siedzę. |
+| `rider-go-1` | Galopem! [haughtily] Piechota niech łyka kurz. |
+| `rider-go-2` | Jedziemy! [dryly] Koń i tak wie lepiej. |
+| `rider-go-3` | Naprzód! [worried] Byle nie pod wiatr, bo skrzydła. |
+| `rider-attack-1` | [shouting] Do szarży! Fryzura nieważna! |
+| `rider-attack-2` | [shouting] Na nich! Kto nie ucieknie, ten pod kopyta! |
+| `rider-annoyed-1` | [annoyed] Nie stukaj w zbroję. Koń się płoszy. A ja razem z nim. |
+
+## Templariusz
+
+Grobowo poważny i głęboko wierzący, także w złoto; głos „Kamil” `vJoqJKik4ekhfonrl4yA`. Po angielsku mówi za niego rycerz.
+
+| Plik | Kwestia |
+| --- | --- |
+| `templar-pick-1` | [gravely] Modlę się. Mów krótko. |
+| `templar-pick-2` | [gravely] Ślubowałem ubóstwo. Ale złoto biorę z góry. |
+| `templar-pick-3` | [gravely] Miecz poświęcony. Sumienie w trakcie. |
+| `templar-go-1` | [gravely] Prowadzi mnie wiara. I ta ścieżka. |
+| `templar-go-2` | [gravely] Idę w pokoju. Na razie. |
+| `templar-go-3` | [gravely] Niech się stanie. Byle przed nieszporami. |
+| `templar-attack-1` | [shouting] Wybaczam wam! [gravely] Z góry. |
+| `templar-attack-2` | [shouting] Na kolana! Pomogę wam uklęknąć! |
+| `templar-annoyed-1` | [gravely] Cierpliwość to cnota. Moja się kończy. |
+
+## Włócznik
+
+Młody rekrut, który pierwszy raz trzyma broń; głos „Dawid” `jFuC9cNVx2OxelAYNQBf`. Po angielsku mówi za niego rycerz.
+
+| Plik | Kwestia |
+| --- | --- |
+| `spear-pick-1` | Jestem! [nervously] Którym końcem się to trzyma? |
+| `spear-pick-2` | Stoję w pierwszym szeregu. [nervously] Mama jest taka dumna. |
+| `spear-pick-3` | Włócznik gotowy! [nervously] No, prawie. |
+| `spear-go-1` | Idę! [worried] A wrócę? |
+| `spear-go-2` | Tam? [panicked] Przecież tam jest daleko od domu! |
+| `spear-go-3` | Dobra, idę. [nervously] Tylko nie za szybko, bo się nadzieję. |
+| `spear-attack-1` | [shouting] Kłuję! Kłuję i przepraszam! |
+| `spear-attack-2` | [shouting] Ostrym końcem do nich! Pamiętam! |
+| `spear-annoyed-1` | Au! [annoyed] To ja tu jestem od kłucia. |
 
 ## Król
 

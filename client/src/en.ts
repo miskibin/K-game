@@ -580,4 +580,9 @@ export const EN: Record<string, string> = {
   'Tryb fotograficzny działa tylko w grze z samymi botami': 'Photo mode works only in a match against bots alone', 'tryb fotograficzny, tylko z botami': 'photo mode, only with bots',
   'Sami sojusznicy: nikt tu nie wygra': 'Allies only: nobody can win here', 'Buduj w spokoju, wrogów tu nie ma': 'Build in peace, there are no enemies here',
   'Wszyscy są w jednej drużynie. To nie ma większego sensu: nie ma z kim walczyć i nikt nie wygra. Ale budować można.': 'Everybody is in one team. This makes little sense: there is nobody to fight and nobody will win. But you can build.',
+  'Las wycięty. Drzewa odrosną z czasem': 'The forest is cut down. The trees will grow back in time', 'Warsztaty czekają. Brakuje: {what}': 'Workshops are waiting. Short of: {what}',
+  'Brakuje rąk do pracy. Postaw chatę': 'Not enough workers. Build a cottage', 'Brakuje miejsc dla ludzi. Postaw chatę': 'No room for more people. Build a cottage',
+  'Ludzie narzekają na podatki': 'People complain about the taxes', 'Ludzie chcą większych racji': 'People want bigger rations', 'Ludzie są niezadowoleni': 'People are unhappy', 'Ludzie są zadowoleni': 'People are happy',
+  'Ludzie chcą owoców i warzyw. Postaw ogród': 'People want fruit and vegetables. Build a garden', 'Ludzie chcą piwa. Postaw browar i karczmę': 'People want ale. Build a brewery and an inn',
+  'Wolni ludzie czekają na zajęcie': 'Free people are waiting for something to do', 'Duży zapas: {what}': 'Large stock: {what}',
 };
