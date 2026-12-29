@@ -1,7 +1,7 @@
 import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadLength, roadSite, straight, strip, yardAt, yardCost } from './frontier.ts';
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
-import { CFG } from './config.ts';
+import { CFG, smallPurchase } from './config.ts';
 import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
@@ -308,19 +308,19 @@ export class Siege extends Sim {
   private roadOrder(side:Side,o:Extract<Order,{t:'road'|'pave'|'unroad'}>) {
     const all=this.roads[side];
     if(o.t==='road'){
-      const r=o.yard ? yardAt(o,{x:o.bx,z:o.bz}) : straight(o,{x:o.bx,z:o.bz});
+      const r=o.yard ? yardAt(o,{x:o.bx,z:o.bz},o.paved) : straight(o,{x:o.bx,z:o.bz});
       if(all.length>=L.roads) return this.emit(side,{e:'denied',why:'many'});
       if(!roadSite(r,side,this.owners.map(owner=>({owner})),overbuilt(this.works(side).map(this.thing)))) return this.emit(side,{e:'denied',why:'place'});
-      const {wood,stone}=o.yard ? yardCost(r,all) : {wood:roadCost(r,all),stone:0};
+      const {wood,stone}=yardCost(r,all);
       if((wood || stone) && this.pay1(side,{wood,stone})) this.roads[side]=[...all,r];
       return;
     }
     const r=all[o.index];
     if(!r || r.x!==o.x || r.z!==o.z || r.bx!==o.bx || r.bz!==o.bz) return;
     if(o.t==='unroad') this.roads[side]=all.filter((_,i)=>i!==o.index);
-    else if(!r.paved && this.pay1(side,{stone:roadCost({...r,paved:true})})) this.roads[side]=all.map((q,i)=>i===o.index ? {...r,paved:true} : q);
+    else if(!r.paved && this.pay1(side,{stone:roadCost({...r,paved:true},all)})) this.roads[side]=all.map((q,i)=>i===o.index ? {...r,paved:true} : q);
   }
-  /** Workers take a road when it saves them time, even if it is a little longer. */
+  /** Workers and haulers favour nearby roads. Troop orders keep their normal routes. */
   protected override go(u:Unit,p:P) {
     const roads=u.folk>=0 && u.side!==WILD ? this.roads[u.side] : [];
     if(!roads.length || !helps(u,p,roads)) return super.go(u,p);
@@ -806,8 +806,8 @@ export class Siege extends Sim {
       const building = BUILT.has(t.role);
       let i = 0; const follow: number[] = [];
       for (const u of this.mine(side, o.ids)) {
-        // Engines cannot strike people. They roll along with the others, unless they are at a building already.
-        if ((u.role === 'ram' && !building) || (u.role === 'catapult' && (!building || t.side === WILD || t.role === 'trap'))) { if (!(u.target?.alive && u.mode === 'fight')) follow.push(u.id); continue; }
+        // Engines cannot strike people. A new group order takes them along even if they were hitting a building.
+        if ((u.role === 'ram' && !building) || (u.role === 'catapult' && (!building || t.side === WILD || t.role === 'trap'))) { if (o.ids.length > 1 || !(u.target?.alive && u.mode === 'fight')) follow.push(u.id); continue; }
         this.duties.delete(u);
         this.routes.delete(u);
         this.care.delete(u);
@@ -865,6 +865,11 @@ export class Siege extends Sim {
     this.units = this.units.filter((u) => (u.role as string) !== 'ladder'); for (const s of this.sides) this.queue[s] = this.queue[s].filter((q) => (q.role as string) !== 'ladder' && q.role !== 'thief');
     for (const s of this.sides) for (const q of this.queue[s]) q.id ??= ++this.serial[s];
     if (!state.councils) for (const s of this.sides) this.stock[s].gold ??= S.civic.gold;
+    // Three-position saves used 0, 1 and 2 for the extremes and midpoint.
+    if (state.councils && !state.policyLevels) {
+      const levels: readonly (0 | 2 | 4)[] = [0, 2, 4];
+      this.councils = this.councils.map(c => ({ ...c, tax: levels[c.tax] ?? c.tax, ration: levels[c.ration] ?? c.ration }));
+    }
     // Older orchards were all apple trees.
     for (const u of this.units) if (u.role === 'orchard') u.crop ??= 'apples';
     // Matches saved before there was iron.
@@ -1646,19 +1651,21 @@ export class Siege extends Sim {
     return min + this.rnd() * (max - min);
   }
 
+  readonly policyLevels = S.civic.tax.length;
   private councils: Council[] = this.sides.map(() => ({
-    tax:1, ration:1, mood:S.civic.base, target:S.civic.base, varied:false, served:false
+    tax:2, ration:2, mood:S.civic.base, target:S.civic.base, varied:false, served:false
   }));
   private servedUntil = this.sides.map(() => 0);
 
   private tradeLot(side: Side, o: Extract<Order,{t:'trade'}>) {
-    this.deal(side,o.good,o.buy);
+    this.deal(side, o.good, o.buy, o.small);
   }
-  private deal(side: Side, good: Commodity, buy: boolean) {
+  private deal(side: Side, good: Commodity, buy: boolean, small = false) {
     const [lot,price,sale] = S.civic.prices[good];
-    if (!this.pay1(side,buy ? { gold:price } : { [good]:lot })) return false;
+    const part = buy && small ? smallPurchase(good) : null;
+    if (!this.pay1(side,buy ? { gold:part?.gold ?? price } : { [good]:lot })) return false;
     const kind = buy ? good : 'gold';
-    const stock = this.stock[side], amount = buy ? lot : sale;
+    const stock = this.stock[side], amount = buy ? part?.amount ?? lot : sale;
     stock[kind] = (stock[kind] ?? 0) + amount;
     this.flow[side][kind] += amount;
     return true;

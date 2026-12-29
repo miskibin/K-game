@@ -226,16 +226,16 @@ test('taxes, rations, market limits and treasury belong to the viewer, even for 
   const s=new Siege(7,CFG.siege.start,['even','even','even'],[0,0,1],'crown');
   const b=s.add(0,'market',CASTLES[0]); b.built=1;
   s.stock[0].gold=777;
-  s.order(0,{t:'policy',key:'tax',value:2});
+  s.order(0,{t:'policy',key:'tax',value:4});
   s.order(0,{t:'trade',good:'wood',buy:true});
   s.order(0,{t:'standing',good:'stone',buy:60,sell:null});
   const own=s.view(0);
   assert.deepEqual(own.deals,{stone:{buy:60,sell:null}});
-  assert.equal(own.council!.tax,2);
-  own.council!.tax=0;assert.equal(s.view(0).council!.tax,2);
+  assert.equal(own.council!.tax,4);
+  own.council!.tax=0;assert.equal(s.view(0).council!.tax,4);
   for(const side of [1,2] as const){
     const v=s.view(side);
-    assert.equal(v.council!.tax,1);assert.deepEqual(v.deals,{});
+    assert.equal(v.council!.tax,2);assert.deepEqual(v.deals,{});
     assert.equal(v.stock.gold,CFG.siege.civic.gold);
   }
   assert.equal(new Sim(1).view(0).council,undefined);

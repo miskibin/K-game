@@ -42,12 +42,20 @@ function order(o: any): Order | null {
     case 'road': case 'unroad': case 'pave': {
       if (![o.x,o.z,o.bx,o.bz].every(v=>num(v))) return null;
       const p={x:o.x,z:o.z,bx:o.bx,bz:o.bz};
-      return o.t==='road' ? {t:'road',...p,...(o.yard===true ? {yard:true as const} : {})} : Number.isInteger(o.index) && o.index>=0 && o.index<CFG.siege.logistics.roads ? {t:o.t,index:o.index,...p} : null;
+      if (o.t === 'road') {
+        if (o.yard !== undefined && o.yard !== true) return null;
+        if (o.paved !== undefined && (o.yard !== true || typeof o.paved !== 'boolean')) return null;
+        return o.yard ? { t:'road', ...p, yard:true, paved:o.paved ?? true } : { t:'road', ...p };
+      }
+      return Number.isInteger(o.index) && o.index>=0 && o.index<CFG.siege.logistics.roads ? {t:o.t,index:o.index,...p} : null;
     }
     case 'wall': return (o.plan === undefined || o.plan === true) && some(o.ids) && num(o.ax) && num(o.az) && num(o.bx) && num(o.bz) && (o.diagonal === undefined || typeof o.diagonal === 'boolean') ? { t: 'wall', ...(o.plan ? {plan:true} : {}), ids: o.ids, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, ...(o.diagonal ? { diagonal: true } : {}) } : null;
-    case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;
+    case 'policy': return (o.key === 'tax' || o.key === 'ration') && [0,1,2,3,4].includes(o.value) ? { t:'policy', key:o.key, value:o.value } : null;
     case 'standing': { const n = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= CFG.siege.civic.standing; return o.good !== 'gold' && !EQUIPMENT.includes(o.good) && KINDS_OF_GOODS.includes(o.good) && n(o.buy) && (o.sell === null || (n(o.sell) && o.sell >= o.buy)) ? { t: 'standing', good: o.good, buy: o.buy, sell: o.sell } : null; }
-    case 'trade': return o.good !== 'gold' && !EQUIPMENT.includes(o.good) && KINDS_OF_GOODS.includes(o.good) && typeof o.buy === 'boolean' ? { t:'trade', good:o.good, buy:o.buy } : null;
+    case 'trade':
+      if (o.good === 'gold' || EQUIPMENT.includes(o.good) || !KINDS_OF_GOODS.includes(o.good) || typeof o.buy !== 'boolean') return null;
+      if (o.small !== undefined && (o.small !== true || !o.buy)) return null;
+      return { t:'trade', good:o.good, buy:o.buy, ...(o.small ? { small:true as const } : {}) };
     case 'fort': return { t: 'fort' };
     case 'help': return ids(o.ids) && ids([o.id]) ? { t: 'help', ids: o.ids, id: o.id } : null;
     case 'develop':
