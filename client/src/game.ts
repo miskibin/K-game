@@ -1443,7 +1443,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private steward = new Steward(); private nextReport = 0;
   private report(s: Snapshot) {
     if (!this.siege || this.ended || s.out[s.side] || (s.time < this.nextReport && s.time > this.nextReport - 5)) return; this.nextReport = s.time + 2;
-    const r = this.steward.hear(s, !this.sfx.voices.talking && !s.card && !this.placing && !this.battle()); if (!r) return;
+    const r = this.steward.hear(s, !this.sfx.voices.talking && !s.card && !this.placing && !this.battle(), this.sfx.voices.silence); if (!r) return;
     this.hud.toast(r.text, r.bad ? 'bad' : ''); this.advise(r.line, 8); this.nextComment = s.time + 35;
   }
   /** Whoever is clicked over and over loses patience. */

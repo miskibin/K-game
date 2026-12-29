@@ -103,6 +103,8 @@ export class Voices {
   /** The advisor or a lord is speaking. Unlike small talk, they are not cut short by a further shortage. */
   private solemn = 0;
   get announcing() { return this.ctx.currentTime < this.solemn; }
+  /** Seconds since the last announcement ended. */
+  get silence() { return this.solemn ? Math.max(0, this.ctx.currentTime - this.solemn) : Infinity; }
   /** Play the selected rival take, keeping its animation on the same clock. */
   exact(line: Line, n: number, vol = 0.85): Speech | null {
     const path = file(line, n), t = this.ctx.currentTime;

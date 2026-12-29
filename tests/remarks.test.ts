@@ -45,14 +45,29 @@ test('every remark is recorded', () => {
   for (const l of ['homes', 'hands', 'forest', 'muchwood', 'muchfood', 'muchstone', 'muchgold', 'sad', 'taxes', 'rations', 'happy', 'wantale', 'wantfruit', 'idle']) assert.ok(recorded(`voice/news-${l}-2`), l);
 });
 
-test('remarks come rarely, wait for a quiet moment and do not repeat themselves', () => {
-  const s = new Steward(), said: [number, string][] = [], town = { ...calm, free: 8, stock: { food: 900, wood: 100 } };
-  const run = (from: number, to: number, free = true) => { for (let time = from; time < to; time += 2) { const r = s.hear({ ...town, time }, free); if (r) said.push([time, r.line]); } };
-  run(0, 58); assert.deepEqual(said, []);
-  run(58, 100, false); assert.deepEqual(said, [], 'silent during a battle');
-  run(100, 350); assert.deepEqual(said.map((q) => q[1]), ['news-idle', 'news-muchfood']); assert.ok(said[1][0] - said[0][0] >= 75);
-  run(350, 410); assert.deepEqual(said.map((q) => q[1]), ['news-idle', 'news-muchfood', 'news-idle']);
-  const brief = new Steward(); brief.hear({ ...calm, time: 0 }, true); brief.hear({ ...calm, time: 100, free: 8 }, true); assert.equal(brief.hear({ ...calm, time: 106, free: 8 }, true), null, 'a passing state is not worth a word');
+/** What is said when the same town is looked at every two seconds. */
+const listen = (town: Snapshot, from: number, to: number, s = new Steward(), free = true, quiet?: number) => {
+  const said: [number, string][] = [];
+  for (let time = from; time < to; time += 2) { const r = s.hear({ ...town, time }, free, quiet); if (r) said.push([time, r.line]); }
+  return said;
+};
+const homes = { people: 20, free: 0 }, rich = { stock: { food: 900, wood: 100 } }, sour = council({ mood: 50, target: 43, tax: 3 });
+
+test('important remarks come first and small talk needs a long silence', () => {
+  assert.deepEqual(listen({ ...calm, ...homes, ...rich, ...sour }, 0, 700), [[90, 'news-homes'], [240, 'news-taxes'], [390, 'news-homes'], [690, 'news-homes']], 'small talk is skipped while there is more to say');
+  assert.deepEqual(listen({ ...calm, ...rich }, 0, 1400), [[300, 'news-muchfood']]);
+});
+
+test('with much talk the less important remarks wait', () => {
+  const town = { ...calm, ...rich, ...sour };
+  assert.deepEqual(listen({ ...town, ...homes }, 0, 400, undefined, true, 10), []);
+  assert.deepEqual(listen({ ...town, ...homes }, 0, 380, undefined, true, 30).map((q) => q[1]), ['news-homes']);
+  assert.deepEqual(listen(town, 0, 500, undefined, true, 90).map((q) => q[1]), ['news-taxes']);
+});
+
+test('nothing is said during a battle or about a passing state', () => {
+  assert.deepEqual(listen({ ...calm, ...homes }, 0, 400, undefined, false), []);
+  const s = new Steward(); s.hear({ ...calm, time: 0 }, true); s.hear({ ...calm, ...homes, time: 100 }, true); assert.equal(s.hear({ ...calm, ...homes, time: 106 }, true), null);
 });
 
 test('the advisor speaks up in a real match', () => {
