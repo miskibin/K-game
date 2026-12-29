@@ -1,14 +1,14 @@
 /** Gain in decibels that makes all sounds equally loud. Written by scripts/levels.py. */
 const DB: Record<string, number> = {
-  'music/autumn-road': -3.8,
+  'music/autumn-road': -3.3,
   'music/day-hymn-2': -7.5,
-  'music/lanterns-in-the-mist': -4.1,
+  'music/lanterns-in-the-mist': -3.8,
   'music/menu-theme': -9.4,
   'music/music-bed': -8.0,
   'music/music-combat': -6.8,
   'music/quiet-council': -4.1,
   'music/soot-banner-dread': -7.6,
-  'music/the-river-keeper': -3.7,
+  'music/the-river-keeper': -2.8,
   'music/war-drums': -5.7,
   'ambient/army-gear': -2.8,
   'ambient/army-march': -3.4,
