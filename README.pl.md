@@ -40,7 +40,9 @@ Zrzuty z gry na ustawieniach Ultra obejmują też sceny przygotowane do zdjęć.
 
 **Królestwo.** Wybierasz raz na partię, w oknie po pierwszym ulepszeniu zamku. Odłożony wybór czeka w Radzie. Marchia specjalizuje się w farmach i pikinierach, Żelazne Wzgórza w kuźniach i gwardzistach, Zielony Bór w drwalach i łowcach. Zakład pracuje 15% szybciej, a odpowiedni rodzaj wojska zadaje o 10% więcej obrażeń.
 
-**Transport.** Wozy konne przewożą kamień, żelazo i dostawy z podległych wiosek. W zakładce Osada wybierz Drogi i kliknij kratkę albo przeciągnij. Droga zajmuje jedną kratkę i biegnie pionowo lub poziomo, a przeciągnięta na ukos skręca raz. Kratka kosztuje 1 drewno. Kliknij drogę w tym samym trybie, żeby ją usunąć albo wybrukować za 2 kamienie za kratkę. Pracownicy sami schodzą na drogę, gdy tak jest szybciej. Przełącz na Plac i przeciągnij prostokąt, żeby od razu wybrukować dziedziniec: 1 drewno i 2 kamienie za kratkę, także pod domami i między nimi. Na placu można budować. Brukowane drogi obok siebie też łączą się w plac. Droga przyspiesza pracowników o 18%, bruk o 38%. Wozy handlowe pokazują wymianę między graczami. Towar trafia do magazynu w chwili podpisania umowy.
+**Transport.** W zakładce Osada wybierz drogę gruntową lub kamienną. Kliknij kratkę albo przeciągnij prostokąt. Grunt kosztuje 1 drewno za kratkę, a bruk dodatkowo 2 kamienie. Kliknij gotowy odcinek, żeby go usunąć albo ulepszyć. Płacisz tylko za brakujące warstwy. Pracownicy i wozy chętnie korzystają z pobliskich dróg. Po drodze gruntowej poruszają się o 18% szybciej, po kamiennej o 38%. Wozy handlowe pokazują wymianę między graczami. Towar trafia do magazynu w chwili podpisania umowy.
+
+**Surowce.** Ikony nad minimapą pokazują liczbę lasów i złóż na mapie. Klikaj ikonę, aby odwiedzać kolejne miejsca, zaczynając od najbliższego zamku. Kliknij skład, aby handlować na dolnym pasku. Możesz kupić 10 drewna za 15 złota albo 40 za 60.
 
 **Łup.** Gdy zginie woźnica lub tragarz, jego ładunek zostaje na ziemi przez 10 sekund. Zaznacz żołnierza i kliknij skrzynię prawym przyciskiem. Obie strony mogą zabrać towar.
 
@@ -50,7 +52,7 @@ Zrzuty z gry na ustawieniach Ultra obejmują też sceny przygotowane do zdjęć.
 
 **Świat żyje obok Ciebie.** Ptaki zrywają się z drzew, wiatr kładzie zboże, a wieczorem okna zapalają się jedno po drugim. Po bitwie zostają strzały i udeptana trawa, a wieśniacy cieszą się z nowego pana, dopóki nie zmienia się on zbyt często. Kto patrzy uważnie, zobaczy też jamnika z pętem kiełbas albo owcę na dachu.
 
-**Rozwój osady.** Otwórz zamek klawiszem H albo kliknij jego nazwę pod paskiem surowców. Podatki dają złoto na rozbudowę i żołd, ale przy wysokich podatkach wolniej przybywa ludzi. Obfitsze racje, jabłka w diecie i działająca karczma poprawiają zadowolenie. Strzałka pokazuje, do jakiej wartości zmierza nastrój mieszkańców. Potrzebują też miejsca w chatach i jedzenia.
+**Rozwój osady.** Otwórz zamek klawiszem H albo kliknij jego nazwę pod paskiem surowców. Podatki i racje ustawiasz dwoma pięciostopniowymi suwakami. Podatki dają złoto na rozbudowę i żołd, ale przy wysokich podatkach wolniej przybywa ludzi. Obfitsze racje, jabłka w diecie i działająca karczma poprawiają zadowolenie. Strzałka pokazuje, do jakiej wartości zmierza nastrój mieszkańców. Potrzebują też miejsca w chatach i jedzenia.
 
 W zakładce „Osada” możesz od razu założyć sad. Rozbudowa Grodu do Warowni odblokowuje husarię, targowisko i warzenie piwa. Zbuduj chmielnik i browar, zapewnij browarnikowi drewno i zatrudnij karczmarza. Towary kupujesz i sprzedajesz za złoto w zamku od początku gry (zakładka „Handel”), bez czekania. Targowisko handluje samo: gdy już stoi, suwakami ustawiasz, poniżej jakiego zapasu ma kupować i powyżej jakiego sprzedawać. Cytadela pozwala szkolić templariuszy, kupować katapulty i rozbudowywać baszty do ostatniego poziomu.
 

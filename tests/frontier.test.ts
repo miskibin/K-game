@@ -165,3 +165,39 @@ test('a paved yard is laid at once, pays only for what is missing, lies under ho
   const u=s.add(0,'peasant',{x:x+30,z:z+4}); s.order(0,{t:'build',ids:[u.id],x:x+32,z:z+6,what:'cottage'});
   assert.ok(s.view(0).sites?.length || s.view(0).towers.some(t=>t.id!==house.id && t.kind==='cottage'),'a house may stand on it');
 });
+
+test('both road surfaces fill rectangles and upgrades only pay for missing paving',()=>{
+  const s=new Town(12),{x,z}=CASTLES[0];
+  const dirt={t:'road',yard:true,paved:false,x:x+18,z:z-6,bx:x+26,bz:z-2} as const;
+  const read=(o:object)=>parse(JSON.stringify({m:'order',o}));
+  assert.deepEqual(read(dirt),{m:'order',o:dirt});
+  assert.equal(read({...dirt,paved:'false'}),null);
+  s.stock[0].wood=100; s.stock[0].stone=0;
+  s.order(0,dirt);
+  const road=s.view(0).roads![0];
+  assert.ok(road.yard && !road.paved);
+  assert.equal(roadCells(road).length,6);
+  assert.equal(s.stock[0].wood,100-6*L.wood);
+  const cross={...dirt,paved:true,bx:dirt.x,bz:dirt.bz+4};
+  s.order(0,cross);
+  assert.equal(s.view(0).roads!.length,1);
+  s.stock[0].stone=100;
+  s.order(0,cross);
+  assert.equal(s.stock[0].wood,100-7*L.wood);
+  assert.equal(s.stock[0].stone,100-3*L.stone);
+  s.order(0,{t:'pave',index:0,...road});
+  assert.equal(s.stock[0].stone,100-7*L.stone);
+  assert.ok(s.view(0).roads!.every(q=>q.paved));
+});
+
+test('workers favour nearby dirt even when the direct grass line is clear',()=>{
+  const s=new Town(12),c=CASTLES[0],x=c.x+2,z=c.z+14;
+  s.order(0,{t:'road',x,z,bx:x+44,bz:z,yard:true,paved:false});
+  const road=s.view(0).roads![0];
+  const u=s.add(0,'peasant',{x,z:z+5}); u.folk=TOWN;
+  const to={x:x+44,z:z+5};
+  s.walkTo(u,to);
+  let on=0,n=0;
+  while(dist(u,to)>1 && n++<200) { s.stepOne(u); if(distanceToRoad(u,road)<1.5) on++; }
+  assert.ok(n<200 && on/n>.55,`walked on dirt for ${on}/${n} ticks`);
+});

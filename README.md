@@ -53,7 +53,9 @@ Ultra screenshots include staged scenes rendered in the game. [Browse all screen
 
 **Kingdoms.** Pick once per match, in the window that opens after the first upgrade of the castle; a choice put off waits in the council. The March favours farms and spearmen, the Iron Hills smithies and knights, and Greenwood lumber camps and archers. Each kingdom gets 15% faster production in its specialty and 10% more damage for its signature troop.
 
-**Transport.** Horse carts carry stone, iron and village deliveries. Under Town, select Roads, then click a square or drag. A road fills one square of the building grid and runs straight along it, with one corner if you drag at an angle. Each square costs 1 wood. Click a road in this mode to remove it or pave it for 2 stone per square. Workers take a road whenever it saves them time. Switch to Yard and drag a rectangle to pave a courtyard at once: 1 wood and 2 stone per square, also under and between houses, and you may build on it. Paved roads side by side join into a yard as well. Workers travel 18% faster on dirt and 38% faster on paving. Caravans between players illustrate trades, which settle as soon as both parties agree.
+**Transport.** Under Town, choose a dirt or stone road. Click a square or drag a rectangle. Dirt costs 1 wood per square and paving costs another 2 stone. Click a road to remove or upgrade it. You only pay for missing layers. Workers and wagons favour nearby roads and move 18% faster on dirt and 38% faster on stone. Caravans between players illustrate trades, which settle as soon as both parties agree.
+
+**Resources.** The icons above the minimap count forests and deposits. Click repeatedly to visit them, starting with the one closest to your castle. Select the storehouse to trade in the bottom bar. Buy 10 wood for 15 gold or 40 for 60.
 
 **Loot.** When a cart driver or porter dies, their cargo stays on the ground for 10 seconds. Select a soldier and right-click the chest. Either side can claim the goods.
 
@@ -65,7 +67,7 @@ Workers walk between their homes, workshops and stores. A short route from the f
 
 Place quarries on light rock and mines on iron deposits. Your smiths need both iron and timber to make weapons. Build an armory when you run out of storage space. Click a workshop to pause or resume production.
 
-High taxes slow immigration. Extra rations, apples and a working inn improve morale. Check housing capacity before raising rations to attract more workers.
+Use the two five-step sliders in the keep to adjust taxes and rations. High taxes slow immigration. Extra rations, apples and a working inn improve morale. Check housing capacity before raising rations to attract more workers.
 
 Each castle starts with two dachshunds. Build a playground to train more defenders. Add an obstacle course or pond on an open side for 30 timber each. Each extension attracts two puppies and cuts 30 seconds from recovery time in peacetime.
 

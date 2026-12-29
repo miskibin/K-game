@@ -1141,9 +1141,9 @@ export class Warlord {
     if (!s.council || s.time < this.reviewCouncil) return false;
     const c = CFG.siege.civic, plan = c.bot, st = s.stock, gold = st.gold ?? 0;
     this.reviewCouncil = s.time + plan.review;
-    const ration = st.food < plan.low ? 0 : st.food > plan.high ? 2 : 1;
+    const ration = st.food < plan.low ? 0 : st.food > plan.high ? 4 : 2;
     const savingGold = preparing && gold < (c.upgrades[s.castle]?.gold ?? 0);
-    const tax = (gold < plan.reserve || savingGold) && s.council.mood >= c.base ? 2 : gold > plan.target && s.castle === 2 ? 0 : 1;
+    const tax = (gold < plan.reserve || savingGold) && s.council.mood >= c.base ? 4 : gold > plan.target && s.castle === 2 ? 0 : 2;
     if (s.council.ration !== ration) out.push({t:'policy',key:'ration',value:ration});
     if (s.council.tax !== tax) out.push({t:'policy',key:'tax',value:tax});
     const has = (kind:Build) => own.some(t=>t.kind===kind && t.built===1);

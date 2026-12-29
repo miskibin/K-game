@@ -64,7 +64,7 @@ export type Weather = 'sun' | 'rain' | 'fog' | 'storm';
 export interface P { x: number; z: number }
 
 /** Intentions a client may send. Everything is validated on the server. */
-export type Rate = 0 | 1 | 2;
+export type Rate = 0 | 1 | 2 | 3 | 4;
 export type Commodity = Exclude<Goods,'gold' | Equipment>;
 /** What a market does on its own: it buys while there is less than `buy` and sells what lies above `sell`. */
 export type Standing = Partial<Record<Commodity, { buy: number; sell: number | null }>>;
@@ -73,13 +73,13 @@ export const VILLAGE_WORKS = ['granary', 'sawmill', 'stable', 'fair', 'watch', '
 export type VillageWork = typeof VILLAGE_WORKS[number];
 export interface Improvement { kind: VillageWork; left: number }
 export type Kingdom = 'march' | 'forge' | 'grove';
-/** `yard` is a paved rectangle between two corners, which may lie under houses as well. */
+/** `yard` is a rectangle between two corners, which may lie under houses as well. */
 export interface Road extends P { bx:number; bz:number; paved:boolean; yard?:true }
 export type CampKind = 'guard' | 'trade' | 'wood';
 export interface Camp extends P { kind:CampKind; taken?:true; progress?:number }
 export type Order =
   | { t:'charter'; kind:Kingdom }
-  | ({ t:'road' } & P & { bx:number; bz:number; yard?:true })
+  | ({ t:'road' } & P & { bx:number; bz:number; yard?:true; paved?:boolean })
   | { t:'pave' | 'unroad'; index:number; x:number; z:number; bx:number; bz:number }
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
   | { t: 'trade'; good: Commodity; buy: boolean; small?: true }

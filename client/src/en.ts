@@ -1,5 +1,11 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Niskie': 'Low', 'Podwyższone': 'Raised', 'Skromne': 'Small', 'Zwiększone': 'Generous',
+  'Wyjdź z gry': 'Exit game', 'Gruntowa': 'Dirt', 'Kamienna': 'Stone',
+  'Droga kamienna · Transport +38%': 'Stone road · Hauling +38%',
+  'Droga gruntowa · Przeciągnij prostokąt': 'Dirt road · Drag a rectangle',
+  'Droga kamienna · Przeciągnij prostokąt': 'Stone road · Drag a rectangle',
+  'Ulepsz na kamienną · {n} kamienia': 'Upgrade to stone · {n} stone',
   'Lasy': 'Forests', 'Złoża kamienia': 'Stone deposits', 'Złoża żelaza': 'Iron deposits',
   'Kliknij, by przejść do kolejnego miejsca': 'Click to visit the next location',
   'Studnia': 'Well', 'Studnie': 'Wells',

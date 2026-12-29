@@ -12,8 +12,8 @@ const c = CFG.siege.civic;
 const names = [tr('Gród'), tr('Warownia'), tr('Cytadela')];
 const unlocks = [tr('Husaria, płatnerz, machinownia, chmielnik, browar, karczma i targ'), tr('Templariusze, katapulty i najwyższe baszty')];
 const labels = {
-  tax: [tr('Brak'), tr('Zwykłe'), tr('Wysokie')],
-  ration: [tr('Głodowe'), tr('Zwykłe'), tr('Obfite')],
+  tax: [tr('Brak'), tr('Niskie'), tr('Zwykłe'), tr('Podwyższone'), tr('Wysokie')],
+  ration: [tr('Głodowe'), tr('Skromne'), tr('Zwykłe'), tr('Zwiększone'), tr('Obfite')],
 };
 /** So many lots fit on a slider, for every good. */
 const steps = (k: Commodity) => Math.min(20, Math.floor(c.standing / c.prices[k][0]));
@@ -67,7 +67,7 @@ export class CouncilPanel {
   private stores = el('div', { class: 'civic-stock' });
   private upgrade = el('button', { class: 'fort-up', type: 'button', onclick: () => this.latest && this.gameSend?.({ t: 'fort' }, c.upgrades[this.latest.castle]) });
   private hint = el('small');
-  private buttons: [HTMLButtonElement, 'tax' | 'ration', Rate][] = [];
+  private rates = new Map<'tax' | 'ration', { input: HTMLInputElement; paint: (value: Rate) => void }>();
   private stock = new Map<Commodity, HTMLElement>();
   private lots = new Map<Commodity, ReturnType<typeof tradeButtons>>();
   private market = el('div', { class: 'civic-lots' });
@@ -92,18 +92,29 @@ export class CouncilPanel {
   readonly root = el('section', { class: 'council panel', hidden: true });
 
   constructor() {
-    const row = (key: 'tax' | 'ration', name: string) =>
-      el(
-        'div',
-        { class: 'rates' },
+    const row = (key: 'tax' | 'ration', name: string) => {
+      const input = el('input', { type:'range', min:0, max:4, step:1, 'aria-label':name });
+      const caption = el('strong'), mood = el('b');
+      const paint = (value: Rate) => {
+        const delta = (key === 'tax' ? c.taxMood : c.foodMood)[value];
+        if (input.valueAsNumber !== value) input.valueAsNumber = value;
+        const text = labels[key][value];
+        write(caption, text);
+        write(mood, (delta > 0 ? '+' : '') + delta + ' · ' + tr('Zadowolenie'));
+        input.setAttribute('aria-valuetext', text + ' · ' + mood.textContent);
+      };
+      this.rates.set(key, { input, paint });
+      input.oninput = () => {
+        const value = input.valueAsNumber as Rate;
+        paint(value);
+        this.gameSend?.({ t:'policy', key, value });
+      };
+      input.onpointerup = () => input.blur();
+      return el('div', { class:'rates' },
         el('div', {}, image(key === 'tax' ? 'gold' : 'bread'), el('strong', {}, name), key === 'tax' ? this.tax : this.ration),
-        ...labels[key].map((label, i) => {
-          const value = i as Rate;
-          const b = el('button', { type: 'button', onclick: () => this.gameSend?.({ t: 'policy', key, value }) }, label);
-          this.buttons.push([b, key, value]);
-          return b;
-        })
-      );
+        el('label', {}, el('span', {}, caption, mood), input,
+          el('span', { class:'ticks', 'aria-hidden':true }, ...labels[key].map(() => el('i')))));
+    };
     this.market.append(
       el(
         'div',
@@ -238,8 +249,8 @@ export class CouncilPanel {
     write(this.tax, '+' + income(s) + '/min');
     write(this.ration, Math.round(100 * c.rations[m.ration]) + '%');
     write(this.purse, String(s.stock.gold ?? 0));
-    for (const [b, key, i] of this.buttons)
-      if (b.getAttribute('aria-pressed') !== String(m[key] === i)) b.setAttribute('aria-pressed', String(m[key] === i));
+    for (const [key, { input, paint }] of this.rates)
+      if (!input.matches(':active') && (!input.hasAttribute('aria-valuetext') || input.valueAsNumber !== m[key])) paint(m[key]);
     if (this.level !== s.castle) {
       this.level = s.castle;
       const cost = c.upgrades[s.castle];

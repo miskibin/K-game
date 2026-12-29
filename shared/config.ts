@@ -93,7 +93,9 @@ export const CFG = {
   siege: {
     logistics: {
       /** Prices of one square of the building grid, and the most squares in one stretch and in one yard. */ wood: 1, stone: 2, max: 18, yard: 64, range: 120, village: 80, roads: 40, width: 2.4,
-      dirt: 1.18, paved: 1.38, wagon: 1.14, seasoned: 1, elite: 6, skill: [1,1.08,1.18,1.28],
+      dirt: 1.18, paved: 1.38,
+      /** Route choice only. A road feels slightly cheaper than its actual travel time. */
+      roadPreference: 0.87, wagon: 1.14, seasoned: 1, elite: 6, skill: [1,1.08,1.18,1.28],
       industry: 1.15, specialty: 1.1, campDistance: 86, campRadius: 10, party: 2, wait: 8, rewards: {
         guard: { gold: 30, arms: 3 }, trade: { gold: 45, bread: 20 }, wood: { wood: 55, stone: 18 },
       },
@@ -122,8 +124,8 @@ export const CFG = {
         low: 55, high: 180, target: 110, bread: 15,
         /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
         save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
-      gold: 35, tax: [0, 0.5, 1], rations: [0.6, 1, 1.5], fruitShare: 0.4,
-      base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
+      gold: 35, tax: [0, 0.25, 0.5, 0.75, 1], rations: [0.6, 0.8, 1, 1.25, 1.5], fruitShare: 0.4,
+      base: 55, taxMood: [12, 6, 0, -12, -23], foodMood: [-25, -13, 0, 8, 15], variety: 10, tavern: 15,
       serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, /** A market trades one lot by itself this often, in seconds. */ pace: 1,
       upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 120, gold: 120 }] as Bag[],
       finalTower: 2,
