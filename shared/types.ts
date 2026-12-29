@@ -82,7 +82,7 @@ export type Order =
   | ({ t:'road' } & P & { bx:number; bz:number; yard?:true })
   | { t:'pave' | 'unroad'; index:number; x:number; z:number; bx:number; bz:number }
   | { t: 'policy'; key: 'tax' | 'ration'; value: Rate }
-  | { t: 'trade'; good: Commodity; buy: boolean }
+  | { t: 'trade'; good: Commodity; buy: boolean; small?: true }
   | { t: 'standing'; good: Commodity; buy: number; sell: number | null }
   | { t: 'move'; ids: number[]; x: number; z: number; append?: boolean; formation?: { angle: number; files: number } }
   | { t: 'escort'; ids: number[]; id: number }

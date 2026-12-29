@@ -4,7 +4,7 @@ import { CFG } from '../shared/config.ts';
 import { CASTLES } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { maxHp } from '../shared/sim.ts';
-import type { Build, Order } from '../shared/types.ts';
+import type { Build, Commodity, Order } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
 
 function site(s: Siege, role: Build, x: number, z: number) {
@@ -75,6 +75,30 @@ test('trading by hand needs no market, only funds, and never has to wait', () =>
   assert.equal(st.wood, wood + 2 * lot); assert.equal(st.gold, 0);
 });
 const read = (o: object) => parse(JSON.stringify({ m: 'order', o }));
+test('small purchases use the quoted amount and cannot overdraw the treasury', () => {
+  const s = new Siege(1), st = s.stock[0], wood = st.wood;
+  const order = { t: 'trade', good: 'wood', buy: true, small: true } as const;
+  assert.deepEqual(read(order), { m: 'order', o: order });
+  for (const small of [0, 1, -1, 'true', null, false]) assert.equal(read({ ...order, small }), null);
+  assert.equal(read({ ...order, buy: false }), null);
+  st.gold = 30;
+  s.order(0, order);
+  assert.equal(st.wood, wood + 10);
+  assert.equal(st.gold, 15);
+  s.order(0, order);
+  s.order(0, order);
+  assert.equal(st.wood, wood + 20);
+  assert.equal(st.gold, 0);
+  for (const good of Object.keys(CFG.siege.civic.prices) as Commodity[]) {
+    const [lot, price] = CFG.siege.civic.prices[good], n = CFG.siege.civic.small[good];
+    assert.ok(n > 0 && n < lot);
+    const before = st[good] ?? 0;
+    st.gold = price;
+    s.order(0, { ...order, good });
+    assert.equal(st[good], before + n);
+    assert.equal(st.gold, price - Math.ceil(n * price / lot));
+  }
+});
 test('a market keeps stocks between the limits of its owner, and only while it stands', () => {
   const s = new Siege(1, ['king']), { prices } = CFG.siege.civic, st = s.stock[0];
   for (const o of [{ good: 'stone', buy: 40, sell: null }, { good: 'arms', buy: 0, sell: 6 }] as const) s.order(0, { t: 'standing', ...o });

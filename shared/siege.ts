@@ -1,7 +1,7 @@
 import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadLength, roadSite, straight, strip, yardAt, yardCost } from './frontier.ts';
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
-import { CFG } from './config.ts';
+import { CFG, smallPurchase } from './config.ts';
 import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
@@ -1652,13 +1652,14 @@ export class Siege extends Sim {
   private servedUntil = this.sides.map(() => 0);
 
   private tradeLot(side: Side, o: Extract<Order,{t:'trade'}>) {
-    this.deal(side,o.good,o.buy);
+    this.deal(side, o.good, o.buy, o.small);
   }
-  private deal(side: Side, good: Commodity, buy: boolean) {
+  private deal(side: Side, good: Commodity, buy: boolean, small = false) {
     const [lot,price,sale] = S.civic.prices[good];
-    if (!this.pay1(side,buy ? { gold:price } : { [good]:lot })) return false;
+    const part = buy && small ? smallPurchase(good) : null;
+    if (!this.pay1(side,buy ? { gold:part?.gold ?? price } : { [good]:lot })) return false;
     const kind = buy ? good : 'gold';
-    const stock = this.stock[side], amount = buy ? lot : sale;
+    const stock = this.stock[side], amount = buy ? part?.amount ?? lot : sale;
     stock[kind] = (stock[kind] ?? 0) + amount;
     this.flow[side][kind] += amount;
     return true;

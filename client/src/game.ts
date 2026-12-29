@@ -990,6 +990,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
       if (this.tower !== null) {
         if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
+        if (this.siege && keep?.kind === 'depot' && keep.built === 1) this.hud.showTrade();
         if (this.siege && keep?.kind === 'barracks') { this.hud.showArmy(); if (keep.built >= 1) this.hud.toast(tr('PPM ustawia punkt zbiórki rekrutów. X go usuwa.')); }
         const t = [...this.keeps.values()].find((q) => q.v === keep)?.t, puff = keep && PUFF[keep.kind]; if (keep && keep.built >= 1 && t instanceof Piece) { t.nudge(); if (puff && this.stage.cam.d < 110) this.stage.fx.burst(keep.x, keep.z + 2.5, puff[0], puff[1], 3); } this.selected.clear(); this.sfx.click(); this.refresh(); return; }
       // A double click, or a click with Ctrl, takes everyone of that kind in view.

@@ -6,7 +6,7 @@ import { el } from './dom.ts';
 import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
 import { GOODS } from './text.ts';
-import { deficitRow, price, showDeficit } from './forge.ts';
+import { deficitRow, price, showDeficit, tradeButtons } from './forge.ts';
 
 const c = CFG.siege.civic;
 const names = [tr('Gród'), tr('Warownia'), tr('Cytadela')];
@@ -69,7 +69,7 @@ export class CouncilPanel {
   private hint = el('small');
   private buttons: [HTMLButtonElement, 'tax' | 'ration', Rate][] = [];
   private stock = new Map<Commodity, HTMLElement>();
-  private lots = new Map<Commodity, [HTMLButtonElement, HTMLButtonElement]>();
+  private lots = new Map<Commodity, ReturnType<typeof tradeButtons>>();
   private market = el('div', { class: 'civic-lots' });
   /** Why the market does not trade by itself yet. */
   private lock = el('small');
@@ -110,28 +110,14 @@ export class CouncilPanel {
         { class: 'lot-head' },
         el('span', {}, tr('Towar')),
         el('span', {}, tr('Zapas')),
-        el('span', { class: 'by-hand' }, tr('Kup')),
+        el('span', { class: 'by-hand buy-heading' }, tr('Kup')),
         el('span', { class: 'by-hand' }, tr('Sprzedaj')),
         el('div', { class: 'by-itself' }, el('span', {}, tr('Kupuj poniżej')), el('span', {}, tr('Sprzedawaj powyżej')))
       )
     );
     for (const good of Object.keys(c.prices) as Commodity[]) {
-      const [n, bid, ask] = c.prices[good];
-      const name = GOODS[good][0] + ' ×' + n;
-      const button = (buy: boolean) => {
-        const amount = buy ? bid : ask;
-        const label = (buy ? tr('Kup') : tr('Sprzedaj')) + ' · ' + name + ' · ' + amount + ' ' + GOODS.gold[0];
-        return el(
-          'button',
-          { type: 'button', class: 'by-hand', 'aria-label': label, title: label, onclick: () => this.gameSend?.({ t: 'trade', good, buy }, buy ? { gold: bid } : { [good]: n }) },
-          image('gold'),
-          String(amount), deficitRow()
-        );
-      };
-      const buy = button(true),
-        sell = button(false),
-        count = el('b');
-      this.lots.set(good, [buy, sell]);
+      const offers = tradeButtons(good, (order, cost) => this.gameSend?.(order, cost)), count = el('b');
+      this.lots.set(good, offers);
       this.stock.set(good, count);
       const handle = (which: 'buy' | 'sell', label: string) => {
         const i = el('input', { type: 'range', class: which, min: 0, max: steps(good) + 1, step: 1, title: label, 'aria-label': `${GOODS[good][0]}: ${label}` });
@@ -144,7 +130,7 @@ export class CouncilPanel {
       const low = handle('buy', tr('Kupuj poniżej')), high = handle('sell', tr('Sprzedawaj powyżej')), lowest = el('b', { class: 'buy' }), highest = el('b', { class: 'sell' });
       const slider = el('div', { class: 'by-itself span' }, el('s'), el('u'), low, high, lowest, highest);
       this.sliders.set(good, { root: slider, buy: low, sell: high, low: lowest, high: highest });
-      this.market.append(el('div', {}, el('span', {}, image(good), GOODS[good][0], el('em', { class: 'by-hand' }, '×' + n)), count, buy, sell, slider));
+      this.market.append(el('div', {}, el('span', {}, image(good), GOODS[good][0]), count, ...offers.map(o => o.button), slider));
     }
     const stat = (icon: keyof typeof ICON, label: string, value: HTMLElement) => el('span', {}, image(icon), label, value);
     this.stores.append(...(['apples', 'hops', 'ale'] as const).map((k) => stat(k, GOODS[k][0], el('b'))));
@@ -277,15 +263,10 @@ export class CouncilPanel {
     if (this.modes[1].disabled === ready) this.modes[1].disabled = !ready;
     write(this.lock, ready ? '' : s.castle ? tr('Zbuduj targowisko') : tr('Wymaga Warowni i targowiska'));
     if (this.auto && !ready) { this.drop(); this.automatic(false); return; }
-    for (const [k, [buy, sell]] of this.lots) {
+    for (const [k, offers] of this.lots) {
       const amount = s.stock[k] ?? 0;
       write(this.stock.get(k)!, String(amount));
-      const [lot, gold] = c.prices[k];
-      const pay = shortfall(s.stock, { gold }), deliver = shortfall(s.stock, { [k]: lot });
-      buy.classList.toggle('poor', !!pay);
-      sell.classList.toggle('poor', !!deliver);
-      showDeficit(buy.lastElementChild as HTMLElement, pay);
-      showDeficit(sell.lastElementChild as HTMLElement, deliver);
+      for (const offer of offers) offer.update(s.stock);
       this.slide(k);
     }
   }

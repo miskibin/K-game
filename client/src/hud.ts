@@ -6,7 +6,7 @@ import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
 import { VillagePanel, upgrades } from './development.ts';
 import { extensionCost, isShop, populationCap, roomFor, wallScale } from '../../shared/siege.ts';
-import { CASTLES, FIELDS, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
+import { CASTLES, FIELDS, FORESTS, ROCKS, ORES, dist, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import { YARD_SECTIONS, EQUIPMENT, shortfall, type Bag } from '../../shared/types.ts';
 import type { Goods, P, Role, SitePlan, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
@@ -129,7 +129,7 @@ export class Hud {
         this.realmLine)), this.goal, this.tutorial, this.parley.cards, this.toasts),
       this.council.root, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.speedButton, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
-      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
+      el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.resources, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
     TIPS.set(this.council.toggle, () => [el('b', {}, tr('Zadowolenie')), tr('Od 0 do 100. Zadowoleni ludzie szybciej przybywają. Kliknij (H), by zmienić podatki i racje.')]);
     TIPS.set(this.purses.get('people')!.root, () => [el('b', {}, tr('Twoi ludzie')), this.game?.siege && this.game.snap ? tr('Zajęte i wszystkie miejsca. Osada pomieści najwyżej {n} ludzi.', { n: populationCap(this.game.snap.out) }) : null]);
     this.pick.append(el('div', { class: 'chips' }), this.service, this.orders); this.keep.hidden = true;
@@ -144,11 +144,19 @@ export class Hud {
     if (on) this.toasts.after(this.portrait.root);
     else this.root.after(this.portrait.root);
   }
+  showTrade() { this.council.close(); this.forge.showTrade(); }
   showArmy() { this.forge.show('barracks'); }
   /** Opens the page of the build menu that holds this building. */
   showCard(k: Place) { this.forge.show(k); }
   private service=el('div',{class:'service'});
   bind(g: Game | null) {
+    this.resources.hidden = !g?.siege;
+    this.resources.replaceChildren();
+    if (g?.siege) {
+      this.resourceButton(g, 'wood', FORESTS, tr('Lasy'));
+      this.resourceButton(g, 'stone', ROCKS, tr('Złoża kamienia'));
+      this.resourceButton(g, 'iron', ORES, tr('Złoża żelaza'));
+    }
     this.plan.hidden = !g?.siege;
     this.plan.ariaPressed = String(!!g?.planning);
     this.villages.close(); this.game = g; this.keepKey = ''; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? (o, cost) => { if (!cost || !g.short(cost)) g.send(o); } : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); (g.siege ? this.realm : this.top).append(this.realmLine); this.realm.hidden = !g.siege; this.purses.get('people')!.root.firstElementChild!.innerHTML = g.siege ? ICON.people : ICON.unknown; if (g.siege) { this.top.append(this.boon); this.clock.remove(); this.sky.remove(); } else this.realmLine.append(this.boon, this.clock, this.sky, this.hams); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free', 'gold']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = this.kits.hidden = !g.siege; if (g.siege) this.goal.before(this.fight); else this.corner.after(this.fight); this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.missing.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
@@ -277,6 +285,21 @@ export class Hud {
   }
 
   /** Lands differ in shape, so the canvas is cut anew for each of them. Otherwise it loses the south of a square land and clicks miss. */
+  private resources = el('div', { class:'panel map-resources' });
+  /** Locations on the public map, independent of who works them or what is in sight. */
+  private resourceButton(g: Game, kind: 'wood' | 'stone' | 'iron', sites: readonly P[], name: string) {
+    if (!sites.length) return;
+    const home = CASTLES[g.me];
+    const points = [...sites].sort((a,b) => dist(a, home) - dist(b, home));
+    const label = name + ' · ' + points.length + ' · ' + tr('Kliknij, by przejść do kolejnego miejsca');
+    let next = 0;
+    this.resources.append(el('button', { type:'button', 'aria-label':label, 'data-tip':label, onclick:() => {
+      const p = points[next];
+      next = (next + 1) % points.length;
+      g.lookAt(p.x, p.z);
+      this.ping(p, '#ffdc77');
+    } }, el('i', { html:ICON[kind] }), el('b', {}, String(points.length))));
+  }
   private survey() { const t = drawValley(this.mapBg, 440); this.map.width = this.mapBg.width; this.map.height = this.mapBg.height; return t; }
   private drawMap(s: Snapshot, g: Game) {
     const x = this.map.getContext('2d')!, { X, Z, k } = this.mapT, now = performance.now(); x.drawImage(this.mapBg, 0, 0);

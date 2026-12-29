@@ -310,12 +310,16 @@ em { display: flex; align-items: center; white-space: nowrap; } em u { width: 15
 .trade-mode small { font-size:10.5px; color:#78311c; }
 .trade-mode small:empty { display:none; }
 .trade-mode button:disabled { background:#a5753d20; border-color:#a5753d70; color:#87613c; cursor:default; }
-.civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 13% 18% 19%; gap:4px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
+.civic-lots>div { display:grid; grid-template-columns:minmax(0,1fr) 12% repeat(3,18%); gap:4px; text-align:center; align-items:center; padding:3px 0; border-top:var(--rule); font-size:12px; }
 .civic-lots .lot-head { color:#783c1b; font-size:11px; }
 .lot-head span:not(:first-child) { justify-content:center; }
 .civic-lots button { height:27px; font-size:12px; }
 .civic-lots>div>span:first-child { text-align:left; }
-.civic-lots em { font-style:normal; }
+.civic-lots .buy-heading { grid-column:span 2; }
+.civic-lots button.by-hand b span { display:none !important; }
+.civic-lots button.by-hand bdi { gap:1px; }
+.civic-lots button.by-hand bdi i { width:13px; height:13px; }
+.civic-lots button.by-hand { padding:0; gap:2px; font-size:11px; }
 .civic-lots.auto>div { grid-template-columns:86px 32px minmax(0,1fr); gap:6px; }
 .civic-lots.auto .by-hand,.civic-lots:not(.auto) .by-itself { display:none; }
 .lot-head .by-itself { display:flex; justify-content:space-between; }
@@ -659,3 +663,42 @@ bdi { display:inline-flex; align-items:center; }
 .demo-status > span { max-width:46ch; }
 .demo-status > div { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; }
 .demo-status .btn { padding:8px 14px; height:auto; white-space:normal; }
+
+/* Map locations, in the same order as the material counters. */
+.map-resources { display:flex; justify-self:stretch; pointer-events:auto; border-radius:0 6px 6px 0; padding:2px; font-variant-numeric:tabular-nums; }
+.map-resources button { display:flex; align-items:center; justify-content:center; flex:1; padding:2px; gap:3px; border:0; background:none; font-size:13px; }
+.map-resources button + button { border-left:1px solid var(--line); }
+.map-resources button:hover { background:#ffc76530; color:#ffda8b; }
+.map-resources i { width:21px; height:21px; }
+@media (max-width:1000px) { .map-resources i { width:16px; height:16px; } .map-resources button { font-size:11px; gap:1px; } }
+
+/* Manual trade at a selected storehouse. */
+.stronghold .page.depot-trade { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:9px; padding:6px; }
+.depot-goods,.depot-deals { display:grid; height:100%; gap:4px; grid-template-columns:repeat(5,minmax(0,1fr)); }
+.depot-deals { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.depot-trade button { display:flex; align-items:center; justify-content:center; border-radius:4px; border:1px solid #ac804b88; font-size:12px; font-weight:700; gap:4px; padding:2px 6px; font-variant-numeric:tabular-nums; }
+.depot-goods button { background:#1c110b70; }
+.depot-goods i { width:24px; height:24px; }
+.depot-goods b { margin-left:auto; }
+.depot-goods [aria-pressed=true] { color:var(--sepia); border-color:#ffe8a6; background:linear-gradient(#fff6cf,#ffd873); }
+.depot-deals button { flex-direction:column; background:var(--leaf); color:var(--sepia); border-color:#2a170c; }
+.depot-deals button.poor { background:#c5ac86; }
+.depot-deals button b span { margin-right:4px; }
+.depot-deals bdi { gap:4px; font-size:16px; }
+.depot-deals i { width:22px; height:22px; }
+.depot-deals .deficit bdi { font-size:12px; }
+.depot-deals .deficit strong { display:none; }
+.depot-deals .deficit bdi::before { content:'−'; }
+.depot-trade button:hover { border-color:#ffc765; filter:brightness(1.13); }
+.depot-trade button:active { transform:translateY(1px); }
+@media (max-width:1100px) {
+  .depot-goods button span { display:none; }
+  .depot-goods b { margin-left:0; }
+  .stronghold .tab { padding-inline:4px; }
+}
+@media (max-width:750px) {
+  .stronghold .page.depot-trade { grid-template-columns:minmax(240px,1fr) 215px; overflow-x:auto; justify-content:start; }
+  .depot-trade button { padding:1px; font-size:11px; }
+  .depot-goods i { width:18px; height:18px; }
+  .stronghold .tabs { overflow-x:auto; }
+}

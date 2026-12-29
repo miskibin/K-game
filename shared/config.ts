@@ -129,6 +129,7 @@ export const CFG = {
       finalTower: 2,
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
       /** The highest amount one may tell a market to keep. */ standing: 900,
+      small: { food:10, wood:10, stone:10, flour:5, bread:5, iron:5, arms:1, apples:5, hops:3, ale:3 } as Record<Commodity,number>,
       // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
       prices: { food:[30,26,7], wood:[40,60,6], stone:[20,36,8], flour:[16,30,8],
         bread:[22,50,13], iron:[10,34,8], arms:[3,52,13], apples:[20,20,5],
@@ -389,3 +390,10 @@ export const CFG = {
   allUnmasked: 960,
   hardEnd: 1080,
 } as const;
+
+/** Round small purchases up to a whole coin so splitting a lot never gives a discount. */
+export function smallPurchase(good: Commodity) {
+  const { prices, small } = CFG.siege.civic;
+  const [lot, price] = prices[good], amount = small[good];
+  return { amount, gold: Math.ceil(price * amount / lot) };
+}
