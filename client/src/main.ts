@@ -94,9 +94,12 @@ function icons() {
 function raise() {
   const s = (stage = new Stage(view, () => game?.snap?.time ?? 0, quality)); s.setTime(0.3); s.wear(...worn);
   const debug = new Debug(ui, s, () => link); let last = performance.now(), heard = 0;
-  s.renderer.setAnimationLoop(() => {
+  let lastFrame = last;
+  s.renderer.setAnimationLoop((frameTime) => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); debug.frame(now - last); last = now;
-    photo.frame(dt);
+    // Use the display timestamp so callback scheduling jitter cannot steer the camera.
+    photo.frame(Math.max(0, Math.min(0.1, (frameTime - lastFrame) / 1000)));
+    lastFrame = frameTime;
     if (!game || (link?.solo && link.paused) || screens.open === 'skins') return;
     const speed = game.siege && link instanceof Local ? link.speed : 1;
     if (game.speed !== speed) { game.speed = speed; hud.setSpeed(speed); }

@@ -278,13 +278,16 @@ export class Stage {
   }
 
   /** Places the camera and returns the point it looks at. */
-  private aim() {
+  private aim(dt = 0) {
     const c = this.cam;
     // The free camera comes close to the ground, which the usual one never does.
     const near = this.photo ? 0.6 : 3; if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.photo) {
       // Everything else asks how far the view is and what lies in the middle of it, so that follows the free camera.
-      const p = this.photo, s = -Math.sin(p.pitch), d = OPEN ? photoDistance(p, widest(), standY) : Math.max(15, Math.min(widest(), s > 0.05 ? p.y / s : widest())), run = Math.min(d, 200) * Math.cos(p.pitch);
+      const p = this.photo, s = -Math.sin(p.pitch), target = OPEN ? photoDistance(p, widest(), standY) : Math.max(15, Math.min(widest(), s > 0.05 ? p.y / s : widest()));
+      // Crossing a ridge can move the ray hit hundreds of metres in one frame.
+      // Ease focus and detail distance without changing the actual eye pose.
+      const d = c.d + (target - c.d) * -Math.expm1(-dt * 9), run = Math.min(d, 200) * Math.cos(p.pitch);
       Object.assign(c, { x: p.x - Math.sin(p.yaw) * run, z: p.z - Math.cos(p.yaw) * run, d, yaw: p.yaw }); Object.assign(this.goal, c);
       this.camera.position.set(p.x, p.y, p.z); this.camera.lookAt(p.x - Math.sin(p.yaw) * Math.cos(p.pitch), p.y + Math.sin(p.pitch), p.z - Math.cos(p.yaw) * Math.cos(p.pitch)); this.camera.updateMatrixWorld(); return { x: c.x, z: c.z };
     }
@@ -311,7 +314,7 @@ export class Stage {
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;
     if (this.orbit !== null) this.orbit += dt * 0.025;
     if (MAP === 'eagles' && !this.photo) this.glide.update(dt, c.x, c.z, c.d, this.orbit !== null ? Math.sin(this.orbit) * 0.45 : c.yaw, standY);
-    const { x, z } = this.aim(); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
+    const { x, z } = this.aim(dt); this.jolt = Math.max(0, this.jolt - dt * 3.5); if (this.jolt && !this.photo) { const a = this.jolt * this.jolt * c.d * 0.0055, t = U.uTime.value; this.camera.position.x += Math.sin(t * 71) * a; this.camera.position.y += Math.sin(t * 83 + 1) * a; this.camera.updateMatrixWorld(); }
     // Siege composites air once from depth, including water and custom materials.
     // Low draws straight to screen so it still needs the material fog.
     const f = this.scene.fog as THREE.Fog;
