@@ -513,7 +513,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         else if (e.was.includes(this.side)) { this.stage.shake(0.3); this.sfx.horn(); h.big(tr('Zdrada'), e.heir === this.side && e.n ? tr('{name} zdradza, a jego wojsko przechodzi do nas', { name }) : tr('{name} zrywa sojusz', { name })); this.sfx.voices.news('news-betrayed'); }
         else h.toast(tr('{name} zdradza sojuszników', { name }), 'bad'); break;
       }
-      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.sfx.no(); if (e.missing) h.shortage(e.missing); else h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); if (e.missing) this.lacking(e.missing); else if (e.why === 'limit') this.advise('news-full', 25); else if (e.why in T.GOODS) this.lacking({ [e.why]: 1 }); break;
+      case 'denied': if (e.why === 'keep' || e.why === 'citadel') { this.toFort(T.DENIED[e.why]); break; } this.denied(); if (e.missing) h.shortage(e.missing); else h.toast(e.why === 'hands' ? this.handless() : T.DENIED[e.why]); if (e.missing) this.lacking(e.missing); else if (e.why === 'limit') this.advise('news-full', 25); else if (e.why in T.GOODS) this.lacking({ [e.why]: 1 }); break;
     }
   }
 
@@ -937,7 +937,16 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         el.setPointerCapture(e.pointerId);
         return;
       }
-      if (e.button === 0 && this.placing) { if (this.placing === 'wall' && !this.anchor) { const p = this.stage.pick(e.clientX, e.clientY); this.anchor = p && (this.siege ? corner(p) : this.snapEnd(p)); this.pressed = { x: e.clientX, y: e.clientY }; } else this.plant(e.clientX, e.clientY, e.shiftKey, e.ctrlKey); return; } if (e.button === 2 && this.placing) { this.setPlacing(null); return; }
+      if (e.button === 0 && this.placing) {
+        if (this.placing === 'wall' && !this.anchor) {
+          const p = this.stage.pick(e.clientX, e.clientY);
+          if (this.siege && !p) return this.sfx.denied();
+          this.anchor = p && (this.siege ? corner(p) : this.snapEnd(p));
+          this.pressed = { x: e.clientX, y: e.clientY };
+        } else this.plant(e.clientX, e.clientY, e.shiftKey, e.ctrlKey);
+        return;
+      }
+      if (e.button === 2 && this.placing) { this.setPlacing(null); return; }
       if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, turn: e.altKey }; el.setPointerCapture(e.pointerId); }
     }, o);
     addEventListener('pointermove', (e) => {
@@ -1050,7 +1059,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       this.keys.add(e.code);
       const n = /^Digit([1-9])$/.exec(e.code), quick = ({ KeyZ: 'food', KeyC: 'wood', KeyG: 'guard', KeyV: 'crown', KeyB: 'tower', KeyN: 'wall', KeyM: 'trap', ...(this.siege ? { KeyJ: 'gate', KeyU: 'barracks', KeyI: 'cottage', KeyL: 'hut', KeyO: 'farm', KeyP: 'quarry', KeyT: 'mill', KeyC: 'bakery', Comma: 'shaft', Period: 'smithy', Slash: 'playground', KeyV: undefined, KeyZ: undefined } : {}) } as const)[e.code as 'KeyZ'];
       if (n) this.group(Number(n[1]), e.shiftKey);
-      else if (quick) this.quick(quick);
+      else if (quick) { if (!this.siege || !e.repeat || !(quick in S.cost)) this.quick(quick); }
       else if (e.code === 'KeyZ') this.temper();
       else if (e.code === 'KeyR') this.retreat();
       else if (e.code === 'Delete') this.raze();
@@ -1088,12 +1097,26 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.setPlacing(null);
     this.sfx.click();
   }
-  private copyBuilding(x:number,y:number) {
-    const t=this.towerAt(x,y,true);
-    if (!t || t.side !== this.side) return;
-    if (turnable(t.kind)) this.turn = (Math.round(t.rot / (Math.PI / 2)) & 3) as typeof this.turn;
-    if (this.placing === t.kind) { this.setPlacing(t.kind); return; }
-    this.quick(t.kind);
+  private copyBuilding(x: number, y: number) {
+    const t = this.towerAt(x, y, true);
+    if (!t || t.side !== this.side) return this.sfx.denied();
+    this.beginBuilding(t.kind, t);
+  }
+  /** Copying always asks for another building, even if the same preview is already active. */
+  private beginBuilding(k: Place, copy?: TowerView) {
+    if (!copy && this.placing === k) return this.setPlacing(null);
+    const own = this.snap!.towers.filter(t => t.side === this.side && t.kind === k).length;
+    const plans = this.planning ? this.reserved().filter(t => t.kind === k).length : 0;
+    if (own + plans >= S.max[k]) return this.refuse(T.DENIED.many);
+    if (k !== 'barn' && k !== 'depot' && this.founding().only) return this.refuse(tr('Najpierw postaw spichlerz i skład'));
+    const level = S.civic.requires[k] ?? 0;
+    if (level > this.snap!.castle) return this.toFort(level === 1 ? T.DENIED.keep : T.DENIED.citadel);
+    if (k === 'cottage' && this.crowded()) return this.refuse(T.DENIED.full);
+    if (!this.planning && this.short(priceOf(k, own))) return;
+    this.defending = false;
+    if (copy && turnable(k)) this.turn = (Math.round(copy.rot / (Math.PI / 2)) & 3) as typeof this.turn;
+    this.setPlacing(k);
+    if (copy) this.sfx.click();
   }
   /** Quarter turns to the left of what is being placed. It stays for the next building, so that a street faces one way. */
   private turn: 0 | 1 | 2 | 3 = 0; private rolled = 0; private taught = false;
@@ -1332,9 +1355,29 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private canPlant(p: P) { const k = this.placing; return this.lit(p) && !(k === 'tower' ? Sim.badSpot(p) : Sim.badWall(p)) && this.snap!.towers.every((t) => t.kind !== k || dist(t, p) >= (k === 'tower' ? CFG.tower.spacing : 3)); }
   private plant(x: number, y: number, more: boolean, square: boolean) {
     if (this.siege) {
-      const p = this.stage.pick(x, y), what = this.placing; if (!p || !what) { this.setPlacing(null); return; } const ids: number[] = [];
-      if (what === 'wall') { const a = this.anchor, b = corner(p); if (!a || dist(a, b) < 1) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z, diagonal: !square, ...(this.planning ? {plan:true} : {}) }); this.sfx.order(); this.anchor = more ? b : null; this.pressed = this.lineCost = null; return; }
-      const all = this.things(), t = this.placement(what, p); const bar = this.bar(t, all); if (bar) { this.hud.toast(T.DENIED[bar]); this.sfx.no(); return; } if (what === 'cottage' && this.crowded()) { this.setPlacing(null); return this.refuse(T.DENIED.full); } this.send({ t: 'build', what, ids, x: t.x, z: t.z, ...(this.planning ? {plan:true} : {}), ...(this.turn && turnable(what) ? { turn: this.turn } : {}) }); this.sfx.order(); this.netKey = ''; if (S.max[what] === 1) this.setPlacing(null); return;
+      const p = this.stage.pick(x, y), what = this.placing;
+      if (!what) return;
+      if (!p) { this.setPlacing(null); return this.sfx.denied(); }
+      const plan = this.planning ? { plan: true as const } : {};
+      if (what === 'wall') {
+        const a = this.anchor, b = corner(p);
+        if (!a || dist(a, b) < 1) return this.sfx.denied();
+        // Existing spans are skipped silently by the simulation. A partial overlap is fine.
+        const kept = this.snap!.towers.filter(t => t.side === this.side && isWall(t.kind));
+        if (course(a, b, !square).slice(0, 60).every(t => kept.some(o => sameSpan(o, t)))) return this.refuse(T.DENIED.taken);
+        this.send({ t: 'wall', ids: [], ax: a.x, az: a.z, bx: b.x, bz: b.z, diagonal: !square, ...plan });
+        this.anchor = more ? b : null;
+        this.pressed = this.lineCost = null;
+      } else {
+        const t = this.placement(what, p), bar = this.bar(t, this.things());
+        if (bar) return this.refuse(T.DENIED[bar]);
+        if (what === 'cottage' && this.crowded()) { this.setPlacing(null); return this.refuse(T.DENIED.full); }
+        this.send({ t: 'build', what, ids: [], x: t.x, z: t.z, ...plan, ...(this.turn && turnable(what) ? { turn: this.turn } : {}) });
+        this.netKey = '';
+        if (S.max[what] === 1) this.setPlacing(null);
+      }
+      if (!this.poor(what)) this.sfx.order();
+      return;
     }
     const p = this.stage.pick(x, y), ids = [...this.selected], what = this.placing; if (!p || !ids.length || !what) { this.setPlacing(null); return; }
     if (what === 'wall') { const a = this.anchor, b = this.snapEnd(p); if (!a) return; if (dist(a, b) < 1.5) return; this.send({ t: 'wall', ids, ax: a.x, az: a.z, bx: b.x, bz: b.z }); this.sfx.order(); const end = this.pieces(a, b).pop()!; if (more) { this.anchor = { x: end.x + Math.sin(end.rot) * 2, z: end.z + Math.cos(end.rot) * 2 }; this.pressed = null; } else this.setPlacing(null); return; }
@@ -1437,7 +1480,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Names what is missing for a purchase. With several goods short, the next attempt names the next one. */
   private lacking(missing: Bag) {
     if (this.sfx.voices.announcing) return;
-    for (const k of Object.keys(missing) as (keyof Bag)[]) { const line = lackLine(k); if (line && this.advise(line, 8)) return; }
+    const named = (l: Line) => this.advised.get(l) ?? 0, lines = (Object.keys(missing) as (keyof Bag)[]).map(lackLine).filter((l) => l !== null);
+    const line = lines.sort((a, b) => named(a) - named(b))[0]; if (line) this.advise(line, 8);
   }
   /** Now and then the advisor reports on the town by himself. The words on the screen are for those who play without his voice. */
   private steward = new Steward(); private nextReport = 0;
@@ -1627,10 +1671,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (this.siege && what === 'barracks' && this.snap?.towers.some(t => t.side === this.side && t.kind === 'barracks')) {
       this.hud.showArmy(); return;
     }
-    if (this.siege && what in S.cost && what !== 'barn' && what !== 'depot' && this.founding().only) return this.refuse(tr('Najpierw postaw spichlerz i skład'));
-    const level = this.siege ? S.civic.requires[what as Role] ?? 0 : 0; if (level > this.snap!.castle) return this.toFort(level === 1 ? T.DENIED.keep : T.DENIED.citadel);
-    if (this.siege && what === 'cottage' && this.placing !== what && this.crowded()) return this.refuse(T.DENIED.full);
-    if (this.siege && what in S.cost) { const k = what as Place; if (!this.planning && this.short(this.buildingCost(k))) return; this.setPlacing(this.placing === k ? null : k); return; } if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
+    if (this.siege && what in S.cost) return this.beginBuilding(what as Place);
+    if (this.siege && (what === 'crown' || what === 'food' || what === 'wood')) return;
     if (what === 'fury' || what === 'hold') return this.temper(what);
     const us = this.snap?.units.filter((u) => this.selected.has(u.id)) ?? []; if (!us.length) { this.hud.toast(tr('Najpierw zaznacz postać.')); this.sfx.no(); return; }
     if (what === 'tower' || what === 'wall' || what === 'trap') { if (this.snap!.stock.wood < { tower: CFG.tower.cost[0].wood, wall: CFG.wall.cost, trap: CFG.trap.cost }[what as 'tower']) { this.hud.toast(T.DENIED.wood); this.sfx.no(); this.lacking({ wood: 1 }); return; } this.setPlacing(this.placing === what ? null : what); return; }
@@ -1662,8 +1704,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       // The toolbar and hotkeys share the same deficit.
       this.lacking(why);
     }
-    this.sfx.no();
+    this.denied();
   }
+  private denied() { if (this.siege) this.sfx.denied(); else this.sfx.no(); }
   buy(role: Buyable) { this.send({ t: 'buy', role }); this.sfx.buy(); }
   lookAt(x: number, z: number) { this.stage.look(x, z); }
   /** Corners of the visible ground, for the small map. */
