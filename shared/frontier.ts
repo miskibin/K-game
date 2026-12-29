@@ -23,8 +23,8 @@ export function roadLine(a:P,b:P):Road[] {
   const first=straight(a,b),to={x:middle(b.x),z:middle(b.z)},dx=to.x-first.bx,dz=to.z-first.bz;
   return dx||dz ? [first,straight({x:first.bx+Math.sign(dx)*G,z:first.bz+Math.sign(dz)*G},to)] : [first];
 }
-/** A paved yard between two corners. */
-export const yardAt=(a:P,b:P):Road=>({x:middle(Math.min(a.x,b.x)),z:middle(Math.min(a.z,b.z)),bx:middle(Math.max(a.x,b.x)),bz:middle(Math.max(a.z,b.z)),paved:true,yard:true});
+/** A rectangle between two corners. Older yard orders always meant paving. */
+export const yardAt=(a:P,b:P,paved=true):Road=>({x:middle(Math.min(a.x,b.x)),z:middle(Math.min(a.z,b.z)),bx:middle(Math.max(a.x,b.x)),bz:middle(Math.max(a.z,b.z)),paved,yard:true});
 /** The middles of all squares of a road. Matches saved earlier have slanting ones as well. */
 export function roadCells(r:Road):P[] {
   if(r.yard) { const all:P[]=[]; for(let z=r.z;z<=r.bz;z+=G) for(let x=r.x;x<=r.bx;x+=G) all.push({x,z}); return all; }
@@ -38,13 +38,13 @@ export function roadCells(r:Road):P[] {
 export const roadLength = (r:Road) => roadCells(r).length*G;
 /** Paving costs the same for every square, a new road nothing where another one already lies. */
 export const roadCost = (r:Road,others:readonly Road[]=[]) => {
-  if(r.paved) return roadCells(r).length*L.stone;
-  const old=others.flatMap(roadCells); return roadCells(r).filter(p=>!old.some(q=>q.x===p.x && q.z===p.z)).length*L.wood;
+  const cost=yardCost(r,others);
+  return r.paved ? cost.stone : cost.wood;
 };
-/** A yard comes paved: earth where nothing lies yet, and stone where no stone lies. */
+/** Charge only for missing layers of the requested surface. */
 export function yardCost(r:Road,others:readonly Road[]=[]) {
   const old=network(others); let wood=0,stone=0;
-  for(const p of roadCells(r)) { const q=old.get(`${p.x},${p.z}`); if(!q) wood+=L.wood; if(!q?.paved) stone+=L.stone; }
+  for(const p of roadCells(r)) { const q=old.get(`${p.x},${p.z}`); if(!q) wood+=L.wood; if(r.paved && !q?.paved) stone+=L.stone; }
   return {wood,stone};
 }
 export const nearRoad = (p:P,r:Road):P => {
@@ -88,12 +88,16 @@ export function strip(roads:readonly Road[]):Uint8Array {
   }
   return out;
 }
-/** Is the way along some road quicker than the straight one? */
+/** Prefer roads when planning, without changing actual walking speeds. */
+export const EASE = [1,L.roadPreference/L.dirt,L.roadPreference/L.paved] as const;
+/** Cheap prefilter before A*. Allow for diagonal approaches to a nearby road. */
 export const helps = (a:P,b:P,roads:readonly Road[]) => {
-  const d=dist(a,b); return d>8 && roads.some(r=>{ const p=nearRoad(a,r),q=nearRoad(b,r); return dist(a,p)+dist(p,q)/(r.paved?L.paved:L.dirt)+dist(q,b)<d*.98; });
+  const d=dist(a,b);
+  return d>CFG.siege.cell && roads.some(r=>{
+    const p=nearRoad(a,r),q=nearRoad(b,r),along=dist(p,q);
+    return along>0 && dist(a,p)+along*EASE[r.paved?2:1]+dist(q,b) <= d+CFG.siege.cell;
+  });
 };
-/** What a metre costs on the grass, on dirt and on paving. */
-export const EASE = [1,1/L.dirt,1/L.paved] as const;
 /** Find clear, public sites on the flanks, away from starts, resources and flags. */
 export function campsites() {
   const sites:P[]=[];

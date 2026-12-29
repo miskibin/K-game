@@ -46,3 +46,30 @@ test('a medic told to march goes on past the wounded and binds them on the way',
   const s = new Siege(7, ['king']), m = s.add(0, 'medic', { x: -60, z: -60 }), hurt = s.add(0, 'knight', { x: -54, z: -61 }); hurt.hp = 60; s.step();
   s.order(0, { t: 'move', ids: [m.id], x: -20, z: -60 }); for (let i = 0; i < 9 * CFG.tick; i++) s.step(); assert.ok(m.x > -24, `${m.x}`); assert.ok(hurt.hp > 60);
 });
+
+test('a mixed pair marches together on open ground in either selection order',()=>{
+  for(const role of ['ram','king'] as const) for(const reverse of [true,false]){
+    const s=new Siege(7,['king']);
+    const u=role==='king'?s.king(0):s.add(0,role,{x:-94,z:-80});
+    Object.assign(u,{x:-94,z:-80});
+    const v=s.add(0,'knight',{x:-94,z:-83}),ids=reverse?[v.id,u.id]:[u.id,v.id];
+    const to={x:-66,z:-80};
+    s.order(0,{t:'move',ids,...to});
+    run(s,2);
+    for(const q of [u,v]) assert.ok(q.x>-92,q.role+' must set off');
+    run(s,14);
+    for(const q of [u,v]) assert.ok(dist(q,to)<5,q.role+' must arrive');
+  }
+});
+test('a ram striking an old building follows a new group attack on a moving target',()=>{
+  const s=new Siege(7,['king']);
+  const ram=s.add(0,'ram',{x:-94,z:-80}), knight=s.add(0,'knight',{x:-94,z:-83});
+  const wall=s.add(1,'wall',{x:-97,z:-80}); wall.built=1; wall.hp=10000;
+  const foe=s.add(1,'knight',{x:-80,z:-80});
+  run(s,1);
+  ram.target=wall; ram.mode='fight';
+  const id=s.view(0).foes.find(f=>dist(f,foe)<1)!.id;
+  s.order(0,{t:'attack',ids:[ram.id,knight.id],target:id});
+  run(s,2);
+  assert.ok(ram.x>-92 && knight.x>-92);
+});

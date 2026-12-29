@@ -1,5 +1,13 @@
 /** English for every Polish sentence of the interface. The Polish text is the key; `tests/lang.test.ts` finds what is missing. */
 export const EN: Record<string, string> = {
+  'Niskie': 'Low', 'Podwyższone': 'Raised', 'Skromne': 'Small', 'Zwiększone': 'Generous',
+  'Wyjdź z gry': 'Exit game', 'Gruntowa': 'Dirt', 'Kamienna': 'Stone',
+  'Droga kamienna · Transport +38%': 'Stone road · Hauling +38%',
+  'Droga gruntowa · Przeciągnij prostokąt': 'Dirt road · Drag a rectangle',
+  'Droga kamienna · Przeciągnij prostokąt': 'Stone road · Drag a rectangle',
+  'Ulepsz na kamienną · {n} kamienia': 'Upgrade to stone · {n} stone',
+  'Lasy': 'Forests', 'Złoża kamienia': 'Stone deposits', 'Złoża żelaza': 'Iron deposits',
+  'Kliknij, by przejść do kolejnego miejsca': 'Click to visit the next location',
   'Studnia': 'Well', 'Studnie': 'Wells',
   'Studnia gasi pożary w promieniu 42 m. Po ugaszeniu budynek jest odporny na ogień przez 20 s.': 'The well puts out fires within 42 m. Extinguished buildings resist fire for 20 s.',
   'Studnia chroni pobliskie budynki przed pożarem.': 'A well protects nearby buildings from fire.',
@@ -147,7 +155,7 @@ export const EN: Record<string, string> = {
   'Składy': 'Storehouses',
   'Zbrojownie': 'Armouries',
   'Tu trafia zboże, mąka, chleb, owoce i piwo. Stawiaj go blisko farm, młyna i piekarni: im krótsza droga, tym więcej jedzenia.': 'Takes grain, flour, bread, fruit and ale. Put it near the farms, the mill and the bakery: the shorter the way, the more food.',
-  'Tu trafia drewno, kamień i żelazo. Jest długi i ma wejście z dwóch stron. Stawiaj go blisko drwali i warsztatów: im krótsza droga, tym więcej surowców.': 'Takes timber, stone and iron. It is long and has a doorway on two sides. Put it near the woodcutters and workshops: the shorter the way, the more goods.',
+  'Tu trafia drewno, kamień i żelazo. Kliknij skład, by kupować i sprzedawać towary. Stawiaj go blisko drwali i warsztatów: im krótsza droga, tym więcej surowców.': 'Takes timber, stone and iron. Click the storehouse to buy and sell goods. Put it near the woodcutters and workshops: the shorter the way, the more goods.',
   'Tu pracownicy odnoszą broń, łuki, tarcze, pancerze i mechanizmy. Mieści się ich dwa razy więcej.': 'Workers bring swords, bows, shields, armour and mechanisms here. Twice as many fit in.',
   'Magazyn broni': 'Arms store',
   'Magazyny': 'Stores',

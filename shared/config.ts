@@ -93,7 +93,9 @@ export const CFG = {
   siege: {
     logistics: {
       /** Prices of one square of the building grid, and the most squares in one stretch and in one yard. */ wood: 1, stone: 2, max: 18, yard: 64, range: 120, village: 80, roads: 40, width: 2.4,
-      dirt: 1.18, paved: 1.38, wagon: 1.14, seasoned: 1, elite: 6, skill: [1,1.08,1.18,1.28],
+      dirt: 1.18, paved: 1.38,
+      /** Route choice only. A road feels slightly cheaper than its actual travel time. */
+      roadPreference: 0.87, wagon: 1.14, seasoned: 1, elite: 6, skill: [1,1.08,1.18,1.28],
       industry: 1.15, specialty: 1.1, campDistance: 86, campRadius: 10, party: 2, wait: 8, rewards: {
         guard: { gold: 30, arms: 3 }, trade: { gold: 45, bread: 20 }, wood: { wood: 55, stone: 18 },
       },
@@ -122,13 +124,14 @@ export const CFG = {
         low: 55, high: 180, target: 110, bread: 15,
         /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
         save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
-      gold: 35, tax: [0, 0.5, 1], rations: [0.6, 1, 1.5], fruitShare: 0.4,
-      base: 55, taxMood: [12, 0, -23], foodMood: [-25, 0, 15], variety: 10, tavern: 15,
+      gold: 35, tax: [0, 0.25, 0.5, 0.75, 1], rations: [0.6, 0.8, 1, 1.25, 1.5], fruitShare: 0.4,
+      base: 55, taxMood: [12, 6, 0, -12, -23], foodMood: [-25, -13, 0, 8, 15], variety: 10, tavern: 15,
       serve: 32, adjust: 1, minArrival: 0.25, maxArrival: 1.5, /** A market trades one lot by itself this often, in seconds. */ pace: 1,
       upgrades: [{ wood: 115, stone: 30, gold: 40 }, { wood: 220, stone: 120, gold: 120 }] as Bag[],
       finalTower: 2,
       requires: { armorer:1, engineer:1, hopyard:1, brewery:1, inn:1, market:1, rider:1, catapult:2, templar:2 } as Partial<Record<Role,number>>,
       /** The highest amount one may tell a market to keep. */ standing: 900,
+      small: { food:10, wood:10, stone:10, flour:5, bread:5, iron:5, arms:1, apples:5, hops:3, ale:3 } as Record<Commodity,number>,
       // Units in one lot, price to buy, proceeds when sold. Buying costs several times what selling brings, so that work beats the market.
       prices: { food:[30,26,7], wood:[40,60,6], stone:[20,36,8], flour:[16,30,8],
         bread:[22,50,13], iron:[10,34,8], arms:[3,52,13], apples:[20,20,5],
@@ -389,3 +392,10 @@ export const CFG = {
   allUnmasked: 960,
   hardEnd: 1080,
 } as const;
+
+/** Round small purchases up to a whole coin so splitting a lot never gives a discount. */
+export function smallPurchase(good: Commodity) {
+  const { prices, small } = CFG.siege.civic;
+  const [lot, price] = prices[good], amount = small[good];
+  return { amount, gold: Math.ceil(price * amount / lot) };
+}

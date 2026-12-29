@@ -103,9 +103,9 @@ import { rank } from '../../shared/frontier.ts';
 export class Game {
   private caravans=new Caravans();
   readonly roads=new Roads(o=>this.send(o));
-  layRoad(){
+  layRoad(paved:boolean){
     if(!this.siege)return;
-    this.defending=false;this.setPlacing(null);this.roads.begin();
+    this.defending=false;this.setPlacing(null);this.roads.begin(paved);
   }
   private damage?: Damage;
   private wear?: Wear;
@@ -907,6 +907,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
     el.addEventListener('pointerdown', (e) => {
       if (this.ended) return;
+      if(this.roads.inspecting)this.roads.stop();
       if(this.roads.active && e.button!==1){
         if(e.button===2)this.roads.stop();
         else {this.roads.down(this.stage.pick(e.clientX,e.clientY));el.setPointerCapture(e.pointerId);}
@@ -982,6 +983,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
           const i = village >= 0 ? village : this.outpostAt(e.clientX,e.clientY);
           if (i>=0) this.hud.villages.open(this,i);
         } }
+      if (this.siege && !hit && !keep && this.tower === null && this.hud.villages.root.hidden && this.snap &&
+          this.roads.inspect(this.stage.pick(e.clientX,e.clientY),this.snap)) {
+        this.selected.clear(); this.sfx.click(); this.refresh(); return;
+      }
       if (this.siege && keep?.id != null && this.tower === keep.id) {
         // A double click on an own building takes another one of its kind in hand.
         const now = performance.now(), again = this.lastPick.id === keep.id && now - this.lastPick.t < 380;
@@ -990,6 +995,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
       if (this.tower !== null) {
         if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
+        if (this.siege && keep?.kind === 'depot' && keep.built === 1) this.hud.showTrade();
         if (this.siege && keep?.kind === 'barracks') { this.hud.showArmy(); if (keep.built >= 1) this.hud.toast(tr('PPM ustawia punkt zbiórki rekrutów. X go usuwa.')); }
         const t = [...this.keeps.values()].find((q) => q.v === keep)?.t, puff = keep && PUFF[keep.kind]; if (keep && keep.built >= 1 && t instanceof Piece) { t.nudge(); if (puff && this.stage.cam.d < 110) this.stage.fx.burst(keep.x, keep.z + 2.5, puff[0], puff[1], 3); } this.selected.clear(); this.sfx.click(); this.refresh(); return; }
       // A double click, or a click with Ctrl, takes everyone of that kind in view.
@@ -1379,7 +1385,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Can anybody of the selection stand on a wall? */
   private climbers() { return this.snap?.units.some(u => this.selected.has(u.id) && u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'rider'); }
-  cancel() { if(this.roads.active){this.roads.stop();return true;} if (this.defending) { this.defending = false; return true; } if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
+  cancel() { if(this.roads.active || this.roads.inspecting){this.roads.stop();return true;} if (this.defending) { this.defending = false; return true; } if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   private speaker(ids: readonly number[]) {
     const r = this.snap && speakerRole(ids, this.snap.units);
     if (r === 'king' && this.queen) return 'queen';
@@ -1523,6 +1529,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         u.role!=='catapult' && u.role!=='ram' && u.role!=='dog').sort((x,y)=>
         Number(x.role==='king')-Number(y.role==='king') || dist(x,chest)-dist(y,chest))[0];
       if(collector) {
+        const rest = ids.filter(id => id !== collector.id);
+        if (rest.length) this.send({t:'move',ids:rest,x:chest.x,z:chest.z});
         this.send({t:'move',ids:[collector.id],x:chest.x,z:chest.z});
         this.stage.fx.pulse(chest.x,chest.z,.4,1.7,.5,'#ffd15c');
         this.sfx.order();
@@ -1530,15 +1538,22 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       }
     }
     // Own walls come first: whoever is selected leaps onto the piece that was pointed at.
-    const up = a?.foe ? null : this.rampart(px, py); if (up && this.climbers()) { this.send({ t: 'man', ids, id: up.id! }); this.stage.fx.pulse(up.x, up.z, 1, 3.4, 0.6, '#8fd0ff'); this.sfx.order(); return; }
+    const up = a?.foe ? null : this.rampart(px, py); if (up && this.climbers()) {
+      const ground = this.troops().filter(u => u.role === 'ram' || u.role === 'catapult' || u.role === 'rider');
+      if (ground.length) this.send({t:'move',ids:ground.map(u=>u.id),x:up.x,z:up.z});
+      this.send({ t: 'man', ids, id: up.id! }); this.stage.fx.pulse(up.x, up.z, 1, 3.4, 0.6, '#8fd0ff'); this.sfx.order(); return; }
     // Locate the king once per click instead of searching the whole army for every id.
     const king = this.snap?.units.find(u => u.role === 'king');
     const men = king && this.selected.has(king.id) ? ids.filter(id => id !== king.id) : ids;
+    const attackers = this.siege || !men.length ? ids : men;
     if (a?.foe) {
-      this.send({ t: 'attack', ids: men.length ? men : ids, target: a.foe.id }); this.stage.fx.pulse(a.x, a.z, 2.4, 1.2, 0.5, '#ff8080'); this.sfx.order(); return;
+      this.send({ t: 'attack', ids: attackers, target: a.foe.id }); this.stage.fx.pulse(a.x, a.z, 2.4, 1.2, 0.5, '#ff8080'); this.sfx.order(); return;
     }
     if (a?.mine?.role === 'king' && men.length) { this.send({ t: 'guard', ids: men }); this.stage.fx.pulse(a.x, a.z, 1, 4, 0.6, '#ffd15c'); this.sfx.order(); return; }
     if (this.siege && a?.mine && this.canEscort(a.mine.id)) {
+      // Only fighters can escort. Other selected units still travel to the rendezvous.
+      const companions = this.troops().filter(u => u.id !== a.mine!.id && !FIGHTERS.includes(u.role));
+      if (companions.length) this.send({t:'move',ids:companions.map(u=>u.id),x:a.x,z:a.z});
       this.send({t:'escort',id:a.mine.id,ids});
       this.stage.fx.pulse(a.x,a.z,1,4,0.6,'#8fd0ff');
       this.hud.toast(tr('Eskorta')+' · '+T.ROLE[a.mine.role]);
@@ -1548,9 +1563,9 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const keep = this.towerAt(px, py);
     if (keep && !this.friend(keep.side)) {
       if (ids.every(id => this.unit(id)?.role === 'catapult' && dist(this.unit(id)!, keep) < S.catapult.min)) { this.hud.toast(tr('Za blisko dla katapulty')); this.sfx.no(); return; }
-      this.send({ t: 'attack', ids: men.length ? men : ids, target: keep.key }); this.stage.fx.pulse(keep.x, keep.z, 4, 2.4, 0.5, '#ff8080'); this.sfx.order(); return; }
+      this.send({ t: 'attack', ids: attackers, target: keep.key }); this.stage.fx.pulse(keep.x, keep.z, 4, 2.4, 0.5, '#ff8080'); this.sfx.order(); return; }
     if (keep && !this.siege && (keep.hp < 1 || keep.built < 1)) { this.send({ t: 'help', ids, id: keep.id! }); this.stage.fx.pulse(keep.x, keep.z, 2, 4, 0.5, '#8ff0a4'); this.sfx.order(); return; }
-    if (!p) return; const ruin = this.standAt(p); if (ruin >= 0) { const q = this.stand[ruin]; this.send({ t: 'attack', ids: men.length ? men : ids, target: `s${ruin}` }); this.stage.fx.pulse(q.x, q.z, 5, 3, 0.5, '#ff8080'); this.sfx.order(); return; }
+    if (!p) return; const ruin = this.standAt(p); if (ruin >= 0) { const q = this.stand[ruin]; this.send({ t: 'attack', ids: attackers, target: `s${ruin}` }); this.stage.fx.pulse(q.x, q.z, 5, 3, 0.5, '#ff8080'); this.sfx.order(); return; }
     const w = this.siege ? -1 : SITES.findIndex((q) => inSite(q, p, 1));
     if (w >= 0) { this.send({ t: 'gather', ids, site: w }); this.stage.fx.pulse(SITES[w].x, SITES[w].z, 2, SITES[w].r + 1, 0.6, '#ffd35c'); }
     else { this.send({ t: 'move', ids, x: p.x, z: p.z }); this.stage.fx.pulse(p.x, p.z, 0.4, 1.7, 0.5, '#fff0c4'); }

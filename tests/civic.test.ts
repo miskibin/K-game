@@ -4,7 +4,7 @@ import { CFG } from '../shared/config.ts';
 import { CASTLES } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
 import { maxHp } from '../shared/sim.ts';
-import type { Build, Order } from '../shared/types.ts';
+import type { Build, Commodity, Order } from '../shared/types.ts';
 import { parse } from '../shared/validate.ts';
 
 function site(s: Siege, role: Build, x: number, z: number) {
@@ -20,8 +20,8 @@ const run = (s: Siege, sec: number) => {
 test('the council accepts only complete rates and priced lots', () => {
   const read = (o: object) => parse(JSON.stringify({ m: 'order', o }));
   for (const key of ['tax', 'ration']) {
-    assert.ok(read({ t: 'policy', key, value: 2 }));
-    for (const value of [-1, 0.5, 3, '1', null]) assert.equal(read({ t: 'policy', key, value }), null);
+    for (const value of [0, 1, 2, 3, 4]) assert.ok(read({ t: 'policy', key, value }));
+    for (const value of [-1, 0.5, 5, '1', null]) assert.equal(read({ t: 'policy', key, value }), null);
   }
   for (const good of Object.keys(CFG.siege.civic.prices)) assert.ok(read({ t: 'trade', good, buy: false }));
   for (const good of ['gold', '__proto__', 'food ']) assert.equal(read({ t: 'trade', good, buy: true }), null);
@@ -75,6 +75,30 @@ test('trading by hand needs no market, only funds, and never has to wait', () =>
   assert.equal(st.wood, wood + 2 * lot); assert.equal(st.gold, 0);
 });
 const read = (o: object) => parse(JSON.stringify({ m: 'order', o }));
+test('small purchases use the quoted amount and cannot overdraw the treasury', () => {
+  const s = new Siege(1), st = s.stock[0], wood = st.wood;
+  const order = { t: 'trade', good: 'wood', buy: true, small: true } as const;
+  assert.deepEqual(read(order), { m: 'order', o: order });
+  for (const small of [0, 1, -1, 'true', null, false]) assert.equal(read({ ...order, small }), null);
+  assert.equal(read({ ...order, buy: false }), null);
+  st.gold = 30;
+  s.order(0, order);
+  assert.equal(st.wood, wood + 10);
+  assert.equal(st.gold, 15);
+  s.order(0, order);
+  s.order(0, order);
+  assert.equal(st.wood, wood + 20);
+  assert.equal(st.gold, 0);
+  for (const good of Object.keys(CFG.siege.civic.prices) as Commodity[]) {
+    const [lot, price] = CFG.siege.civic.prices[good], n = CFG.siege.civic.small[good];
+    assert.ok(n > 0 && n < lot);
+    const before = st[good] ?? 0;
+    st.gold = price;
+    s.order(0, { ...order, good });
+    assert.equal(st[good], before + n);
+    assert.equal(st.gold, price - Math.ceil(n * price / lot));
+  }
+});
 test('a market keeps stocks between the limits of its owner, and only while it stands', () => {
   const s = new Siege(1, ['king']), { prices } = CFG.siege.civic, st = s.stock[0];
   for (const o of [{ good: 'stone', buy: 40, sell: null }, { good: 'arms', buy: 0, sell: 6 }] as const) s.order(0, { t: 'standing', ...o });
@@ -89,12 +113,41 @@ test('a market keeps stocks between the limits of its owner, and only while it s
   for (const bad of [{ buy: 80, sell: 40 }, { buy: -1, sell: null }, { buy: 1.5, sell: null }, { buy: 1e6, sell: null }, { buy: 0 }]) assert.equal(read({ t: 'standing', good: 'wood', ...bad }), null);
   assert.equal(read({ t: 'standing', good: 'gold', buy: 1, sell: null }), null);
 });
+test('old policy levels keep their meaning and new intermediate levels survive reload', () => {
+  const s = new Siege(7), state = structuredClone(s.checkpoint());
+  delete state.policyLevels;
+  Object.assign((state.councils as object[])[0], { tax: 1, ration: 2 });
+  s.restore(state);
+  assert.equal(s.view(0).council!.tax, 2);
+  assert.equal(s.view(0).council!.ration, 4);
+  s.order(0, { t:'policy', key:'tax', value:1 });
+  s.order(0, { t:'policy', key:'ration', value:3 });
+  const copy = new Siege(7);
+  copy.restore(structuredClone(s.checkpoint()));
+  assert.equal(copy.view(0).council!.tax, 1);
+  assert.equal(copy.view(0).council!.ration, 3);
+});
+test('each step raises tax receipts or food consumption and changes mood', () => {
+  for (const key of ['tax', 'ration'] as const) {
+    const samples = ([0,1,2,3,4] as const).map(value => {
+      const s = new Siege(7);
+      s.order(0, { t:'policy', key, value });
+      s.step();
+      return { ...s.stock[0], target:s.view(0).council!.target };
+    });
+    samples.slice(1).forEach((q,i) => {
+      const prev = samples[i];
+      if (key === 'tax') assert.ok(q.gold! > prev.gold! && q.target < prev.target);
+      else assert.ok(q.food < prev.food && q.target > prev.target);
+    });
+  }
+});
 test('meals, taxation and happiness affect actual stocks and arrival times', () => {
   const rich = new Siege(6, ['king']),
     poor = new Siege(6, ['king']);
   rich.order(0, { t: 'policy', key: 'tax', value: 0 });
-  rich.order(0, { t: 'policy', key: 'ration', value: 2 });
-  poor.order(0, { t: 'policy', key: 'tax', value: 2 });
+  rich.order(0, { t: 'policy', key: 'ration', value: 4 });
+  poor.order(0, { t: 'policy', key: 'tax', value: 4 });
   poor.order(0, { t: 'policy', key: 'ration', value: 0 });
   run(rich, 50);
   run(poor, 50);
@@ -143,7 +196,7 @@ test('older saves get a treasury without adding any free buildings or unlocking 
 test('changing tax for the last tick of each second cannot hide the previous levy', () => {
   const s = new Siege(7);
   for (let i = 0; i < 5; i++) {
-    s.order(0, { t: 'policy', key: 'tax', value: 2 });
+    s.order(0, { t: 'policy', key: 'tax', value: 4 });
     for (let n = 1; n < CFG.tick; n++) s.step();
     s.order(0, { t: 'policy', key: 'tax', value: 0 });
     s.step();
