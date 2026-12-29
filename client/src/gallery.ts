@@ -34,6 +34,7 @@ import { Bird } from './world/birds.ts';
 import { setLandscape } from './world/turf.ts';
 import { Ram, lairGeo } from './world/strong.ts';
 import { Piece } from './world/fort.ts';
+import { Damage } from './world/damage.ts';
 import { crowd } from './world/crowd.ts';
 import { brazier } from './world/parts.ts';
 import { litMesh, glowMat, U, Geo, duskify, solidMat, stoneMat, wear } from './world/geo.ts';
@@ -243,6 +244,16 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     return [1.6, 34, 0.33];
   },
   lantern: () => { mesh(lanternModel()); return [.42, 2.8, .25]; },
+  burning: () => {
+    const kind = 'cottage', level = 1;
+    const t = new Piece(0, kind, 0, .08, 0, 0);
+    t.set(level, 1, false, 2);
+    const damage = new Damage();
+    damage.sync([{ t, v: { kind, level, x: 0, z: 0, rot: 0, burning: true } as TowerView, seen: true }]);
+    stand.add(damage.root);
+    live.push({ root: t.root, update: dt => t.update(dt), hide: () => { t.dispose(); damage.dispose(); } });
+    return [6, 28, .32];
+  },
   fire: () => {
     const g = new Geo(), l = new Geo();
     brazier(g, l, 0, .1, 0);

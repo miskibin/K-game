@@ -274,7 +274,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (k.t instanceof Piece) { if (v.pups) k.t.litter?.set(v.pups); k.t.busy = v.built === 1 && (v.crew ? v.crew[0] > 0 && !v.full && !v.lack && !v.paused : true); }
     }
     if (turned) for (const [key, k] of this.keeps) if (!k.seen) { this.wear?.remove(k.t, false); if (isField(k.v.kind)) fieldsChanged = true; this.keeps.delete(key); this.stage.scene.remove(k.t.root); k.t.dispose(); }
-    if (this.damage) this.stage.fx.hearths.unshift(...this.damage.sync(this.keeps.values()));
+    if (this.damage) {
+      const burning = this.damage.sync(this.keeps.values());
+      this.stage.fx.hearths.unshift(...burning);
+      if (this.stage.lamps) this.stage.lamps.burning = burning;
+    }
     this.lostWalls.length = 0;
     const losses = s.events.filter(e => e.e === 'slain');
     for (const [key, k] of this.keeps) {

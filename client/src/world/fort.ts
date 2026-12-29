@@ -106,7 +106,7 @@ export class Piece {
   nudge() { this.pop = Math.max(this.pop, 0.8); }
   private motions: Moving[] = []; private readonly plot: Thing;
   private readonly longWall: boolean;
-  private readonly land: Biome; private readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
+  private readonly land: Biome; readonly kindOf: number; busy = false; get side() { return WILD; } private shown = '';
   constructor(owner: Side, kind: Kind, x: number, y: number, z: number, rot: number, crop?: TowerView['crop']) { this.land = biomeAt({ x, z }); this.plot = { x, z, kind, rot }; this.owner = owner; this.kind = kind; this.kindOf = kind === 'orchard' && crop ? bedModel[crop] : look(kind, x, z, owner); this.root.position.set(x, y - 0.08, z); this.root.rotation.y = rot;
     this.longWall = OPEN && kind === 'wall' && !!diagonal(rot);
     if (OPEN && isWall(kind) && diagonal(rot)) {

@@ -101,10 +101,10 @@ const filters = [
   ['Krainy', 'Lands'],
 ];
 const shots = {
-  citadel: [0, 'Ilustracja promocyjna', 'Cover artwork'],
   'crown-hill': [1, 'Koronne Wzgórze', 'Crown Hill'],
   stag: [3, 'Na skraju sadu', 'At the orchard'],
   hussars: [2, 'Husaria przed bramą', 'Hussars at the gate'],
+  stork: [1, 'Bocian nad osadą', 'Stork above the village'],
   miller: [1, 'W drodze do młyna', 'On the way to the mill'],
   riverside: [1, 'Baszty o zmierzchu', 'The towers at dusk'],
   blossom: [3, 'Wiśniowa Rzeka', 'Cherry River'],
@@ -115,7 +115,6 @@ const shots = {
   stronghold: [1, 'Cytadela', 'The citadel'],
   winter: [3, 'Śnieżne pogranicze', 'Snowbound frontier'],
   night: [1, 'Nocna straż', 'Night watch'],
-  orchard: [1, 'Sad pod murami', 'The orchard by the walls'],
   pond: [1, 'Na rybach', 'Gone fishing'],
   bridge: [3, 'Przeprawa', 'The crossing'],
   harvest: [1, 'Czas żniw', 'Harvest time'],
@@ -124,7 +123,7 @@ const shots = {
   village: [1, 'Wioska przy polach', 'Village by the fields'],
   melee: [2, 'W ogniu walki', 'In the thick of battle'],
 };
-const featured = ['crown-hill', 'stag', 'hussars', 'riverside', 'citadel'];
+const featured = ['crown-hill', 'stag', 'hussars', 'stork', 'riverside'];
 const src = (id) => 'images/' + id + '.webp';
 let lang = 1,
   current = 0,
@@ -137,7 +136,7 @@ try {
 } catch {}
 const tr = (pair) => pair[lang];
 const label = (id) => shots[id][1 + lang];
-const gallery = () => Object.keys(shots).filter((id) => id !== 'citadel' && (!filter || filter === shots[id][0]));
+const gallery = () => Object.keys(shots).filter((id) => !filter || filter === shots[id][0]);
 const dialog = $('dialog');
 function button(container, title, action, selected) {
   const b = document.createElement('button');

@@ -41,6 +41,7 @@ function lanterns() {
 
 /** Static buildings can still sink and disappear. Keep their transforms, not baked world positions. */
 export class NightSources {
+  burning: readonly THREE.Vector3[] = [];
   readonly windows: THREE.Mesh[] = [];
   readonly braziers: THREE.Mesh[] = [];
   private portable?: ReturnType<typeof lanterns>;
@@ -167,6 +168,10 @@ export class NightLights {
     this.count = 0;
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const { flames, torches, lampHeads } = sources.built;
+    for (const p of sources.burning) {
+      const flicker = 1 + .09 * Math.sin(time * 8 + p.x) + .05 * Math.sin(time * 13 + p.z);
+      this.add(p, 1.1, 11, night * flicker, 4.2, .93, .12, .15);
+    }
     for (const p of flames) {
       const flicker = night * (1 + .055 * Math.sin(time*9 + p.x) + .032 * Math.sin(time*14 + p.z));
       if (torches.has(p)) this.add(p, .42, 7.65, flicker * litAt(p.x, p.z), 2.3, .626, .09);
