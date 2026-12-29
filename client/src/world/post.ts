@@ -36,7 +36,7 @@ const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) 
 
 /** `plain` has no contact shadows, `fine` adds soft focus, `ultra` adds real bokeh, shafts of light, reflections and short shadows. */
 export type Tier = 'plain' | 'basic' | 'fine' | 'ultra';
-export interface Air { siege: boolean; photo: boolean; dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
+export interface Air { siege: boolean; high: boolean; photo: boolean; dusk: number; focus: number; haze: THREE.Color; thick: number; gloom: number; time: number }
 
 /**
  * Render, contact shadows, haze that settles in the distance and in hollows, glow, soft focus away from the middle, colour.
@@ -397,16 +397,22 @@ export class Post {
       const lens = o.siege ? Math.max(0, this.soften - 1) : this.soften;
       this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
     }
+    const night = nightfall(o.dusk);
+    // High shares the depth-aware window pass. Drop it when adaptive quality
+    // leaves Fine, and never collect Ultra's portable lanterns on High.
+    const windowsOnly = o.siege && this.tier === 'fine';
+    const evening = o.siege && !top ? THREE.MathUtils.smoothstep(o.dusk, .47, 1) : 0;
+    const localLight = windowsOnly ? .84 * evening : night;
+    sources?.update(localLight, windowsOnly);
     if (this.sun.castShadow && !this.sun.shadow.map) r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.scene); r.render(this.s, c);
     if (top) { this.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.sunBox.value.copy(this.sun.shadow.matrix); this.sunMap.value = this.sun.shadow.map?.depthTexture ?? null; this.hasSun.value = this.sunMap.value ? 1 : 0; }
     if (this.tier !== 'plain') { r.setRenderTarget(this.shade); this.ao.render(r); } r.setRenderTarget(this.mixed); this.mix.render(r);
-    const night = nightfall(o.dusk);
     this.night.value = night;
-    if (top && sources && night > 0) {
+    if (sources && localLight > 0) {
       this.lights ??= new NightLights(DEPTH, { uClip: this.clip, uTan: this.tan, uPx: this.px,
         tDepth: { value: this.scene.depthTexture }, tScene: { value: this.scene.texture } });
-      this.lights.render(r, c, sources, night, o.time);
+      this.lights.render(r, c, sources, localLight, o.time, windowsOnly);
     }
     const [from, to] = this.past; (this.steady.material as THREE.ShaderMaterial).uniforms.tPast.value = from.texture; r.setRenderTarget(to); this.steady.render(r);
     // Both targets are RGBA16F at the same size. Keep history free of bloom without a full-screen shading pass.
@@ -415,8 +421,7 @@ export class Post {
     this.before.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.fresh.value = 0.18;
     this.bloom.strength = landscape.value ? .153 + o.dusk * .063 : .16 + o.dusk * .14;
     this.bloom.radius = landscape.value ? .23 : .48;
-    const evening = o.siege && !top ? THREE.MathUtils.smoothstep(o.dusk, .47, 1) : 0;
-    this.bloom.threshold = landscape.value ? 1.03 : 1.15 - .39 * evening;
+    this.bloom.threshold = landscape.value ? 1.03 : 1.15 - (o.high ? .13 : .39) * evening;
     this.bloom.render(r, this.shade, this.mixed, 0, false);
     if ((top || this.tier === 'fine') && this.blur.value > 0.01) { r.setRenderTarget(this.soft[0]); this.near.render(r); r.setRenderTarget(this.soft[1]); this.bokeh.render(r); }
     r.setRenderTarget(null); this.grade.render(r);

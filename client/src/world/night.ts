@@ -79,9 +79,9 @@ export class NightSources {
       }
     }
   };
-  update(night: number) {
+  update(night: number, windowsOnly = false) {
     this.paneCount = this.lampCount = 0;
-    if (night > 0) crowd.lights(this.collect);
+    if (night > 0) crowd.lights(this.collect, windowsOnly);
     if (this.portable) {
       this.portable.visible = this.lampCount > 0;
       this.portable.count = this.lampCount;
@@ -112,7 +112,7 @@ export class NightLights {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, transparent: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-      uniforms: { ...uniforms, uVis: U.uVis, uFull: U.uFull, uLand: U.uLand },
+      uniforms: { ...uniforms, uWindowsOnly: { value: false }, uVis: U.uVis, uFull: U.uFull, uLand: U.uLand },
       vertexShader: /* glsl */ `
         attribute vec4 aArea; attribute vec4 aPower;
         uniform sampler2D uVis; uniform vec2 uLand; uniform float uFull;
@@ -130,7 +130,7 @@ export class NightLights {
         }`,
       fragmentShader: /* glsl */ `
         ${depth}
-        uniform vec2 uPx; uniform sampler2D tScene;
+        uniform vec2 uPx; uniform sampler2D tScene; uniform bool uWindowsOnly;
         varying vec4 vArea; varying vec4 vPower;
         void main() {
           vec2 uv = gl_FragCoord.xy * uPx;
@@ -145,6 +145,8 @@ export class NightLights {
           // Let light reach the wall and floor without lighting the glass twice.
           float diffuse = 1. - .94 * smoothstep(.18,.86,max(base.r,max(base.g,base.b)));
           float falloff = diffuse * edge*edge / (1. + vPower.w*d2);
+          // Block the upward spill above the lintel so roofs stay in moonlight.
+          if (uWindowsOnly) falloff *= 1. - smoothstep(.44, 1.64, -dot(viewMatrix[1].xyz, toLight));
           gl_FragColor = vec4(paint * vPower.rgb * (.25 + .75*facing) * falloff, 0.);
         }`,
     }));
@@ -160,13 +162,7 @@ export class NightLights {
     this.rgb.setXYZW(this.count++, k * red, k * green, k * blue, decay);
   }
 
-  private window(p: THREE.Vector3, spill: number) {
-    this.add(p, 0, 7.65, spill, .73, .36, .106, .14);
-  }
-
-  render(renderer: THREE.WebGLRenderer, camera: THREE.Camera, sources: NightSources, night: number, time: number) {
-    this.count = 0;
-    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  private addLamps(sources: NightSources, night: number, time: number) {
     const { flames, torches, lampHeads } = sources.built;
     for (const p of sources.burning) {
       const flicker = 1 + .09 * Math.sin(time * 8 + p.x) + .05 * Math.sin(time * 13 + p.z);
@@ -189,14 +185,9 @@ export class NightLights {
       if (h.visible) this.add(p, 0, 7.6, night * litAt(p.x, p.z), 2.5, 1.37, .39);
     }
     for (let i = 0; i < sources.lampCount; i++) this.add(sources.lanterns[i], 0, 7.3, night, 2.45, 1.05, .23);
-    // Individual panes finish turning on at .585. No spill from unlit windows.
-    const spill = night * THREE.MathUtils.smoothstep(U.uDusk.value, .585, .84);
-    if (spill > 0) {
-      for (const m of sources.windows) if (m.visible && m.parent?.visible) {
-        for (const point of m.geometry.userData.windows) this.window(this.point.copy(point).applyMatrix4(m.matrixWorld), spill);
-      }
-      for (let i = 0; i < sources.paneCount; i++) this.window(sources.panes[i], spill);
-    }
+  }
+
+  private addWild(sources: NightSources, night: number, time: number) {
     // Lowest priority at the light budget. The brighter parts of the scene
     // retain their lights when the camera covers the whole valley.
     for (const light of sources.wild) {
@@ -212,7 +203,27 @@ export class NightLights {
         else this.add(p, 0, 4.2, k, .065, .18, .34);
       }
     }
+  }
+
+  private window(p: THREE.Vector3, spill: number) {
+    this.add(p, 0, 7.65, spill, .73, .36, .106, .14);
+  }
+
+  render(renderer: THREE.WebGLRenderer, camera: THREE.Camera, sources: NightSources, night: number, time: number, windowsOnly = false) {
+    this.count = 0;
+    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!windowsOnly) this.addLamps(sources, night, time);
+    // Individual panes finish turning on at .585. No spill from unlit windows.
+    const spill = night * THREE.MathUtils.smoothstep(U.uDusk.value, .585, .84);
+    if (spill > 0) {
+      for (const m of sources.windows) if (m.visible && m.parent?.visible) {
+        for (const point of m.geometry.userData.windows) this.window(this.point.copy(point).applyMatrix4(m.matrixWorld), spill);
+      }
+      for (let i = 0; i < sources.paneCount; i++) this.window(sources.panes[i], spill);
+    }
+    if (!windowsOnly) this.addWild(sources, night, time);
     if (!this.count) return;
+    this.mesh.material.uniforms.uWindowsOnly.value = windowsOnly;
     this.mesh.geometry.instanceCount = this.count;
     this.area.needsUpdate = this.rgb.needsUpdate = true;
     const clear = renderer.autoClear;

@@ -227,6 +227,7 @@ export class Stage {
   setQuality(q: Quality) {
     this.pace = new QualityPace();
     this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0;
+    U.uPaneGain.value = q === 'high' ? .56 : 1;
     this.sun.castShadow = size > 0; if (size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.fx?.mists.forEach((m) => { m.visible = q !== 'low'; }); this.resize();
   }
@@ -399,6 +400,8 @@ export class Stage {
     if (due) { this.nth = 0; this.litFrom.copy(at); } return due;
   }
   render(fast = false) { this.camera.updateMatrixWorld(); crowd.draw(this.camera, this.cam.d, this.renderer.domElement.height / (2 * this.cam.d * Math.tan((this.camera.fov * Math.PI) / 360))); this.woods.thin(this.camera.position); this.renderer.shadowMap.needsUpdate = this.shadows(fast);
-    this.lamps?.update(nightfall(this.day));
-    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.post.render({ siege: OPEN, photo: !!this.photo, dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
+    if (this.quality === 'low') {
+      this.lamps?.update(0);
+      this.renderer.render(this.scene, this.camera);
+    } else this.post.render({ siege: OPEN, high: this.quality === 'high', photo: !!this.photo, dusk: this.day, focus: this.cam.d, haze: this.haze, thick: this.thick * this.tune.haze, gloom: U.uGloom.value, time: U.uTime.value }, this.lamps); }
 }
