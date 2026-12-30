@@ -59,7 +59,8 @@ export class Room {
   /** Everybody sits down as the skirmish says, and only the player is awaited. */
   march(trek: Trek) {
     const stage = TRAIL[trek.stage]; this.trek = trek; this.game = 'siege'; this.land = stage.map;
-    for (let i = 1; i < 4; i++) { const foe = stage.foes[i - 1]; if (foe) { this.sit(i, foe.skill[trek.grade]); Object.assign(this.seats[i], { lord: foe.lord, team: 1 }); } else this.seats[i] = this.empty(i, 'closed'); }
+    const others = [...(stage.allies ?? []).map((f) => ({ ...f, team: 0 })), ...stage.foes.map((f) => ({ ...f, team: 1 }))];
+    for (let i = 1; i < 4; i++) { const q = others[i - 1]; if (q) { this.sit(i, q.skill[trek.grade]); Object.assign(this.seats[i], { lord: q.lord, team: q.team }); } else this.seats[i] = this.empty(i, 'closed'); }
   }
   /** The first person at the table. */
   private get host() { return this.seats.findIndex((s) => s.kind === 'human'); }
@@ -197,7 +198,9 @@ export class Room {
       const seat = this.host, plan: Plan = { seed, map: this.chosen(levels.length), levels, teams, bots: this.botList(order), people: order.flatMap((i, side) => (isBot(this.seats[i]) ? [] : [side as Side])), mine: this.sideOf[seat] as Side };
       this.far = new Far(plan, seat, crypto.randomUUID(), this.now());
     } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
-    if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((_, s) => Object.assign(this.sim!.stock[s], (s ? theirs : mine)?.[g])); }
+    if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((t, s) => Object.assign(this.sim!.stock[s], s === this.sideOf[0] ? mine?.[g] : t === teams[this.sideOf[0]] ? undefined : theirs?.[g]));
+      if (this.sim instanceof Siege) this.sim.armistice = TRAIL[this.trek.stage].armistice?.[g] ?? 0;
+      if (TRAIL[this.trek.stage].split && this.sim instanceof Siege) this.sim.banned = teams.map((t, s) => (s === this.sideOf[0] ? ['quarry'] : t === teams[this.sideOf[0]] ? ['shaft'] : [])); }
     this.waitingForStores = this.kind === 'solo' && this.game === 'siege';
     this.botSeed = seed;
     if (this.sim) this.makeBots(order, teams); else this.bots = [];
@@ -216,7 +219,8 @@ export class Room {
       return this.botSeed / 4294967296;
     } : Math.random;
     this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random, this.botSeed);
-    if (this.trek) for (const { mind } of this.bots) if (mind instanceof Warlord) mind.calm = TRAIL[this.trek.stage].calm[this.trek.grade];
+    if (this.trek) { const q = TRAIL[this.trek.stage], mine = this.sideOf[0] as Side; for (const { mind, side } of this.bots) if (mind instanceof Warlord) { mind.calm = q.calm[this.trek.grade];
+      if (q.split && teams[side] === teams[mine]) mind.swap = { to: mine, give: 'stone', want: 'iron' }; } }
   }
 
   /** Only local matches can be persisted. Never send this unfiltered state over the wire. */

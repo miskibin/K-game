@@ -336,8 +336,16 @@ export class Warlord {
     }
   }
 
+  private barter(s: Snapshot): Order[] {
+    const q = this.swap, c = CFG.bots.swap, value = CFG.bots.relations.value;
+    if (!q || s.time < this.swapAt || s.out[q.to] || s.offers?.some(o => o.from === this.side && o.to === q.to)) return [];
+    if ((s.stock[q.give] ?? 0) < c.lot + c.keep || (s.stock[q.want] ?? 0) >= c.enough) return [];
+    this.swapAt = s.time + c.every;
+    return [{ t: 'offer', to: q.to, give: { [q.give]: c.lot }, want: { [q.want]: Math.ceil(c.lot * value[q.give] / value[q.want]) } }];
+  }
   private parley(s: Snapshot): Order[] {
-    const out: Order[] = [], st = s.stock as Record<Goods, number>, sum = (b: Bag) => (Object.keys(b) as Goods[]).reduce((n, k) => n + b[k]! * this.worth(k, st[k] ?? 0), 0);
+    const barter = this.barter(s);
+    const out: Order[] = [...barter], st = s.stock as Record<Goods, number>, sum = (b: Bag) => (Object.keys(b) as Goods[]).reduce((n, k) => n + b[k]! * this.worth(k, st[k] ?? 0), 0);
     this.remember(s);
     // Expired or replaced offers need no history. A repeated request cannot reroll a refusal.
     const pending = new Set((s.offers ?? []).map(o => o.id));
@@ -392,6 +400,8 @@ export class Warlord {
   private raid: { ids:number[]; foe:Side; point:P; until:number } | null = null;
   private scoutAt = 0;
   private raidAt = 0;
+  /** An ally who has `give` and lacks `want` keeps asking `to` for a fair exchange. */
+  swap: { to: Side; give: Goods; want: Goods } | null = null; private swapAt = 60;
   /** Seconds for which this lord leaves everybody in peace. Skirmishes of the trail begin with some. */
   calm = 0;
   /** The bell of the ship gave a rival king away. A small troop looks for him there. */
@@ -1218,9 +1228,11 @@ export class Warlord {
           !s.foes.some(u => u.role !== 'peasant' && u.role !== 'troll' && u.role !== 'wolf' && u.role !== 'dog' && dist(u,v)<CFG.siege.foeGap))
           .sort((a,b) => dist(a,this.mine ?? yard)-dist(b,this.mine ?? yard))[0];
         if (!q) continue;
+        if (s.banned?.includes('shaft')) continue;
         const have = own.filter((t) => t.kind === 'shaft').length; if (p.rich && have && !own.some((t) => t.kind === 'smithy')) continue; need = priceOf('shaft', have).wood!; order = { t: 'build', ids: [], x: q.x, z: q.z, what: 'shaft' };
       }
       else if (p.kind === 'rock') {
+        if (s.banned?.includes('quarry')) continue;
         // Every step of the plan asks for one more quarry, so those that stand already count first.
         const yard = CASTLES[this.side], have = own.filter((t) => t.kind === 'quarry').length; if (have > this.plan.slice(0, i).filter((v) => v.kind === 'rock').length) continue;
         const q = ROCKS.filter((v) => !s.towers.some((t) => t.kind === 'quarry' && dist(t, v) < 3)).sort((a, b) => dist(a, yard) - dist(b, yard))[0]; if (!q || dist(q, yard) > 150) continue;

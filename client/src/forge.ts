@@ -169,7 +169,7 @@ export class Forge {
       const only = S.max[k] === 1 && n > 0;
       c.b.classList.toggle('owned', only);
       if (only && k !== 'barracks') { set(c, null); c.b.classList.remove('on', 'locked'); continue; }
-      set(c, locked(k) ?? (n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : k === 'cottage' && g.crowded() ? T.DENIED.full : g.planning ? null : lack(p))); c.b.classList.toggle('on', g.placing === k); c.b.classList.toggle('locked', !!locked(k));
+      set(c, (s.banned?.includes(k as Build) ? T.DENIED.ally : null) ?? locked(k) ?? (n >= S.max[k] ? (k === 'barracks' ? tr('Możesz mieć tylko jedne koszary.') : T.DENIED.many) : k === 'cottage' && g.crowded() ? T.DENIED.full : g.planning ? null : lack(p))); c.b.classList.toggle('on', g.placing === k); c.b.classList.toggle('locked', !!locked(k) || !!s.banned?.includes(k as Build));
     }
     if(g.siege)for(const [kit,label] of this.supply){
       const text=(s.stock[kit]??0)+' / '+roomFor(kit, own.some((t) => t.kind === 'armory' && t.built === 1));

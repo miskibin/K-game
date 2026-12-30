@@ -195,7 +195,7 @@ export type GameEvent =
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' };
+  | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' | 'ally' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { wagon?: true; id: number; mode: Mode; hp: number; load: Goods | null }
@@ -206,6 +206,10 @@ export interface SitePlan extends P {
 }
 export interface Spoils extends P { kind: Goods; amount: number; left: number }
 export interface Snapshot {
+  /** Seconds left in which no kingdom may harm another. */
+  armistice?: number;
+  /** What this side may never build in this match. */
+  banned?: Build[];
   spoils?: Spoils[];
   buckets?: (P & { id: number; full: boolean })[];
   sites?: SitePlan[];

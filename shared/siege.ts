@@ -755,6 +755,7 @@ export class Siege extends Sim {
       return;
     }
     if (o.t === 'rebuild') return this.rebuild(side,o.id);
+    if (o.t === 'build' && this.banned[side]?.includes(o.what)) return this.emit(side, { e: 'denied', why: 'ally' });
     if ((o.t === 'wall' || o.t === 'build') && o.plan) return this.reserve(side,o);
     if (o.t === 'develop') return this.develop(side, o.hamlet, o.work);
     if (o.t === 'fort') return this.strengthen(side);
@@ -802,7 +803,7 @@ export class Siege extends Sim {
     if (o.t === 'attack') {
       // Validate before cancelling a route or sending anyone down from a wall.
       const t = this.aimed(side, o.target);
-      if (!t?.alive || this.friend(side,t.side) || !this.visibleTo(side,t)) return;
+      if (!t?.alive || this.spared(side,t.side) || !this.visibleTo(side,t)) return;
       const building = BUILT.has(t.role);
       let i = 0; const follow: number[] = [];
       for (const u of this.mine(side, o.ids)) {
@@ -912,7 +913,7 @@ export class Siege extends Sim {
     // are last; walk() already breaks through walls that block the approach.
     let best: Unit | null = null, rank = Infinity, distance = Infinity;
     for (const t of this.units) {
-      if (!t.alive || t.side === WILD || !BUILT.has(t.role) || t.role === 'trap' || this.friend(u.side, t.side)) continue;
+      if (!t.alive || t.side === WILD || !BUILT.has(t.role) || t.role === 'trap' || this.spared(u.side, t.side)) continue;
       const priority = t.role === 'tower' ? 0 : isWall(t.role) ? 2 : 1;
       if (priority > rank) continue;
       const d = dist(u, t);
@@ -967,7 +968,7 @@ export class Siege extends Sim {
       if (best) this.engage(u, best, !raids);
     }
   }
-  private prey(side: Side) { return this.units.filter((f) => f.alive && !this.friend(f.side, side) && !QUIET.has(f.role)); }
+  private prey(side: Side) { return this.units.filter((f) => f.alive && !this.spared(f.side, side) && !QUIET.has(f.role)); }
   private engage(u: Unit, t: Unit, post = true) { u.target = t; u.auto = true; if (post) u.post = this.mood(u) === 'hold' ? this.anchor(u) : { x: u.x, z: u.z }; u.repath = 0; this.join(u, t); }
   private anchor(u: Unit): P { let p = this.anchors.get(u); if (!p) this.anchors.set(u, (p = { x: u.x, z: u.z })); return { ...p }; }
   /** Whom somebody goes at unasked: the closest rival who still has room around him. `range` overrides how far he looks; workers are no reason to go farther or to leave the way back. */
@@ -1002,7 +1003,7 @@ export class Siege extends Sim {
   private nextRuin(u: Unit) {
     let best: Unit | null = null, bd = Infinity;
     for (const t of this.units) {
-      if (!t.alive || !BUILT.has(t.role) || t.role === 'trap' || t.side === WILD || this.friend(t.side, u.side)) continue; const d = dist(u, t), cost = d - (t.role === 'tower' ? 100 : 0);
+      if (!t.alive || !BUILT.has(t.role) || t.role === 'trap' || t.side === WILD || this.spared(t.side, u.side)) continue; const d = dist(u, t), cost = d - (t.role === 'tower' ? 100 : 0);
       if (cost < bd && d >= S.catapult.min && d <= this.reach(u, t) + this.bulk(t) && this.visibleTo(u.side, t)) { bd = cost; best = t; }
     }
     return best;
@@ -1343,7 +1344,7 @@ export class Siege extends Sim {
         const row = ranks.get(i);
         if (!row) continue;
         for (const f of row) {
-          if (Math.abs(u.z - f.z) > range || this.friend(u.side, f.side)) continue;
+          if (Math.abs(u.z - f.z) > range || this.spared(u.side, f.side)) continue;
           // Meet a soldier ahead or abreast. Do not fight backwards while fleeing.
           if ((f.x - u.x) * dx + (f.z - u.z) * dz < 0) continue;
           const d = dist(u, f);
@@ -1367,7 +1368,7 @@ export class Siege extends Sim {
     let best: Unit | null = null, nearest = Infinity;
     const moving = this.crossings ??= this.units.filter(f => f.mode === 'walk' && !BUILT.has(f.role) && !QUIET.has(f.role));
     for (const f of moving) {
-      if (!f.alive || Math.abs(f.x - u.x) > max || Math.abs(f.z - u.z) > max || this.friend(u.side, f.side)) continue;
+      if (!f.alive || Math.abs(f.x - u.x) > max || Math.abs(f.z - u.z) > max || this.spared(u.side, f.side)) continue;
       const d = dist(u, f);
       if (d >= nearest || d > max || d > this.reach(u, f) || !this.visibleTo(u.side, f)) continue;
       best = f; nearest = d;
@@ -2182,6 +2183,13 @@ export class Siege extends Sim {
     const alone = (s: Side) => !this.sides.some((q) => q !== s && !this.out[q] && this.friend(q, s)), [one, all] = alone(a) ? [a, b] : [b, a], old = this.teams[one], next = this.teams[all];
     this.teams = this.teams.map((t) => (t === old ? next : t)); this.realign(); this.refence(); this.offers = this.offers.filter((q) => q.kind !== 'pact' || this.mayAlly(q.from, q.to)); this.pruneTerms(); this.emit('both', { e: 'pact', a, b });
   }
+  /** Seconds of the match during which no kingdom may harm another. Some skirmishes of the trail begin with such a time. */
+  armistice = 0;
+  /** What a side may never build in this match. A skirmish of the trail may keep stone from one ally and iron from the other. */
+  banned: Build[][] = [];
+  /** May these two sides not touch each other now? Beasts know no armistice. */
+  protected override spared(a: Side, b: Side) { return this.friend(a, b) || (this.time < this.armistice && a !== WILD && b !== WILD); }
+  protected override harmless(h: Hit) { const by = h.by?.side ?? h.side; return this.time < this.armistice && by !== undefined && by !== h.to.side && this.spared(by, h.to.side); }
   /** Only friends are left, but not all of them sat down as one team: such a peace ends one day. */
   truce() { const live = this.sides.filter((s) => !this.out[s]); return live.every((s) => this.friend(s, live[0])) && live.some((s) => this.sworn[s] !== this.sworn[live[0]]); }
   override defeat(lost: Side[], reason: 'king' | 'zone' | 'left' | 'surrender') { const before = this.truce(); super.defeat(lost, reason); this.pruneTerms(); if (!this.over && !before && this.truce()) this.emit('both', { e: 'truce' }); }
@@ -2304,6 +2312,8 @@ export class Siege extends Sim {
   /** Shows the owner how many work in each place. */
   override view(side: Side): Snapshot {
     const works = this.works(side), v = this.snapshot(side, works), rally = this.rallies.get(side);
+    if (this.banned[side]?.length) v.banned = this.banned[side];
+    if (this.time < this.armistice) v.armistice = Math.ceil(this.armistice - this.time);
     if (this.loot.length) {
       const visible = this.loot.filter(p => this.sees(side,p));
       if (visible.length) v.spoils = visible.map(({x,z,kind,amount,end}) =>
