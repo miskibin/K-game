@@ -330,6 +330,8 @@ export const CFG = {
     // Review one workshop at a time. Leave a buffer between standing down and reopening.
     workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
     prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
+    /** An ally with something to spare asks for what he lacks: every `every` seconds, `lot` at a time, keeping `keep` for himself, until he has `enough`. */
+    swap: { every: 90, lot: 40, keep: 20, enough: 120 },
     relations: {
       goodwill: 180, grudge: 240, pause: 75, gift: 35, trade: 30,
       // Price in units of wheat. Honoured trades help, but never buy goods below cost.

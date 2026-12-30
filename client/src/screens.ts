@@ -9,7 +9,7 @@ import { APP, site } from './home.ts';
 import { LANG, tr, type Lang } from './lang.ts';
 import { ledger } from './ledger.ts';
 import { ICON } from './icons.ts';
-import { face, journey, reached } from './journey.ts';
+import { face, journey, placeOf, reached } from './journey.ts';
 import { TRAIL, type Grade, type Trek } from '../../shared/trail.ts';
 import { drawValley } from './minimap.ts';
 import { EXTRAS, HAIRS, SKINS, TRIMS } from './skins.ts';
@@ -107,7 +107,7 @@ export class Screens {
     const save = this.latest, n = reached(this.p.grade), done = n >= TRAIL.length, trek = save?.data.trek, main = SOLO || !invite;
     this.show('menu', 'left', el('div', { class: 'hero' }, el('h1', {}, 'One Crown Left'), el('p', { class: 'lead' }, tr('Zbuduj twierdzę, wykarm ludzi i strąć sąsiadów z ich zamków.')), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null,
       main ? null : el('div', { class: 'guest' }, this.nameField(), btn(tr('Dołącz do gry'), () => this.a.join(invite!), 'main')),
-      el('nav', {}, big(tr('Szlak potyczek'), done ? tr('Rozdział I ukończony') : tr('Rozdział I, potyczka {i} z {n}', { i: n + 1, n: TRAIL.length }), () => this.trail(again), main ? 'main' : ''),
+      el('nav', {}, big(tr('Szlak potyczek'), done ? tr('Szlak ukończony') : tr('Rozdział {c}, potyczka {i} z {n}', { c: ['I', 'II'][placeOf(n).chapter], i: placeOf(n).at + 1, n: placeOf(n).of }), () => this.trail(again), main ? 'main' : ''),
         save ? big(tr('Kontynuuj'), `${trek ? T.TRAIL_TEXT[TRAIL[trek.stage].id as keyof typeof T.TRAIL_TEXT][0] : T.LANDS[save.data.sim.map as MapId]?.[0] ?? ''} · ${T.time(save.data.sim.time)}`, () => this.a.load(save)) : null,
         big(tr('Szybka potyczka'), tr('Ty, boty i mapa do wyboru'), () => this.a.solo('solo')), SOLO || invite ? null : big(tr('Zagraj ze znajomymi'), tr('Od dwóch do czterech osób, z botami albo bez'), () => this.friends(again)),
         big(tr('Otwórz mapę demo'), tr('Koronne Wzgórze · swobodne zwiedzanie'), () => location.assign('?demo'))),

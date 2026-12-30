@@ -169,6 +169,8 @@ export class Sim {
   }
   /** Do these two stand together? Beasts are friends of nobody but beasts. */
   friend(a: Side, b: Side) { return a === b || this.teams[a] === this.teams[b]; }
+  /** May these two not touch each other now? Friends never may. */
+  protected spared(a: Side, b: Side) { return this.friend(a, b); }
   protected foesOf(side: Side) { return this.sides.filter((s) => !this.friend(s, side)); }
 
   protected mine(side: Side, ids: unknown): Unit[] {
@@ -793,13 +795,15 @@ export class Sim {
   protected worthy(_by:Unit,_victim:Unit) { return true; }
   protected wagon(_u: Unit) { return false; }
   protected prepareHit(_h: Hit) {}
+  /** A blow that may not land at all, see the armistice of the stronghold. */
+  protected harmless(_h: Hit) { return false; }
   protected dropLoad(t: Unit, by: Unit | null) {
     if (by && t.load && by.alive && by.side !== WILD) this.pay(by.side, t.load, t.amount, by, true);
   }
   protected resolve() {
     const dead = new Map<Unit, Hit>();
     for (const h of this.hits) {
-      const t = h.to; if (!t.alive) continue;
+      const t = h.to; if (!t.alive || this.harmless(h)) continue;
       this.prepareHit(h);
       const n = h.dmg * this.scale(h) * (this.shielded(t) ? CFG.shield : 1) * (h.by && isPerson(h.by.role) ? CFG.handicap[this.levels[h.by.side]].deal : 1) * (isPerson(t.role) ? CFG.handicap[this.levels[t.side]].take : 1); t.hurt = this.time;
       // hurt also tracks the attacker for visibility. Only the recipient loses pace.
@@ -872,7 +876,7 @@ export class Sim {
     HAMLETS.forEach((h, i) => {
       const at = this.sides.filter((s) => folk[s].some((u) => Math.abs(u.x - h.x) < CFG.captureRadius && dist(u, h) < CFG.captureRadius)), o = this.owners[i]; let c = this.captures[i];
       if (at.some((s) => !this.friend(s, at[0]))) { if (c) c.paused = true; return; }
-      if (!at.length || (o !== null && this.friend(o, at[0]))) { this.captures[i] = null; return; }
+      if (!at.length || (o !== null && this.spared(o, at[0]))) { this.captures[i] = null; return; }
       const s = c && at.includes(c.side) && this.canClaim(c.side,i) ? c.side : at.find(q => this.canClaim(q,i));
       if (s === undefined) { if (c) c.paused = true; return; }
       if (!c || c.side !== s) { c = this.captures[i] = { side: s, k: 0, paused: false }; if (this.owners[i] !== null) this.emit(this.owners[i]!, { e: 'raid', hamlet: i }); }
