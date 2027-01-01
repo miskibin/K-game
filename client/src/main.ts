@@ -19,6 +19,7 @@ import { SKINS, dress as tailor, type Skin } from './skins.ts';
 import { LEVEL, LORDS, STEPS, beaten, crown, fell } from './text.ts';
 import { CORNER, wear } from './world/geo.ts';
 import { drawIcons } from './world/portraits.ts';
+import { QualityPace } from './world/quality.ts';
 import { Stage } from './world/stage.ts';
 import { WebGLRenderer } from 'three';
 
@@ -44,13 +45,14 @@ const photo = new Photo(ui, { stage: () => stage, link: () => link, ready: () =>
 const invite = () => { const c = new URLSearchParams(location.search).get('r'); return c && /^[a-z0-9]{4,16}$/.test(c) ? c : null; };
 const setUrl = (c: string | null) => { try { history.replaceState(null, '', c ? `?r=${c}` : location.pathname); } catch { /* embedded page */ } };
 
+const qualityPace = new QualityPace();
 function apply(p: Prefs) {
   savePrefs(p);
   const gain = p.mute ? 0 : 1;
   const world = gain * p.world * 1.15;
   sound.setVolume(gain * p.music, world);
   sfx.volume(gain * p.sfx, world, gain * p.voices * 0.9);
-  if (p.quality !== quality) { quality = p.quality; stage?.setQuality(quality); } if (game) game.edgePan = p.edge;
+  if (p.quality !== quality) { quality = p.quality; qualityPace.reset(); stage?.setQuality(quality); } if (game) game.edgePan = p.edge;
 }
 let quality: Prefs['quality'] = 'medium';
 const play = (what: 'menu' | 'match') => { if (music === what) return; music = what; if (what === 'menu') sound.menu(); else sound.match(!!game?.siege, LANDS.some(land => land.b === 'autumn')); };
@@ -118,7 +120,8 @@ function raise() {
     const playing = !!game.siege && !!game.snap && room?.phase === 'play' && !screens.open && !veil.classList.contains('on');
     s.update(dt, playing);
     game.separate(dt);
-    if (playing && link?.solo && !offeredHigh && s.suggestHigh && !document.querySelector(':active')) menu();
+    qualityPace.sample(dt, s.clock, playing && !document.hidden && !photo.on && !s.frozen);
+    if (playing && link?.solo && qualityPace.suggestion(quality) && !document.querySelector(':active')) menu();
     hud.labels(game); hud.places(game); s.render(speed === 2 && playing && !photo.on);
     if (now - heard > 400) { heard = now; sound.ambience(soundscape(s.cam, s.cam.d, s.tune.weather ?? s.weather, s.time, game.dawn ?? 0)); }
   });
@@ -133,9 +136,8 @@ function connect(code: string | null) {
     if (s === 'failed') home(tr('Nie udało się połączyć z serwerem gry. Gra z botami działa bez niego.'));
   });
 }
-function leave() { photo.close(); note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; backdrop(true); veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
+function leave() { qualityPace.reset(); photo.close(); note = ''; restoring = null; held = null; link?.close(); link = null; room = null; step = -1; backdrop(true); veil.classList.remove('on'); game?.dispose(); game = null; hud.bind(null); hud.show(false); }
 function home(note = '') { leave(); setUrl(null); play('menu'); screens.menu(null, note); }
-let offeredHigh = false;
 function menu() {
   if (!game || !link || room?.phase !== 'play') return;
   if (screens.open) return resume();
@@ -147,9 +149,10 @@ function menu() {
     if (game.rival) game.rival.paused = true;
   }
   // Never interrupt a live online match. Offer the change when the player opens the menu.
-  if (!offeredHigh && stage!.suggestHigh && game.siege && !veil.classList.contains('on')) {
-    offeredHigh = true;
-    screens.suggestHigh(link.solo ? resume : () => { screens.close(); menu(); });
+  const next = qualityPace.suggestion(quality);
+  if (next && game.siege && !veil.classList.contains('on')) {
+    qualityPace.markOffered(quality);
+    screens.suggestQuality(next, link.solo ? resume : () => { screens.close(); menu(); });
     return;
   }
   screens.pause(link.solo, !!game.snap?.out[game.me], kind === 'solo', link.hosting);

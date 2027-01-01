@@ -398,8 +398,7 @@ export class Post {
       this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
     }
     const night = nightfall(o.dusk);
-    // High shares the depth-aware window pass. Drop it when adaptive quality
-    // leaves Fine, and never collect Ultra's portable lanterns on High.
+    // High shares the depth-aware window pass without Ultra's portable lanterns.
     const windowsOnly = o.siege && this.tier === 'fine';
     const evening = o.siege && !top ? THREE.MathUtils.smoothstep(o.dusk, .47, 1) : 0;
     const localLight = windowsOnly ? .84 * evening : night;
