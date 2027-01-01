@@ -117,3 +117,16 @@ test('hard rulers finish a gated perimeter and strengthen it using their own qua
     assert.deepEqual(findPath(outside, yard, sim['fence'], 16 << side).at(-1), yard, label);
   }
 });
+
+test('older hard saves retain the rotated layout but gain its missing walls', () => {
+  for (const style of [0,1,2,3] as const) {
+    const bot = new Warlord(0, 'hard', () => .5, [0,1,2,3], 'baron', 'crown');
+    const saved = bot.checkpoint();
+    delete saved.kingdoms;
+    saved.plan = buildingPlan(style, 'baron', 4);
+    saved.tries = new Map([[12,4]]);
+    bot.restore(saved);
+    assert.deepEqual(bot.checkpoint().plan, buildingPlan(style, 'baron', 4, 'hard'));
+    assert.deepEqual(bot.checkpoint().tries, new Map());
+  }
+});

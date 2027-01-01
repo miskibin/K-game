@@ -141,9 +141,11 @@ export class Warlord {
   private toll: { at: number; n: number }[] = [];
   private side: Side; private level: Skill; private wits = new Tactics(); private other: { hamlet: number; until: number } | null = null; private rnd: () => number; private lord: Lord; /** The largest troop seen under the own walls lately. */ private siege = { most: 0, till: 0 };
   constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron', map?: MapId, seed = 0) { this.map = map ?? choice(teams.length)[0]; this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord;
+    this.kingdoms = teams.length;
     this.plan = buildingPlan(castleStyle(side,teams.length,seed), lord, teams.length, level, this.map);
   }
   private map: MapId;
+  private kingdoms: number;
   private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = this.map === 'eagles' ? a : c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   /** Everybody was in one team from the start: a match to build in peace, so nobody ends the pact. */
@@ -157,6 +159,17 @@ export class Warlord {
     const { wits, ...rest } = state;
     Object.assign(this, rest);
     Object.assign(this.wits, wits);
+    // Older saves stored the rotated plan, but not the original rotation seed.
+    // Replace only an exact legacy plan and discard retries indexed by its steps.
+    if (this.level === 'hard' && !('kingdoms' in state)) {
+      const saved = JSON.stringify(this.plan);
+      const styles = this.kingdoms === 4 ? [0, 1, 2, 3] as const : [this.side];
+      const style = styles.find(i => JSON.stringify(buildingPlan(i, this.lord, this.kingdoms)) === saved);
+      if (style !== undefined) {
+        this.plan = buildingPlan(style, this.lord, this.kingdoms, this.level, this.map);
+        this.tries.clear();
+      }
+    }
   }
 
   due(time: number) { return time >= this.next; }
