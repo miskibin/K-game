@@ -22,7 +22,7 @@ import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
 import { MAP, WONDERS, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
 import { shortfall, type Bag } from '../../shared/types.ts';
-import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Role, Side, Snapshot, Stance, Storehouse, Summary, TowerView, Weather } from '../../shared/types.ts';
+import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Road, Role, Side, Snapshot, Stance, Storehouse, Summary, TowerView, Weather } from '../../shared/types.ts';
 import type { Music } from './music.ts';
 import type { Sfx, Surface } from './sfx.ts';
 import * as T from './text.ts';
@@ -99,15 +99,43 @@ export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, d
 
 const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
 /** One match on the client: draws snapshots and turns clicks into orders. */
-import { Roads } from './roads.ts';
+import { Roads, currentRoad, roadAt, roadKey } from './roads.ts';
 import { Caravans, Wagon } from './world/frontier.ts';
 import { rank } from '../../shared/frontier.ts';
 export class Game {
   private caravans=new Caravans();
   readonly roads=new Roads(o=>this.send(o));
-  layRoad(paved:boolean){
-    if(!this.siege)return;
-    this.defending=false;this.setPlacing(null);this.roads.begin(paved);
+  road: Road | null = null;
+  confirmRoadRemoval = false;
+  layRoad(paved: boolean, copy = false) {
+    if (!this.siege) return;
+    this.defending = false; this.road = null; this.tower = this.siteId = null;
+    this.selected.clear(); this.hud.villages.close(); this.setPlacing(null);
+    if (copy) this.sfx.click();
+    this.roads.begin(paved, copy);
+  }
+  private pickedTwice(id: number | string) {
+    const t = performance.now(), again = this.lastPick.id === id && t - this.lastPick.t < 380;
+    this.lastPick = { id, t };
+    return again;
+  }
+  private pickRoad(road: Road) {
+    if (this.pickedTwice(roadKey(road))) return this.layRoad(road.paved, true);
+    this.selected.clear(); this.tower = this.siteId = null;
+    this.road = road; this.confirmRoadRemoval = false;
+    this.sfx.click(); this.refresh();
+  }
+  changeRoad(t: 'pave' | 'unroad') {
+    const r = this.road;
+    if (!r || !this.snap?.roads) return;
+    const index = this.snap.roads.indexOf(r);
+    if (index < 0) return;
+    if (t === 'unroad' && !this.confirmRoadRemoval) {
+      this.confirmRoadRemoval = true; this.refresh(); return;
+    }
+    this.road = null;
+    this.send({ t, index, x:r.x, z:r.z, bx:r.bx, bz:r.bz });
+    this.refresh();
   }
   private damage?: Damage;
   private wear?: Wear;
@@ -119,7 +147,7 @@ export class Game {
   private orders?: OrderMarks;
   onHoverPrint: ((king: boolean) => void) | null = null;
   /** Placing a tower: follows the cursor until a click. */
-  placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick = { id: 0, t: 0 };
+  placing: Place | null = null; private anchor: P | null = null; private line: THREE.Mesh[] = []; private lineCost: { at: P; n: number; ok: boolean } | null = null; tower: number | null = null; private keeps = new Map<string, { t: Tower | Piece; v: TowerView; seen: boolean }>(); private ruins: (Tower | Piece)[] = []; private ghost: Tower | null = null; private reach: THREE.Mesh; /** How far the own kingdom goes, shown while building. */ private border: THREE.Mesh; private groups = new Map<number, number[]>(); private lastPick: { id: number | string; t: number } = { id: 0, t: 0 };
   private spacing = new Spacing();
   private clearance = new Clearance(); private surveyed: Thing[] = [];
   private actors = new Map<string, Actor>(); private dying: Actor[] = [];
@@ -173,6 +201,7 @@ export class Game {
   kingSeen: { at: P; time: number; name: string } | null = null; private pops: { x: number; z: number; t: number; el: string; kind: string }[] = []; private kingHurt = -99; private crownAt: { at: P; time: number } | null = null; private dayAt = -9;
   receive(s: Snapshot) {
     if(this.siege){
+      if (this.road) this.road = currentRoad(this.road, s.roads);
       this.roads.sync(s.camps);
       // Paving goes on under a house up to its walls, earth does not. Fields and gardens keep their soil.
       const under=overbuilt(s.towers),field=overbuilt(s.towers.filter(t=>t.kind==='farm'||t.kind==='orchard'||t.kind==='hopyard'||t.kind==='barracks')),covered=(p:P & {paved:boolean})=>(p.paved?field:under)(p);
@@ -924,7 +953,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
     el.addEventListener('pointerdown', (e) => {
       if (this.ended) return;
-      if(this.roads.inspecting)this.roads.stop();
+      if (this.road) { this.road = null; this.refresh(); }
       if(this.roads.active && e.button!==1){
         if(e.button===2)this.roads.stop();
         else {this.roads.down(this.stage.pick(e.clientX,e.clientY));el.setPointerCapture(e.pointerId);}
@@ -972,7 +1001,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       if (this.drag) this.dragTo(this.drag, e, false);
     }, o);
     addEventListener('pointerup', (e) => {
-      if(this.roads.active && !e.button && this.snap){this.roads.up(this.stage.pick(e.clientX,e.clientY),this.snap);return;}
+      if (this.roads.active && !e.button && this.snap) {
+        const road = this.roads.up(this.stage.pick(e.clientX,e.clientY), this.snap);
+        if (road) this.pickRoad(road);
+        return;
+      }
       if (this.pan && e.button === this.pan.button) {
         const q = this.pan;
         this.panTo(q, e, true);
@@ -1009,15 +1042,13 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
           const i = village >= 0 ? village : this.outpostAt(e.clientX,e.clientY);
           if (i>=0) this.hud.villages.open(this,i);
         } }
-      if (this.siege && !hit && !keep && this.tower === null && this.hud.villages.root.hidden && this.snap &&
-          this.roads.inspect(this.stage.pick(e.clientX,e.clientY),this.snap)) {
-        this.selected.clear(); this.sfx.click(); this.refresh(); return;
+      if (this.siege && !a && !keep && this.tower === null && this.hud.villages.root.hidden && this.snap) {
+        const road = roadAt(this.stage.pick(e.clientX, e.clientY), this.snap.roads);
+        if (road) return this.pickRoad(road);
       }
       if (this.siege && keep?.id != null && this.tower === keep.id) {
         // A double click on an own building takes another one of its kind in hand.
-        const now = performance.now(), again = this.lastPick.id === keep.id && now - this.lastPick.t < 380;
-        this.lastPick = { id: keep.id, t: now };
-        if (again && S.max[keep.kind as Place] > 1) { this.tower = null; this.selected.clear(); this.copyBuilding(e.clientX, e.clientY); return; }
+        if (this.pickedTwice(keep.id) && S.max[keep.kind as Place] > 1) { this.tower = null; this.selected.clear(); this.copyBuilding(e.clientX, e.clientY); return; }
       }
       if (this.tower !== null) {
         if (this.siege && (this.tower === CASTLE || keep?.kind === 'market')) this.hud.govern(keep?.kind === 'market');
@@ -1078,7 +1109,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
       else if (quick) { if (!this.siege || !e.repeat || !(quick in S.cost)) this.quick(quick); }
       else if (e.code === 'KeyZ') this.temper();
       else if (e.code === 'KeyR') this.retreat();
-      else if (e.code === 'Delete') this.raze();
+      else if (e.code === 'Delete' && !e.repeat) this.raze();
       else if (e.code === 'KeyQ') this.pickRoles(this.siege ? [...FIGHTERS, 'medic'] : FIGHTERS);
       else if (e.code === 'Home') { e.preventDefault(); this.stage.north(); }
       else if (e.code === 'KeyF') this.idlers();
@@ -1116,6 +1147,10 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   private copyBuilding(x: number, y: number) {
     const t = this.towerAt(x, y, true);
+    if (!t && this.snap) {
+      const road = roadAt(this.stage.pick(x, y), this.snap.roads);
+      if (road) return this.layRoad(road.paved, true);
+    }
     if (!t || t.side !== this.side) return this.sfx.denied();
     this.beginBuilding(t.kind, t);
   }
@@ -1266,7 +1301,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private room(t: Thing, all: Thing[]) { return !this.bar(t, all); }
   private castles() { return HOMES.filter((_, q) => q !== this.side && !this.friend(q as Side)); }
   private menace() { return this.snap!.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role)); }
-  raze() { if (!this.siege || this.tower === null || this.tower === CASTLE) return; this.send({ t: 'raze', id: this.tower }); this.sfx.crash(0.6); this.tower = null; this.refresh(); }
+  raze() { if (this.road) return this.changeRoad('unroad'); if (!this.siege || this.tower === null || this.tower === CASTLE) return; this.send({ t: 'raze', id: this.tower }); this.sfx.crash(0.6); this.tower = null; this.refresh(); }
   /** A new wall starts exactly where an old one ends. */
   private snapEnd(p: P): P { let best = p, bd = 3; for (const { v } of this.keeps.values()) if (v.kind === 'wall' && v.side === this.side) for (const k of [-2, 2]) { const q = { x: v.x + Math.sin(v.rot) * k, z: v.z + Math.cos(v.rot) * k }, d = dist(p, q); if (d < bd) { bd = d; best = q; } } return best; }
   private pieces(a: P, b: P) { const L = CFG.wall, d = dist(a, b) || 1, n = Math.max(1, Math.round(Math.min(L.line, d) / L.len)), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d; return Array.from({ length: n }, (_, i) => ({ x: a.x + ux * L.len * (i + 0.5), z: a.z + uz * L.len * (i + 0.5), rot: Math.atan2(ux, uz) })); }
@@ -1446,7 +1481,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   }
   /** Can anybody of the selection stand on a wall? */
   private climbers() { return this.snap?.units.some(u => this.selected.has(u.id) && u.role !== 'ram' && u.role !== 'catapult' && u.role !== 'rider'); }
-  cancel() { if(this.roads.active || this.roads.inspecting){this.roads.stop();return true;} if (this.defending) { this.defending = false; return true; } if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
+  cancel() { if (this.road) { this.road = null; this.refresh(); return true; } if(this.roads.active){this.roads.stop();return true;} if (this.defending) { this.defending = false; return true; } if (this.pan?.from) { this.endPan(); return true; } if (this.hud.villages.close() || this.hud.closeCouncil()) return true; if (this.placing) { this.setPlacing(null); return true; } if (this.tower !== null || this.siteId !== null) { this.tower = this.siteId = null; this.refresh(); return true; } if (this.selected.size) { this.selected.clear(); this.refresh(); return true; } return false; }
   private speaker(ids: readonly number[]) {
     const r = this.snap && speakerRole(ids, this.snap.units);
     if (r === 'king' && this.queen) return 'queen';
@@ -1548,7 +1583,11 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if ((this.murmur -= dt) > 0) return; this.murmur = 5 + Math.random() * 7; const c = this.stage.cam, v = this.sfx.voices; if (this.battle() || (this.siege && v.talking)) return;
     const i = HAMLETS.findIndex((h) => dist(h, c) < 26 + earshot(c.d)); if (i >= 0 && this.snap!.hamlets[i].visible && this.hearsay()) { v.world('life-village', this.siege ? 0.32 * this.near(HAMLETS[i]) : 0.6 * Math.max(0.5, 1 - c.d / 220), 6); return; }
   }
-  refresh() { if (this.tower !== null || this.selected.size || this.placing) this.siteId = null; this.greet(); if (this.snap) this.hud.update(this.snap, this); }
+  refresh() {
+    if (this.tower !== null || this.selected.size || this.placing) this.siteId = null;
+    if (this.tower !== null || this.selected.size || this.placing || this.siteId !== null) this.road = null;
+    this.greet(); if (this.snap) this.hud.update(this.snap, this);
+  }
   private cycle(d: number) { const us = this.snap?.units ?? []; if (!us.length) return; const i = us.findIndex((u) => this.selected.has(u.id)); this.focus(us[(i + d + us.length) % us.length].id); }
   focus(id: number) { const u = this.snap?.units.find((q) => q.id === id); if (!u) return; this.selected = new Set([id]); this.stage.look(u.x, u.z, Math.min(this.stage.goal.d, 70)); this.refresh(); }
   private steer(dt: number) {

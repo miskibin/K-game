@@ -1,4 +1,4 @@
-import { rank } from '../../shared/frontier.ts';
+import { rank, roadCost } from '../../shared/frontier.ts';
 import { idleWorkshop } from './recruitment.ts';
 import { Marks } from './marks.ts';
 import { Portrait } from './portrait.ts';
@@ -8,12 +8,13 @@ import { VillagePanel, upgrades } from './development.ts';
 import { extensionCost, isShop, populationCap, roomFor, wallScale } from '../../shared/siege.ts';
 import { CASTLES, FIELDS, FORESTS, ROCKS, ORES, dist, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import { YARD_SECTIONS, EQUIPMENT, shortfall, type Bag } from '../../shared/types.ts';
-import type { Goods, P, Role, SitePlan, Snapshot, Stock } from '../../shared/types.ts';
+import type { Goods, P, Road, Role, SitePlan, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
 import { CouncilPanel, income } from './council.ts';
 import { CASTLE, FIGHTERS, type Game } from './game.ts';
 import { ICON } from './icons.ts';
-import { Forge, deficitRow, showDeficit, missingLabel, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
+import { roadKey } from './roads.ts';
+import { Forge, roadIcon, deficitRow, showDeficit, missingLabel, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
 import { TrialPanel, waiting } from './trial.ts';
 import { sailing, shipAt } from '../../shared/ship.ts';
@@ -221,6 +222,31 @@ export class Hud {
     this.keep.append(action(site.ruin ? tr('Usuń ślad zniszczenia') : tr('Anuluj plan'), () => g.send({ t: 'dismiss', id: site.id })));
   }
 
+  private roadActions(r: Road, s: Snapshot, g: Game) {
+    const stone = r.paved ? 0 : roadCost({ ...r, paved: true }, s.roads);
+    const missing = shortfall(s.stock, { stone });
+    const key = `${roadKey(r)}/${stone}/${missing?.stone ?? 0}/${g.confirmRoadRemoval}`;
+    if (key === this.keepKey) return;
+    this.keepKey = key;
+    const action = (label: string, icon: string, onclick: () => void, tip = label) =>
+      el('button', { type: 'button', class: 'better', 'aria-label': label, 'data-tip': tip, onclick },
+        el('i', { html: icon }), el('span', { class: 'do' }, label));
+    this.keep.replaceChildren(el('i', { class: 'big', html: roadIcon(r.paved) }),
+      el('div', { class: 'lvl' }, el('strong', {}, r.paved ? tr('Droga kamienna') : tr('Droga gruntowa')),
+        el('span', { class: 'state good' }, r.paved ? tr('Transport +38%') : tr('Transport +18%'))),
+      action(tr('Kopiuj'), roadIcon(r.paved), () => g.layRoad(r.paved, true), tr('Kopiuj drogę (Shift+C lub dwuklik)')));
+    if (!r.paved) {
+      const pave = action(tr('Ulepsz'), ICON.up, () => { if (!g.short({ stone })) g.changeRoad('pave'); },
+        tr('Ulepsz na kamienną · {n} kamienia', { n: stone }));
+      const deficit = deficitRow();
+      pave.append(price({ stone }), deficit);
+      pave.classList.toggle('poor', !!missing);
+      showDeficit(deficit, missing);
+      this.keep.append(pave);
+    }
+    this.keep.append(action(g.confirmRoadRemoval ? tr('Potwierdź') : tr('Usuń'), ICON.raze,
+      () => g.raze(), g.confirmRoadRemoval ? tr('Potwierdź usunięcie') : tr('Usuń drogę (Delete)')));
+  }
   private selection(s: Snapshot, g: Game) {
     const us = s.units.filter((q) => g.selected.has(q.id)), t = us.length ? undefined : s.towers.find((q) => q.id !== null && q.id === g.tower), home = !us.length && g.tower === CASTLE && !g.siege; this.pick.hidden = !us.length;
     const men=us.filter(u=>u.victories!==undefined);
@@ -234,7 +260,8 @@ export class Hud {
       if(this.service.textContent!==line)this.service.textContent=line;
     }
     const site = g.siteId !== null && s.sites?.find(q => q.id === g.siteId);
-    this.keep.hidden = !t && !home && !site;
+    this.keep.hidden = !t && !home && !site && !g.road;
+    if (g.road) return this.roadActions(g.road, s, g);
     if (site) return this.siteActions(site, s.sites!, g);
     for (const role of ROLES) {
       const n = us.filter((v) => v.role === role); let c = this.chips.get(role);

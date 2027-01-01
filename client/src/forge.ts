@@ -10,6 +10,12 @@ import { ICON } from './icons.ts';
 import { tr } from './lang.ts';
 import * as T from './text.ts';
 
+export function roadIcon(paved: boolean) {
+  const surface = paved ? '<path fill="#bcbcc2" d="M4 35L16 5H25L36 35Z"/><path d="M12 14H28M9 23H32M20 5V14M16 14V23M24 14V23M20 23V35" stroke="#60606b" stroke-width="2"/>' :
+    '<path fill="#ddaf69" d="M7 34L16 5H25L33 34Z"/><path d="M19 6L14 34M22 6L26 34" stroke="#996333" stroke-width="2"/>';
+  return '<svg viewBox="0 0 40 40"><path fill="#81502e" d="M3 36L15 4H26L37 36Z"/>'+surface+'</svg>';
+}
+
 const S = CFG.siege; export type Place = Build | 'wall'; type Tab = 'arsenal' | 'town' | 'work' | 'guard' | 'army';
 const KEY: Record<Place, string> = { well:'', barn:'', depot:'', armory:'', bowyer:'', shieldmaker:'', armorer:'', engineer:'', orchard:'', hopyard:'', brewery:'', inn:'', market:'', hut: 'L', quarry: 'P', farm: 'O', mill: 'T', bakery: 'C', shaft: ',', smithy: '.', cottage: 'I', wall: 'N', gate: 'J', tower: 'B', trap: 'M', barracks: 'U', dogrun:'', dogpond:'', playground: '/' };
 /** What a chain of buildings gives in the end, and the way to it. Goods between two buildings go from the first one to the second. */
@@ -72,10 +78,8 @@ export class Forge {
     const roads = [false,true].map(paved => {
       const label = paved ? tr('Kamienna') : tr('Gruntowa');
       const tip = paved ? tr('Droga kamienna · Transport +38%') : tr('Droga gruntowa · Transport +18%');
-      const surface = paved ? '<path fill="#bcbcc2" d="M4 35L16 5H25L36 35Z"/><path d="M12 14H28M9 23H32M20 5V14M16 14V23M24 14V23M20 23V35" stroke="#60606b" stroke-width="2"/>' :
-        '<path fill="#ddaf69" d="M7 34L16 5H25L33 34Z"/><path d="M19 6L14 34M22 6L26 34" stroke="#996333" stroke-width="2"/>';
       return el('button',{type:'button',class:'card','data-tip':tip,onclick:()=>this.game?.layRoad(paved)},
-        el('i',{html:'<svg viewBox="0 0 40 40"><path fill="#81502e" d="M3 36L15 4H26L37 36Z"/>'+surface+'</svg>'}),
+        el('i',{html:roadIcon(paved)}),
         el('span',{},label), price({wood:S.logistics.wood,stone:paved?S.logistics.stone:0}));
     });
     this.pages.get('town')!.append(el('div',{class:'prod-line',style:'--n:2'},el('div',{class:'prod-name'},tr('Drogi')),el('div',{class:'prod-houses'},...roads)));
