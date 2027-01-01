@@ -67,14 +67,14 @@ export function castleStyle(side: Side, kingdoms: number, seed: number): Side {
 }
 
 // Keep the first two lumber camps. Then favour food, timber for soldiers, or a later quarry for the expeditionary camp.
-export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
+export function buildingPlan(side: Side, lord: Lord, kingdoms: number, skill: Skill = 'normal', map?: MapId) {
   const style = kingdoms === 2 ? (lord === 'gromislaw' ? 3 : 0) : side;
   // With many kingdoms every land keeps its own shape of castle, and the hostess only adds pits before its front gates.
   const plan = kingdoms === 2 && lord === 'hrabina' ? TEA : style === 3 ? BOLD : LAYOUTS[style], pits = lord === 'hrabina' && kingdoms > 2 ? plan.flatMap((p) => p.kind !== 'gate' ? [] : p.z >= 24 ? [at('trap', p.x, p.z + 8), at('trap', p.x + 6, p.z + 10)] : p.x >= 24 ? [at('trap', p.x + 8, p.z), at('trap', p.x + 10, p.z + 6)] : []) : [];
   const todo = FEED.map(([step, p]): [number, Plan] => {
     if (style === 1 && p.kind === 'farm') step = Math.max(0, step - 1);
     if (style === 2 && p.kind === 'hut') step = Math.max(0, step - 2);
-    if (style === 3 && p.kind === 'rock' && step === 2) step = 5;
+    if (style === 3 && skill !== 'hard' && p.kind === 'rock' && step === 2) step = 5;
     return [step, p];
   }).sort((a, b) => a[0] - b[0]);
   const out: Plan[] = [];
@@ -84,7 +84,26 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number) {
     // Keep FEED's timing independent of the extra gate on the clipped corner.
     if (p === clippedFront) out.push(at('gate', 30, 26));
   });
-  return [...out, ...todo.map((q) => q[1]), ...pits];
+  out.push(...todo.map(q => q[1]), ...pits);
+  if (skill !== 'hard') return out;
+
+  // Keep the wings and the expeditionary camp distinct, but give both a way
+  // out to the woodcutters through a gate instead of an open rear.
+  if (style === 1) out.push(wall(-24, -20, -24, -24), wall(36, -20, 36, -24),
+    at('gate', 10, -24), wall(-24, -24, 36, -24));
+  if (style === 3) out.push(wall(32, 24, 36, 16), wall(36, -16, 36, -24),
+    at('gate', -20, 6), wall(-20, 32, -24, -24), at('gate', 10, -24), wall(-24, -24, 36, -24));
+
+  // The rocky corners on Eagles reject the usual straight runs. Follow the
+  // inside edges of the outcrops, where the normal placement rules allow it.
+  if (map === 'eagles') {
+    if (style !== 3) out.push(wall(-24, 28, -20, 32));
+    out.push(wall(36, -16, 24, -16), wall(24, -16, 24, -24));
+  }
+
+  // Secure the yard after the first bakery, before mines, traps and extra workshops.
+  const opening = out.splice(0, out.findIndex(p => p.kind === 'bakery') + 1);
+  return [...opening, ...out.filter(p => isWall(p.kind)), ...out.filter(p => !isWall(p.kind) && p.kind !== 'stone')];
 }
 const FIGHT: Role[] = ['knight', 'templar', 'spear', 'rider', 'bomber'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
@@ -122,9 +141,11 @@ export class Warlord {
   private toll: { at: number; n: number }[] = [];
   private side: Side; private level: Skill; private wits = new Tactics(); private other: { hamlet: number; until: number } | null = null; private rnd: () => number; private lord: Lord; /** The largest troop seen under the own walls lately. */ private siege = { most: 0, till: 0 };
   constructor(side: Side, level: Skill, rnd: () => number = Math.random, teams: readonly number[] = [0, 1], lord: Lord = 'baron', map?: MapId, seed = 0) { this.map = map ?? choice(teams.length)[0]; this.foes = teams.map((_, s) => s as Side).filter((s) => teams[s] !== teams[side]); this.side = side; this.level = level; this.rnd = rnd; this.lord = lord;
-    this.plan = buildingPlan(castleStyle(side,teams.length,seed), lord, teams.length);
+    this.kingdoms = teams.length;
+    this.plan = buildingPlan(castleStyle(side,teams.length,seed), lord, teams.length, level, this.map);
   }
   private map: MapId;
+  private kingdoms: number;
   private to = (x: number, z: number): P => { const c = CASTLES[this.side], a = c.x > 0 ? -1 : 1, b = this.map === 'eagles' ? a : c.z > 0 ? -1 : 1; return { x: c.x + x * a, z: c.z + z * b }; };
   /** `foe` is the rival whose castle comes next: the closest one still standing. */
   /** Everybody was in one team from the start: a match to build in peace, so nobody ends the pact. */
@@ -138,6 +159,17 @@ export class Warlord {
     const { wits, ...rest } = state;
     Object.assign(this, rest);
     Object.assign(this.wits, wits);
+    // Older saves stored the rotated plan, but not the original rotation seed.
+    // Replace only an exact legacy plan and discard retries indexed by its steps.
+    if (this.level === 'hard' && !('kingdoms' in state)) {
+      const saved = JSON.stringify(this.plan);
+      const styles = this.kingdoms === 4 ? [0, 1, 2, 3] as const : [this.side];
+      const style = styles.find(i => JSON.stringify(buildingPlan(i, this.lord, this.kingdoms)) === saved);
+      if (style !== undefined) {
+        this.plan = buildingPlan(style, this.lord, this.kingdoms, this.level, this.map);
+        this.tries.clear();
+      }
+    }
   }
 
   due(time: number) { return time >= this.next; }
@@ -563,6 +595,9 @@ export class Warlord {
       (own.some(t=>t.kind==='quarry' && t.built===1) || (s.stock.stone??0)>=budget.stone!);
     const reserve=saving && s.stock.wood < budget.wood! + CFG.bots.artillery.surplus;
     if (canBuild && !this.govern(s, own, out,preparing) && !reserve && !this.armyIndustry(s,own,out) && !this.invest(s, own, out)) this.build(s, own, out);
+    if (canBuild && this.level === 'hard' && !preparing && !out.some(o => o.t === 'fort' || o.t === 'upgrade')) {
+      this.reinforce(s, own, out);
+    }
     const visible = s;
     s = { ...s, towers: s.towers.filter((t) => t.side === this.side || this.foes.includes(t.side)) };
     for (const f of foes) if (f.role) this.met.set(f.id, { role: f.role, at: s.time }); for (const [k, q] of this.met) if (s.time - q.at > 150) this.met.delete(k);
@@ -1215,6 +1250,22 @@ export class Warlord {
     }
   }
   private shelter = 0;
+  /** A wall order spends stone on the whole connected run. Let the keep
+   * advance between batches and start at a gate facing the closest rival. */
+  private reinforce(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    const { wallStone } = CFG.siege, batch = CFG.bots.masonry.batch;
+    if ((s.stock.stone ?? 0) < batch * wallStone) return;
+    const walls = own.filter(t => isWall(t.kind) && t.built === 1);
+    const strong = walls.filter(t => t.level || t.up !== null).length;
+    const next = CFG.siege.civic.upgrades[s.castle];
+    if (next && strong >= (s.castle + 1) * batch &&
+        ((s.stock.stone ?? 0) < next.stone! + batch * wallStone || s.stock.wood >= next.wood!)) return;
+    const target = walls.filter(t => !t.level && t.up === null && t.id !== null)
+      .sort((a,b) => Number(b.kind === 'gate') - Number(a.kind === 'gate') ||
+        dist(a, CASTLES[this.foe]) - dist(b, CASTLES[this.foe]))[0];
+    if (target) out.push({ t: 'upgrade', id: target.id! });
+  }
+
   private build(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
     this.stores(s, own, out);
     if (own.some((t) => t.built < 1 && !isWall(t.kind) && t.kind !== 'barn' && t.kind !== 'depot')) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
@@ -1271,7 +1322,9 @@ export class Warlord {
         order = { t:'build',ids:[],x:q.x,z:q.z,what:p.kind };
       }
       // Where wood is scarce, some of it is kept for soldiers and rams.
-      if (s.stock.wood < need + (!this.duo && s.time > 400 ? 46 : 0)) return; this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
+      const repair = this.level === 'hard' && isWall(p.kind);
+      if (s.stock.wood < need + (!repair && !this.duo && s.time > 400 ? 46 : 0)) return;
+      this.tries.set(i, (this.tries.get(i) ?? 0) + (p.kind === 'wall' ? 0.25 : 1)); this.busy.set(-1, s.time); out.push(order); return;
     }
     // Soldiers need beds: another cottage whenever the castle is full.
     if (s.people >= s.limit - 1 && !crowded(this.side, s.out, own.filter((t) => t.kind === 'cottage')) && s.stock.wood >= 15) { const p = this.plot(things); if (p) { out.push({ t: 'build', ids: [], x: p.x, z: p.z, what: 'cottage' }); return; } }

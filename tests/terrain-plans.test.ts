@@ -2,6 +2,7 @@ import { works } from './houses.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../shared/config.ts';
+import { findPath, HARD } from '../shared/path.ts';
 import { CASTLES, dist } from '../shared/map.ts';
 import { Siege, clash, course, fits, snap, steep, within } from '../shared/siege.ts';
 import { Warlord, buildingPlan } from '../shared/warlord.ts';
@@ -73,7 +74,7 @@ test('crossed games put each commander and skill on every plan in every seat for
     assert.deepEqual([...game.styles].sort(),teams);
     for(const seat of [0,1,2,3] as const) {
       const bot=new Warlord(seat,game.levels[seat],()=>0.5,teams,game.lineup[seat],r.map,game.planSeed);
-      assert.deepEqual(bot.checkpoint().plan,buildingPlan(game.styles[seat],game.lineup[seat],4));
+      assert.deepEqual(bot.checkpoint().plan,buildingPlan(game.styles[seat],game.lineup[seat],4,game.levels[seat]));
     }
     assert.deepEqual(game.lineup.map((l,i)=>l+'-'+game.levels[i]).sort(),['baron-easy','baron-hard','gromislaw-hard','hrabina-normal']);
   }
@@ -89,4 +90,43 @@ test('duel rotation exchanges lords at fixed terrain seed and rejects incompatib
   assert.throws(()=>rotation([0,1],'pass',true,[],[]));
   assert.throws(()=>rotation([0,1,2],'pass',false,[],[]));
   assert.throws(()=>rotation([0,0,1,1],'crown',false,[],[]));
+});
+
+test('hard rulers finish a gated perimeter and strengthen it using their own quarry stone', () => {
+  const teams = [0,1,2,3], sim = new Siege(4, CFG.siege.start, teams.map(() => 'even'), teams, 'crown');
+  let seed = 23;
+  const bots = sim.sides.map(side => new Warlord(side, 'hard', () => (seed = seed * 16807 % 2147483647) / 2147483647,
+    teams, 'baron', 'crown', 4));
+  for (const bot of bots) bot.kin = sim.sides.slice();
+  while (!sim.over && sim.time < 360) {
+    sim.step();
+    for (const side of sim.sides) if (!sim.out[side] && bots[side].due(sim.time)) {
+      for (const o of bots[side].think(sim.view(side))) sim.order(side, o);
+    }
+  }
+  for (const side of sim.sides) {
+    const works = sim.works(side), label = 'castle ' + side;
+    assert.ok(works.some(t => t.role === 'quarry' && t.built === 1), label);
+    assert.ok(works.some(t => t.role === 'gate' && t.level === 1), label);
+    assert.ok(works.some(t => t.role === 'wall' && t.level === 1), label);
+    const keep = CASTLES[side], yard = { x: keep.x, z: keep.z + 8 };
+    // Mark enemy walls as impassable to ask whether a route exists without a breach.
+    const fence = sim['fence'].map(bits => bits & (1 << side) ? HARD : bits);
+    const outside = {x: keep.x, z: keep.z + (keep.z > 0 ? -48 : 48)};
+    assert.notDeepEqual(findPath(outside, yard, fence, HARD).at(-1), yard, label);
+    assert.deepEqual(findPath(outside, yard, sim['fence'], 16 << side).at(-1), yard, label);
+  }
+});
+
+test('older hard saves retain the rotated layout but gain its missing walls', () => {
+  for (const style of [0,1,2,3] as const) {
+    const bot = new Warlord(0, 'hard', () => .5, [0,1,2,3], 'baron', 'crown');
+    const saved = bot.checkpoint();
+    delete saved.kingdoms;
+    saved.plan = buildingPlan(style, 'baron', 4);
+    saved.tries = new Map([[12,4]]);
+    bot.restore(saved);
+    assert.deepEqual(bot.checkpoint().plan, buildingPlan(style, 'baron', 4, 'hard'));
+    assert.deepEqual(bot.checkpoint().tries, new Map());
+  }
 });

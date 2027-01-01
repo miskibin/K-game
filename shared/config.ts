@@ -329,6 +329,7 @@ export const CFG = {
     /** The ship has rung for a rival king: so many riders and others look for him, for `search` seconds, and for `chase` more after they last saw him. */
     hunt: { least: 3, most: 6, search: 90, chase: 25, arrive: 9 },
     /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
+    masonry: { batch: 4 },
     // Review one workshop at a time. Leave a buffer between standing down and reopening.
     workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
     prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
