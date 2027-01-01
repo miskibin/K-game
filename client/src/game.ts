@@ -7,7 +7,8 @@ import { deployment, OrderMarks } from './world/orders.ts';
 import { damageStage } from './world/fractures.ts';
 import { Wear } from './world/wear.ts';
 import { Damage } from './world/damage.ts';
-import { daylight, natureMix } from './daylight.ts';
+import { lightOf, natureMix } from './daylight.ts';
+import { trialAdvice, waiting, wayName } from './trial.ts';
 import { advanceDrag, type Drag } from './drag.ts';
 import type { Loss, Mark } from './marks.ts';
 import type { Rival } from './rival.ts';
@@ -187,14 +188,14 @@ export class Game {
       }
       this.invaded = inside;
       this.wear?.walk(s);
-      const light = daylight(s.time);
+      const light = lightOf(s.deed, s.time);
       this.dawn = light.dawn;
       if (light.dusk !== this.stage.time) this.stage.setTime(light.dusk);
     } else if (s.time - this.dayAt > 1) { this.dayAt = s.time; this.stage.setTime(dayAt(s.time)); }
     const first = !this.snap; if (first) { this.clock = s.time - DELAY * (this.speed === 2 ? 2 : 1); this.held = s.hamlets.map(h => h.owner); }
     this.orders?.sites(s.sites);
     if (this.siteId !== null && !s.sites?.some(q => q.id === this.siteId)) this.siteId = null;
-    if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50); this.report(s);
+    if (this.siege) this.showStores(s); s.teams?.forEach((t, i) => { if (this.realms[i]) this.realms[i].team = t; }); { const c = s.card; if (c && c.id !== this.cardId) { this.cardId = c.id; this.sfx.coin(); this.advisor(`fate-${c.kind}`); } } this.snap = s; this.rival?.receive(s); if (this.siege && s.deed?.t !== 'march' && s.time > 30 && s.stock.food < 1) this.advise('news-hungry', 50); this.report(s);
     const seen = new Set<string>();
     const put = (key: string, side: Side, u: { x: number; z: number; mode: MyUnit['mode']; masked: boolean }, role: Role | null) => {
       seen.add(key);
@@ -309,7 +310,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     this.fighters = 0; for (const list of [s.units, s.foes, s.mates]) for (const u of list) if (u.mode === 'fight') this.fighters++;
     for (const e of s.events) this.event(e);
     const kf = s.foes.find((f) => f.role === 'king'); if (kf) this.kingSeen = { at: { x: kf.x, z: kf.z }, time: s.time, name: 'w polu widzenia' };
-    this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null, s.weather, this.siege ? daylight(s.time).dusk : 0);
+    this.music.setTension(this.tension.read(s, HOMES[s.side], this.kingHurt), s.zone !== null, s.weather, this.siege ? lightOf(s.deed, s.time).dusk : 0);
     if (first) this.hud.update(s, this);
   }
   /**
@@ -473,6 +474,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
         const own = e.side === this.side, friend = this.friend(e.side); this.bells = [...this.bells.filter((q) => q.side !== e.side), { x: e.x, z: e.z, side: e.side, time: this.snap!.time }];
         this.sfx.found(); this.lastEvent = e; h.ping(e, friend ? '#ff6a70' : '#ffd15c'); fx.pulse(e.x, e.z, 1, 14, 1.6, '#ffd15c');
         h.big(tr('Dzwon na statku'), own ? tr('Załoga wypatrzyła Twojego władcę. Wszyscy wiedzą, gdzie jest.') : tr('Załoga widzi władcę na brzegu: {name}', { name: this.nameOf(e.side) })); break;
+      }
+      case 'horde': {
+        const from = wayName(e.road); this.lastEvent = e; h.ping(e, '#ff6a70');
+        if (e.come) { this.sfx.invasion(); this.sfx.voices.world('troll-roar', 0.5); h.toast(tr('Bestie idą {from}!', { from }), 'bad'); }
+        else { for (const wait of [0, 1400, 3100]) setTimeout(() => { if (!this.ended) this.sfx.voices.world('beast-wolf', 0.9, 0, 0.8 + wait / 12000); }, wait); this.sfx.unhood(); h.big(tr('Wycie {from}', { from }), tr('Fala {n}. Ustaw wojsko po tej stronie', { n: e.wave })); }
+        break;
+      }
+      case 'band': this.sfx.flag(true); this.lastEvent = e; h.ping(e, '#ffd15c'); fx.pulse(e.x, e.z, 2, 16, 1.5, '#ffd15c'); fx.burst(e.x, e.z, '#ffd15c', 34, 9); h.big(tr('Wioska wolna'), tr('Dołącza {n} ochotników', { n: e.n })); break;
+      case 'craze': this.sfx.coin(); h.toast(tr('Kupcy szaleją za nowym towarem: {good}', { good: T.GOODS[e.good][0].toLowerCase() }), 'good'); break;
+      case 'toll': {
+        const teams = this.snap!.teams ?? [], team = teams[this.side], ours = e.gain[team], theirs = e.gain[teams.find((t) => t !== team) ?? team]; this.sfx.found();
+        HAMLETS.forEach((q, i) => { const o = this.snap!.hamlets[i].owner; if (o !== null) fx.pulse(q.x, q.z, 2, 18, 2, this.friend(o) ? '#ffd15c' : '#ff6a70'); });
+        h.toast(tr('Dzwon bije: my +{a}, rywale +{b}', { a: ours, b: theirs }), ours > theirs ? 'good' : ours < theirs ? 'bad' : ''); break;
       }
       case 'raid': this.advise('news-raid', 45); h.toast(`${T.hamlet(e.hamlet)}: ${tr('atak!')}`, 'bad'); h.ping(HAMLETS[e.hamlet], '#ff6a70'); this.lastEvent = HAMLETS[e.hamlet]; break;
       case 'captured': {
@@ -742,6 +756,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const fight = this.battle(); if (fight && fight.share < 0.35 && dist(fight.at, home) > 50) return { icon: 'shield', text: tr('Przegrywasz. Odwrót (R)'), at: fight.at, urgent: true };
     const raid = s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62); if (raid.length > 1) return { icon: 'fight', text: tr('Wróg pod zamkiem!'), at: raid[0], pick: ids(men), urgent: true };
     const foe = this.rivals()[0], next = plan(s, (o) => this.friend(o), HOMES[foe ?? s.side]);
+    const trial = s.deed && foe !== undefined ? trialAdvice(s, s.deed, next, ids(men.filter((u) => !u.guard)), (o) => this.friend(o), foe) : null; if (trial) return trial;
     // With friends only there is no castle to storm.
     return foe === undefined && next.at === HOMES[s.side] ? { icon: 'eye', text: tr('Buduj w spokoju, wrogów tu nie ma'), at: null } : next;
   }
@@ -764,6 +779,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     const s = this.snap; if (!s) return []; const now = performance.now(), out: { key: string; x: number; y: number; cls: string; icon: keyof typeof import('./icons.ts').ICON | null; text: string }[] = [];
     const add = (key: string, p: P, y: number, cls: string, icon: (typeof out)[0]['icon'], text: string) => { const q = this.stage.project(p.x, y, p.z); if (q.ok) out.push({ key, x: q.x, y: q.y, cls, icon, text }); };
     HAMLETS.forEach((h, i) => { const q = s.hamlets[i]; if (q.flag) add(`h${i}`, h, 11, `place ${CORNER[q.flag.side]}`, q.flag.paused ? 'fight' : 'flag', q.flag.paused ? '' : `${Math.round(q.flag.k * 100)}%`); });
+    waiting(s.deed).forEach((p, i) => add(`w${i}${p.x}`, p, 14, 'place seen', 'people', '+'));
     for (const [k, { v }] of this.keeps) if ((v.built < 1 && (v.kind !== 'wall' && v.kind !== 'trap' || v.built > 0)) || (v.up !== null && v.kind !== 'wall' && v.kind !== 'gate')) add(`b${k}`, v, v.kind === 'wall' || v.kind === 'trap' ? 4 : 9, `place ${CORNER[v.side]}`, v.kind, `${Math.round((v.built < 1 ? v.built : v.up!) * 100)}%`);
     s.shrines.forEach((q, i) => { if (q.k > 0) add(`s${i}`, SHRINES[i], 10, 'place seen', 'might', `${Math.round(q.k * 100)}%`); });
     const survey = !this.placing && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
@@ -1487,7 +1503,7 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   /** Now and then the advisor reports on the town by himself. The words on the screen are for those who play without his voice. */
   private steward = new Steward(); private nextReport = 0;
   private report(s: Snapshot) {
-    if (!this.siege || this.ended || s.out[s.side] || (s.time < this.nextReport && s.time > this.nextReport - 5)) return; this.nextReport = s.time + 2;
+    if (!this.siege || this.ended || s.out[s.side] || s.deed?.t === 'march' || (s.time < this.nextReport && s.time > this.nextReport - 5)) return; this.nextReport = s.time + 2;
     const r = this.steward.hear(s, !this.sfx.voices.talking && !s.card && !this.placing && !this.battle(), this.sfx.voices.silence); if (!r) return;
     this.hud.toast(r.text, r.bad ? 'bad' : ''); this.advise(r.line, 8); this.nextComment = s.time + 35;
   }

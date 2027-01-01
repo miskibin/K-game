@@ -76,11 +76,11 @@ export function plan(s: Snapshot, friend: (side: Side) => boolean, foe: P): Advi
   if (!has('mill')) return build('mill', tr('Postaw młyn (T)'));
   if (!has('bakery')) return build('bakery', tr('Postaw piekarnię (C)'));
   const rock = spare(ROCKS), ore = spare(ORES);
-  if (!has('quarry') && rock) return build('quarry', tr('Postaw kamieniołom na skałach (P)'), rock);
+  if (!has('quarry') && rock && !s.banned?.includes('quarry')) return build('quarry', tr('Postaw kamieniołom na skałach (P)'), rock);
   // Damaged defences heal by themselves, but not without goods.
   const torn = own.find((t) => t.lack && (isWall(t.kind) || t.kind === 'tower')); if (torn) return { icon: torn.lack === 'stone' ? 'stone' : 'wood', text: torn.lack === 'stone' ? tr('Mury czekają na kamień') : tr('Mury czekają na drewno'), at: torn };
   if (mine < 2 && near && idle.length && !taking) return { icon: 'flag', text: tr('Zajmij drugą wioskę'), at: near, pick: idle };
-  if (!has('shaft') && ore) return build('shaft', tr('Postaw kopalnię na rudzie (,)'), ore);
+  if (!has('shaft') && ore && !s.banned?.includes('shaft')) return build('shaft', tr('Postaw kopalnię na rudzie (,)'), ore);
   if (!has('smithy') && has('shaft')) return build('smithy', tr('Postaw kuźnię (.)'));
   // Whoever has begun a wall knows about walls. How much of it he wants is up to him.
   if (!has('wall') && rich('gate')) return build('wall', tr('Otocz się murem (N)'));

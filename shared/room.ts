@@ -3,6 +3,7 @@ import { Far, minds, think, type Ask, type Mind, type Say } from './engine.ts';
 import { choice, HOMES, type MapId } from './map.ts';
 import { Sim } from './sim.ts';
 import { Siege } from './siege.ts';
+import { fortify } from './fortress.ts';
 import { Warlord } from './warlord.ts';
 import { TRAIL, isTrek, type Trek } from './trail.ts';
 import type { Chair, ClientMsg, GameMode, Land, Level, Look, Lord, Plan, Realm, Reckon, ServerMsg, Side, Skill } from './types.ts';
@@ -201,7 +202,15 @@ export class Room {
     if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((t, s) => Object.assign(this.sim!.stock[s], s === this.sideOf[0] ? mine?.[g] : t === teams[this.sideOf[0]] ? undefined : theirs?.[g]));
       if (this.sim instanceof Siege) this.sim.armistice = TRAIL[this.trek.stage].armistice?.[g] ?? 0;
       if (TRAIL[this.trek.stage].split && this.sim instanceof Siege) this.sim.banned = teams.map((t, s) => (s === this.sideOf[0] ? ['quarry'] : t === teams[this.sideOf[0]] ? ['shaft'] : [])); }
-    this.waitingForStores = this.kind === 'solo' && this.game === 'siege';
+    const stage = this.trek && TRAIL[this.trek.stage]; this.posted = [];
+    if (stage && this.sim instanceof Siege) {
+      const g = this.trek!.grade, me = this.sideOf[0] as Side, siege = this.sim, castle = stage.castle?.[g];
+      if (castle) for (const s of siege.sides) if (teams[s] !== teams[me]) { fortify(siege, s, this.realms[s].lord, castle.steps, castle.stone); siege.enroll(s, castle.army); this.posted = siege.settle(s, castle.posts); }
+      if (stage.army) siege.enroll(me, stage.army[g]);
+      if (stage.deed) siege.pledge(structuredClone(stage.deed[g]));
+    }
+    // Where time itself is at stake the lords do not wait for anybody.
+    this.waitingForStores = this.kind === 'solo' && this.game === 'siege' && !stage?.deed;
     this.botSeed = seed;
     if (this.sim) this.makeBots(order, teams); else this.bots = [];
     this.phase = 'play'; this.pausedLeft = null;
@@ -211,6 +220,8 @@ export class Room {
     if (this.far) this.seats[this.far.seat].send?.({ m: 'engine', key: this.far.key, plan: this.far.plan });
   }
   private botSeed = 0;
+  /** Guards of the villages a lord held before the match. */
+  private posted: number[] = [];
   private botList(order: number[]): Plan['bots'] { return order.flatMap((i, side) => { const s = this.seats[i]; return isBot(s) ? [{ side: side as Side, skill: s.kind, lord: s.lord }] : []; }); }
   private makeBots(order: number[], teams: number[]) {
     // Solo bots must continue their own random stream across a reload.
@@ -219,7 +230,7 @@ export class Room {
       return this.botSeed / 4294967296;
     } : Math.random;
     this.bots = this.kind === 'tutorial' ? [] : minds(this.game, this.botList(order), teams, this.sim!.map, random, this.botSeed);
-    if (this.trek) { const q = TRAIL[this.trek.stage], mine = this.sideOf[0] as Side; for (const { mind, side } of this.bots) if (mind instanceof Warlord) { mind.calm = q.calm[this.trek.grade];
+    if (this.trek) { const q = TRAIL[this.trek.stage], mine = this.sideOf[0] as Side; for (const { mind, side } of this.bots) if (mind instanceof Warlord) { mind.calm = q.calm[this.trek.grade]; mind.deed = q.deed?.[this.trek.grade].t ?? null; if (teams[side] !== teams[mine]) mind.posted = [...this.posted];
       if (q.split && teams[side] === teams[mine]) mind.swap = { to: mine, give: 'stone', want: 'iron' }; } }
   }
 

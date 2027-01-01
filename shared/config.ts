@@ -103,6 +103,8 @@ export const CFG = {
     },
     /** Seconds. Weather rolls independently of the light cycle. */
     daylight: { cycle: 360, transition: 24, night: 24 },
+    /** Beasts of a night of the trail: they howl `howl` seconds before they come, `far` metres from the castle, turn from the ruler to whoever is within `scent`, to buildings as if these stood `shy` metres farther, and from a wall only to somebody within `bite`. */
+    horde: { howl: 20, far: 128, scent: 13, shy: 8, bite: 4.5, /** An army without a home heals this close to a village it has freed. */ rest: 14 },
     clearSeconds: [190, 290], badWeatherSeconds: [25, 40],
     village: {
       slots: 2, seconds: 22, grain: 3, timber: 3, gold: 1, transport: 1.45,
@@ -331,6 +333,8 @@ export const CFG = {
     workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
     prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
     /** An ally with something to spare asks for what he lacks: every `every` seconds, `lot` at a time, keeping `keep` for himself, until he has `enough`. */
+    /** A lord at the fair: he keeps `keep` of each good and sells the rest, one lot at a time, and he leads no more than `army` soldiers. */
+    fair: { keep: 60, army: 5 },
     swap: { every: 90, lot: 40, keep: 20, enough: 120 },
     relations: {
       goodwill: 180, grudge: 240, pause: 75, gift: 35, trade: 30,

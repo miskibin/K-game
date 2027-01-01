@@ -4,7 +4,9 @@ import { Bot } from '../shared/bot.ts';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, HAMLETS, FIELDS, H, HOMES, SITES, W, dist } from '../shared/map.ts';
 import { Siege } from '../shared/siege.ts';
-import { Sim, maxHp } from '../shared/sim.ts';
+import { Sim, WILD, maxHp } from '../shared/sim.ts';
+import type { Deed } from '../shared/deeds.ts';
+import { TRAIL } from '../shared/trail.ts';
 import type { Side, Snapshot } from '../shared/types.ts';
 
 const TOP = ['time', 'side', 'folk', 'standing', 'people', 'free', 'stock', 'queue', 'towers', 'weather', 'units', 'mates', 'out', 'foes', 'hamlets', 'forests', 'prints', 'events', 'zone', 'chests', 'shrines', 'boon', 'castle', 'castles', 'limit'].sort();
@@ -417,4 +419,19 @@ test('only an observer of a loaded cart sees the horse, never the quantity',()=>
   assert.ok(!s.view(2).foes.some(f=>f.wagon));
   cart.load=null;
   assert.ok(!s.view(0).foes.some(f=>f.wagon));
+});
+
+test('the goal of a skirmish tells everybody the same few numbers, and beasts of the night still have to be seen', () => {
+  const FIELDS_OF = { night: ['beasts', 'left', 'next', 'of', 't', 'wave', 'waves'], march: ['bands', 'left', 'of', 't'], fair: ['craze', 'goal', 'gold', 'left', 't', 'times'], bells: ['goal', 'held', 'left', 'song', 't'] }, EVENT: Record<string, string[]> = { horde: ['come', 'e', 'road', 'wave', 'x', 'z'], band: ['e', 'n', 'x', 'z'], craze: ['e', 'good'], toll: ['e', 'gain'] };
+  assert.ok(!('deed' in new Siege(5, ['king'], ['even', 'even'], [0, 1], 'realm').view(0)), 'an ordinary match has no goal of its own');
+  for (const q of TRAIL.filter((v) => v.deed)) {
+    const teams = [0, ...(q.allies ?? []).map(() => 0), ...q.foes.map(() => 1)], deed = structuredClone(q.deed!.normal) as Deed, s = new Siege(5, ['king'], teams.map(() => 'even' as const), teams, q.map); if (deed.t === 'night') (deed.waves as unknown as number[][])[0][0] = 5;
+    s.pledge(deed); let heard = 0, hidden = 0;
+    for (let i = 0; i < 1000 && !s.over; i++) {
+      s.step(); const views = s.sides.map((side) => s.view(side)); for (const v of views) { assert.deepEqual(v.deed, views[0].deed); assert.deepEqual(Object.keys(v.deed!).sort(), FIELDS_OF[deed.t]); assert.ok(Number.isFinite(v.armistice ?? 0)); }
+      for (const [side, v] of views.entries()) for (const e of v.events) if (e.e in EVENT) { heard++; assert.deepEqual(Object.keys(e).sort(), EVENT[e.e]); if (e.e === 'horde' || e.e === 'band') assert.equal(side, 0); }
+      for (const u of s.units) if (u.alive && u.side === WILD && u.role === 'wolf' && !s.sees(0, u)) { hidden++; assert.ok(!views[0].foes.some((f) => f.role === 'wolf' && dist(f, u) < 0.02)); }
+    }
+    if (deed.t !== 'march') assert.ok(heard > 0, deed.t); if (deed.t === 'night') assert.ok(hidden > 0);
+  }
 });

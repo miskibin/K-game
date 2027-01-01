@@ -15,6 +15,7 @@ import { CASTLE, FIGHTERS, type Game } from './game.ts';
 import { ICON } from './icons.ts';
 import { Forge, deficitRow, showDeficit, missingLabel, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
+import { TrialPanel, waiting } from './trial.ts';
 import { sailing, shipAt } from '../../shared/ship.ts';
 import { drawHut, drawKeep, drawValley } from './minimap.ts';
 import * as T from './text.ts';
@@ -83,6 +84,7 @@ export class Hud {
   private fight!: HTMLElement; private corner!: HTMLElement;
   private map = el('canvas'); private mapBox = el('div', { class: 'panel map', 'data-tip': '' }, this.map); private mapBg = document.createElement('canvas'); private mapT; private pings: { p: P; c: string; t: number }[] = [];
   parley = new Parley();
+  private trial = new TrialPanel();
   tutorial = el('div', { class: 'panel lesson' });
   modal: () => boolean = () => false;
   private game: Game | null = null;
@@ -125,6 +127,7 @@ export class Hud {
         return;
       }
       const go = (q: PointerEvent) => { const r = this.map.getBoundingClientRect(); this.game?.lookAt(((q.clientX - r.left) / r.width) * W - W / 2, ((q.clientY - r.top) / r.height) * H - H / 2); }; go(e); this.map.setPointerCapture(e.pointerId); this.map.onpointermove = go; this.map.onpointerup = () => { this.map.onpointermove = null; }; });
+    this.trial.onPick = () => { const g = this.game; if (!g?.snap) return; if (g.snap.deed?.t === 'fair') this.showTrade(); else g.follow(g.advice()); };
     this.council.onOpen = () => this.govern();
     this.parley.onOpen = () => { this.villages.close(); this.council.close(); };
     this.flags.onclick = () => { if (this.game) { this.council.close(); this.villages.cycle(this.game); } };
@@ -132,7 +135,7 @@ export class Hud {
     this.root.append(this.villages.root,this.marks.el, this.labelBox, this.boxEl,
       this.corner = el('div', { class: 'corner' }, el('div', { class: 'boards' }, this.realm, this.top = el('div', { class: 'panel top' },
         el('div', { class: 'wares' }, ...WARES.slice(0, 3).map((k) => this.purse(k, ICON[k], ...T.GOODS[k])), this.metal, this.kits, ...WARES.slice(5).map((k) => this.purse(k, ICON[k], ...T.GOODS[k]))),
-        this.realmLine)), this.armistice, this.goal, this.tutorial, this.parley.cards, this.toasts),
+        this.realmLine)), this.trial.root, this.armistice, this.goal, this.tutorial, this.parley.cards, this.toasts),
       this.council.root, this.council.exchange, this.council.charter.dialog, this.parley.sheet, this.parley.fate, el('div', { class: 'menus' }, this.parley.button, this.speedBar, document.fullscreenEnabled ? btn('', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }, 'icon', { 'aria-label': tr('Pełny ekran'), 'data-tip': tr('Pełny ekran'), html: ICON.full }) : null, btn('', openMenu, 'icon', { 'aria-label': tr('Menu'), html: ICON.menu })),
       this.fight = el('div', { class: 'fightbox', hidden: '' }, this.bat, el('button', { type: 'button', class: 'panel flee', 'aria-label': tr('Odwrót'), 'data-tip': tr('Odwrót pod zamek (R)'), html: ICON.flee, onclick: () => this.game?.retreat() })),
       el('div', { class: 'base' }, el('div', { class: 'dock' }, this.idle, this.resources, this.mapBox), el('div', { class: 'mid' }, el('div', { class: 'chosen' }, this.pick, this.keep), this.forge.root), this.plan), this.banner, this.missing, this.tipBox);
@@ -165,7 +168,7 @@ export class Hud {
     }
     this.plan.hidden = !g?.siege;
     this.plan.ariaPressed = String(!!g?.planning);
-    this.villages.close(); this.game = g; this.keepKey = ''; this.atPeace = false; this.armistice.hidden = true; this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? (o, cost) => { if (!cost || !g.short(cost)) g.send(o); } : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); (g.siege ? this.realm : this.top).append(this.realmLine); this.realm.hidden = !g.siege; this.purses.get('people')!.root.firstElementChild!.innerHTML = g.siege ? ICON.people : ICON.unknown; if (g.siege) { this.top.append(this.boon); this.clock.remove(); this.sky.remove(); } else this.realmLine.append(this.boon, this.clock, this.sky, this.hams); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free', 'gold']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = this.kits.hidden = !g.siege; if (g.siege) this.goal.before(this.fight); else this.corner.after(this.fight); this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.missing.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
+    this.villages.close(); this.game = g; this.keepKey = ''; this.atPeace = false; this.armistice.hidden = true; this.trial.root.hidden = true; this.root.classList.remove('campaign'); this.root.classList.toggle('stronghold', !!g?.siege); this.council.bind(g?.siege ? (o, cost) => { if (!cost || !g.short(cost)) g.send(o); } : null); this.parley.bind(g); this.portrait.hide(); if (g) { this.mapT = this.survey(); (g.siege ? this.realm : this.top).append(this.realmLine); this.realm.hidden = !g.siege; this.purses.get('people')!.root.firstElementChild!.innerHTML = g.siege ? ICON.people : ICON.unknown; if (g.siege) { this.top.append(this.boon); this.clock.remove(); this.sky.remove(); } else this.realmLine.append(this.boon, this.clock, this.sky, this.hams); this.hamlets = HAMLETS.map(() => el('i', { class: 'ham', html: ICON.pennant })); this.hams.replaceChildren(...this.hamlets); this.forge.bind(g); for (const k of ['flour', 'bread', 'stone', 'free', 'gold']) this.purses.get(k)!.root.hidden = !g.siege; this.metal.hidden = this.kits.hidden = !g.siege; if (g.siege) this.goal.before(this.fight); else this.corner.after(this.fight); this.flags.hidden = !g.siege || !HAMLETS.length; this.hams.hidden = g.siege; const key = this.chips.get('king'); if (key) { key.setAttribute('aria-label', T.MANY.king); key.dataset.tip = tr('Tylko {who} (Shift: bez nich)', { who: T.MANY.king.toLowerCase() }); } { const i = QUICK.findIndex(([k]) => k === 'guard'); this.quick[i].dataset.tip = `${g.realms[g.me].look.queen ? tr('Strzeż królowej') : tr('Strzeż króla')} (G)`; } } this.marks.dress(); this.marks.draw([], []); this.placeMap.forEach((c) => c.remove()); this.placeMap.clear(); this.toasts.replaceChildren(); this.missing.replaceChildren(); this.banner.className = 'banner'; this.tutorial.hidden = true; this.uiTip = false; this.tip(null); this.pings = []; this.keepKey = ''; this.pick.hidden = this.keep.hidden = true; this.root.classList.toggle('left-side', g !== null); }
 
   update(s: Snapshot, g: Game) {
     if (g.siege && this.plan.ariaPressed !== String(g.planning)) this.plan.ariaPressed = String(g.planning);
@@ -174,6 +177,7 @@ export class Hud {
     if (this.sky.dataset.k !== s.weather) { this.sky.dataset.k = s.weather; this.sky.innerHTML = ICON[s.weather]; this.sky.dataset.tip = T.SKY[s.weather]; }
     this.fill('people', `${g.siege ? s.people : s.units.length}/${s.limit}`); if (g.siege) { this.fill('free', String(s.free)); this.fill('gold', String(s.stock.gold ?? 0)); this.purses.get('iron')!.root.hidden = !s.stock.iron && !s.towers.some((t) => t.side === s.side && (t.kind === 'shaft' || t.kind === 'smithy')); this.purses.get('flour')!.root.hidden = !s.stock.flour && !s.towers.some((t) => t.side === s.side && t.kind === 'mill'); this.purses.get('food')!.root.classList.toggle('low', s.time > 30 && s.stock.food < 15); this.purses.get('people')!.root.classList.toggle('low', s.people >= s.limit && !g.crowded()); this.flags.querySelector('b')!.textContent = `${s.hamlets.filter((h) => h.owner === s.side).length}/${s.hamlets.length}`; this.flags.firstElementChild!.className = `ham ${CORNER[s.side]}`; }
     if (g.siege) { const big = !!g.storehouse('armory'); for (const k of EQUIPMENT) { const n = s.stock[k] ?? 0, all = roomFor(k, big), root = this.purses.get(k)!.root; this.fill(k, `${n}/${all}`); root.hidden = !n && !s.towers.some((t) => t.side === s.side && isShop(t.kind) && S.jobs[t.kind].makes === k); root.classList.toggle('brim', n >= all); } }
+    this.trial.update(s); this.root.classList.toggle('campaign', s.deed?.t === 'march');
     this.armistice.hidden = !s.armistice;
     if (s.armistice) this.armistice.textContent = tr('Czas pokoju: {time}', { time: T.time(s.armistice) });
     else if (this.atPeace) this.toast(tr('Czas pokoju minął. Do broni!'), 'bad');
@@ -369,6 +373,7 @@ export class Hud {
       x.strokeStyle = uiOf(t.side); x.lineWidth = t.kind === 'gate' ? 6 : 4;
       x.beginPath(); x.moveTo(X(t.x - dx), Z(t.z - dz)); x.lineTo(X(t.x + dx), Z(t.z + dz)); x.stroke();
     }
+    for (const p of waiting(s.deed)) { x.strokeStyle = '#ffd15c'; x.lineWidth = 3; x.beginPath(); x.arc(X(p.x), Z(p.z), 15, 0, 7); x.stroke(); }
     HAMLETS.forEach((h, i) => { const o = s.hamlets[i].owner; if (o !== null) drawHut(x, X(h.x), Z(h.z), 11, uiOf(o)); });
     const keeps = () => CASTLES.forEach((c, i) => drawKeep(x, X(c.x), Z(c.z), 13, s.out[i] ? '#77717f' : uiOf(i), i === s.side ? '#ffd15c' : undefined));
     // People of one kingdom who stand together share a dot.
