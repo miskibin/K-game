@@ -40,14 +40,17 @@ const smile = (cheer: string) => {
 
 function tradeButtons(item: Commodity, send: (order: Order, cost: Bag) => void) {
   const [lot, bid, ask] = c.prices[item], part = smallPurchase(item);
-  const offer = (buy: boolean, n: number, gold: number, small = false) => {
-    const verb = buy ? tr('Kup') : tr('Sprzedaj');
-    const label = verb + ' · ' + GOODS[item][0] + ' ×' + n + ' · ' + gold + ' ' + GOODS.gold[0];
+  const offer = (buy: boolean, n: number, base: number, small = false) => {
+    const verb = buy ? tr('Kup') : tr('Sprzedaj'), sum = String(base); let gold = base;
+    const named = () => verb + ' · ' + GOODS[item][0] + ' ×' + n + ' · ' + gold + ' ' + GOODS.gold[0]; let label = named();
+    const worth = el('span', {}, sum);
     const cost: Bag = buy ? { gold } : { [item]: n };
     const button = el('button', { type:'button', class:'by-hand', 'aria-label':label, title:label,
       onclick:() => send({ t:'trade', good:item, buy, ...(small ? { small:true as const } : {}) }, cost) },
-      el('b', {}, '×' + n), el('bdi', {}, el('i', { html:ICON.gold }), String(gold)));
-    return { button, update(stock: Stock) {
+      el('b', {}, '×' + n), el('bdi', {}, el('i', { html:ICON.gold }), worth));
+    /** At the fair the good of the hour sells for `times` as much. */
+    return { button, update(stock: Stock, times = 1) {
+      if (!buy && gold !== base * times) { gold = base * times; label = named(); worth.textContent = String(gold); button.setAttribute('aria-label', label); button.classList.toggle('craze', times > 1); }
       const lack = buy ? gold - (stock.gold ?? 0) : n - (stock[item] ?? 0);
       button.classList.toggle('poor', lack > 0);
       const tip = lack > 0 ? label + ' · ' + tr('Brakuje') + ' ' + lack + ' ' + GOODS[buy ? 'gold' : item][0] : label;
@@ -309,7 +312,7 @@ export class CouncilPanel {
       const amount = s.stock[k] ?? 0;
       write(this.stock.get(k)!, String(amount));
       if (this.auto) this.slide(k);
-      else for (const offer of offers) offer.update(s.stock);
+      else for (const offer of offers) offer.update(s.stock, s.deed?.t === 'fair' && s.deed.craze === k ? s.deed.times : 1);
     }
   }
 }

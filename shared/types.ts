@@ -1,4 +1,5 @@
 import type { Trek } from './trail.ts';
+import type { DeedView, Way } from './deeds.ts';
 import type { MapId } from './map.ts';
 /** A kingdom: its corner of the map, up to four of them. Who plays with whom is a matter of teams. */
 export type Side = 0 | 1 | 2 | 3;
@@ -193,9 +194,17 @@ export type GameEvent =
   | { e: 'pact'; a: Side; b: Side }
   /** `by` left his allies, and `n` of his soldiers went over to `heir`. */
   | { e: 'betrayed'; by: Side; heir: Side; n: number; was: Side[]; /** The pact had no rival left, so nobody was betrayed. */ fair?: boolean }
+  /** Beasts of a wave howl by a road to the first castle, and a while later they `come`. */
+  | { e: 'horde'; x: number; z: number; road: Way; wave: number; come: boolean }
+  /** A freed village gives `n` volunteers. */
+  | { e: 'band'; x: number; z: number; n: number }
+  /** The fair is after another good. */
+  | { e: 'craze'; good: Commodity }
+  /** The bell has tolled: points by team. */
+  | { e: 'toll'; gain: number[] }
   /** The last common rival has fallen, and friends by pact are left. */
   | { e: 'truce' }
-  | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' | 'ally' };
+  | { e: 'denied'; missing?: Bag; why: Goods | 'yard' | 'keep' | 'citadel' | 'market' | 'limit' | 'place' | 'ground' | 'steep' | 'far' | 'close' | 'castle' | 'taken' | 'many' | 'full' | 'barracks' | 'hands' | 'shunned' | 'ore' | 'rock' | 'ally' | 'march' };
 
 /** A villager who works for the player on his own. */
 export interface Folk extends P { wagon?: true; id: number; mode: Mode; hp: number; load: Goods | null }
@@ -208,6 +217,8 @@ export interface Spoils extends P { kind: Goods; amount: number; left: number }
 export interface Snapshot {
   /** Seconds left in which no kingdom may harm another. */
   armistice?: number;
+  /** The goal of a skirmish that has one of its own. Everybody knows all of it. */
+  deed?: DeedView;
   /** What this side may never build in this match. */
   banned?: Build[];
   spoils?: Spoils[];
@@ -253,7 +264,7 @@ export interface Snapshot {
   card?: Card | null;
 }
 
-export type EndReason = 'king' | 'zone' | 'hamlets' | 'goods' | 'draw' | 'left' | 'surrender';
+export type EndReason = 'king' | 'zone' | 'hamlets' | 'goods' | 'draw' | 'left' | 'surrender' | /** Skirmishes of the trail with a goal of their own. */ 'dawn' | 'dusk' | 'rout' | 'purse' | 'toll';
 export interface Summary {
   /** The team that won, and the team of every side. */
   winner: number | null; teams: number[]; reason: EndReason; time: number;

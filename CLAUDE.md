@@ -15,7 +15,7 @@ Browser game for two to four players. Read README.md for commands and DECISIONS.
 - A match runs in one of three places: the server (`Room.sim`), a worker of the page (solo, `client/src/desk.ts`) or the host's worker (`Room.far` and `Engine`). In `Room` ask `core`, not `sim`, for what all of them have.
 - `desktop/` is the installed game. A tag `v*` releases it; Render must then run the same `shared/`, or the two refuse to play together.
 - The game runs on Render (service `kaptury`). A push does not deploy by itself; a manual deploy does, and it ends running matches.
-- `shared/trail.ts` holds the skirmishes of the trail. `Room.trek` fixes the terms of such a match; nobody can change them, and a rematch keeps the castles.
+- `shared/trail.ts` holds the skirmishes of the trail. `Room.trek` fixes the terms of such a match; nobody can change them, and a rematch keeps the castles. What wins a skirmish of the second chapter is a `Deed` (`shared/deeds.ts`), kept by `Siege.pledge()`; `node scripts/trail.ts [first] [seeds] [grades] [last]` plays them.
 - `stage` in `client/src/main.ts` is empty until the first match starts: the menu has only a picture behind it.
 - The hooded mode is an experiment: it shows only when it is switched on in the settings.
 - Balance numbers live only in `shared/config.ts`, except what a single skirmish gives, which is in `shared/trail.ts`. After changing rules run `npm test` and `npm run balance`.

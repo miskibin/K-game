@@ -104,7 +104,7 @@ A team chosen in the lobby shares vision, gates and victory. A pact negotiated d
 
 Open diplomacy to trade, demand tribute or coordinate an attack. With eight soldiers, propose a joint attack and pick the target. Once accepted, both players see a 20-second countdown and retain command of their own troops.
 
-The **Skirmish trail** starts with five scenarios. Winning unlocks the next one. Progress is saved in this browser separately for each difficulty. In a bot match, press Pause to save the game.
+The **Skirmish trail** has five scenarios against troublesome neighbours and a second chapter of four trials, each won in a way of its own: hold out through a night of wolves, march on a castle before dusk, gather the most gold at a fair, or hold villages when the bell tolls. Winning unlocks the next one. Progress is saved in this browser separately for each difficulty. In a bot match, press Pause to save the game.
 
 The experimental hooded mode is available in settings. Each player hides a king among identical hooded figures. Find your rival’s king before they find yours.
 

@@ -5,7 +5,8 @@ import { nearestFree } from './path.ts';
 import { yardSlots, enlist, isArsenal, extensionCost, crowded, allies, barred, clash, course, fits, isWall, overbuilt, priceOf, snap, standing, tight, inland, type Thing } from './siege.ts';
 import { approach, approachPoint, bottleneck, crossing, exposed, observe, route, supplyValue, village, type Reports } from './strategy.ts';
 import { Tactics } from './tactics.ts';
-import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
+import type { DeedKind } from './deeds.ts';
+import type { ArsenalShop, VillageWork, Bag, Build, Buyable, Commodity, Goods, Lord, MyUnit, Order, P, Role, Side, Skill, Snapshot } from './types.ts';
 import { YARD_SECTIONS, KINDS_OF_GOODS } from './types.ts';
 
 type Plan = { kind: Build; x: number; z: number } | { kind: 'wall'; a: [number, number]; b: [number, number] } | { kind: 'stone' } | /** A mine on the closest deposit, or on the closest rich one. */ { kind: 'ore'; rich: boolean } | /** A quarry on the closest free outcrop. */ { kind: 'rock' };
@@ -198,7 +199,7 @@ export class Warlord {
     return party ? {...s,units:s.units.filter(u=>!party.ids.includes(u.id))} : s;
   }
   think(s: Snapshot, canBuild = true): Order[] {
-    if (s.time < this.next) return []; useMap(this.map); if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
+    if (s.time < this.next) return []; useMap(this.map); if (this.posted.length) s = { ...s, units: s.units.filter((u) => !this.posted.includes(u.id)) }; if (s.teams) this.foes = s.teams.map((_, q) => q as Side).filter((q) => s.teams![q] !== s.teams![this.side]); const talk = this.parley(s);
     // No rival is left, yet the match goes on: the pact has served its purpose, and somebody has to end it.
     if (this.foes.length) this.pals = false;
     if (s.teams && !this.pals && !this.foes.some(q => !s.out[q])) {
@@ -404,6 +405,10 @@ export class Warlord {
   swap: { to: Side; give: Goods; want: Goods } | null = null; private swapAt = 60;
   /** Seconds for which this lord leaves everybody in peace. Skirmishes of the trail begin with some. */
   calm = 0;
+  /** What a skirmish of the trail is about, when it is not the fall of a king: gold makes a merchant of him, bells send him after every village. */
+  deed: DeedKind | null = null;
+  /** Guards of villages who never leave their post, so he does not count them. */
+  posted: number[] = [];
   /** The bell of the ship gave a rival king away. A small troop looks for him there. */
   private hunt: { ids: number[]; side: Side; point: P; until: number } | null = null;
   private chase(s: Snapshot, men: MyUnit[], out: Order[]) {
@@ -730,7 +735,7 @@ export class Warlord {
     const share = Math.ceil(s.hamlets.length * friends / live);
     // In a stalemated duel, let the small detachment cut enemy supplies while the army regroups.
     const short = s.stock.food < CFG.siege.spare || s.stock.wood < CFG.siege.hire.ram.wood!;
-    const lands = easy || ((this.duo || lastDuel) && this.failed > 0) || s.time < policy.muster ? way.lands : Math.min(way.lands, share + (short ? 1 : 0));
+    const lands = this.deed === 'bells' ? (easy ? share : s.hamlets.length) : easy || ((this.duo || lastDuel) && this.failed > 0) || s.time < policy.muster ? way.lands : Math.min(way.lands, share + (short ? 1 : 0));
     if (men.length >= 3 && s.hamlets.filter((h) => this.ours(h.owner)).length < lands) {
       const reach=this.duo?270:210;
       if (!this.goal || s.time>this.goal.until || !available(this.goal.hamlet)) {
@@ -1153,10 +1158,11 @@ export class Warlord {
     this.reviewCouncil = s.time + plan.review;
     const ration = st.food < plan.low ? 0 : st.food > plan.high ? 4 : 2;
     const savingGold = preparing && gold < (c.upgrades[s.castle]?.gold ?? 0);
-    const tax = (gold < plan.reserve || savingGold) && s.council.mood >= c.base ? 4 : gold > plan.target && s.castle === 2 ? 0 : 2;
+    const tax = this.deed === 'fair' ? (s.council.mood > c.base + 5 ? 3 : 2) : (gold < plan.reserve || savingGold) && s.council.mood >= c.base ? 4 : gold > plan.target && s.castle === 2 ? 0 : 2;
     if (s.council.ration !== ration) out.push({t:'policy',key:'ration',value:ration});
     if (s.council.tax !== tax) out.push({t:'policy',key:'tax',value:tax});
     const has = (kind:Build) => own.some(t=>t.kind===kind && t.built===1);
+    if (this.deed === 'fair') { this.peddle(s, own, out); return false; }
     if (!has('barracks')) return false;
     const cost = c.upgrades[s.castle];
     if (cost && s.time >= (s.castle ? plan.second : plan.first) &&
@@ -1191,6 +1197,14 @@ export class Warlord {
     return false;
   }
 
+  /** At the fair a lord sells what he can spare: first what the fair is after, or else whatever brings most. He buys only grain, when the barn runs empty. */
+  private peddle(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
+    const { prices } = CFG.siege.civic, { keep } = CFG.bots.fair, st = s.stock, deed = s.deed?.t === 'fair' ? s.deed : null, rising = own.length < 12;
+    if (st.food < CFG.siege.civic.bot.low && (st.gold ?? 0) >= prices.food[1]) { out.push({ t: 'trade', good: 'food', buy: true }); return; }
+    const goods = (Object.keys(prices) as Commodity[]).filter((k) => (st[k] ?? 0) >= prices[k][0] + (k === 'arms' || k === 'iron' ? 0 : k === 'wood' && rising ? keep * 2 : keep));
+    const worth = (k: Commodity) => prices[k][2] * (deed?.craze === k ? deed.times : 1), best = goods.sort((a, b) => worth(b) - worth(a))[0];
+    if (best) out.push({ t: 'trade', good: best, buy: false });
+  }
   /** The granary beside the keep, close to the mill and the bakery, and the storehouse on the side of the woods. Both are free, so they come before everything else. */
   private stores(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
     if (s.time < this.shelter) return;
@@ -1276,6 +1290,7 @@ export class Warlord {
     return this.duo && s.hamlets.length>2 && s.hamlets.filter(h=>h.owner!==this.side).length<=1;
   }
   private buy(s: Snapshot, men: number, rams: number, bows: number, own: Snapshot['towers'], out: Order[], batteryPlan: {goal:number; artillery:number; saving:boolean}) {
+    if (this.deed === 'fair' && men >= CFG.bots.fair.army) return;
     const saved = this.saving(s,own);
     const way = CFG.siege.lords[this.lord], easy = this.level === 'easy', can = (role: Buyable) => { const c = enlist(role,s.stock).cost; return (CFG.siege.civic.requires[role] ?? 0) <= s.castle && s.stock.food >= 12 + (c.food ?? 0) && KINDS_OF_GOODS.every((k) => (s.stock[k] ?? 0) >= (c[k] ?? 0) + (k === 'wood' && c.wood ? saved : 0)); }, buy = (role: Buyable) => {
       if (!can(role)) return;

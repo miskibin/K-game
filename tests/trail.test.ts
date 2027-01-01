@@ -13,7 +13,7 @@ const enter = (stage: number, grade: (typeof GRADES)[number]) => { const got: Se
 test('every skirmish starts at once with its own land, lords and goods', () => {
   TRAIL.forEach((q, i) => { const allies = q.allies ?? []; assert.ok(choice(allies.length + q.foes.length + 1).includes(q.map), q.id); for (const grade of GRADES) {
     const { r, got } = enter(i, grade), start = got.find((m) => m.m === 'start')!; assert.equal(start.m === 'start' && start.map, q.map); assert.equal(start.m === 'start' && start.side, 0);
-    assert.deepEqual(start.m === 'start' && start.realms.slice(1).map((v) => [v.lord, v.team, v.bot]), [...allies.map((f) => [f.lord, 0, true]), ...q.foes.map((f) => [f.lord, 1, true])]); assert.equal((r.sim as Siege).armistice, q.armistice?.[grade] ?? 0); for (const [k, n] of Object.entries(q.mine?.[grade] ?? {})) assert.equal(r.sim!.stock[0][k as 'wood'], n, `${q.id} ${grade} ${k}`);
+    assert.deepEqual(start.m === 'start' && start.realms.slice(1).map((v) => [v.lord, v.team, v.bot]), [...allies.map((f) => [f.lord, 0, true]), ...q.foes.map((f) => [f.lord, 1, true])]); const deed = q.deed?.[grade]; assert.deepEqual((r.sim as Siege).deed, deed ?? null); assert.equal((r.sim as Siege).armistice, deed?.t === 'night' || deed?.t === 'fair' ? Infinity : q.armistice?.[grade] ?? 0); for (const [k, n] of Object.entries(q.mine?.[grade] ?? {})) assert.equal(r.sim!.stock[0][k as 'wood'], n, `${q.id} ${grade} ${k}`);
   } }); useMap('realm');
 });
 

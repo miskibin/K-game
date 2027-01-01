@@ -1,4 +1,5 @@
 import { GRADES, TRAIL, type Grade, type Trek } from '../../shared/trail.ts';
+import type { Deed } from '../../shared/deeds.ts';
 import type { MapId } from '../../shared/map.ts';
 import type { Goods, Lord } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
@@ -17,12 +18,14 @@ export const reached = (g: Grade): number => { const all = read()[g], n = TRAIL.
 export const face = (lord: Lord) => { const c = el('canvas', { width: 200, height: 200, class: 'face', role: 'img', 'aria-label': T.LORDS[lord].name }), i = new Image(); i.onload = () => c.getContext('2d')?.drawImage(i, 0, 0, 480, 480, 0, 0, 200, 200); i.src = `${import.meta.env.BASE_URL}lords/${lord}.webp`; return c; };
 const goods = (label: string, all: Goods[], cls: string) => el('span', { class: `goodies ${cls}` }, el('small', {}, label), ...all.map((g) => el('u', {}, el('i', { html: ICON[g] }), T.GOODS[g][0])));
 
+/** What wins the skirmish, in one sentence. */
+const goalOf = (d: Deed) => (d.t === 'night' ? tr('Cel: wytrwaj {time}, do świtu.', { time: T.time(d.until) }) : d.t === 'march' ? tr('Cel: pokonaj władcę przed zmrokiem. Masz {time}.', { time: T.time(d.until) }) : d.t === 'fair' ? tr('Cel: {n} złota w skarbcach drużyny.', { n: d.purse }) : tr('Cel: {n} uderzeń dzwonu.', { n: d.song }));
 /** Where the five places lie on the drawing, in hundredths. */
 const SPOTS = [[[9, 66], [29.5, 32], [50, 64], [70.5, 30], [91, 60]], [[12, 34], [37, 66], [63, 32], [88, 62]]] as const;
 export const CHAPTERS = [0, 1].map((c) => TRAIL.map((s, i) => ({ s, i })).filter((q) => (q.s.chapter ?? 0) === c));
 /** The chapter a skirmish belongs to and its number there, both from 0. Past the end stands for the last one. */
 export const placeOf = (stage: number) => { const i = Math.min(stage, TRAIL.length - 1), chapter = TRAIL[i].chapter ?? 0; return { chapter, at: CHAPTERS[chapter].findIndex((q) => q.i === i), of: CHAPTERS[chapter].length }; };
-export const chapterName = (c: number) => (c ? tr('Rozdział II: Sojusze i rozejmy') : tr('Rozdział I: Uciążliwi sąsiedzi'));
+export const chapterName = (c: number) => (c ? tr('Rozdział II: Cztery próby') : tr('Rozdział I: Uciążliwi sąsiedzi'));
 /** The road through a chapter. One place is picked, and below it stands who waits there. */
 export function journey(at: Trek, view: (m: MapId) => HTMLCanvasElement, go: (t: Trek) => void, back: () => void): HTMLElement {
   const box = el('div', { class: 'panel sheet trail' }); let { grade, stage } = at;
@@ -38,7 +41,7 @@ export function journey(at: Trek, view: (m: MapId) => HTMLCanvasElement, go: (t:
     el('div', { class: 'chart' }, road, places),
     el('div', { class: 'brief' }, el('div', { class: 'faces' }, ...[...(q.allies ?? []), ...q.foes].map((f) => face(f.lord))),
       el('div', { class: 'tale' }, el('h3', {}, name), el('p', {}, tale),
-        q.allies || q.armistice ? el('p', { class: 'terms' }, ...[q.allies ? tr('Po twojej stronie: {who}.', { who: q.allies.map((f) => T.LORDS[f.lord].name).join(', ') }) : '', q.armistice ? tr('Czas pokoju na początku: {time}.', { time: T.time(q.armistice[grade]) }) : ''].filter(Boolean).join(' ')) : null, el('blockquote', {}, `„${dare}”`, el('cite', {}, q.foes.map((f) => T.LORDS[f.lord].name).join(` ${tr('i')} `))), el('div', { class: 'land' }, goods(tr('Pod dostatkiem'), q.rich, 'rich'), goods(tr('Brakuje'), q.poor, 'poor')))),
+        q.allies || q.armistice || q.deed ? el('p', { class: 'terms' }, ...[q.deed ? goalOf(q.deed[grade]) : '', q.allies ? tr('Po twojej stronie: {who}.', { who: q.allies.map((f) => T.LORDS[f.lord].name).join(', ') }) : '', q.armistice ? tr('Czas pokoju na początku: {time}.', { time: T.time(q.armistice[grade]) }) : ''].filter(Boolean).join(' ')) : null, el('blockquote', {}, `„${dare}”`, el('cite', {}, q.foes.map((f) => T.LORDS[f.lord].name).join(` ${tr('i')} `))), el('div', { class: 'land' }, q.rich.length ? goods(tr('Pod dostatkiem'), q.rich, 'rich') : null, goods(tr('Brakuje'), q.poor, 'poor')))),
     el('div', { class: 'row' }, best[q.id] ? el('span', { class: 'record' }, tr('Twój najlepszy czas: {time}', { time: T.time(best[q.id]) })) : null, btn(tr('Wróć'), back), btn(best[q.id] ? tr('Zagraj jeszcze raz') : tr('Do boju'), () => go({ stage, grade }), 'main', stage > open ? { disabled: '' } : {})));
   };
   draw(); return box;
