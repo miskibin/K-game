@@ -70,3 +70,16 @@ test('both Eagle Nests bots open toward their own mirrored forest and approach',
     assert.ok(a && b && dist(a, { x: -b.x, z: -b.z }) < .01, role);
   }
 });
+
+test('workers are redirected away from visible ledges on both sides of the saddle', () => {
+  useMap('eagles');
+  for (const k of [1, -1]) {
+    const home = HOMES[k === 1 ? 0 : 1];
+    for (const [x, z] of [[-73.5, -40.5], [-65.5, 40.5], [-33.5, 34.5]]) {
+      const rock = { x: x * k, z: z * k };
+      assert.ok(blocked(rock));
+      const end = findPath(home, rock).at(-1);
+      assert.ok(end && !blocked(end) && dist(end, rock) < 5);
+    }
+  }
+});
