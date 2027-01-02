@@ -26,7 +26,7 @@ import { crowd } from './crowd.ts';
 import { drawIcons } from './portraits.ts';
 import { Post } from './post.ts';
 import { Reach } from './reach.ts';
-import { QualityPace, qualityAt, type Quality } from './quality.ts';
+import { qualityAt, type Quality } from './quality.ts';
 import { Sky } from './weather.ts';
 import { Sea } from './beyond.ts';
 import { Life } from './life.ts';
@@ -222,20 +222,17 @@ export class Stage {
     }
   }
 
-  private pace = new QualityPace();
-  get suggestHigh() { return this.quality === 'ultra' && this.pace.suggestHigh; }
   setQuality(q: Quality) {
-    this.pace = new QualityPace();
     this.quality = q; const size = { low: 0, medium: 2048, high: 4096, ultra: 4096 }[q]; U.uPlain.value = q === 'low' ? 1 : 0;
     U.uPaneGain.value = q === 'high' ? .56 : 1;
     this.sun.castShadow = size > 0; if (size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.fx?.mists.forEach((m) => { m.visible = q !== 'low'; }); this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality, this.pace.step);
+    const w = innerWidth, h = innerHeight, effective = qualityAt(this.quality);
     setLandscape(OPEN, effective.tier);
     if (this.lush) this.lush.visible = effective.lush;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 0.8, medium: 1, high: 2, ultra: 2 }[this.quality]) * effective.ratio);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, effective.maxRatio));
     this.renderer.setSize(w, h, false); this.post?.size(w, h, this.renderer.getPixelRatio(), effective.tier); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
@@ -308,9 +305,6 @@ export class Stage {
       this.city.update(t, this.day);
       if (playing && t % 30 >= 3 && t % 30 - dt < 3 && !this.brawl()) this.hooks.noise('toll', this.city.root.position);
     }
-    const step = this.pace.step;
-    if (!document.hidden || this.quality === 'ultra') this.pace.sample(dt, this.quality, this.clock, playing && !document.hidden);
-    if (step !== this.pace.step) this.resize();
     const g = this.goal, c = this.cam, k = 1 - Math.exp(-dt * 9);
     g.x = clamp(g.x, W / 2 - 8); g.z = clamp(g.z, H / 2 - 7);
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.d += (g.d - c.d) * k; c.yaw += (g.yaw - c.yaw) * k;

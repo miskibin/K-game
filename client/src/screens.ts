@@ -15,12 +15,15 @@ import { drawValley } from './minimap.ts';
 import { EXTRAS, HAIRS, SKINS, TRIMS } from './skins.ts';
 import { look } from '../../shared/validate.ts';
 import * as T from './text.ts';
+import type { Quality } from './world/quality.ts';
 import { CORNER, uiOf } from './world/geo.ts';
 
 /** The preview without a server offers solo play only. */
 const SOLO = import.meta.env.VITE_SOLO === '1';
 
-export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: 'low' | 'medium' | 'high' | 'ultra'; edge: boolean; confine: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang; reckon: Reckon; /** Offers the hooded mode, which is an experiment. */ hoods: boolean; grade: Grade; /** How the table for play against bots looked last time. */ chairs: { kind: Chair['kind']; lord: Lord; team: number }[] }
+const qualityNames: Record<Quality, string> = { low: tr('Niska'), medium: tr('Średnia'), high: tr('Wysoka'), ultra: tr('Ultra') };
+
+export interface Prefs { name: string; music: number; sfx: number; mute: boolean; quality: Quality; edge: boolean; confine: boolean; voices: number; world: number; look: Look; game: GameMode; land: Land; lord: Lord; lang: Lang; reckon: Reckon; /** Offers the hooded mode, which is an experiment. */ hoods: boolean; grade: Grade; /** How the table for play against bots looked last time. */ chairs: { kind: Chair['kind']; lord: Lord; team: number }[] }
 export const loadPrefs = (): Prefs => {
   const d: Prefs = { name: '', music: 0.6, sfx: 0.7, mute: false, quality: 'medium', edge: true, confine: true, world: 0.85, voices: 0.7, look: { skin: 0, trim: 0, hair: 0, extra: 0, queen: false }, game: 'siege', land: 'realm', lord: 'baron', lang: 'pl', reckon: APP ? 'host' : 'server', hoods: false, grade: 'normal', chairs: [] };
   try {
@@ -158,13 +161,13 @@ export class Screens {
       el('div', { class: 'row lobby-actions' }, btn(tr('Wróć do menu'), () => this.a.quit()), solo ? null : btn(this.more ? tr('Mniej opcji') : tr('Więcej opcji'), () => { this.more = !this.more; this.a.table(); }), solo ? null : btn(tr('Wygląd postaci'), () => this.skins(() => this.a.table(),m.game)), btn(solo ? tr('Graj') : m.chairs[me].ready ? tr('Czekam na innych') : tr('Gotowe, grajmy'), () => this.a.ready(!m.chairs[me].ready), 'main', why ? { disabled: '' } : {}))));
   }
 
-  suggestHigh(back: () => void) {
+  suggestQuality(next: Quality, back: () => void) {
     const dialog = el('dialog', { class: 'panel sheet', 'aria-labelledby': 'quality-title', oncancel: back },
       el('h2', { id: 'quality-title' }, tr('Płynność gry')),
-      el('p', {}, tr('Na ustawieniu Ultra gra traci płynność. Przejście na wysoką jakość może pomóc.')),
+      el('p', {}, tr('Gra traci płynność. Zmiana jakości obrazu z „{from}” na „{to}” może pomóc.', { from: qualityNames[this.p.quality], to: qualityNames[next] })),
       el('div', { class: 'row' },
-        btn(tr('Zostaw Ultra'), back, 'main', { autofocus: true }),
-        btn(tr('Zmień na wysoką'), () => { this.p.quality = 'high'; this.a.prefs(this.p); back(); })));
+        btn(tr('Zostaw bez zmian'), back, 'main', { autofocus: true }),
+        btn(tr('Zmień na „{quality}”', { quality: qualityNames[next] }), () => { this.p.quality = next; this.a.prefs(this.p); back(); })));
     this.show('quality', 'mid', dialog);
     dialog.showModal();
   }
@@ -172,7 +175,7 @@ export class Screens {
   settings(back: () => void) {
     const slide = (label: string, key: 'music' | 'sfx' | 'world' | 'voices') => { const i = el('input', { type: 'range', min: 0, max: 1, step: 0.05 }); i.value = String(this.p[key]); i.addEventListener('input', () => { this.p[key] = Number(i.value); this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
     const check = (label: string, key: 'mute' | 'edge' | 'confine' | 'hoods') => { const i = el('input', { type: 'checkbox' }); i.checked = this.p[key]; i.addEventListener('change', () => { this.p[key] = i.checked; if (!this.p.hoods) this.p.game = 'siege'; this.a.prefs(this.p); }); return el('label', { class: 'line' }, el('span', {}, label), i); };
-    const q = el('select'); for (const [v, t] of [['low', tr('Niska')], ['medium', tr('Średnia')], ['high', tr('Wysoka')], ['ultra', tr('Ultra')]]) q.append(el('option', { value: v }, t)); q.value = this.p.quality; q.addEventListener('change', () => { this.p.quality = q.value as Prefs['quality']; this.a.prefs(this.p); });
+    const q = el('select'); for (const [v, t] of Object.entries(qualityNames)) q.append(el('option', { value: v }, t)); q.value = this.p.quality; q.addEventListener('change', () => { this.p.quality = q.value as Prefs['quality']; this.a.prefs(this.p); });
     this.show('settings', 'mid', el('div', { class: 'panel sheet' }, el('h2', {}, tr('Ustawienia')), slide(tr('Muzyka'), 'music'), slide(tr('Efekty dźwiękowe'), 'sfx'), slide(tr('Dźwięki otoczenia'), 'world'), slide(tr('Głosy postaci i zwierząt'), 'voices'), check(tr('Wycisz wszystko'), 'mute'), el('label', { class: 'line' }, el('span', {}, tr('Jakość obrazu')), q), check(tr('Przesuwanie widoku krawędzią ekranu'), 'edge'),
       window.kaptury?.confineCursor ? check(tr('Zatrzymaj kursor w oknie podczas gry'), 'confine') : null,
       check(tr('Tryb Kaptury (eksperymentalny)'), 'hoods'), el('div', { class: 'row' }, btn(tr('Gotowe'), back, 'main'))));
