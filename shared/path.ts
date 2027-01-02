@@ -1,4 +1,4 @@
-import { H, HOMES, MAP, W, onMap, solid, type MapId } from './map.ts';
+import { H, HOMES, MAP, W, ledges, onMap, solid, type MapId } from './map.ts';
 import type { P } from './types.ts';
 
 /** A* on a one metre grid, then straightened by line of walk. Every land has a grid of its own. */
@@ -11,6 +11,20 @@ onMap(() => {
   N = W * H; g = new Float32Array(N); from = new Int32Array(N); mark = new Uint32Array(N); shut = new Uint32Array(N); stamp = 0;
   const old = grids.get(MAP); if (old) { grid = old; return; }
   grid = new Uint8Array(N); grids.set(MAP, grid); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) grid[j * W + i] = solid({ x: i - W / 2 + 0.5, z: j - H / 2 + 0.5 }) ? 1 : 0;
+  // Eagles renders stepped cliffs over the smooth slopes used by solid().
+  // Check the rendered drop to adjacent cells before flooding reachable ground.
+  if (MAP === 'eagles') {
+    const heights = new Float32Array(N);
+    for (let c = 0; c < N; c++) heights[c] = ledges(at(c % W, Math.floor(c / W)));
+    const offsets = [-W-1, -W, -W+1, -1, 1, W-1, W, W+1];
+    for (let c = 0; c < N; c++) {
+      if (grid[c]) continue;
+      for (const step of offsets) {
+        const limit = Math.abs(step) === 1 || Math.abs(step) === W ? 0.9 : 0.9 * Math.SQRT2;
+        if (Math.abs(heights[c] - heights[c + step]) > limit) { grid[c] = 1; break; }
+      }
+    }
+  }
   // Pockets that nobody can walk into count as solid, so that no work is ever ordered there.
   const open = new Uint8Array(N), todo = [cj(HOMES[0].z) * W + ci(HOMES[0].x)]; open[todo[0]] = 1;
   while (todo.length) { const c = todo.pop()!; for (const d of [-1, 1, -W, W]) { const n = c + d; if (n >= 0 && n < N && !grid[n] && !open[n]) { open[n] = 1; todo.push(n); } } }
